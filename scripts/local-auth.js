@@ -21,7 +21,7 @@ export function createLocalAuthService({ workDir, initialGeeLark = {} }) {
     try {
       const store = JSON.parse(fs.readFileSync(storePath, "utf8"));
       const version = Number(store.version || 1);
-      if (version >= 28) return;
+      if (version >= 29) return;
       for (const user of Array.isArray(store.users) ? store.users : []) {
         if (!Array.isArray(user.sidebarModules)) continue;
         user.sidebarModules = user.sidebarModules.filter((moduleId) => !["project-hub", "audio-library"].includes(moduleId));
@@ -122,16 +122,20 @@ export function createLocalAuthService({ workDir, initialGeeLark = {} }) {
           rest.splice(queueIndex >= 0 ? queueIndex + 1 : 0, 0, ...midVideoLocal);
           user.sidebarModules = rest;
         }
-        if (version < 27 && user.role === "admin" && !user.sidebarModules.includes("quiz")) {
+        if (version < 27 && user.role === "admin" && !user.sidebarModules.includes("tetris")) {
           const schulteIndex = user.sidebarModules.indexOf("schulte");
-          user.sidebarModules.splice(schulteIndex >= 0 ? schulteIndex + 1 : user.sidebarModules.length, 0, "quiz");
+          user.sidebarModules.splice(schulteIndex >= 0 ? schulteIndex + 1 : user.sidebarModules.length, 0, "tetris");
         }
         if (version < 28 && user.role === "admin" && !user.sidebarModules.includes("psychology-narrative")) {
-          const schulteIndex = user.sidebarModules.indexOf("schulte");
-          user.sidebarModules.splice(schulteIndex >= 0 ? schulteIndex + 1 : user.sidebarModules.length, 0, "psychology-narrative");
+          const tetrisIndex = user.sidebarModules.indexOf("tetris");
+          user.sidebarModules.splice(tetrisIndex >= 0 ? tetrisIndex + 1 : user.sidebarModules.length, 0, "psychology-narrative");
+        }
+        if (version < 29 && user.role === "admin" && !user.sidebarModules.includes("quiz")) {
+          const psychologyIndex = user.sidebarModules.indexOf("psychology-narrative");
+          user.sidebarModules.splice(psychologyIndex >= 0 ? psychologyIndex + 1 : user.sidebarModules.length, 0, "quiz");
         }
       }
-      store.version = 28;
+      store.version = 29;
       try {
         fs.writeFileSync(storePath, JSON.stringify(store, null, 2), "utf8");
       } catch {

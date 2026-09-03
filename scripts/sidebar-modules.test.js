@@ -29,7 +29,7 @@ test("role defaults are derived from the canonical sidebar catalog", () => {
   for (const moduleId of ["hub", "work-journal", "novel-library", "operator-official", "official-analytics"]) {
     assert.ok(!sidebarModuleIdsForRole("admin").includes(moduleId));
   }
-  for (const moduleId of ["mid-video", "schulte", "podcast", "ai"]) {
+  for (const moduleId of ["mid-video", "schulte", "tetris", "psychology-narrative", "quiz", "podcast", "ai"]) {
     assert.ok(sidebarModuleIdsForRole("admin").includes(moduleId));
     assert.ok(!sidebarModuleIdsForRole("operator").includes(moduleId));
   }
@@ -64,7 +64,7 @@ test("business lines keep official and GeeLark navigation apart", () => {
   );
   assert.deepEqual(
     SIDEBAR_MODULES.filter((item) => item.group?.id === "mid-video").map((item) => item.id),
-    ["mid-video", "schulte", "psychology-narrative", "quiz", "podcast", "ai", "mid-video-effects", "mid-video-ops-report", "mid-video-publish"]
+    ["mid-video", "schulte", "tetris", "psychology-narrative", "quiz", "podcast", "ai", "mid-video-effects", "mid-video-ops-report", "mid-video-publish"]
   );
   assert.deepEqual(
     SIDEBAR_MODULES.filter((item) => item.group?.id === "psychology").map((item) => item.id),
@@ -98,6 +98,9 @@ test("operator home is the first granted page", () => {
 test("retired local pages redirect to the online factory", () => {
   assert.equal(shouldRedirectLocalPageToFactory("/mid-video"), false);
   assert.equal(shouldRedirectLocalPageToFactory("/schulte"), false);
+  assert.equal(shouldRedirectLocalPageToFactory("/tetris"), false);
+  assert.equal(shouldRedirectLocalPageToFactory("/psychology-narrative"), false);
+  assert.equal(shouldRedirectLocalPageToFactory("/quiz"), false);
   assert.equal(shouldRedirectLocalPageToFactory("/podcast"), false);
   assert.equal(shouldRedirectLocalPageToFactory("/ai"), false);
   assert.equal(shouldRedirectLocalPageToFactory("/mid-video-effects"), true);

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>俄罗斯方块 · Local Factory</title>
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/tasks.css" />
+    <link rel="stylesheet" href="/module-pages.css" />
+    <link rel="stylesheet" href="/tetris.css" />
+    <link rel="stylesheet" href="/theme-ops.css" />
+  </head>
+  <body class="module-page tetris-page">
+    <aside class="tasks-sidebar">
+      <a class="tasks-brand" href="/" aria-label="Local Factory"><span class="brand-mark">LF</span><span><strong>Local Factory</strong><small>中视频</small></span></a>
+      <nav class="tasks-nav" aria-label="主导航"><a class="is-active" href="/tetris">俄罗斯方块</a></nav>
+      <div class="sidebar-safety"><span class="live-dot"></span><div><strong>本地渲染已启用</strong><small>Remotion 游戏视频</small></div></div>
+      <button class="nav-logout" type="button" data-logout>退出登录</button>
+    </aside>
+
+    <main class="module-main">
+      <header class="module-header">
+        <div>
+          <p class="module-kicker">SATISFYING GAMEPLAY</p>
+          <h1>俄罗斯方块视频</h1>
+          <p>一套物理引擎、三种场景皮肤：水泥红砖、埃及金砂岩、木箱橡木。墙顶是浅阶梯坡、坡底留出方块缺口，下方蜿蜒一格宽的楼梯通道；方块悬停后落入缺口补满整行，整行连同方块一起原地开裂，碎块贴墙停留片刻再整片剥落、沿墙面倾泻，剥落之下露出的是完整砖墙，墙高一帧不变。肩部、通道、墙高与镜头全片纹丝不动，谷底空腔几轮后稳定成一个洞窟；每种皮肤配独立的落块、撞击、碎裂、滚落音效，事件之间保持静音。</p>
+        </div>
+        <span class="tetris-render-note">720 × 1280 · 30 FPS · 本地 Remotion</span>
+      </header>
+
+      <div class="module-shell tetris-shell">
+        <section class="module-panel tetris-config">
+          <div class="module-panel-head">
+            <div><h2>模板设置</h2><p>默认参数复现参考视频约 3 秒一轮的悬停落块、整行碎裂与碎屑帘幕节奏。</p></div>
+            <div class="tetris-head-actions">
+              <button id="saveSettingsBtn" class="module-button" type="button">保存设置</button>
+              <button id="randomSeedBtn" class="module-button" type="button">随机局面</button>
+            </div>
+          </div>
+
+          <div class="tetris-style-picker" role="radiogroup" aria-label="场景皮肤">
+            <button class="tetris-style is-active" type="button" data-palette="brick" role="radio" aria-checked="true"><i></i><strong>水泥红砖</strong><small>浅灰水泥墙、红砖碎裂与滚落轰鸣</small></button>
+            <button class="tetris-style" type="button" data-palette="gold" role="radio" aria-checked="false"><i></i><strong>埃及金砂岩</strong><small>象形文字石壁、细金砖与金属叮当</small></button>
+            <button class="tetris-style" type="button" data-palette="wood" role="radio" aria-checked="false"><i></i><strong>木箱橡木</strong><small>胶合板木箱、橡木方块与木击哗啦</small></button>
+          </div>
+
+          <div class="tetris-fields">
+            <label class="module-field"><span>视频时长</span><div class="tetris-suffix"><input id="durationSeconds" type="number" min="12" max="180" value="60" /><b>秒</b></div></label>
+            <label class="module-field"><span>下落速度</span><div class="tetris-suffix"><input id="speed" type="number" min="0.6" max="2.5" step="0.1" value="1.4" /><b>×</b></div></label>
+            <label class="module-field"><span>初始关卡</span><input id="startLevel" type="number" min="1" max="20" value="1" /></label>
+            <label class="module-field"><span>随机种子</span><input id="seed" type="number" min="1" max="999999" value="42817" /></label>
+            <label class="module-field"><span>样片生成条数</span><div class="tetris-suffix"><input id="sampleCount" type="number" min="1" max="10" value="1" /><b>条</b></div></label>
+            <label class="module-field"><span>背景音乐音量</span><div class="tetris-suffix"><input id="backgroundMusicVolume" type="number" min="0" max="1" step="0.05" value="0.1" /><b>0–1</b></div></label>
+            <label class="module-field"><span>游戏音效音量</span><div class="tetris-suffix"><input id="soundEffectsVolume" type="number" min="0" max="1" step="0.05" value="0.9" /><b>0–1</b></div></label>
+            <label class="module-field tetris-wide"><span>顶部挑战文案</span><input id="headline" type="text" maxlength="28" value="挑战极限 · 预测下一次坍塌" /></label>
+            <label class="module-field tetris-wide"><span>底部说明文案</span><input id="banner" type="text" maxlength="30" value="自动生成的砖块物理模拟" /></label>
+            <label class="module-field tetris-wide"><span>底部互动文案</span><input id="cta" type="text" maxlength="30" value="你能猜中下一块会落在哪里吗？" /></label>
+          </div>
+
+          <label class="tetris-audio-toggle"><input id="backgroundMusicEnabled" type="checkbox" /><i></i><span><b>启用背景音乐</b><small>默认关闭，避免遮住石块破损细节</small></span></label>
+          <label class="tetris-audio-toggle"><input id="soundEffectsEnabled" type="checkbox" checked /><i></i><span><b>启用游戏音效</b><small>包含下落气流、清脆卡位、石块断裂、整行消除与颗粒滚落</small></span></label>
+
+          <div class="tetris-feature-strip">
+            <span><b>24 × 43</b><i>立体砖块墙</i></span>
+            <span><b>楼梯通道</b><i>每局随机走向</i></span>
+            <span><b>补齐消行</b><i>锁定后才触发爆破</i></span>
+          </div>
+          <div class="tetris-actions">
+            <div id="statusText" class="module-status">准备生成俄罗斯方块样片。</div>
+            <button id="generateBtn" class="module-button primary" type="button">生成一条样片</button>
+          </div>
+          <div class="tetris-progress" aria-hidden="true"><span id="progressBar"></span></div>
+        </section>
+
+        <section class="module-panel tetris-preview-panel">
+          <div class="module-panel-head"><div><h2>视频预览</h2><p id="previewMeta">生成后会在这里播放首条样片。</p></div><a id="downloadLink" class="module-button tetris-download is-hidden" download>下载视频</a></div>
+          <div class="tetris-player-frame">
+            <div id="previewEmpty" class="tetris-preview-empty"><b>俄罗斯方块</b><span>等待本地渲染</span></div>
+            <video id="previewVideo" class="is-hidden" controls playsinline preload="metadata"></video>
+          </div>
+        </section>
+      </div>
+
+      <section class="module-panel tetris-results-panel">
+        <div class="module-panel-head"><div><p class="module-kicker">OUTPUTS</p><h2>本次生成结果</h2><p>批量生成时，每条视频使用不同随机种子。</p></div></div>
+        <div id="resultList" class="tetris-result-list"><div class="tetris-empty">还没有生成结果。</div></div>
+      </section>
+    </main>
+    <script src="/access.js"></script>
+    <script src="/tetris.js?v=20260902-3"></script>
+  </body>
+</html>

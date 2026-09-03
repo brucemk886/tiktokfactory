@@ -7,6 +7,7 @@ import {
   PeripheralCapture,
   PositionMemory,
 } from './SchulteConcepts';
+import {TetrisGame} from './TetrisGame';
 
 export const WebRoot = () => {
   return (
@@ -109,6 +110,33 @@ export const WebRoot = () => {
           instructionLanguage: 'zh',
           backgroundMusicEnabled: true,
           backgroundMusicVolume: 0.35,
+        }}
+      />
+      <Composition
+        id="TetrisGameWeb"
+        component={TetrisGame}
+        durationInFrames={60 * 30}
+        fps={30}
+        width={720}
+        height={1280}
+        calculateMetadata={({props}) => ({
+          durationInFrames:
+            Math.max(12, Math.min(180, Number(props.durationSeconds) || 60)) * 30,
+        })}
+        defaultProps={{
+          seed: 42817,
+          durationSeconds: 60,
+          speed: 1.4,
+          startLevel: 1,
+          palette: 'brick',
+          headline: '挑战极限 · 预测下一次坍塌',
+          banner: '自动生成的砖块物理模拟',
+          cta: '你能猜中下一块会落在哪里吗？',
+          backgroundMusicEnabled: false,
+          backgroundMusicVolume: 0.1,
+          backgroundMusicFile: 'focus-ambient.wav',
+          soundEffectsEnabled: true,
+          soundEffectsVolume: 0.9,
         }}
       />
     </>

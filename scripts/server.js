@@ -383,6 +383,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/psychology-collage.css") {
       return sendFile(res, path.join(publicDir, "psychology-collage.css"), "text/css; charset=utf-8");
     }
+    if (req.method === "GET" && url.pathname === "/tetris") {
+      return sendFile(res, path.join(publicDir, "tetris.html"), "text/html; charset=utf-8");
+    }
+    if (req.method === "GET" && url.pathname === "/tetris.js") {
+      return sendFile(res, path.join(publicDir, "tetris.js"), "text/javascript; charset=utf-8");
+    }
+    if (req.method === "GET" && url.pathname === "/tetris.css") {
+      return sendFile(res, path.join(publicDir, "tetris.css"), "text/css; charset=utf-8");
+    }
     if (req.method === "GET" && url.pathname === "/podcast") {
       return sendFile(res, path.join(publicDir, "index.html"), "text/html; charset=utf-8");
     }
@@ -2267,9 +2276,6 @@ const server = http.createServer(async (req, res) => {
       payload.trackingBackground = ["auto", "forest", "navy", "violet", "graphite", "amber"].includes(payload.trackingBackground)
         ? payload.trackingBackground
         : "auto";
-      if (payload.backgroundMusicMode === "local" && !payload.backgroundMusicDir) {
-        return sendJson(res, 400, { error: "请选择本地背景音乐文件夹，或改用内置音乐。" });
-      }
       if (payload.template === "tracking") {
         payload.trackingSeconds = Math.max(10, Math.min(90, Number(payload.trackingSeconds) || 30));
         payload.ballSpeed = Math.max(0.5, Math.min(3, Number(payload.ballSpeed) || 1));
@@ -2366,6 +2372,63 @@ const server = http.createServer(async (req, res) => {
       const jobId = safeId(decodeURIComponent(url.pathname.slice("/api/quiz/progress/".length)));
       const jobPath = path.join(jobsDir, `${jobId}.json`);
       if (!fs.existsSync(jobPath)) return sendJson(res, 404, { error: "测试题任务不存在。" });
+      return sendJson(res, 200, readJobWithEstimate(jobPath));
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tetris/start") {
+      const payload = await readJsonBody(req);
+      payload.durationSeconds = Math.max(12, Math.min(180, Math.round(Number(payload.durationSeconds) || 60)));
+      payload.speed = Math.max(0.6, Math.min(2.5, Number(payload.speed) || 1.4));
+      payload.startLevel = Math.max(1, Math.min(20, Math.round(Number(payload.startLevel) || 1)));
+      payload.seed = Math.max(1, Math.min(999999, Math.round(Number(payload.seed) || 42817)));
+      payload.sampleCount = Math.max(1, Math.min(10, Math.round(Number(payload.sampleCount) || 1)));
+      payload.palette = ["brick", "slate", "sand"].includes(payload.palette) ? payload.palette : "brick";
+      payload.backgroundMusicEnabled = payload.backgroundMusicEnabled === true;
+      payload.backgroundMusicVolume = Number.isFinite(Number(payload.backgroundMusicVolume))
+        ? Math.max(0, Math.min(1, Number(payload.backgroundMusicVolume)))
+        : 0.1;
+      payload.soundEffectsEnabled = payload.soundEffectsEnabled !== false;
+      payload.soundEffectsVolume = Number.isFinite(Number(payload.soundEffectsVolume))
+        ? Math.max(0, Math.min(1, Number(payload.soundEffectsVolume)))
+        : 0.9;
+      payload.headline = String(payload.headline || "挑战极限 · 预测下一次坍塌").trim().slice(0, 28);
+      payload.banner = String(payload.banner || "自动生成的砖块物理模拟").trim().slice(0, 30);
+      payload.cta = String(payload.cta || "你能猜中下一块会落在哪里吗？").trim().slice(0, 30);
+
+      const jobId = safeId(`tetris-${Date.now()}`);
+      const payloadPath = path.join(jobsDir, `${jobId}.payload.json`);
+      const jobPath = path.join(jobsDir, `${jobId}.json`);
+      fs.writeFileSync(payloadPath, JSON.stringify({...payload, jobId}, null, 2), "utf8");
+      writeJob(jobPath, {
+        jobId,
+        type: "tetris",
+        status: "queued",
+        percent: 2,
+        progressCurrent: 0,
+        progressTotal: payload.sampleCount,
+        message: "俄罗斯方块任务已加入本地渲染队列。",
+        createdAt: Date.now()
+      });
+
+      const child = spawn(process.execPath, [path.join(root, "scripts", "tetris-render-job.js"), payloadPath, jobPath], {
+        cwd: root,
+        detached: false,
+        stdio: "ignore",
+        windowsHide: true
+      });
+      patchJob(jobPath, {
+        workerPid: child.pid,
+        message: "俄罗斯方块渲染任务已启动。",
+        updatedAt: Date.now()
+      });
+      child.unref();
+      return sendJson(res, 200, {jobId});
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/api/tetris/progress/")) {
+      const jobId = safeId(decodeURIComponent(url.pathname.slice("/api/tetris/progress/".length)));
+      const jobPath = path.join(jobsDir, `${jobId}.json`);
+      if (!fs.existsSync(jobPath)) return sendJson(res, 404, {error: "俄罗斯方块任务不存在。"});
       return sendJson(res, 200, readJobWithEstimate(jobPath));
     }
 
