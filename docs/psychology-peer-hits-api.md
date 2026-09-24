@@ -2,6 +2,8 @@
 
 本接口已于 2026-09-11 随同行爆款模块上线。它保存 grokbot 采集的视频与图文数据；不代替采集任务，也不会自动发布内容。
 
+默认只导入原文，不自动生成改写。需要改写时再手动使用工厂的改写功能；已有改写版本保留。
+
 ## 开始使用
 
 1. 管理员进入工厂「心理学 → 同行爆款」。
@@ -118,7 +120,7 @@ Content-Type: application/json
 - 附带 `pageTexts`（按图片顺序 1–6 页）的图文，原文在写入时立即完成，返回 `copy: "ready"`，不再调用工厂识图，历史记录同样适用。原帖超过 6 张图时请先整理成 6 页以内再提交，否则工厂会退回自动识图（仅取前 6 张）。已完成的原文不会被后续提交覆盖。
 - `title` 建议写原帖首图的钩子句，而不是一串话题标签；话题标签放进 `videoData.caption`。
 - 改写版本请去掉原帖的引流页（书单、LINK IN BIO、原作者口头禅），不虚构研究和统计数据，改变表达角度和具体情境，不只替换同义词。
-- 处理历史数据：对 `copy` 为 `needs_text` 的链接重新提交一次（附 `pageTexts` 和 `rewrites`）即可，已保存过的播放、互动、发布时间和账号可以省略，接口会沿用已保存的值；从未保存过的必须提供。`collectedAt` 请省略或填本次处理时间；沿用比已保存记录更早的采集时间会被当作旧数据忽略（`ignored_older`），原文也不会补上。
+- 处理历史数据：对 `copy` 为 `needs_text` 的链接重新提交一次（附 `pageTexts`，默认不带 `rewrites`）即可，已保存过的播放、互动、发布时间和账号可以省略，接口会沿用已保存的值；从未保存过的必须提供。`collectedAt` 请省略或填本次处理时间；沿用比已保存记录更早的采集时间会被当作旧数据忽略（`ignored_older`），原文也不会补上。
 
 ## 写入标准与改写规则（2026-09-24 起强制）
 
@@ -162,7 +164,7 @@ Content-Type: application/json
 ### 给 grokbot 的指令（只找爆款，可直接粘贴）
 
 ```text
-You find and submit English psychology photo posts (TikTok photo carousels) to our factory's peer-hits API. Do NOT write rewrites: the factory writes them itself with its own model. Leave the "rewrites" field out.
+You find and submit English psychology photo posts (TikTok photo carousels) to our factory's peer-hits API. Do NOT write rewrites: rewriting is an optional, manually initiated factory task and is not part of importing. Leave the "rewrites" field out.
 1. Which posts: only English photo posts about relationships, attachment (anxious / avoidant), emotional dependency, breakups, situationships, dating, boundaries or self-worth. Skip off-topic posts (character lore, product promos, pure jokes) and posts whose page text you cannot read clearly. Prefer recent posts that are clearly performing.
 2. Required on every new post: playCount, likeCount, commentCount, favoriteCount, shareCount (use 0 when a count is zero), publishedAt (ISO with timezone or Unix timestamp) and accountUsername (or accountName). The factory rejects posts without them.
 3. videoData.pageTexts: the clean, complete visible text of each image, in order, one item per image (max 6). Fix OCR noise and stray characters; remove watermarks, author names, book-list and "link in bio" pages. Leave out pages that are only a page number or symbols, and long photographed book/article pages (over 500 characters). Always include pageTexts: without it the factory has to run paid image recognition.

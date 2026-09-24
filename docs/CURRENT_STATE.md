@@ -133,3 +133,5 @@ Updated: 2026-09-24
 - The photo style pool is now twenty emotion/relationship-oriented designs: seven preferred originals retained, thirteen replaced. Archived IDs preserve historical jobs; new photo batches randomly draw from the active twenty styles. Account/group fixed allocation is paused. See `docs/handoffs/2026-09-22-emotional-photo-styles.md`.
 
 - Psychology photo style testing now defaults to independent random draws per post, including new requests from older group-mode pages. Saved job styles and analytics snapshots remain immutable across retries; the binding UI is replaced with a random-test explanation. See `docs/handoffs/2026-09-22-random-photo-styles.md`.
+
+- Grokbot import defaults to sourcing and original text only, without rewrites. Factory rewrite generation is manually initiated; existing rewrite versions remain available.

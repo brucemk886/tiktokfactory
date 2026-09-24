@@ -25,7 +25,7 @@
             <p>POST · Authorization: Bearer YOUR_API_KEY · Content-Type: application/json</p>
             <p>支持单条对象或 { "items": [...] } 批量提交，每次最多 100 条、1 MB。TikTok 帖子链接必填；播放、点赞、评论、收藏、分享（没有的数量填 0）、原帖发布时间 publishedAt 和账号 accountUsername 也必填，已保存过的可省略；mediaType 使用 video 或 photo，voiceGender 使用 male 或 female。其余字段可分次补充，相同内容不会重复添加，collectedAt 较旧的记录会被忽略。</p>
             <pre id="apiExample"></pre><button id="copyExampleBtn" type="button">复制请求示例</button>
-            <p><strong>写入规则</strong>：改写由工厂生成（文案库「批量新增改写」），grokbot 只提交原帖：心理 / 情感题材的英文图文，逐页文字 pageTexts（工厂会自动去掉页码页和超过 500 字符的长段落截图），以及必填的播放、点赞、评论、收藏、分享、原帖发布时间和账号。跑题或识别不清的帖子请跳过。如果仍提交 rewrites，会按改写规则检查，不合格整批拒收并返回原因。</p>
+            <p><strong>写入规则</strong>：默认只导入原文，不自动生成改写。需要改写时再手动使用文案库「批量新增改写」；grokbot 只提交原帖：心理 / 情感题材的英文图文，逐页文字 pageTexts（工厂会自动去掉页码页和超过 500 字符的长段落截图），以及必填的播放、点赞、评论、收藏、分享、原帖发布时间和账号。跑题或识别不清的帖子请跳过。如果仍提交 rewrites，会按改写规则检查，不合格整批拒收并返回原因。</p>
             <button id="copyRulesBtn" type="button">复制给 grokbot 的写入规则</button>
             <p>播放等数量可写整数或 12.8万、128K。时间使用带时区的 ISO 格式或 Unix 时间戳。videoId 使用字符串；videoData 可保留其他内容数据。</p>
           </div>
