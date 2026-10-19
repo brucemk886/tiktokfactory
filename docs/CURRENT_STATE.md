@@ -1,5 +1,7 @@
 # Current State
 
+- Factory image-orphan cleanup now has an asset_id reference index on psychology_video_hit_frames (migration0093), preventing repeated correlated frame-table scans on idle days. Existing retention and active-job protections remain. See docs/handoffs/2026-10-19-video-hit-frame-reference-index.md.
+
 - Receiver/imported-photo CTA captions that would exceed 2200 characters are now shortened (full CTA kept, word-boundary cut with …) instead of failing the whole publishing round. See docs/handoffs/2026-10-15-caption-cta-truncate.md.
 - Sidebar group 心理学 is now displayed as 内容工厂 with a reordered menu (爆款素材库, 模板中心, 文案库, 发布, 定时评论, 自动运营, 数据概览, 独立站转化, 运营报表, 发布记录). Module IDs, routes, permissions and tables keep their psychology names; entries planned for removal stay reachable but hidden under parent modules. See docs/handoffs/2026-10-14-content-factory-rename.md.
 - Factory queue reliability now uses dedicated Cloudflare dead-letter queues for photo, reply and durable-schedule consumers. Worker Logs and invocation logs are persisted at full sampling. Schedule transport retries are seven, application attempts remain five, and consumer concurrency is three with an atomic per-owner/global-maintenance claim so different owners can progress in parallel without concurrent work for the same owner. Previously silent reply/imported-photo failures emit credential-redacted structured logs. See docs/handoffs/2026-10-14-factory-queue-reliability.md.

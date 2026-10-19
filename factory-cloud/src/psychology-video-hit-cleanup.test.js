@@ -282,3 +282,29 @@ test('continuous-version migration preserves populated rows, indexes, receipt/re
  const indexes=db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='psychology_video_hit_versions'").all().map(x=>x.name);for(const name of ['psychology_video_hit_versions_cleanup','psychology_video_hit_versions_publish_item','psychology_video_hit_versions_active'])assert.ok(indexes.includes(name));
  }finally{db.close();}
 });
+
+test('orphan image lookup uses an index and keeps shared/job-held images at scale',async t=>{
+ const f=await setup(t),source=await f.source(),now=Date.now();
+ for(let n=0;n<3000;n++)f.frame(source,Math.floor(n/300),f.image(),n%300+1);
+ // Capture the real collector query rather than keeping a second SQL copy.
+ const prepare=f.db.prepare.bind(f.db);let query='';
+ f.db.prepare=sql=>{if(sql.startsWith('SELECT a.* FROM psychology_video_hit_assets a WHERE'))query=sql;return prepare(sql);};
+ assert.equal((await collectVideoHitAssets(f.env,{now})).files,0);assert.ok(query);
+ const orphan=f.image(),held=f.image();await f.job({payload:{assetId:held.id}});
+ const args=[now-VIDEO_HIT_GRACE_MS,now-7*24*HOUR,50];
+ const select=()=>f.sqlite.prepare(query).all(...args).map(row=>row.id);
+ const plan=()=>f.sqlite.prepare('EXPLAIN QUERY PLAN '+query).all(...args).map(row=>row.detail).join('\n');
+ assert.match(plan(),/SEARCH f USING COVERING INDEX psychology_video_hit_frames_asset/);
+ assert.doesNotMatch(plan(),/SCAN f\b/);assert.deepEqual(select(),[orphan.id]);
+ // Reproduce the old plan and verify the migration preserves the candidate set.
+ f.sqlite.exec('DROP INDEX psychology_video_hit_frames_asset');
+ assert.match(plan(),/SCAN f\b/);assert.deepEqual(select(),[orphan.id]);
+ const fs=await import('node:fs');const migration=fs.readFileSync(new URL('../migrations/0093_video_hit_frame_asset_index.sql',import.meta.url),'utf8');
+ const rowsBefore=f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hit_frames').get().n;
+ f.sqlite.exec(migration);f.sqlite.exec(migration);
+ assert.match(plan(),/SEARCH f USING COVERING INDEX psychology_video_hit_frames_asset/);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hit_frames').get().n,rowsBefore);
+ assert.deepEqual(select(),[orphan.id]);assert.equal((await collectVideoHitAssets(f.env,{now})).files,1);
+ assert.deepEqual(f.deleted,[orphan.key]);assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_assets WHERE id=?').get(held.id).cleanup_state,'active');
+ assert.equal(f.requests.length,0);
+});
