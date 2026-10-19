@@ -96,7 +96,7 @@ test('local MP4 cleanup is queued once for its original worker, holds active tra
  await f.worker('psychology-video-hits/cleanup/'+clean.id+'/done');await f.worker('psychology-video-hits/cleanup/'+clean.id+'/done');assert.equal((await f.worker('jobs/'+clean.id+'/complete','w',{result:{cleaned:true}})).status,200);assert.equal(f.sqlite.prepare('SELECT status FROM factory_jobs WHERE id=?').get(clean.id).status,'done');assert.equal(f.requests.length,0);
 });
 test('cleanup status requires owner module permission; no absent storage deletes',async t=>{
- const f=await setup(t),response=await (await f.call('/cleanup')).json();assert.equal(response.policy.graceHours,24);assert.equal(response.policy.intervalMinutes,5);f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json='[]'").run();await assert.rejects(f.call('/cleanup'),/权限/);delete f.env.ARCHIVE;assert.equal((await collectVideoHitAssets(f.env)).skipped,'storage-unavailable');
+ const f=await setup(t),response=await (await f.call('/cleanup')).json();assert.equal(response.policy.graceHours,24);assert.equal(response.policy.intervalMinutes,60);f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json='[]'").run();await assert.rejects(f.call('/cleanup'),/权限/);delete f.env.ARCHIVE;assert.equal((await collectVideoHitAssets(f.env)).skipped,'storage-unavailable');
 });
 
 test('multiple removed images and videos keep distinct immutable keys and all reach deleted state',async t=>{
@@ -307,4 +307,19 @@ test('orphan image lookup uses an index and keeps shared/job-held images at scal
  assert.deepEqual(select(),[orphan.id]);assert.equal((await collectVideoHitAssets(f.env,{now})).files,1);
  assert.deepEqual(f.deleted,[orphan.key]);assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_assets WHERE id=?').get(held.id).cleanup_state,'active');
  assert.equal(f.requests.length,0);
+});
+
+test('hourly cron runs only Video Hit cleanup; five-minute recovery does not collect assets',async t=>{
+ const f=await setup(t),seen=[],prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>{seen.push(sql);return prepare(sql);};
+ t.mock.method(console,'error',()=>{});
+ await worker.scheduled({cron:'0 * * * *'},f.env,{});
+ assert.equal(seen.filter(sql=>sql.startsWith('SELECT a.* FROM psychology_video_hit_assets a WHERE')).length,1);
+ assert.equal(seen.some(sql=>/factory_ops_snapshots|official_ops_reports/.test(sql)),false);
+ seen.length=0;await worker.scheduled({cron:'*/5 * * * *'},f.env,{});
+ assert.equal(seen.some(sql=>sql.startsWith('SELECT a.* FROM psychology_video_hit_assets a WHERE')),false);
+ assert.ok(seen.some(sql=>sql.includes('psychology_publish_groups')),'five-minute publication recovery still runs');
+ assert.equal(f.requests.length,0);
+ const fs=await import('node:fs');const config=JSON.parse(fs.readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));
+ for(const cron of ['* * * * *','*/5 * * * *','0 * * * *','0 0 * * *','0 16 * * *'])assert.equal(config.triggers.crons.filter(value=>value===cron).length,1);
+ assert.match(fs.readFileSync(new URL('../../public/psychology-video-hits.html',import.meta.url),'utf8'),/每小时检查一次/);
 });

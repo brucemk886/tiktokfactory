@@ -1,5 +1,7 @@
 # Current State
 
+- Factory Video Hit automatic cleanup runs hourly at minute0; five-minute watchdog/publication recovery and minute production scheduling retain their cadence. Cleanup UI/API report60minutes; retention/job protections and frame-reference index remain. See docs/handoffs/2026-10-19-video-hit-cleanup-hourly.md.
+
 - Factory image-orphan cleanup now has an asset_id reference index on psychology_video_hit_frames (migration0093), preventing repeated correlated frame-table scans on idle days. Existing retention and active-job protections remain. See docs/handoffs/2026-10-19-video-hit-frame-reference-index.md.
 
 - Receiver/imported-photo CTA captions that would exceed 2200 characters are now shortened (full CTA kept, word-boundary cut with …) instead of failing the whole publishing round. See docs/handoffs/2026-10-15-caption-cta-truncate.md.
