@@ -1,5 +1,7 @@
 # Current State
 
+- Video Hits ready gallery now supports batch downloading selected materials (up to 100 cross-page items, photo albums and/or videos) as UTF-8 ZIP archives grouped into per-material folders with `文案.txt`, ordered images, videos, bounded concurrency (3), cancellation, partial-failure logging, and automatic 300 MB volume splitting. Same-origin authenticated `/api/psychology-video-hits/ready/frame/:sourceId/:version/:frameIndex/file` serves private R2 or validated HTTPS frame images without CORS failures. See docs/handoffs/2026-11-24-video-hit-batch-download.md.
+
 - Factory Video Hit automatic cleanup runs hourly at minute0; five-minute watchdog/publication recovery and minute production scheduling retain their cadence. Cleanup UI/API report60minutes; retention/job protections and frame-reference index remain. See docs/handoffs/2026-10-19-video-hit-cleanup-hourly.md.
 
 - Factory image-orphan cleanup now has an asset_id reference index on psychology_video_hit_frames (migration0093), preventing repeated correlated frame-table scans on idle days. Existing retention and active-job protections remain. See docs/handoffs/2026-10-19-video-hit-frame-reference-index.md.

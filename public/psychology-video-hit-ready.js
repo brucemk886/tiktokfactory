@@ -1,21 +1,53 @@
 import {materialId,mountMaterialDelete} from './psychology-video-hit-delete.js';
+import {downloadReadyMaterials,formatBytes} from './psychology-video-hit-download.js';
 import {mountVideoPosters} from './psychology-video-posters.js';
 export function mountReadyHits(hooks={}){
  const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,rows=[],canPublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer='',kind='all',imageIndex=0,previewRow=null;
- const selected=new Map();let loading=false;
+ const selected=new Map();let loading=false,downloading=false,downloadController=null;
+ const setDownloadStatus=(text,isError=false)=>{const el=$('readyDownloadStatus');el.textContent=text;el.classList.toggle('vh-status-error',Boolean(isError));};
  const remove=mountMaterialDelete(async(data)=>{selected.clear();if($('readyPreviewDialog').open)$('readyPreviewDialog').close();await load();$('readyDeleteStatus').textContent='已删除 '+data.deleted+' 条素材。';});
  function selectionState(){
+  const busy=loading||downloading;
   const count=rows.filter(r=>selected.has(materialId(r.ref))).length;
   $('readySelectPage').checked=rows.length>0&&count===rows.length;$('readySelectPage').indeterminate=count>0&&count<rows.length;
-  $('readySelectPage').disabled=loading||!rows.length;$('readyDeleteSelected').disabled=loading||!selected.size;$('readyClearSelection').disabled=loading||!selected.size;
+  $('readySelectPage').disabled=busy||!rows.length;$('readyDownloadSelected').disabled=busy||!selected.size;$('readyDeleteSelected').disabled=busy||!selected.size;$('readyClearSelection').disabled=busy||!selected.size;
+  $('readyCancelDownload').hidden=!downloading;$('readyCancelDownload').disabled=!downloading;
+  $('readyDownloadSelected').textContent=downloading?'正在下载…':'下载所选';
   $('readySelectedCount').textContent='已选 '+selected.size+' 条（可跨页选择，最多 100 条）';
-  root.querySelectorAll('[data-select-material]').forEach(input=>{const checked=selected.has(materialId(rows[Number(input.dataset.selectMaterial)].ref));input.checked=checked;input.disabled=loading;input.closest('.vr-card').classList.toggle('is-selected',checked);});
-  root.querySelectorAll('[data-delete-ready]').forEach(b=>b.disabled=loading);
+  root.querySelectorAll('[data-select-material]').forEach(input=>{const checked=selected.has(materialId(rows[Number(input.dataset.selectMaterial)].ref));input.checked=checked;input.disabled=busy;input.closest('.vr-card').classList.toggle('is-selected',checked);});
+  root.querySelectorAll('[data-delete-ready]').forEach(b=>b.disabled=busy);
  }
  function choose(r,checked){const key=materialId(r.ref);if(checked){if(selected.size>=100&&!selected.has(key)){$('readyDeleteStatus').textContent='一次最多选择 100 条素材。';return;}selected.set(key,r);}else selected.delete(key);}
- function clearSelection(){selected.clear();$('readyDeleteStatus').textContent='';selectionState();}
+ function clearSelection(){if(downloading)return;selected.clear();$('readyDeleteStatus').textContent='';setDownloadStatus('');selectionState();}
+ async function startDownload(){
+  if(downloading||loading||!selected.size)return;
+  const snapshot=[...selected.values()],activeKind=kind;
+  downloading=true;downloadController=new AbortController();$('readyDeleteStatus').textContent='';selectionState();
+  try{
+   const result=await downloadReadyMaterials(snapshot,{
+    mediaFilter:activeKind,
+    signal:downloadController.signal,
+    onProgress:p=>{
+     if(p.stage==='packaging')setDownloadStatus('正在生成压缩包（已获取 '+p.filesFetched+' 个文件，'+formatBytes(p.bytesFetched)+'）…');
+     else setDownloadStatus('正在下载素材 '+p.completedItems+' / '+p.totalItems+'（已获取 '+p.filesFetched+' 个文件，'+formatBytes(p.bytesFetched)+'）…');
+    }
+   });
+   const packText=result.archivesSaved>1?'，共分 '+result.archivesSaved+' 卷 ZIP 压缩包保存':'，已保存为 ZIP 压缩包';
+   if(result.failures.length){
+    setDownloadStatus('已完成下载：成功 '+result.succeededItems+' / '+result.totalItems+' 条（共 '+result.filesFetched+' 个文件，'+formatBytes(result.totalBytes)+'）'+packText+'；另有 '+result.failures.length+' 条记录存在读取失败，详见压缩包内 下载失败记录.txt。',true);
+   }else{
+    setDownloadStatus('已完成下载：'+result.succeededItems+' 条素材（共 '+result.filesFetched+' 个文件，'+formatBytes(result.totalBytes)+'）'+packText+'。');
+   }
+  }catch(e){
+   if(e?.name==='AbortError')setDownloadStatus('已取消批量下载。');
+   else setDownloadStatus(e?.message||'批量下载失败，请重试。',true);
+  }finally{
+   downloading=false;downloadController=null;selectionState();
+  }
+ }
  $('readySelectPage').onchange=e=>{rows.forEach(r=>choose(r,e.target.checked));selectionState();};
+ $('readyDownloadSelected').onclick=startDownload;$('readyCancelDownload').onclick=()=>{downloadController?.abort();};
  $('readyClearSelection').onclick=clearSelection;$('readyDeleteSelected').onclick=()=>remove([...selected.values()]);
  root.hidden=false;
  const detail=r=>'/psychology-video-hits/detail?id='+r.ref.sourceId+'&version='+r.ref.version;
@@ -47,9 +79,9 @@ export function mountReadyHits(hooks={}){
  $('readyCards').onclick=e=>{const deletion=e.target.closest('[data-delete-ready]');if(deletion){const row=rows[Number(deletion.dataset.deleteReady)];hooks.onDelete?.({kind:'version',id:row.ref.sourceId,version:row.ref.version,revision:row.ref.revision,title:row.title,refresh:async()=>{selected.clear();await load();}});return;}const image=e.target.closest('[data-preview]'),video=e.target.closest('[data-preview-video]');if(image)preview(rows[Number(image.dataset.preview)],false);if(video)preview(rows[Number(video.dataset.previewVideo)],true);};
  $('readyClosePreview').onclick=()=>$('readyPreviewDialog').close();$('readyPreviewDialog').addEventListener('close',()=>{$('readyPreviewVideo').pause();$('readyPreviewVideo').removeAttribute('src');$('readyPreviewImage').removeAttribute('src');});
  $('readyImagePrev').onclick=()=>{if(imageIndex>0){imageIndex--;showPhoto();}};$('readyImageNext').onclick=()=>{if(imageIndex<previewRow.frames.length-1){imageIndex++;showPhoto();}};
- $('readyFilters').onsubmit=e=>{e.preventDefault();clearSelection();query=$('readyQuery').value.trim();importer=$('readyImporter').value.trim();page=1;load();};
- $('readyTypes').onclick=e=>{const b=e.target.closest('[data-ready-type]');if(!b)return;clearSelection();kind=b.dataset.readyType;page=1;for(const n of $('readyTypes').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));load();};
- $('readyRefresh').onclick=()=>{clearSelection();posters.retryFailures();load();};$('readyPrev').onclick=()=>{page--;load();};$('readyNext').onclick=()=>{page++;load();};
+ $('readyFilters').onsubmit=e=>{e.preventDefault();if(downloading)return;clearSelection();query=$('readyQuery').value.trim();importer=$('readyImporter').value.trim();page=1;load();};
+ $('readyTypes').onclick=e=>{if(downloading)return;const b=e.target.closest('[data-ready-type]');if(!b)return;clearSelection();kind=b.dataset.readyType;page=1;for(const n of $('readyTypes').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));load();};
+ $('readyRefresh').onclick=()=>{if(downloading)return;clearSelection();posters.retryFailures();load();};$('readyPrev').onclick=()=>{page--;load();};$('readyNext').onclick=()=>{page++;load();};
  root.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')root.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause();});},true);
  window.addEventListener('pageshow',e=>{if(e.persisted)load();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
  load();

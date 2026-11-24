@@ -77,3 +77,19 @@ test('ready previews require source access but not publishing rights and retain 
  const response=await read();assert.equal(response.status,206);assert.equal(response.headers.get('Content-Range'),'bytes 2-3/10');assert.match(response.headers.get('Cache-Control'),/private/);
  f.sqlite.prepare("UPDATE psychology_video_hits SET owner_id='other' WHERE id=?").run(ref.sourceId);f.sqlite.prepare("UPDATE psychology_video_hit_videos SET owner_id='other'").run();f.sqlite.prepare("UPDATE psychology_video_assets SET owner='other'").run();await assert.rejects(read(),/无权/);
 });
+test('ready frame download serves private R2 assets and validated external image URLs with fresh scope checks',async t=>{
+ const f=await setup(t),ref=f.add('frames'),jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,0,16,0x4a,0x46,0x49,0x46,0,1,1,0,0,1,0,1,0,0,0xff,0xd9]);
+ const assetId=crypto.randomUUID();
+ f.sqlite.prepare("INSERT INTO psychology_video_hit_assets(id,owner_id,r2_key,content_type,size,digest,created_at,last_touched_at,cleanup_state) VALUES(?,'admin',?,'image/jpeg',?,'digest',1,1,'active')").run(assetId,'r2/'+assetId,jpeg.length);
+ f.sqlite.prepare("UPDATE psychology_video_hit_frames SET asset_id=?,image_url='' WHERE source_id=? AND version=1 AND frame_index=1").run(assetId,ref.sourceId);
+ f.env.ARCHIVE.get=async key=>key==='r2/'+assetId?{body:jpeg,size:jpeg.length}:null;
+ f.env.fetch=async url=>url==='https://images.pexels.com/test.jpg'?new Response(jpeg,{status:200,headers:{'content-type':'image/jpeg'}}):new Response('nope',{status:404});
+ const getFrame=(index,user=f.actor())=>{const url=new URL(`https://factory.test/api/psychology-video-hits/ready/frame/${ref.sourceId}/1/${index}/file`);return handleVideoHitReady(new Request(url),f.env,url,{user});};
+ const r1=await getFrame(1);assert.equal(r1.status,200);assert.equal(r1.headers.get('content-type'),'image/jpeg');assert.match(r1.headers.get('cache-control'),/private/);assert.deepEqual(new Uint8Array(await r1.arrayBuffer()),jpeg);
+ const r2=await getFrame(2);assert.equal(r2.status,200);assert.equal(r2.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await r2.arrayBuffer()),jpeg);
+ f.sqlite.prepare("UPDATE psychology_video_hit_assets SET cleanup_state='deleted' WHERE id=?").run(assetId);
+ await assert.rejects(getFrame(1),/已清理/);
+ f.sqlite.prepare("UPDATE psychology_video_hits SET owner_id='other' WHERE id=?").run(ref.sourceId);
+ f.sqlite.prepare("UPDATE factory_users SET role='operator' WHERE id='admin'").run();
+ await assert.rejects(getFrame(2),/无权/);
+});

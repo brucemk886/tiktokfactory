@@ -53,4 +53,5 @@
 .vh-delete-dialog::backdrop{background:#12274180}
 .vh-delete-items{max-height:320px;overflow:auto;margin:16px 0;padding:0;list-style:none}
 .vh-delete-items li{padding:12px 0;border-bottom:1px solid #e5ebf4}.vh-delete-items strong{display:block;margin-bottom:5px}
-.vh-delete-items code{color:#5d708b}.vh-delete-status{color:#b42332;overflow-wrap:anywhere}
+.vh-delete-items code{color:#5d708b}.vh-delete-status,.video-hits-page .vh-status-error{color:#b42332;overflow-wrap:anywhere}
+.video-hits-page .vh-material-toolbar .primary-action:disabled{opacity:.48;cursor:not-allowed}
