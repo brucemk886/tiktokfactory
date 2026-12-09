@@ -3,7 +3,7 @@ import {downloadReadyMaterials,formatBytes} from './psychology-video-hit-downloa
 import {mountVideoPosters} from './psychology-video-posters.js';
 export function mountReadyHits(hooks={}){
  const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,rows=[],sourceFacets=[],canPublish=false,canOnePublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer='',kind='all',imageIndex=0,previewRow=null;
+ const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,pageSize=12,rows=[],sourceFacets=[],canPublish=false,canOnePublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer='',kind='all',imageIndex=0,previewRow=null;
  const syncSourceOptions=list=>{const dl=$('importSourceOptions');if(!dl||!Array.isArray(list))return;const seen=new Set([...dl.querySelectorAll('option')].map(o=>o.value));for(const item of list){if(item?.value&&!seen.has(item.value)){const opt=document.createElement('option');opt.value=item.value;dl.appendChild(opt);seen.add(item.value);}}};
  function renderSourcePills(){
   const host=$('readySourcePills');if(!host)return;
@@ -75,7 +75,7 @@ export function mountReadyHits(hooks={}){
  async function load(){
   const seq=++requestId;loading=true;selectionState();controller?.abort();controller=new AbortController();$('readyStatus').textContent='正在读取待发布素材…';$('readyPrev').disabled=true;$('readyNext').disabled=true;
   try{
-   const response=await fetch('/api/psychology-video-hits/ready?'+new URLSearchParams({page,mediaType:kind,q:query,importSource:importer}),{cache:'no-store',signal:controller.signal}),data=await response.json();if(!response.ok)throw Error(data.error||'待发布素材读取失败');if(seq!==requestId)return;
+   const response=await fetch('/api/psychology-video-hits/ready?'+new URLSearchParams({page,pageSize,mediaType:kind,q:query,importSource:importer}),{cache:'no-store',signal:controller.signal}),data=await response.json();if(!response.ok)throw Error(data.error||'待发布素材读取失败');if(seq!==requestId)return;
    if(page>Math.max(1,Math.ceil(data.total/data.pageSize))){page=1;return load();}
    rows=data.items;sourceFacets=data.importSources||[];canPublish=data.canPublish;canOnePublish=Boolean(data.canOnePublish??data.canPublish);more=data.hasMore;
    syncSourceOptions(sourceFacets);renderSourcePills();
@@ -95,6 +95,7 @@ export function mountReadyHits(hooks={}){
  $('readySourcePills')?.addEventListener('click',e=>{if(downloading)return;const b=e.target.closest('[data-ready-source]');if(!b)return;clearSelection();importer=b.dataset.readySource||'';$('readyImporter').value=importer;page=1;load();});
  $('readyTypes').onclick=e=>{if(downloading)return;const b=e.target.closest('[data-ready-type]');if(!b)return;clearSelection();kind=b.dataset.readyType;page=1;for(const n of $('readyTypes').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));renderSourcePills();load();};
  $('readyRefresh').onclick=()=>{if(downloading)return;clearSelection();posters.retryFailures();load();};$('readyPrev').onclick=()=>{page--;load();};$('readyNext').onclick=()=>{page++;load();};
+ $('readyPageSize')?.addEventListener('change',e=>{if(downloading)return;pageSize=Number(e.target.value)||12;page=1;load();});
  root.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')root.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause();});},true);
  window.addEventListener('pageshow',e=>{if(e.persisted)load();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
  load();

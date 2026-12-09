@@ -10,7 +10,7 @@ let inputMode=['video','frames'].includes(params.get('inputMode'))?params.get('i
 let sourceImporter=params.get('importSource')||'';
 const typeQuery=()=>(inputMode==='all'?'':'&inputMode='+inputMode)+(sourceImporter?'&importSource='+encodeURIComponent(sourceImporter):'');
 const sourceId=params.get('id'),detailUrl=(id,version)=>PAGE+'/detail?id='+encodeURIComponent(id)+'&version='+version+typeQuery(),recreationsUrl=id=>PAGE+'/recreations?id='+encodeURIComponent(id)+typeQuery();
-let page=1,list=[],detail=null,n=Number(params.get('version')),framePage=1,editingSource=false,editingVersion=false,frameVersion=0,loadToken=0,listToken=0;
+let page=1,sourcePageSize=20,list=[],detail=null,n=Number(params.get('version')),framePage=1,editingSource=false,editingVersion=false,frameVersion=0,loadToken=0,listToken=0;
 let versionScope="pending";
 const pending=new Map(),framePreviews=new Map();
 const videoPosters=mountVideoPosters($('readyVideoPanel')),previewAttempts=new Set(),previewErrors=new Map();
@@ -105,7 +105,7 @@ function renderSourcePills(items){
 }
 async function load(){
  const token=++listToken;$('listStatus').textContent='正在读取…';
- try{const data=await api('?page='+page+'&q='+encodeURIComponent($('query').value)+'&sort='+$('sort').value+'&scope='+$('sourceScope').value+'&inputMode='+inputMode+'&importSource='+encodeURIComponent(sourceImporter));if(token!==listToken)return;
+ try{const data=await api('?page='+page+'&pageSize='+sourcePageSize+'&q='+encodeURIComponent($('query').value)+'&sort='+$('sort').value+'&scope='+$('sourceScope').value+'&inputMode='+inputMode+'&importSource='+encodeURIComponent(sourceImporter));if(token!==listToken)return;
  syncSourceOptions(data.importSources);renderSourcePills(data.importSources);
  const totalPages=Math.ceil(data.total/data.pageSize);if(page>Math.max(1,totalPages)){page=Math.max(1,totalPages);return load();}
  list=data.items;$('sources').innerHTML=list.map(s=>'<tr class="'+(selectedSources.has(s.id)?'is-selected':'')+'"><td><input type="checkbox" data-select-source="'+escape(s.id)+'" aria-label="选择来源 '+escape(s.title)+'" '+(sourceDeletable(s)?'':'disabled title="含已发布或处理中版本，不能整条删除"')+(selectedSources.has(s.id)?' checked':'')+'></td><td><strong>'+escape(s.title)+'</strong><small>'+escape(s.externalId)+'</small><small>创建用户：'+escape(s.ownerUsername||'未知')+'</small><small>更新：'+stamp(s.updatedAt)+'（北京时间）</small></td><td data-label="导入来源"><span class="vh-badge vh-import-badge">'+escape(s.importSource)+'</span></td><td data-label="播放 / 互动">'+metric(s.videoData.playCount)+' 播放<small>'+metric(s.videoData.likeCount)+' 赞 · '+metric(s.videoData.commentCount)+' 评论</small><small>'+metric(s.videoData.shareCount)+' 分享</small></td><td data-label="原图">'+s.frameCount+' 帧</td><td data-label="二创类型 / 版本">'+(s.activeVersionCount??s.versionCount)+' / 20 在库<small>累计 '+s.versionCount+' 个版本</small>'+sourceTypes(s)+'</td><td><div class="vh-row-actions"><a class="vh-link-button" data-recreations="'+escape(s.id)+'" href="'+escape(recreationsUrl(s.id))+'">查看二创</a><button type="button" class="vh-link-button vh-danger vh-delete" data-delete-source="'+escape(s.id)+'"'+(sourceDeletable(s)?'':' title="含已发布或处理中版本，不能整条删除"')+'>删除</button></div></td></tr>').join('')||'<tr><td colspan="7">当前条件下暂无来源，可调整二创类型或搜索条件。</td></tr>';
@@ -260,6 +260,7 @@ $('sourceImportSource').onchange=()=>{selectedSources.clear();sourceImporter=$('
 $('sourceImportPills')?.addEventListener('click',e=>{const b=e.target.closest('[data-source-pill]');if(!b)return;selectedSources.clear();sourceImporter=b.dataset.sourcePill||'';syncTypeFilter();page=1;load();});
 $('sourceScope').onchange=()=>{selectedSources.clear();page=1;load();};
 $('sourceInputMode').onchange=e=>{selectedSources.clear();inputMode=e.target.value;syncTypeFilter();page=1;load();};
+$('sourcePageSize')?.addEventListener('change',e=>{sourcePageSize=Number(e.target.value)||20;page=1;load();});
 $('recreationInputMode').onchange=e=>{inputMode=e.target.value;syncTypeFilter();renderRecreations();};
 let deleteTarget=null;
 function openDelete(target){deleteTarget=target;$('deleteDialogTitle').textContent=target.kind==='source'?'删除导入来源':'删除二创版本';$('deleteDialogCopy').textContent=target.kind==='source'?'将删除「'+target.title+'」的原选题、原文、原图和全部未发布二创。已提交发布、已发布或正在合成的内容会拒绝删除。删除后可以重新导入同一来源编号。':'将删除版本 '+target.version+'「'+target.title+'」。原选题和其他版本保留。已提交发布、已发布或正在合成的版本不能删除。';$('deleteStatus').textContent='';$('deleteDialog').showModal();}

@@ -364,4 +364,25 @@ test('batch source delete removes multiple unpublished sources atomically, expos
  assert.match(html,/id="sourceSelectPage"/);
  assert.match(html,/id="sourceDeleteSelected"/);
  assert.match(html,/id="sourceClearSelection"/);
+ assert.match(html,/id="sourcePageSize"/);
+ assert.match(html,/id="readyPageSize"/);
+});
+
+test('cleaned historical published sources become deletable and list supports pageSize up to 100',async t=>{
+ const f=await setup(t);
+ const cleanedSource=await f.source(),activePublished=await f.source();
+ await f.version(cleanedSource,1,{published:true});
+ f.sqlite.prepare('UPDATE psychology_video_hit_versions SET cleaned_at=? WHERE source_id=?').run(Date.now(),cleanedSource);
+ await f.version(activePublished,1,{published:true});
+
+ const listed=await (await f.call('?pageSize=100')).json();
+ assert.equal(listed.pageSize,100);
+ const byId=new Map(listed.items.map(item=>[item.id,item]));
+ assert.equal(byId.get(cleanedSource).canDelete,true);
+ assert.equal(byId.get(activePublished).canDelete,false);
+ await assert.rejects(f.call('?pageSize=101'),/无效/);
+
+ const res=await (await f.call('/sources/delete','POST',{requestId:crypto.randomUUID(),items:[{id:cleanedSource,revision:1}]})).json();
+ assert.equal(res.ok,true);assert.equal(res.deleted,1);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id=?').get(cleanedSource).n,0);
 });

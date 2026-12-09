@@ -47,8 +47,8 @@ export async function handleVideoHitReady(request,env,url,session){
   return new Response(request.method==='HEAD'?null:body,{headers:{'Content-Type':type,'Content-Length':String(size),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }
  if(request.method!=='GET'||mediaFile||frameFile)fail('请求方法不存在。',405);
- const user=await videoHitUser(env.DB,session?.user),p=url.searchParams,page=Number(p.get('page')||1),size=12,media=p.get('mediaType')||'all',q=(p.get('q')||'').slice(0,100),importer=p.get('importSource')?importSource(p.get('importSource')):'',id=p.get('sourceId')||'',version=Number(p.get('version')||0),revision=Number(p.get('revision')||0);
- if(!Number.isInteger(page)||page<1||page>10000||!['all','photo','video'].includes(media))fail('筛选或页码无效。');
+ const user=await videoHitUser(env.DB,session?.user),p=url.searchParams,page=Number(p.get('page')||1),size=Number(p.get('pageSize')||12),media=p.get('mediaType')||'all',q=(p.get('q')||'').slice(0,100),importer=p.get('importSource')?importSource(p.get('importSource')):'',id=p.get('sourceId')||'',version=Number(p.get('version')||0),revision=Number(p.get('revision')||0);
+ if(!Number.isInteger(page)||page<1||page>10000||!Number.isInteger(size)||size<1||size>100||!['all','photo','video'].includes(media))fail('筛选、每页数量或页码无效。');
  if((id||version||revision)&&(!/^vh-[a-f0-9]{32}$/.test(id)||!Number.isInteger(version)||version<1||version>2147483647||!Number.isSafeInteger(revision)||revision<1))fail('素材标识无效。');
  const cte=`WITH candidates AS (
  SELECT v.*,s.title source_title,s.external_id,s.import_source,s.owner_id,u.username owner_username,
