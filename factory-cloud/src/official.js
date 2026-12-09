@@ -104,9 +104,13 @@ export async function handleOfficial(request, env, url, session) {
     try {
       const data = await signalDeskAllAccounts(env, db);
       const store = await loadGroupStore(db);
-      const scoped = scopeOfficialAccess(data, store, session.user, url.searchParams.get("module") || "");
-      const accounts=(scoped.accounts || []).filter((account) => !Array.isArray(account.scopes) || account.scopes.includes("video.publish"));
-      return json({ ...scoped, accounts: url.searchParams.get('module')==='psychology' ? await withPublishFollowers(db,accounts) : accounts });
+      const moduleKey = url.searchParams.get("module") || "";
+      const scoped = scopeOfficialAccess(data, store, session.user, moduleKey);
+      const resolved = moduleKey === "psychology" && session.user?.role === "admin" && !scoped.groups?.length && !scoped.accounts?.length
+        ? { ...scopeOfficialAccess(data, store, session.user, ""), module: moduleKey, project: scoped.project }
+        : scoped;
+      const accounts = (resolved.accounts || []).filter((account) => !Array.isArray(account.scopes) || account.scopes.includes("video.publish"));
+      return json({ ...resolved, accounts: moduleKey === "psychology" ? await withPublishFollowers(db, accounts) : accounts });
     } catch (error) {
       return errorJson(error.message || "读取官方发布账号失败。", error.statusCode || 502);
     }
@@ -267,7 +271,8 @@ async function handleAccountGroups(request, env, db, url, session) {
     }
     if (method === "POST" && pathname === "/api/official-tiktok/account-groups") {
       const payload = await readJson(request);
-      return json(await saveGroupStore(db, createGroup(store, payload.name, { projectId: payload.projectId })), 201);
+      const projectId = payload.projectId || findProjectForModule(store, "psychology")?.id || "";
+      return json(await saveGroupStore(db, createGroup(store, payload.name, { projectId })), 201);
     }
     if (method === "POST" && pathname === "/api/official-tiktok/account-groups/assign") {
       return json(await saveGroupStore(db, assignAccounts(store, await readJson(request))));

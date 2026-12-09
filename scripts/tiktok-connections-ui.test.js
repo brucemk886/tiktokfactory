@@ -10,56 +10,37 @@ import { canAccessPath, moduleIdForPath } from "../factory-cloud/src/sidebar.js"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (name) => fs.readFileSync(path.join(root, "public", name), "utf8");
 
-test("authorized account list is a view page with 20-account pagination", () => {
+test("authorized account list uses flat one-layer groups with inline creation and 20-account pagination", () => {
   const html = read("tiktok-connections.html");
   const script = read("tiktok-connections.js");
   assert.match(html, /data-connections-page="view"/);
-  assert.match(html, /href="\/tiktok-connections-organize"/);
-  assert.match(html, /项目分组管理/);
   assert.match(html, /id="accountPager"/);
-  assert.doesNotMatch(html,/id="rename(?:Dialog|ProjectBtn|GroupBtn)"/);
+  assert.match(html, /id="flatGroupPills"/);
+  assert.match(html, /id="createGroupBtn"/);
+  assert.match(html, /id="renameGroupBtn"/);
+  assert.match(html, /id="deleteGroupBtn"/);
+  assert.match(html, /id="renameDialog"/);
   assert.match(html, /id="assignGroupBtn"/);
   assert.match(html, /id="selectVisibleBtn"/);
-  assert.match(html, /id="moveGroupToProjectBtn"/);
-  assert.match(html, /data-workspace-tab="groups"/);
-  assert.match(html, /data-workspace-tab="projects"/);
-  assert.match(html, /id="groupsPane"/);
-  assert.match(html, /id="projectsPane"/);
-  assert.match(html, /id="groupList"/);
-  assert.match(html, /id="projectsPane"[^>]*hidden/);
-  const groupsChunk = html.split('id="projectsPane"')[0];
-  const projectsChunk = html.split('id="projectsPane"')[1] || "";
-  assert.match(groupsChunk, /id="assignGroupBtn"/);
-  assert.doesNotMatch(groupsChunk, /id="moveGroupToProjectBtn"/);
-  assert.match(projectsChunk, /id="moveGroupToProjectBtn"/);
-  assert.doesNotMatch(projectsChunk, /id="assignGroupBtn"/);
+  assert.doesNotMatch(html, /data-workspace-tab="projects"/);
   assert.doesNotMatch(html, /id="createProjectBtn"/);
-  assert.doesNotMatch(html, /id="createGroupBtn"/);
   assert.doesNotMatch(html, /id="newProjectName"/);
   assert.match(script, /const PAGE_SIZE = 20/);
   assert.match(script, /<small>粉丝<\/small>/);
   assert.match(script, /canSelectAccounts/);
   assert.match(script, /account-check/);
-  assert.match(script, /function renderGroups/);
-  assert.match(script, /function moveSelectedGroups/);
-  assert.match(script, /setWorkspaceTab\("groups"\)/);
+  assert.match(script, /function renderFlatGroupPills/);
 });
 
-test("creating projects and groups happens on a separate organize page", () => {
+test("organize page stays accessible as flat group management without project controls", () => {
   const html = read("tiktok-connections-organize.html");
   const access = read("access.js");
   assert.match(html, /data-connections-page="organize"/);
-  assert.match(html, /<h1>项目分组管理<\/h1>/);
-  assert.match(html, /id="createProjectBtn"/);
-  for(const id of ["renameProjectBtn","renameGroupBtn","renameDialog","renameForm"])assert.ok(html.includes(`id="${id}"`));
-  assert.match(html, /id="createGroupBtn"/);
-  assert.match(html, /id="deleteProjectSelect"/);
-  assert.match(html, /id="deleteGroupSelect"/);
+  assert.match(html, /<h1>分组管理<\/h1>/);
+  assert.doesNotMatch(html, /id="createProjectBtn"/);
+  assert.doesNotMatch(html, /id="deleteProjectSelect"/);
+  for(const id of ["renameGroupBtn","renameDialog","renameForm","createGroupBtn","deleteGroupSelect"])assert.ok(html.includes(`id="${id}"`));
   assert.match(html, /href="\/tiktok-connections"/);
-  assert.doesNotMatch(html, /<h3>移动账号<\/h3>/);
-  assert.doesNotMatch(html, /id="assignGroupBtn"/);
-  assert.doesNotMatch(html, /id="accountList"/);
-  assert.doesNotMatch(html, /id="accountPager"/);
   assert.equal(pageFileFor("/tiktok-connections-organize"), "tiktok-connections-organize.html");
   assert.equal(moduleIdForPath("/tiktok-connections-organize"), "tiktok-connections");
   assert.equal(canAccessPath({ role: "admin", sidebarModules: ["tiktok-connections"] }, "/tiktok-connections-organize"), true);
@@ -107,8 +88,8 @@ test("all group selectors count the entire loaded directory, including empty and
   assert.equal(ui.pagedAccounts().total, 1);
   ui.fillGroupSelects();
   for (const id of ["groupFilter", "assignGroupSelect", "moveGroupSelect", "deleteGroupSelect"]) {
-    assert.match(nodes[`#${id}`].innerHTML, /心理学 \/ 一组（25 个账号）/);
-    assert.match(nodes[`#${id}`].innerHTML, /心理学 \/ 空组（0 个账号）/);
+    assert.match(nodes[`#${id}`].innerHTML, /一组（25 个账号）/);
+    assert.match(nodes[`#${id}`].innerHTML, /空组（0 个账号）/);
   }
   assert.match(nodes["#groupFilter"].innerHTML, /全部分组（27 个账号）/);
   for (const id of ["groupFilter", "assignGroupSelect"]) assert.match(nodes[`#${id}`].innerHTML, /未分组（2 个账号）/);

@@ -51,6 +51,9 @@ const elements = {
   projectsPane: document.querySelector("#projectsPane"),
   workspaceTitle: document.querySelector("#workspaceTitle"),
   workspaceCopy: document.querySelector("#workspaceCopy"),
+  flatGroupPills: document.querySelector("#flatGroupPills"),
+  activeGroupTools: document.querySelector("#activeGroupTools"),
+  activeGroupLabel: document.querySelector("#activeGroupLabel"),
 };
 
 const PAGE_SIZE = 20;
@@ -86,7 +89,17 @@ elements.deleteGroupBtn?.addEventListener("click", deleteCurrentGroup);
 elements.groupsTab?.addEventListener("click", () => setWorkspaceTab("groups"));
 elements.projectsTab?.addEventListener("click", () => setWorkspaceTab("projects"));
 
-elements.renameGroupBtn?.addEventListener("click", () => openRename("group", elements.deleteGroupSelect?.value));
+elements.renameGroupBtn?.addEventListener("click", () => openRename("group", elements.deleteGroupSelect?.value || currentGroupId()));
+elements.newGroupName?.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); createGroup(); } });
+elements.flatGroupPills?.addEventListener("click", (event) => {
+  const pill = event.target.closest("[data-flat-group]");
+  if (!pill || !elements.groupFilter) return;
+  elements.groupFilter.value = pill.dataset.flatGroup;
+  state.page = 1;
+  renderFlatGroupPills();
+  renderAccounts();
+  syncGroupReportBar();
+});
 elements.renameProjectBtn?.addEventListener("click", () => openRename("project", elements.deleteProjectSelect?.value));
 elements.cancelRename?.addEventListener("click", () => {if(!state.renaming)elements.renameDialog.close();});
 elements.renameDialog?.addEventListener("cancel", event => {if(state.renaming)event.preventDefault();});
@@ -158,7 +171,7 @@ async function loadAccounts({ refresh = false } = {}) {
     const incomplete = result.directoryComplete === false || result.source === "archive-fallback" || result.source === "archive+partial-live";
     showStatus(incomplete
       ? (result.directoryWarning || '未能读取完整授权目录，请点击“刷新账号”重试。')
-      : `${refresh ? '已从中台更新' : '已读取保存的'} ${state.accounts.length} 个账号，${state.projects.length} 个项目，${state.groups.length} 个分组。${result.directoryUpdatedAt ? '上次更新：' + formatTime(result.directoryUpdatedAt) + '。' : ''}`, incomplete);
+      : `${refresh ? '已从中台更新' : '已读取保存的'} ${state.accounts.length} 个已授权账号，${state.groups.length} 个分组。${result.directoryUpdatedAt ? '上次更新：' + formatTime(result.directoryUpdatedAt) + '。' : ''}`, incomplete);
   } catch (error) {
     state.accounts = [];
     if (elements.accountList) elements.accountList.innerHTML = '<div class="empty-state">暂时无法读取账号。</div>';
@@ -215,7 +228,30 @@ function visibleGroups() {
 }
 
 function groupSelectOptions(groups = state.groups) {
-  return groups.map((group) => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.projectName ? `${group.projectName} / ${group.name}` : group.name)}（${formatNumber(groupAccountCount(group.id))} 个账号）</option>`).join("");
+  return groups.map((group) => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}（${formatNumber(groupAccountCount(group.id))} 个账号）</option>`).join("");
+}
+
+function renderFlatGroupPills() {
+  if (!elements.flatGroupPills) return;
+  const active = elements.groupFilter?.value || "";
+  const totalCount = state.accounts.length;
+  const ungroupedCount = groupAccountCount("");
+  const pills = [
+    { value: "", label: "全部账号", count: totalCount },
+    { value: "ungrouped", label: "未分组", count: ungroupedCount },
+    ...state.groups.map((g) => ({ value: g.id, label: g.name, count: groupAccountCount(g.id) }))
+  ];
+  elements.flatGroupPills.innerHTML = pills.map((p) =>
+    `<button type="button" class="tc-group-pill" data-flat-group="${escapeHtml(p.value)}" aria-pressed="${String(active === p.value)}">${escapeHtml(p.label)} <span>${formatNumber(p.count)}</span></button>`
+  ).join("");
+  const activeGroup = state.groups.find((g) => g.id === active);
+  if (elements.activeGroupTools) {
+    elements.activeGroupTools.hidden = !activeGroup;
+    if (activeGroup && elements.activeGroupLabel) {
+      elements.activeGroupLabel.textContent = `当前分组：${activeGroup.name}（${formatNumber(groupAccountCount(activeGroup.id))} 个账号）`;
+    }
+  }
+  syncRenameButtons();
 }
 
 function fillGroupSelects() {
@@ -237,6 +273,7 @@ function fillGroupSelects() {
     if ([...elements.moveGroupSelect.options].some((item) => item.value === currentMove)) elements.moveGroupSelect.value = currentMove;
   }
   fillDeleteGroupSelect();
+  renderFlatGroupPills();
 }
 
 function fillDeleteGroupSelect() {
@@ -318,7 +355,7 @@ function renderAccounts() {
       ${checkbox}
       <div><strong>${escapeHtml(username)}${risk?.flagged ? `<span class="risk-pill" title="${escapeHtml(riskTitle)}">风控</span>` : ""}</strong><span>${escapeHtml(displayName)}</span></div>
       <div><small>粉丝</small><b>${escapeHtml(followerText(account))}</b></div>
-      <div><small>项目 / 分组</small><b class="group-chip${account.groupName ? "" : " is-empty"}">${escapeHtml([account.projectName, account.groupName || "未分组"].filter(Boolean).join(" / "))}</b></div>
+      <div><small>分组</small><b class="group-chip${account.groupName ? "" : " is-empty"}">${escapeHtml(account.groupName || "未分组")}</b></div>
       <div><small>视频</small><b>${formatNumber(videoCount)}</b></div>
       <div><small>最近同步</small><b>${escapeHtml(syncedAt)}</b></div>
       <div><small>状态</small><b class="${risk?.flagged ? "risk-pill" : "ready-pill"}" title="${escapeHtml(riskTitle)}">${risk?.flagged ? "风控" : "已授权"}</b></div>
@@ -482,7 +519,8 @@ function selectedAccounts() {
 }
 
 function syncRenameButtons() {
-  if(elements.renameGroupBtn)elements.renameGroupBtn.disabled=!state.groups.some(g=>g.id===elements.deleteGroupSelect?.value);
+  const activeGroupId = elements.deleteGroupSelect?.value || currentGroupId();
+  if(elements.renameGroupBtn)elements.renameGroupBtn.disabled=!state.groups.some(g=>g.id===activeGroupId);
   if(elements.renameProjectBtn)elements.renameProjectBtn.disabled=!state.projects.some(p=>p.id===elements.deleteProjectSelect?.value);
 }
 function openRename(kind, id) {
@@ -563,28 +601,29 @@ async function deleteCurrentProject() {
 }
 
 async function createGroup() {
-  const name = elements.newGroupName.value.trim();
+  const name = elements.newGroupName?.value.trim() || "";
   const projectId = elements.newGroupProject?.value || "";
-  if (!projectId) return showStatus("请先选择这个分组属于哪个项目。", true);
   if (!name) return showStatus("请填写分组名称。", true);
-  const project = state.projects.find((item) => item.id === projectId);
   setBusy(elements.createGroupBtn, true, "创建中...");
   try {
     const result = await requestJson("/api/official-tiktok/account-groups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, projectId })
+      body: JSON.stringify(projectId ? { name, projectId } : { name })
     });
-    elements.newGroupName.value = "";
+    if (elements.newGroupName) elements.newGroupName.value = "";
     applyGroupState(result);
-    if (project && elements.projectFilter) elements.projectFilter.value = project.id;
-    if (project && elements.deleteProjectSelect) elements.deleteProjectSelect.value = project.id;
-    fillGroupSelects();
-    showStatus(`已在「${project?.name || "项目"}」下创建分组「${name}」。`);
+    const created = (result.groups || state.groups).find((g) => g.name === name);
+    if (created && elements.groupFilter) {
+      elements.groupFilter.value = created.id;
+      renderFlatGroupPills();
+      renderAccounts();
+    }
+    showStatus(`已创建分组「${name}」。`);
   } catch (error) {
     showStatus(error.message || "创建分组失败。", true);
   } finally {
-    setBusy(elements.createGroupBtn, false, "新建");
+    setBusy(elements.createGroupBtn, false, "＋ 新建分组");
   }
 }
 
@@ -685,7 +724,7 @@ async function deleteCurrentGroup() {
   } catch (error) {
     showStatus(error.message || "删除分组失败。", true);
   } finally {
-    setBusy(elements.deleteGroupBtn, false, "删除所选分组");
+    setBusy(elements.deleteGroupBtn, false, "删除分组");
   }
 }
 

@@ -46,7 +46,7 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("tiktok-one-publish", "/tiktok-one", "选片发布", ALL, tiktokOneGroup()),
   moduleItem("tiktok-one-report", "/tiktok-one-report", "One 数据报表", ALL, tiktokOneGroup()),
   moduleItem("psychology-website", "/psychology-website", "独立站转化", ALL, tiktokOneGroup()),
-  moduleItem("tiktok-connections", "/tiktok-connections", "账号授权与分组", ALL, officialChannelGroup()),
+  moduleItem("tiktok-connections", "/tiktok-connections", "账号与分组", ALL, officialChannelGroup()),
   moduleItem("official-analytics", "/official-analytics", "授权账号数据", ALL, officialChannelGroup()),
   moduleItem("official-publish-records", "/official-publish-records", "官方发布记录", ALL, officialChannelGroup()),
   moduleItem("operator-third-party", "/operator/third-party", "小说自运营 · GeeLark 备用", ALL, geelarkBackupGroup()),
