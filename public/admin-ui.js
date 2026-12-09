@@ -4,7 +4,7 @@
   function decorateIcons(){
     const groups={psychology:'heart-pulse',novel:'book','mid-video':'collection-play',official:'shield-check'};
     document.querySelectorAll('.sidebar-group-toggle').forEach(button=>{if(button.querySelector('.lf-icon'))return;const id=button.parentElement.dataset.sidebarGroup||'';const name=Object.entries(groups).find(([key])=>id.includes(key))?.[1]||'collection-play';button.prepend(icon(name));});
-    document.querySelectorAll('.side-tabs>a:not(.app-brand),.tasks-nav>a').forEach(link=>{if(link.querySelector('.lf-icon'))return;link.prepend(icon(link.getAttribute('href')==='/'?'house-door':link.getAttribute('href')==='/accounts'?'people':'journal-text'));});
+    document.querySelectorAll('.side-tabs>a:not(.app-brand),.tasks-nav>a').forEach(link=>{if(link.querySelector('.lf-icon'))return;const href=link.getAttribute('href');link.prepend(icon(href==='/'?'house-door':href==='/accounts'?'people':href==='/tiktok-connections'?'shield-check':'journal-text'));});
   }
   function init(){
     const nav=document.querySelector('.side-tabs,.tasks-sidebar');

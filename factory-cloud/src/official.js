@@ -82,7 +82,16 @@ export async function handleOfficial(request, env, url, session) {
   if (method === "POST" && pathname === "/api/private-tiktok/test") {
     try {
       const page = await signalDesk(env, db, "/api/integrations/local-factory/accounts?limit=1");
-      return json({ connected: true, source: "official", accountCount: page.accounts?.length || 0 });
+      let v1Error = "";
+      const v1 = await signalDesk(env, db, "/api/v1/accounts?limit=1").catch((e) => { v1Error = String(e?.message || e); return { accounts: [] }; });
+      return json({
+        connected: true,
+        source: "official",
+        accountCount: Math.max(page.accounts?.length || 0, v1.accounts?.length || 0),
+        legacyCount: page.accounts?.length || 0,
+        v1Count: v1.accounts?.length || 0,
+        ...(v1Error ? { v1Error } : {}),
+      });
     } catch (error) {
       return errorJson(error.message || "官方通道连接失败。", error.statusCode || 502);
     }
@@ -407,9 +416,10 @@ export async function listAllAccounts(env, db, refresh = false) {
   const snapshot = saved?.version === 1 && Array.isArray(saved.accounts)
     && saved.baseUrl === settings.baseUrl && saved.settingsUpdatedAt === settings.updatedAt ? saved : null;
   const archivedAccounts = directoryAccountsFromRows(await listAccountDirectory(db));
-  const response = async (accounts, complete, source, warning = '', updatedAt = 0) => attachAccounts({
+  const response = async (accounts, complete, source, warning = '', updatedAt = 0, extra = {}) => attachAccounts({
     connected: true, source, directoryComplete: complete, directoryWarning: warning,
     directoryCached: source !== 'live-refresh', directoryUpdatedAt: updatedAt,
+    ...extra,
     accounts: await withPublishFollowers(db, accounts),
   }, store);
   // Page entry and local group edits read a saved snapshot; only the refresh button reads the Hub.
@@ -439,7 +449,11 @@ export async function listAllAccounts(env, db, refresh = false) {
   }
   // Refresh historical publishing risk only on this explicit read; if the legacy
   // integration endpoint returned empty, fall back to live OAuth accounts from /api/v1/accounts.
-  const publish = await signalDeskAllAccounts(env, db).catch(() => ({ accounts: [] }));
+  let publishError = '';
+  const publish = await signalDeskAllAccounts(env, db).catch((err) => {
+    publishError = String(err?.message || err);
+    return { accounts: [] };
+  });
   const publishRows = (Array.isArray(publish.accounts) ? publish.accounts : []).map((a) => {
     const id = String(a.connectionId || a.id || '').trim();
     const username = String(a.username || a.profile?.username || '').trim().replace(/^@/, '');
@@ -465,7 +479,13 @@ export async function listAllAccounts(env, db, refresh = false) {
   const updatedAt = Date.now();
   const storedAccounts = directorySnapshotAccounts(enriched);
   await kvSet(db, ACCOUNT_DIRECTORY_KEY, { version: 1, accounts: storedAccounts, updatedAt, baseUrl: settings.baseUrl, settingsUpdatedAt: settings.updatedAt });
-  return response(storedAccounts, true, 'live-refresh', '', updatedAt);
+  const diag = { legacyCount: liveAccounts.length, publishCount: publishRows.length, ...(publishError ? { publishError } : {}) };
+  const emptyHint = !storedAccounts.length
+    ? (publishError
+      ? `中台账号接口返回 0，且 /api/v1/accounts 报错：${publishError}`
+      : `中台（${settings.baseUrl}）当前密钥下返回 0 个在线授权账号，请到主站核对授权状态或检查桥接密钥。`)
+    : '';
+  return response(storedAccounts, true, 'live-refresh', emptyHint, updatedAt, { directoryDiag: diag });
 }
 
 export function mergeOfficialAccountDirectory(archivedAccounts = [], liveAccounts = []) {

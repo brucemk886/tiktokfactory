@@ -145,7 +145,8 @@ async function testConnection() {
   setBusy(elements.testButton, true, "测试中...");
   try {
     const result = await requestJson("/api/private-tiktok/test", { method: "POST", body: "{}" });
-    showStatus(`连接成功，读取到 ${Number(result.accountCount || 0)} 个已授权账号。`);
+    const detail = result.v1Error ? `（/api/v1/accounts 异常：${result.v1Error}）` : "";
+    showStatus(`连接成功，主站当前返回 ${Number(result.accountCount || 0)} 个在线授权账号${detail}。`, Boolean(result.v1Error));
   } catch (error) {
     showStatus(error.message || "连接测试失败。", true);
   } finally {
@@ -169,9 +170,10 @@ async function loadAccounts({ refresh = false } = {}) {
     renderWorkspace();
     syncGroupReportBar();
     const incomplete = result.directoryComplete === false || result.source === "archive-fallback" || result.source === "archive+partial-live";
-    showStatus(incomplete
+    const emptyWarning = !state.accounts.length && result.directoryWarning;
+    showStatus(incomplete || emptyWarning
       ? (result.directoryWarning || '未能读取完整授权目录，请点击“刷新账号”重试。')
-      : `${refresh ? '已从中台更新' : '已读取保存的'} ${state.accounts.length} 个已授权账号，${state.groups.length} 个分组。${result.directoryUpdatedAt ? '上次更新：' + formatTime(result.directoryUpdatedAt) + '。' : ''}`, incomplete);
+      : `${refresh ? '已从中台更新' : '已读取保存的'} ${state.accounts.length} 个已授权账号，${state.groups.length} 个分组。${result.directoryUpdatedAt ? '上次更新：' + formatTime(result.directoryUpdatedAt) + '。' : ''}`, Boolean(incomplete || emptyWarning));
   } catch (error) {
     state.accounts = [];
     if (elements.accountList) elements.accountList.innerHTML = '<div class="empty-state">暂时无法读取账号。</div>';
