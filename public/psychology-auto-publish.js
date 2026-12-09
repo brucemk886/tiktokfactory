@@ -98,7 +98,7 @@ function renderSources(){
 $('#sourceType').addEventListener('change',renderSources);
 $('#styleId').innerHTML=VISUAL_STYLES.map(s=>`<option value="${s.id}">${s.label}</option>`).join('');
 $('#styleId').disabled=true;$('#styleMode').onchange=()=>{$('#styleId').disabled=$('#styleMode').value!=='fixed';};
-$('#photoSource').onchange=renderSources;
+$('#photoSource').onchange=()=>{state.photoSourceTouched=true;renderSources();};
 $('#libraryMediaType').onchange=renderSources;
 $('#template').addEventListener('change',renderSources);
 $('#topicBank').addEventListener('change',()=>{
@@ -441,7 +441,9 @@ async function loadCreation(){
    state.optionsLoaded?Promise.resolve():(async()=>{
     const data=await api('/api/psychology-auto-publish/options');Object.assign(state,{templates:data.templates,counts:data.counts,libraryCounts:data.libraryCounts,libraryRewrites:data.libraryRewrites,topicCounts:data.topicCounts,canUseVideoHits:data.canUseVideoHits,canUseTopics:data.canUseTopics});
     // New manual batches never apply a previous batch's saved music selection.
-    state.optionsLoaded=true;renderTemplates();renderBatches();
+    state.optionsLoaded=true;
+    if(state.canUseVideoHits&&!state.photoSourceTouched&&$('#photoSource'))$('#photoSource').value='video-hits';
+    renderTemplates();renderBatches();
     if(state.canUseVideoHits&&$('#hitVideoImportSourceOptions')){
       api('/api/psychology-video-hits/ready?mediaType=video').then(ready=>{
         const dl=$('#hitVideoImportSourceOptions');if(!dl||!Array.isArray(ready.importSources))return;

@@ -264,6 +264,8 @@ test("Stage 3 archives legacy sidebar groups, isolates TikTok One, renames offic
   assert.equal(catalog.find((entry) => entry.id === "psychology")?.group?.archived, true);
   assert.equal(catalog.find((entry) => entry.id === "psychology-copy-library")?.group?.id, "psychology-legacy");
   assert.equal(catalog.find((entry) => entry.id === "psychology-copy-library")?.group?.archived, true);
+  assert.equal(catalog.find((entry) => entry.id === "psychology-comments")?.group?.id, "psychology-legacy");
+  assert.equal(catalog.find((entry) => entry.id === "psychology-comments")?.group?.archived, true);
   assert.equal(catalog.find((entry) => entry.id === "psychology-website")?.group?.id, "tiktok-one");
   assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.archived, undefined);
   assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.label, "TikTok账号");

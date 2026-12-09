@@ -82,7 +82,7 @@ function setupPage(){
  $('pageLead').textContent=view==='ready'?'查看已准备好的图文与视频，预览后创建发布任务。':view==='sources'?'原选题长期保留，每个来源最多同时保留 20 个未清理二创；发布清理后可持续新建。':view==='recreations'?'查看该爆款视频的全部二创版本，按版本顺序排列。':'对照查看原文案、二创文案，以及每一帧的原图和二创图。';
  $('hitHomeTabs').hidden=!['sources','ready'].includes(view);$('readyHomeTab').setAttribute('aria-current',view==='ready'?'page':'false');$('sourceHomeTab').setAttribute('aria-current',view==='sources'?'page':'false');
  $('pageBreadcrumb').hidden=['sources','ready'].includes(view);$('breadcrumbCurrent').textContent=title;
- $('sourceList').hidden=view!=='sources';$('newSource').hidden=!['sources','ready'].includes(view);
+ $('sourceList').hidden=view!=='sources';$('newSource').hidden=!['sources','ready'].includes(view);if($('quickUploadVideoBtn'))$('quickUploadVideoBtn').hidden=!['sources','ready'].includes(view);
  if(view==='detail'){
   $('recreationBreadcrumb').hidden=false;$('recreationBreadcrumb').href=recreationsUrl(sourceId||'');$('detailSeparator').hidden=false;
   $('backToVersions').hidden=false;$('backToVersions').href=recreationsUrl(sourceId||'');
@@ -351,6 +351,45 @@ async function showCleanup(){
 }
 $('cleanupButton').onclick=()=>{$('cleanupDialog').showModal();showCleanup().catch(e=>$('cleanupStatus').textContent=e.message);};$('refreshCleanup').onclick=e=>action('cleanupStatus',e.target,showCleanup);
 $('apiButton').onclick=async()=>{$('apiInstructions').textContent='正在加载完整接入文档…';$('copyApi').disabled=true;$('apiDialog').showModal();try{$('apiInstructions').textContent=await guide();$('copyApi').disabled=false;}catch(e){$('apiInstructions').textContent=e.message;}};$('copyApi').onclick=async()=>{try{await navigator.clipboard.writeText(await guide());$('copyApi').textContent='已复制';}catch{$('copyApi').textContent='请选中下方说明复制';}};
+$('quickUploadVideoBtn')?.addEventListener('click',()=>{
+ $('quickVideoForm').reset();
+ $('qvImportSource').value=sourceImporter||'warm-chibi-1';
+ $('qvEnabled').checked=true;
+ $('qvStatus').textContent='';
+ $('quickVideoDialog').showModal();
+});
+$('qvFile')?.addEventListener('change',()=>{
+ const file=$('qvFile').files[0];
+ if(file&&!$('qvTitle').value.trim())$('qvTitle').value=file.name.replace(/\.[^.]+$/,'').slice(0,200);
+});
+$('quickVideoForm')?.addEventListener('submit',e=>{
+ e.preventDefault();
+ action('qvStatus',$('qvSubmitBtn'),async()=>{
+  const file=$('qvFile').files[0];
+  if(!file)throw new Error('请先选择成片文件。');
+  if(file.size<=0||file.size>95*1024*1024)throw new Error('成片大小须在 1 字节至 95MB 以内。');
+  const ext=file.name.split('.').pop().toLowerCase(),type={mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm'}[ext];
+  if(!type)throw new Error('仅支持 MP4、MOV、WebM 格式视频。');
+  const importSourceVal=$('qvImportSource').value.trim().toLowerCase();
+  const title=$('qvTitle').value.trim();
+  const caption=$('qvCaption').value.trim()||title;
+  const videoUrl=$('qvVideoUrl').value.trim()||'https://www.tiktok.com/';
+  const enabled=$('qvEnabled').checked;
+  $('qvStatus').textContent='1/3 正在计算校验并上传成片…';
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+  const uploadId=crypto.randomUUID();
+  const upRes=await fetch(BASE+'/videos/'+uploadId,{method:'PUT',headers:{'Content-Type':type,'X-File-Name':encodeURIComponent(file.name),'X-File-Size':String(file.size),'X-Content-SHA256':digest},body:file});
+  const upData=await upRes.json();if(!upRes.ok)throw new Error(upData.error||'成片上传失败');
+  $('qvStatus').textContent='2/3 正在创建素材记录…';
+  const created=await write('','POST',{importSource:importSourceVal,externalId:'upload-'+uploadId.slice(0,12),videoUrl,title,caption,script:'',videoData:{}});
+  $('qvStatus').textContent='3/3 正在绑定成片版本…';
+  await write('/'+created.id+'/versions/1','PUT',{revision:0,name:'成片版本 1',title,caption,script:'',inputMode:'video',videoAssetId:upData.videoAssetId,enabled});
+  $('quickVideoDialog').close();
+  if(view==='ready')location.assign(PAGE);
+  else await load();
+ });
+});
+fetch('/api/psychology-benchmarks',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d?.importSources)syncSourceOptions(d.importSources);}).catch(()=>{});
 setupPage();
 if(view==='ready')mountReadyHits({onDelete:openDelete});
 else if(view==='sources'){load();if(params.get('newSource')==='1')sourceEditor(false);}

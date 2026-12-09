@@ -386,3 +386,28 @@ test('cleaned historical published sources become deletable and list supports pa
  assert.equal(res.ok,true);assert.equal(res.deleted,1);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id=?').get(cleanedSource).n,0);
 });
+
+test('stale terminal reserved sources (>7d without active jobs) become deletable while recent reserved sources stay protected',async t=>{
+ const f=await setup(t);
+ const staleSource=await f.source(),recentSource=await f.source();
+ await f.version(staleSource,1);await f.version(recentSource,1);
+ const nowSec=Math.floor(Date.now()/1000);
+ f.sqlite.prepare("INSERT INTO psychology_publish_batches(id,created_by,config_json,created_at) VALUES('batch-stale','admin','{}',0)").run();
+ f.sqlite.prepare("INSERT INTO psychology_publish_items(id,batch_id,job_id,connection_id,source_id,schedule_at,execution_status,deleted_at) VALUES('item-stale','batch-stale','job-stale','acc','src',?,'done',0)").run(nowSec-10*86400);
+ f.sqlite.prepare("INSERT INTO psychology_publish_items(id,batch_id,job_id,connection_id,source_id,schedule_at,execution_status,deleted_at) VALUES('item-recent','batch-stale','job-recent','acc','src',?,'done',0)").run(nowSec-2*86400);
+ f.sqlite.prepare("UPDATE psychology_video_hit_versions SET publish_item_id='item-stale',publish_state='reserved',published_at=0,cleaned_at=0 WHERE source_id=?").run(staleSource);
+ f.sqlite.prepare("UPDATE psychology_video_hit_versions SET publish_item_id='item-recent',publish_state='reserved',published_at=0,cleaned_at=0 WHERE source_id=?").run(recentSource);
+ f.sqlite.prepare("INSERT INTO psychology_peer_account_usage(source_id,connection_id,item_id) VALUES(?,'acc','item-stale')").run(staleSource+':v1');
+
+ const listed=await (await f.call('?pageSize=100')).json();
+ const byId=new Map(listed.items.map(item=>[item.id,item]));
+ assert.equal(byId.get(staleSource).canDelete,true);
+ assert.equal(byId.get(recentSource).canDelete,false);
+
+ await assert.rejects(f.call('/sources/delete','POST',{requestId:crypto.randomUUID(),items:[{id:recentSource,revision:1}]}),/不能整条删除/);
+ const res=await (await f.call('/sources/delete','POST',{requestId:crypto.randomUUID(),items:[{id:staleSource,revision:1}]})).json();
+ assert.equal(res.ok,true);assert.equal(res.deleted,1);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id=?').get(staleSource).n,0);
+ // Anti-duplicate history record remains intact
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_peer_account_usage WHERE source_id=?').get(staleSource+':v1').n,1);
+});

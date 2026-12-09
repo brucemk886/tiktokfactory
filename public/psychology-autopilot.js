@@ -201,6 +201,22 @@ function render() {
   $('#compare').innerHTML = pilots.length ? table(['发布记录 / 策略','状态',PERIOD_LABELS[data.window?.period||'today']+'执行',PERIOD_LABELS[data.window?.period||'today']+'已同步作品','中位播放 / 破千率','最近检查','详情'],pilots.map(p=>[esc(executionName(p))+'<small>'+esc(p.strategyLabel)+'</small>',STATUS[p.status],esc(totals(p.execution||p.today)),fmt(p.performance?.n??0),fmt(p.performance?.medianViews)+' / '+pct(p.performance?.potentialRate),pilotTime(p,p.lastRunAt),`<a href="#${p.id}">查看运营详情</a>`])) : '<p>创建运营计划后，会在这里显示发布执行和效果。</p>';
   const opened = new Set([...document.querySelectorAll('#pilots details[open]')].map(d=>d.id));
   const slotBodies = new Map([...document.querySelectorAll('[data-slot-body]')].map(e=>[e.id,e.innerHTML]));
+  const nicheHost = $('#nichePilotsList');
+  if (nicheHost) {
+    const nichePilots = pilots.filter(p => p.contentSource === 'video-hits' || Boolean(p.contentImportSource));
+    nicheHost.innerHTML = nichePilots.length ? table(
+      ['账号分组 / 赛道', '状态', '每日排期', '本期执行', '操作'],
+      nichePilots.map(p => [
+        `<strong>${esc(p.groupName || executionName(p))}</strong><small>${p.contentImportSource ? `赛道：${esc(p.contentImportSource)}` : '全部爆款素材'} · ${p.accounts.length} 个账号</small>`,
+        `<span class="ops-chip">${STATUS[p.status]}</span>`,
+        `每号每天 ${(p.slots || []).length} 条<small>${esc(beijingSlots(p.slots || [], p.timeZone))}</small>`,
+        esc(totals(p.execution || p.today)),
+        p.status === 'ended'
+          ? '<span class="section-hint">已结束</span>'
+          : `<div class="pilot-actions">${p.status === 'active' ? `<button type="button" data-run="${p.id}">立即排期</button><button type="button" data-pause="${p.id}">暂停…</button>` : `<button type="button" data-status="active" data-pilot="${p.id}">恢复</button>`}<button type="button" data-schedule="${p.id}">改时间</button><button type="button" data-status="ended" data-pilot="${p.id}">结束</button></div>`
+      ])
+    ) : '<p class="section-hint">还没有多赛道自动排期计划。点击右上角「＋ 新建赛道自动排期」，选择账号分组与赛道（如 warm-chibi-1）即可每天定时从爆款素材库自动抽片发布。</p>';
+  }
   $('#pilots').innerHTML = pilots.map(p=>{
     const actions = p.status==='ended' ? '' : (p.campaignSlots?.length?'':`<button data-schedule="${p.id}">发布设置</button><button data-pool-switch="${p.id}">账号池匹配…</button>`) + (p.status==='active' ? `<button data-run="${p.id}">立即检查并排期</button><button data-pause="${p.id}">暂停…</button>` : `<button data-status="active" data-pilot="${p.id}">恢复运营</button><button data-pause="${p.id}">停止未提交任务…</button>`) + `<button data-status="ended" data-pilot="${p.id}">结束运营</button>`;
     const schedule = [...p.schedule].sort((a,b)=>b.slotAt-a.slotAt);
@@ -246,13 +262,47 @@ $('#confirmPause').onclick=async()=>{
   try{const r=await api('/'+pilot+(account?'/accounts/'+encodeURIComponent(account):''),'PATCH',{status:'paused',stopPending:account?true:document.querySelector('[name="pauseMode"]:checked').value==='pending'});$('#pauseDialog').close();notice(`已暂停，实际停止本地未提交任务 ${r.stopped||0} 条。已进入提交的任务仍会继续。`);await load(true);}
   catch(e){$('#pauseImpact').textContent=e.message;$('#confirmPause').disabled=false;}
 };
-$('#openCreate').onclick=()=>{$('#createDialog').showModal();load(true,true);};
+function syncCreateContentSource() {
+  const isHits = ($('#createContentSource')?.value || 'video-hits') === 'video-hits';
+  if ($('#createImportSourceWrap')) $('#createImportSourceWrap').hidden = !isHits;
+  if ($('#strategyField')) $('#strategyField').hidden = isHits;
+  if ($('#strategyRulesSection')) $('#strategyRulesSection').hidden = isHits;
+  if ($('#poolQuotaGuide')) $('#poolQuotaGuide').hidden = isHits || $('#strategy').value !== 'pools';
+  if ($('#createDialogTitle')) $('#createDialogTitle').textContent = isHits ? '新建赛道自动排期' : '新建原发布计划';
+}
+async function loadAutopilotImportSources() {
+  const dl = $('#autopilotImportSources');
+  if (!dl) return;
+  const seen = new Set([...dl.querySelectorAll('option')].map(o => o.value));
+  const add = (value) => { if (value && !seen.has(value)) { const opt = document.createElement('option'); opt.value = value; dl.appendChild(opt); seen.add(value); } };
+  try {
+    const [readyRes, bmRes] = await Promise.allSettled([
+      fetch('/api/psychology-video-hits/ready?mediaType=all', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+      fetch('/api/psychology-benchmarks', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+    ]);
+    for (const item of readyRes.value?.importSources || []) add(item.value);
+    for (const item of bmRes.value?.importSources || []) add(item.value);
+  } catch {}
+}
+function openCreateModal(defaultSource = 'video-hits') {
+  if ($('#createContentSource')) $('#createContentSource').value = defaultSource;
+  syncCreateContentSource();
+  $('#createDialog').showModal();
+  load(true, true);
+  loadAutopilotImportSources();
+}
+$('#createContentSource')?.addEventListener('change', syncCreateContentSource);
+$('#openCreate').onclick = () => openCreateModal('library');
+$('#openNicheCreate')?.addEventListener('click', () => openCreateModal('video-hits'));
+$('#openNicheCreateInline')?.addEventListener('click', () => openCreateModal('video-hits'));
 $('#refreshGroups').onclick=()=>load(false,true);
 $('#createForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if (creating || loading) return;
   const groups = availableGroups().filter(g=>selectedGroups.has(g.id));
-  const strategy = $('#strategy').value, days = Number($('#days').value), startNow = $('#startNow').checked === true;
+  const contentSource = $('#createContentSource')?.value || 'library';
+  const contentImportSource = contentSource === 'video-hits' ? ($('#createImportSource')?.value || '').trim().toLowerCase() : '';
+  const strategy = contentSource === 'video-hits' ? 'original' : $('#strategy').value, days = Number($('#days').value), startNow = $('#startNow').checked === true;
   let timeZone;try{timeZone=selectedZone('createTimeZone');}catch(error){$('#createStatus').textContent=error.message;return;}
   if (!groups.length) { $('#createStatus').textContent='请至少选择一个可用分组。'; return; }
   if (!data.strategies[strategy] || !Number.isInteger(days) || days<1 || days>30) { $('#createStatus').textContent='请选择策略，并填写 1–30 天。'; return; }
@@ -265,7 +315,8 @@ $('#createForm').addEventListener('submit',async event=>{
     for (const [index,group] of groups.entries()) {
       $('#createStatus').textContent=`正在启动 ${index+1}/${groups.length}：${group.name}，请保持页面打开…`;
       try {
-        const r=await api('','POST',{groupId:group.id,strategy,days,startNow,timeZone,slots:configs.get(group.id)});
+        const body = {groupId:group.id,strategy,days,startNow,timeZone,slots:configs.get(group.id),contentSource,...(contentImportSource?{contentImportSource}:{})};
+        const r=await api('','POST',body);
         succeeded++; createdGroups.add(group.id); selectedGroups.delete(group.id);
         const errors=r.run?.errors || []; if(errors.length)warnings++;
         results.push({name:group.name,error:errors.length>0,message:`已创建，新增 ${r.run?.batches?.length || 0} 个批次${errors.length?'；排期需处理：'+errors.join('；'):''}`});

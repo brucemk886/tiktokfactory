@@ -13,14 +13,17 @@ function mountOneReport(){
  const pct=v=>v===null||v===undefined?'—':(v*100).toFixed(1)+'%';
  const time=v=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'—';
  const link=one=>{const u=new URL(location.href);if(one)u.searchParams.set('channel',one===true?'tiktok-one':one);else {u.searchParams.delete('channel');u.searchParams.delete('oneVideo');}return u.pathname+u.search;};
- const tabs=document.createElement('nav');tabs.className='one-report-tabs';tabs.setAttribute('aria-label',standaloneOne?'TikTok One 导航':'发布渠道');
- if(standaloneOne){
-  tabs.innerHTML=`<a href="/tiktok-one-report" aria-current="page">One 数据报表</a><a href="/tiktok-one">去选片发布 →</a>`;
- }else{
-  tabs.innerHTML=`<a href="${esc(link(false))}" ${!active&&!receiving?'aria-current="page"':''}>全部数据</a><a href="${esc(link(true))}" ${active?'aria-current="page"':''}>TikTok One</a>`;
-  if(surface==='operations')tabs.insertAdjacentHTML('beforeend',`<a href="${esc(link('receiving'))}" ${receiving?'aria-current="page"':''}>承接引流</a>`);
+ if(standaloneOne||active||receiving){
+  const tabs=document.createElement('nav');tabs.className='one-report-tabs';tabs.setAttribute('aria-label',standaloneOne?'TikTok One 导航':'发布渠道');
+  if(standaloneOne){
+   tabs.innerHTML=`<a href="/tiktok-one-report" aria-current="page">One 数据报表</a><a href="/tiktok-one">去选片发布 →</a>`;
+  }else{
+   tabs.innerHTML=`<a href="${esc(link(false))}" ${!active&&!receiving?'aria-current="page"':''}>全部数据</a><a href="${esc(link(true))}" ${active?'aria-current="page"':''}>TikTok One</a>`;
+   if(surface==='operations')tabs.insertAdjacentHTML('beforeend',`<a href="${esc(link('receiving'))}" ${receiving?'aria-current="page"':''}>承接引流</a>`);
+  }
+  header.after(tabs);
  }
- header.after(tabs);standard.hidden=active||receiving;
+ standard.hidden=active||receiving;
  if(receiving){mountReceivingReport(standard,header);return;}
  if(!active)return;
  const title=standaloneOne?'TikTok One 数据报表':surface==='effects'?'数据概览':'运营报表';document.title=standaloneOne?'TikTok One · 数据报表':'心理学 · '+title;

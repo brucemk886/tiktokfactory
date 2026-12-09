@@ -33,7 +33,7 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("psychology-photo", "/psychology-photo", "图文发布模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
   moduleItem("psychology-copy-library", "/psychology-copy-library", "文案库", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-publish", "/psychology-publish", "发布", ALL, psychologyGroup()),
-  moduleItem("psychology-comments", "/psychology-comments", "定时评论", ALL, psychologyGroup()),
+  moduleItem("psychology-comments", "/psychology-comments", "定时评论", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-autopilot", "/psychology-autopilot", "自动运营", ALL, psychologyGroup()),
   moduleItem("psychology-effects", "/psychology-effects", "数据概览", ALL, psychologyGroup()),
   moduleItem("psychology-ops-report", "/psychology-ops-report", "运营报表", ALL, psychologyGroup()),
@@ -180,7 +180,7 @@ function psychologyGroup() {
 }
 
 function legacyPsychologyToolsGroup() {
-  return Object.freeze({ id: "psychology-legacy", label: "模板与文案（旧版）", archived: true });
+  return Object.freeze({ id: "psychology-legacy", label: "旧版模板与互动工具", archived: true });
 }
 
 function tiktokOneGroup() {
