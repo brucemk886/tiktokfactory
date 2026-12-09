@@ -16,12 +16,12 @@ import {handlePsychologyManagement} from './psychology-management-api.js';
 import {assertOfficialPublishAccess} from './official.js';
 import {sha256Hex} from './http.js';
 import worker from './index.js';
-const psychology=SIDEBAR_MODULES.filter(m=>m.group?.id==='psychology');
+const psychology=SIDEBAR_MODULES.filter(m=>['psychology','psychology-legacy'].includes(m.group?.id)||m.id==='psychology-website');
 const member=(modules=[])=>({id:'member',username:'member',role:'operator',active:true,sidebarModules:modules,allowedAccountGroups:['g']});
 async function setup(t){const f=await fixture(t);f.sqlite.prepare("INSERT INTO factory_users(id,username,role,password_hash,password_salt,sidebar_modules_json,allowed_account_groups_json,created_at,updated_at) VALUES('member','member','operator','','','[]','[\"g\"]',0,0)").run();f.grant=(...modules)=>{f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='member'").run(JSON.stringify(modules));return toPublicUser(f.sqlite.prepare("SELECT * FROM factory_users WHERE id='member'").get());};return f;}
 async function call(f,handler,path,actor,method='GET',body){const url=new URL(path,'https://factory.test'),req=new Request(url,{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});try{return await handler(req,f.env,url,{user:actor});}catch(e){if(e.statusCode)return Response.json({error:e.message},{status:e.statusCode});throw e;}}
-test('all 17 psychology checkboxes are grantable; exact member grants survive normalization and html aliases',()=>{
- assert.equal(psychology.length,17);
+test('all 18 psychology checkboxes are grantable; exact member grants survive normalization and html aliases',()=>{
+ assert.equal(psychology.length,18);
  for(const m of psychology){assert.ok(sidebarModuleIdsForRole('operator').includes(m.id),m.id);const user=toPublicUser({...member(),sidebar_modules_json:JSON.stringify([m.id])});assert.deepEqual(user.sidebarModules,[m.id]);for(const path of [m.href,m.href+'.html']){assert.equal(canAccessPath(user,path),true,path);assert.equal(canAccessPath(member(),path),false,path);}}
  assert.deepEqual(toPublicUser({...member(),sidebar_modules_json:'["psychology"]'}).sidebarModules,['psychology']);
  assert.equal(canAccessPath(member(['psychology-autopilot']),'/psychology-website'),false);

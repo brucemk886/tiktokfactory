@@ -1,4 +1,5 @@
 import {handleVideoHitCleanup} from './psychology-video-hit-cleanup.js';
+import {handlePsychologyBenchmarks} from './psychology-benchmarks.js';
 import {handleVideoHitReady} from './psychology-video-hit-ready.js';
 import {handleVideoHits} from './psychology-video-hits.js';
 import {handleVideoHitProduction} from './psychology-video-hit-production.js';
@@ -79,7 +80,7 @@ async function dispatch(entry,request,env,url,user){
  if(entry.handler==='manage')return handlePsychologyManagement(request,env,url,null,{actor:{user,scopes:Object.keys(MANAGEMENT_MODULES).flatMap(m=>[m+':read',m+':write'])}});
  if(entry.handler==='topics')return handlePsychologyTopicBank(request,env,url,null,{user});
  if(entry.handler==='copy')return handleCopyIntegration(request,env,url,user.id,readManagementBody);
- const handlers={website:handlePsychologyWebsite,creative:handlePsychologyCreative,peers:handlePsychologyPeerHits,publish:handlePsychologyAutoPublish,one:handlePsychologyOne,official:handleOfficial,photo:handlePhotoFactory};
+ const handlers={benchmarks:handlePsychologyBenchmarks,website:handlePsychologyWebsite,creative:handlePsychologyCreative,peers:handlePsychologyPeerHits,publish:handlePsychologyAutoPublish,one:handlePsychologyOne,official:handleOfficial,photo:handlePhotoFactory};
  return handlers[entry.handler](request,env,url,{user});
 }
 const receipt=(row)=>new Response(row.response_json,{status:row.response_status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-factory-request-id':row.request_id,'x-idempotent-replay':'true'}});

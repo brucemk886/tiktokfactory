@@ -174,6 +174,7 @@ function editorModules(role) {
 
 const CORE_FACTORY_PRESET = new Set([
   "hub",
+  "psychology-benchmarks",
   "psychology-video-hits",
   "psychology-publish",
   "psychology-autopilot",

@@ -1,0 +1,512 @@
+import { hasPsychologyModule } from './psychology-permissions.js';
+import { toPublicUser } from './auth.js';
+import { json, readJson } from './http.js';
+import { importSource as normalizeImportSource, fail } from '../../scripts/psychology-video-hit-contract.js';
+
+export const BENCHMARKS_BASE = '/api/psychology-benchmarks';
+const PLATFORMS = new Set(['tiktok', 'youtube']);
+const RATIOS = new Set(['9:16', '16:9']);
+const TASK_STATUSES = new Set(['pending', 'claimed', 'done', 'failed', 'skipped']);
+const CLAIM_TTL_MS = 30 * 60 * 1000;
+
+async function benchmarkUser(db, actor) {
+  const row = actor?.id && await db.prepare('SELECT * FROM factory_users WHERE id=? AND active=1').bind(actor.id).first();
+  const user = row && toPublicUser(row);
+  if (!hasPsychologyModule(user, 'psychology-benchmarks', 'psychology-video-hits')) {
+    fail('没有对标账号与复刻队列权限。', 403);
+  }
+  return user;
+}
+
+const isAdmin = (user) => user?.role === 'admin';
+
+function cleanPlatform(value) {
+  const platform = String(value || 'tiktok').trim().toLowerCase();
+  if (!PLATFORMS.has(platform)) fail('仅支持 tiktok 或 youtube 平台。');
+  return platform;
+}
+
+function cleanRatio(value) {
+  const ratio = String(value || '9:16').trim();
+  if (!RATIOS.has(ratio)) fail('画幅仅支持 9:16 或 16:9。');
+  return ratio;
+}
+
+function cleanStylePreset(value, fallback = 'warm-chibi-1') {
+  const preset = String(value ?? fallback).trim().slice(0, 64);
+  if (!preset || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(preset)) {
+    fail('风格预设仅支持 1–64 位英文、数字、点、下划线或短横线。');
+  }
+  return preset;
+}
+
+function normalizeHandle(rawHandle, rawUrl, platform) {
+  let handle = String(rawHandle || '').trim();
+  const profileUrl = String(rawUrl || '').trim();
+  if (!handle && profileUrl) {
+    try {
+      const parsed = new URL(profileUrl);
+      const tiktokMatch = parsed.pathname.match(/\/@([A-Za-z0-9._-]+)/);
+      const ytMatch = parsed.pathname.match(/\/(?:@([A-Za-z0-9._-]+)|channel\/([A-Za-z0-9_-]+)|c\/([A-Za-z0-9._-]+))/);
+      if (platform === 'tiktok' && tiktokMatch) handle = '@' + tiktokMatch[1];
+      else if (platform === 'youtube' && ytMatch) handle = ytMatch[1] ? '@' + ytMatch[1] : (ytMatch[2] || ytMatch[3]);
+    } catch {
+      // handled below
+    }
+  }
+  if (/^https?:\/\//i.test(handle)) {
+    try {
+      const parsed = new URL(handle);
+      const m = parsed.pathname.match(/\/@([A-Za-z0-9._-]+)/) || parsed.pathname.match(/\/channel\/([A-Za-z0-9_-]+)/);
+      if (m) handle = (parsed.pathname.includes('/@') ? '@' : '') + m[1];
+    } catch {
+      // handled below
+    }
+  }
+  handle = handle.replace(/\s+/g, '').toLowerCase();
+  if (!handle || handle.length > 80) fail('请输入有效的对标账号（如 @example）。');
+  if (platform === 'tiktok' && !handle.startsWith('@')) handle = '@' + handle;
+  const canonicalUrl = profileUrl || (platform === 'tiktok'
+    ? `https://www.tiktok.com/${handle.startsWith('@') ? handle : '@' + handle}`
+    : `https://www.youtube.com/${handle.startsWith('@') ? handle : '@' + handle}`);
+  try {
+    const parsed = new URL(canonicalUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol)) fail('主页链接必须是 http/https 地址。');
+  } catch {
+    fail('主页链接格式无效。');
+  }
+  return { handle, profileUrl: canonicalUrl.slice(0, 500) };
+}
+
+function cleanInt(value, fallback, min, max, label) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const num = Number(value);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+    fail(`${label}须为 ${min}–${max} 的整数。`);
+  }
+  return num;
+}
+
+export function extractVideoIdentity(rawUrl, fallbackPlatform = 'tiktok') {
+  const text = String(rawUrl || '').trim();
+  if (!text) fail('请输入对标视频链接。');
+  let parsed;
+  try {
+    parsed = new URL(text);
+  } catch {
+    fail('视频链接格式无效：' + text.slice(0, 80));
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) fail('视频链接必须是 http/https 地址。');
+  const host = parsed.hostname.toLowerCase();
+  if (host.includes('tiktok.com')) {
+    const m = parsed.pathname.match(/\/(?:video|photo)\/(\d{6,30})/);
+    const externalId = m ? `tt-${m[1]}` : `tt-${parsed.pathname.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'item'}`;
+    return { platform: 'tiktok', externalId, videoUrl: parsed.href.slice(0, 1000) };
+  }
+  if (host.includes('youtube.com') || host === 'youtu.be') {
+    const v = parsed.searchParams.get('v')
+      || (host === 'youtu.be' ? parsed.pathname.slice(1).split('/')[0] : '')
+      || (parsed.pathname.match(/\/shorts\/([A-Za-z0-9_-]{6,20})/)?.[1] || '');
+    const externalId = v ? `yt-${v}` : `yt-${parsed.pathname.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'item'}`;
+    return { platform: 'youtube', externalId, videoUrl: parsed.href.slice(0, 1000) };
+  }
+  const externalId = `${fallbackPlatform}-${parsed.pathname.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || Date.now()}`;
+  return { platform: fallbackPlatform, externalId, videoUrl: parsed.href.slice(0, 1000) };
+}
+
+function publicAccount(row) {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    ownerUsername: row.owner_username || '',
+    platform: row.platform,
+    handle: row.handle,
+    displayName: row.display_name || '',
+    profileUrl: row.profile_url || '',
+    importSource: row.import_source,
+    stylePreset: row.style_preset,
+    aspectRatio: row.aspect_ratio,
+    minViews: Number(row.min_views || 0),
+    minDurationSec: Number(row.min_duration_sec || 0),
+    maxDailyItems: Number(row.max_daily_items || 5),
+    autoEnableReady: Boolean(row.auto_enable_ready),
+    enabled: Boolean(row.enabled),
+    notes: row.notes || '',
+    lastSyncedAt: Number(row.last_synced_at || 0),
+    pendingCount: Number(row.pending_count || 0),
+    claimedCount: Number(row.claimed_count || 0),
+    doneCount: Number(row.done_count || 0),
+    failedCount: Number(row.failed_count || 0),
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0)
+  };
+}
+
+function publicTask(row) {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    ownerUsername: row.owner_username || '',
+    benchmarkAccountId: row.benchmark_account_id || '',
+    benchmarkHandle: row.benchmark_handle || '',
+    platform: row.platform,
+    externalId: row.external_id,
+    videoUrl: row.video_url,
+    title: row.title || '',
+    caption: row.caption || '',
+    playCount: Number(row.play_count || 0),
+    durationSec: Number(row.duration_sec || 0),
+    importSource: row.import_source,
+    stylePreset: row.style_preset,
+    aspectRatio: row.aspect_ratio,
+    autoEnableReady: Boolean(row.auto_enable_ready),
+    status: row.status,
+    claimedBy: row.claimed_by || '',
+    claimedAt: Number(row.claimed_at || 0),
+    videoHitSourceId: row.video_hit_source_id || '',
+    videoHitVersion: Number(row.video_hit_version || 0),
+    error: row.error || '',
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0)
+  };
+}
+
+async function loadOwnedAccount(db, id, user) {
+  const row = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=? AND (owner_id=? OR ?=1)')
+    .bind(id, user.id, Number(isAdmin(user))).first();
+  if (!row) fail('对标账号不存在或无权操作。', 404);
+  return row;
+}
+
+async function loadOwnedTask(db, id, user) {
+  const row = await db.prepare('SELECT * FROM psychology_remake_tasks WHERE id=? AND (owner_id=? OR ?=1)')
+    .bind(id, user.id, Number(isAdmin(user))).first();
+  if (!row) fail('待复刻任务不存在或无权操作。', 404);
+  return row;
+}
+
+export async function handlePsychologyBenchmarks(request, env, url, session) {
+  if (!url.pathname.startsWith(BENCHMARKS_BASE)) return null;
+  const user = await benchmarkUser(env.DB, session?.user);
+  if (!['GET', 'HEAD'].includes(request.method)
+    && ((request.headers.get('origin') && request.headers.get('origin') !== url.origin)
+      || request.headers.get('sec-fetch-site') === 'cross-site')) {
+    fail('不允许跨站修改。', 403);
+  }
+  const db = env.DB;
+  const path = url.pathname.slice(BENCHMARKS_BASE.length);
+  const adminFlag = Number(isAdmin(user));
+
+  // GET /api/psychology-benchmarks — overview of accounts, facets, summary & remake queue
+  if (path === '' && request.method === 'GET') {
+    const statusFilter = String(url.searchParams.get('status') || 'all').trim();
+    if (statusFilter !== 'all' && !TASK_STATUSES.has(statusFilter)) fail('任务状态筛选无效。');
+    const importer = url.searchParams.get('importSource') ? normalizeImportSource(url.searchParams.get('importSource')) : '';
+    const accountFilter = String(url.searchParams.get('benchmarkAccountId') || '').trim();
+    const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
+    const enabledOnly = url.searchParams.get('enabledOnly') === '1';
+
+    const [accountsRes, tasksRes, summaryRow, facetsRes] = await Promise.all([
+      db.prepare(`
+        SELECT a.*,
+          (SELECT username FROM factory_users u WHERE u.id=a.owner_id) owner_username,
+          (SELECT COUNT(*) FROM psychology_remake_tasks t WHERE t.benchmark_account_id=a.id AND t.status='pending') pending_count,
+          (SELECT COUNT(*) FROM psychology_remake_tasks t WHERE t.benchmark_account_id=a.id AND t.status='claimed') claimed_count,
+          (SELECT COUNT(*) FROM psychology_remake_tasks t WHERE t.benchmark_account_id=a.id AND t.status='done') done_count,
+          (SELECT COUNT(*) FROM psychology_remake_tasks t WHERE t.benchmark_account_id=a.id AND t.status='failed') failed_count
+        FROM psychology_benchmark_accounts a
+        WHERE (a.owner_id=? OR ?=1)
+          AND (?=0 OR a.enabled=1)
+          AND (?='' OR a.import_source=?)
+        ORDER BY a.enabled DESC, a.updated_at DESC, a.id
+      `).bind(user.id, adminFlag, Number(enabledOnly), importer, importer).all(),
+      db.prepare(`
+        SELECT t.*,
+          (SELECT username FROM factory_users u WHERE u.id=t.owner_id) owner_username,
+          (SELECT handle FROM psychology_benchmark_accounts a WHERE a.id=t.benchmark_account_id) benchmark_handle
+        FROM psychology_remake_tasks t
+        WHERE (t.owner_id=? OR ?=1)
+          AND (?='all' OR t.status=?)
+          AND (?='' OR t.import_source=?)
+          AND (?='' OR t.benchmark_account_id=?)
+          AND (?='' OR t.title LIKE ? OR t.video_url LIKE ? OR t.external_id LIKE ?)
+        ORDER BY CASE t.status WHEN 'pending' THEN 0 WHEN 'claimed' THEN 1 WHEN 'failed' THEN 2 WHEN 'done' THEN 3 ELSE 4 END, t.created_at DESC
+        LIMIT 100
+      `).bind(user.id, adminFlag, statusFilter, statusFilter, importer, importer, accountFilter, accountFilter, q, `%${q}%`, `%${q}%`, `%${q}%`).all(),
+      db.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM psychology_benchmark_accounts a WHERE (a.owner_id=? OR ?=1) AND a.enabled=1) enabled_accounts,
+          (SELECT COUNT(*) FROM psychology_benchmark_accounts a WHERE (a.owner_id=? OR ?=1)) total_accounts,
+          SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) pending,
+          SUM(CASE WHEN status='claimed' THEN 1 ELSE 0 END) claimed,
+          SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) done,
+          SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failed
+        FROM psychology_remake_tasks
+        WHERE (owner_id=? OR ?=1)
+      `).bind(user.id, adminFlag, user.id, adminFlag, user.id, adminFlag).first(),
+      db.prepare(`
+        SELECT import_source value, COUNT(*) total
+        FROM (
+          SELECT import_source FROM psychology_benchmark_accounts WHERE (owner_id=? OR ?=1)
+          UNION ALL
+          SELECT import_source FROM psychology_remake_tasks WHERE (owner_id=? OR ?=1)
+        )
+        GROUP BY import_source
+        ORDER BY total DESC, import_source ASC
+      `).bind(user.id, adminFlag, user.id, adminFlag).all()
+    ]);
+
+    return json({
+      summary: {
+        enabledAccounts: Number(summaryRow?.enabled_accounts || 0),
+        totalAccounts: Number(summaryRow?.total_accounts || 0),
+        pending: Number(summaryRow?.pending || 0),
+        claimed: Number(summaryRow?.claimed || 0),
+        done: Number(summaryRow?.done || 0),
+        failed: Number(summaryRow?.failed || 0)
+      },
+      importSources: (facetsRes.results || []).map((r) => ({ value: r.value, total: Number(r.total || 0) })),
+      accounts: (accountsRes.results || []).map(publicAccount),
+      tasks: (tasksRes.results || []).map(publicTask)
+    });
+  }
+
+  // POST /api/psychology-benchmarks/accounts
+  if (path === '/accounts' && request.method === 'POST') {
+    const body = await readJson(request);
+    const platform = cleanPlatform(body.platform);
+    const { handle, profileUrl } = normalizeHandle(body.handle, body.profileUrl, platform);
+    const importSource = normalizeImportSource(body.importSource || 'warm-chibi-1');
+    const stylePreset = cleanStylePreset(body.stylePreset, importSource);
+    const aspectRatio = cleanRatio(body.aspectRatio);
+    const minViews = cleanInt(body.minViews, 50000, 0, 1000000000, '最低播放量');
+    const minDurationSec = cleanInt(body.minDurationSec, 0, 0, 7200, '最小时长');
+    const maxDailyItems = cleanInt(body.maxDailyItems, 5, 1, 100, '每日抓取上限');
+    const autoEnableReady = body.autoEnableReady ? 1 : 0;
+    const enabled = body.enabled === false ? 0 : 1;
+    const displayName = String(body.displayName || '').trim().slice(0, 80);
+    const notes = String(body.notes || '').trim().slice(0, 300);
+    const now = Date.now();
+    const id = 'bm-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+    try {
+      await db.prepare(`
+        INSERT INTO psychology_benchmark_accounts (
+          id, owner_id, platform, handle, display_name, profile_url, import_source, style_preset,
+          aspect_ratio, min_views, min_duration_sec, max_daily_items, auto_enable_ready, enabled,
+          notes, last_synced_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      `).bind(
+        id, user.id, platform, handle, displayName, profileUrl, importSource, stylePreset,
+        aspectRatio, minViews, minDurationSec, maxDailyItems, autoEnableReady, enabled, notes, now, now
+      ).run();
+    } catch (error) {
+      if (/UNIQUE constraint/i.test(String(error.message))) {
+        fail('同一赛道下已添加过该对标账号，请直接编辑原记录。', 409);
+      }
+      throw error;
+    }
+    const created = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(id).first();
+    return json({ ok: true, account: publicAccount(created) }, 201);
+  }
+
+  const accountMatch = path.match(/^\/accounts\/(bm-[a-f0-9]{24})$/);
+  if (accountMatch) {
+    const existing = await loadOwnedAccount(db, accountMatch[1], user);
+    if (request.method === 'PATCH') {
+      const body = await readJson(request);
+      const platform = body.platform !== undefined ? cleanPlatform(body.platform) : existing.platform;
+      const normalized = (body.handle !== undefined || body.profileUrl !== undefined)
+        ? normalizeHandle(body.handle ?? existing.handle, body.profileUrl ?? existing.profile_url, platform)
+        : { handle: existing.handle, profileUrl: existing.profile_url };
+      const importSource = body.importSource !== undefined ? normalizeImportSource(body.importSource) : existing.import_source;
+      const stylePreset = body.stylePreset !== undefined ? cleanStylePreset(body.stylePreset, importSource) : existing.style_preset;
+      const aspectRatio = body.aspectRatio !== undefined ? cleanRatio(body.aspectRatio) : existing.aspect_ratio;
+      const minViews = body.minViews !== undefined ? cleanInt(body.minViews, existing.min_views, 0, 1000000000, '最低播放量') : existing.min_views;
+      const minDurationSec = body.minDurationSec !== undefined ? cleanInt(body.minDurationSec, existing.min_duration_sec, 0, 7200, '最小时长') : existing.min_duration_sec;
+      const maxDailyItems = body.maxDailyItems !== undefined ? cleanInt(body.maxDailyItems, existing.max_daily_items, 1, 100, '每日抓取上限') : existing.max_daily_items;
+      const autoEnableReady = body.autoEnableReady !== undefined ? (body.autoEnableReady ? 1 : 0) : existing.auto_enable_ready;
+      const enabled = body.enabled !== undefined ? (body.enabled ? 1 : 0) : existing.enabled;
+      const displayName = body.displayName !== undefined ? String(body.displayName || '').trim().slice(0, 80) : existing.display_name;
+      const notes = body.notes !== undefined ? String(body.notes || '').trim().slice(0, 300) : existing.notes;
+      const lastSyncedAt = body.markSynced ? Date.now() : existing.last_synced_at;
+      const now = Date.now();
+      try {
+        await db.prepare(`
+          UPDATE psychology_benchmark_accounts
+          SET platform=?, handle=?, display_name=?, profile_url=?, import_source=?, style_preset=?,
+              aspect_ratio=?, min_views=?, min_duration_sec=?, max_daily_items=?, auto_enable_ready=?,
+              enabled=?, notes=?, last_synced_at=?, updated_at=?
+          WHERE id=?
+        `).bind(
+          platform, normalized.handle, displayName, normalized.profileUrl, importSource, stylePreset,
+          aspectRatio, minViews, minDurationSec, maxDailyItems, autoEnableReady, enabled, notes, lastSyncedAt, now, existing.id
+        ).run();
+      } catch (error) {
+        if (/UNIQUE constraint/i.test(String(error.message))) {
+          fail('同一赛道下已存在相同对标账号。', 409);
+        }
+        throw error;
+      }
+      const updated = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(existing.id).first();
+      return json({ ok: true, account: publicAccount(updated) });
+    }
+    if (request.method === 'DELETE') {
+      await db.batch([
+        db.prepare("UPDATE psychology_remake_tasks SET benchmark_account_id='' WHERE benchmark_account_id=?").bind(existing.id),
+        db.prepare('DELETE FROM psychology_benchmark_accounts WHERE id=?').bind(existing.id)
+      ]);
+      return json({ ok: true, id: existing.id, deleted: true });
+    }
+    fail('请求方法无效。', 405);
+  }
+
+  // POST /api/psychology-benchmarks/tasks — enqueue 1–50 benchmark videos (manual paste or scraper batch)
+  if (path === '/tasks' && request.method === 'POST') {
+    const body = await readJson(request);
+    const rawItems = Array.isArray(body.items) ? body.items : [body];
+    if (!rawItems.length || rawItems.length > 50) fail('每次请录入 1–50 条对标视频。');
+
+    let defaultAccount = null;
+    if (body.benchmarkAccountId) {
+      defaultAccount = await loadOwnedAccount(db, String(body.benchmarkAccountId).trim(), user);
+    }
+
+    const now = Date.now();
+    const created = [];
+    const duplicates = [];
+    for (const item of rawItems) {
+      const account = item.benchmarkAccountId && item.benchmarkAccountId !== defaultAccount?.id
+        ? await loadOwnedAccount(db, String(item.benchmarkAccountId).trim(), user)
+        : defaultAccount;
+      const fallbackPlatform = item.platform ? cleanPlatform(item.platform) : (account?.platform || 'tiktok');
+      const identity = extractVideoIdentity(item.videoUrl || item.url, fallbackPlatform);
+      const externalId = String(item.externalId || identity.externalId).trim().slice(0, 100);
+      const importSource = normalizeImportSource(item.importSource || account?.import_source || body.importSource || 'warm-chibi-1');
+      const stylePreset = cleanStylePreset(item.stylePreset ?? account?.style_preset ?? body.stylePreset, importSource);
+      const aspectRatio = cleanRatio(item.aspectRatio || account?.aspect_ratio || body.aspectRatio || '9:16');
+      const autoEnableReady = item.autoEnableReady !== undefined
+        ? (item.autoEnableReady ? 1 : 0)
+        : (account ? Number(account.auto_enable_ready) : (body.autoEnableReady ? 1 : 0));
+      const title = String(item.title || '').trim().slice(0, 200);
+      const caption = String(item.caption || '').trim().slice(0, 2200);
+      const playCount = cleanInt(item.playCount, 0, 0, 2000000000, '播放量');
+      const durationSec = cleanInt(item.durationSec, 0, 0, 14400, '时长');
+      const taskOwnerId = account?.owner_id || user.id;
+      const id = 'rt-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+      const res = await db.prepare(`
+        INSERT OR IGNORE INTO psychology_remake_tasks (
+          id, owner_id, benchmark_account_id, platform, external_id, video_url, title, caption,
+          play_count, duration_sec, import_source, style_preset, aspect_ratio, auto_enable_ready,
+          status, claimed_by, claimed_at, video_hit_source_id, video_hit_version, error, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', 0, '', 0, '', ?, ?)
+      `).bind(
+        id, taskOwnerId, account?.id || '', identity.platform, externalId, identity.videoUrl,
+        title, caption, playCount, durationSec, importSource, stylePreset, aspectRatio, autoEnableReady, now, now
+      ).run();
+      if (res.meta?.changes) {
+        const row = await db.prepare('SELECT * FROM psychology_remake_tasks WHERE id=?').bind(id).first();
+        created.push(publicTask(row));
+      } else {
+        duplicates.push({ externalId, importSource, videoUrl: identity.videoUrl });
+      }
+    }
+    if (defaultAccount && body.markSynced) {
+      await db.prepare('UPDATE psychology_benchmark_accounts SET last_synced_at=?, updated_at=? WHERE id=?')
+        .bind(now, now, defaultAccount.id).run();
+    }
+    return json({ ok: true, createdCount: created.length, duplicateCount: duplicates.length, tasks: created, duplicates }, created.length ? 201 : 200);
+  }
+
+  // POST /api/psychology-benchmarks/tasks/claim — atomically claim next pending task for local worker
+  if (path === '/tasks/claim' && request.method === 'POST') {
+    const body = await readJson(request);
+    const workerId = String(body.workerId || user.username || 'local-worker').trim().slice(0, 80);
+    const importer = body.importSource ? normalizeImportSource(body.importSource) : '';
+    const stylePreset = body.stylePreset ? cleanStylePreset(body.stylePreset) : '';
+    const aspectRatio = body.aspectRatio ? cleanRatio(body.aspectRatio) : '';
+    const now = Date.now();
+    const staleBefore = now - CLAIM_TTL_MS;
+
+    // Release stale claims older than 30 minutes back to pending
+    await db.prepare(`
+      UPDATE psychology_remake_tasks
+      SET status='pending', claimed_by='', claimed_at=0, updated_at=?
+      WHERE status='claimed' AND claimed_at>0 AND claimed_at<=?
+    `).bind(now, staleBefore).run();
+
+    const candidate = await db.prepare(`
+      SELECT id FROM psychology_remake_tasks
+      WHERE (owner_id=? OR ?=1)
+        AND status='pending'
+        AND (?='' OR import_source=?)
+        AND (?='' OR style_preset=?)
+        AND (?='' OR aspect_ratio=?)
+      ORDER BY play_count DESC, created_at ASC
+      LIMIT 1
+    `).bind(user.id, adminFlag, importer, importer, stylePreset, stylePreset, aspectRatio, aspectRatio).first();
+
+    if (!candidate) return json({ ok: true, task: null });
+
+    const claimed = await db.prepare(`
+      UPDATE psychology_remake_tasks
+      SET status='claimed', claimed_by=?, claimed_at=?, error='', updated_at=?
+      WHERE id=? AND status='pending'
+    `).bind(workerId, now, now, candidate.id).run();
+
+    if (!claimed.meta?.changes) return json({ ok: true, task: null });
+    const row = await db.prepare(`
+      SELECT t.*, (SELECT handle FROM psychology_benchmark_accounts a WHERE a.id=t.benchmark_account_id) benchmark_handle
+      FROM psychology_remake_tasks t WHERE t.id=?
+    `).bind(candidate.id).first();
+    return json({ ok: true, task: publicTask(row) });
+  }
+
+  // POST /api/psychology-benchmarks/tasks/:id/complete — worker marks task done or failed
+  const completeMatch = path.match(/^\/tasks\/(rt-[a-f0-9]{24})\/complete$/);
+  if (completeMatch && request.method === 'POST') {
+    const task = await loadOwnedTask(db, completeMatch[1], user);
+    const body = await readJson(request);
+    const nextStatus = String(body.status || 'done').trim();
+    if (!['done', 'failed', 'pending'].includes(nextStatus)) fail('完成状态仅支持 done、failed 或 pending。');
+    const videoHitSourceId = String(body.videoHitSourceId || task.video_hit_source_id || '').trim().slice(0, 64);
+    const videoHitVersion = body.videoHitVersion !== undefined ? cleanInt(body.videoHitVersion, 0, 0, 2147483647, '版本号') : task.video_hit_version;
+    const error = nextStatus === 'failed' ? String(body.error || '本地复刻失败').trim().slice(0, 500) : '';
+    const now = Date.now();
+    await db.prepare(`
+      UPDATE psychology_remake_tasks
+      SET status=?, video_hit_source_id=?, video_hit_version=?, error=?,
+          claimed_by=CASE WHEN ?='pending' THEN '' ELSE claimed_by END,
+          claimed_at=CASE WHEN ?='pending' THEN 0 ELSE claimed_at END,
+          updated_at=?
+      WHERE id=?
+    `).bind(nextStatus, videoHitSourceId, videoHitVersion, error, nextStatus, nextStatus, now, task.id).run();
+    const updated = await db.prepare('SELECT * FROM psychology_remake_tasks WHERE id=?').bind(task.id).first();
+    return json({ ok: true, task: publicTask(updated) });
+  }
+
+  // PATCH / DELETE /api/psychology-benchmarks/tasks/:id
+  const taskMatch = path.match(/^\/tasks\/(rt-[a-f0-9]{24})$/);
+  if (taskMatch) {
+    const task = await loadOwnedTask(db, taskMatch[1], user);
+    if (request.method === 'PATCH') {
+      const body = await readJson(request);
+      const nextStatus = String(body.status || '').trim();
+      if (!['pending', 'skipped'].includes(nextStatus)) fail('仅支持设为 pending（重试）或 skipped（跳过）。');
+      const now = Date.now();
+      await db.prepare(`
+        UPDATE psychology_remake_tasks
+        SET status=?, claimed_by='', claimed_at=0, error=CASE WHEN ?='pending' THEN '' ELSE error END, updated_at=?
+        WHERE id=?
+      `).bind(nextStatus, nextStatus, now, task.id).run();
+      const updated = await db.prepare('SELECT * FROM psychology_remake_tasks WHERE id=?').bind(task.id).first();
+      return json({ ok: true, task: publicTask(updated) });
+    }
+    if (request.method === 'DELETE') {
+      await db.prepare('DELETE FROM psychology_remake_tasks WHERE id=?').bind(task.id).run();
+      return json({ ok: true, id: task.id, deleted: true });
+    }
+    fail('请求方法无效。', 405);
+  }
+
+  fail('接口或请求方法不存在。', 404);
+}

@@ -1,4 +1,5 @@
 const PAGE_FILES = {
+  "/psychology-benchmarks": "psychology-benchmarks.html",
   "/psychology-video-hits": "psychology-video-hits.html",
   "/psychology-video-hits/import": "psychology-video-hit-import.html",
   "/psychology-video-hits/recreations": "psychology-video-hits.html",

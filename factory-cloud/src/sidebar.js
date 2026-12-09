@@ -25,26 +25,27 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("photo-factory-templates", "/photo-factory/templates", "模板工作台", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], photoFactoryGroup()),
+  moduleItem("psychology-benchmarks", "/psychology-benchmarks", "对标账号", ALL, psychologyGroup()),
   moduleItem("psychology-video-hits", "/psychology-video-hits", "爆款素材库", ALL, psychologyGroup()),
-  moduleItem("psychology", "/psychology-templates", "模板中心", ALL, psychologyGroup()),
-  moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, psychologyGroup(), "psychology"),
-  moduleItem("psychology-narrative", "/psychology-target-2", "单图互动测试模板", ALL, psychologyGroup(), "psychology"),
-  moduleItem("psychology-photo", "/psychology-photo", "图文发布模板", ALL, psychologyGroup(), "psychology"),
-  moduleItem("psychology-copy-library", "/psychology-copy-library", "文案库", ALL, psychologyGroup()),
+  moduleItem("psychology", "/psychology-templates", "模板中心", ALL, legacyPsychologyToolsGroup()),
+  moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
+  moduleItem("psychology-narrative", "/psychology-target-2", "单图互动测试模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
+  moduleItem("psychology-photo", "/psychology-photo", "图文发布模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
+  moduleItem("psychology-copy-library", "/psychology-copy-library", "文案库", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-publish", "/psychology-publish", "发布", ALL, psychologyGroup()),
   moduleItem("psychology-comments", "/psychology-comments", "定时评论", ALL, psychologyGroup()),
   moduleItem("psychology-autopilot", "/psychology-autopilot", "自动运营", ALL, psychologyGroup()),
   moduleItem("psychology-effects", "/psychology-effects", "数据概览", ALL, psychologyGroup()),
-  moduleItem("psychology-website", "/psychology-website", "独立站转化", ALL, psychologyGroup()),
   moduleItem("psychology-ops-report", "/psychology-ops-report", "运营报表", ALL, psychologyGroup()),
   moduleItem("psychology-publish-sources", "/psychology-publish-sources", "发布记录", ALL, psychologyGroup()),
   // 以下功能计划下线（见 docs/handoffs/2026-10-14-content-factory-rename.md），暂保留以免影响已有任务和权限。
-  moduleItem("psychology-peer-hits", "/psychology-peer-hits", "文案库来源管理", ALL, psychologyGroup(), "psychology-copy-library"),
+  moduleItem("psychology-peer-hits", "/psychology-peer-hits", "文案库来源管理", ALL, legacyPsychologyToolsGroup(), "psychology-copy-library"),
   moduleItem("psychology-production", "/psychology-production", "爆款复刻", ALL, psychologyGroup(), "psychology-publish-sources"),
-  moduleItem("psychology-topic-bank", "/psychology-topic-bank", "模板题库", ALL, psychologyGroup(), "psychology"),
+  moduleItem("psychology-topic-bank", "/psychology-topic-bank", "模板题库", ALL, legacyPsychologyToolsGroup(), "psychology"),
   moduleItem("psychology-publish-designs", "/psychology-publish-designs", "图文样式", ALL, psychologyGroup(), "psychology-publish"),
   moduleItem("tiktok-one-publish", "/tiktok-one", "选片发布", ALL, tiktokOneGroup()),
   moduleItem("tiktok-one-report", "/tiktok-one-report", "One 数据报表", ALL, tiktokOneGroup()),
+  moduleItem("psychology-website", "/psychology-website", "独立站转化", ALL, tiktokOneGroup()),
   moduleItem("tiktok-connections", "/tiktok-connections", "账号授权与分组", ALL, officialChannelGroup()),
   moduleItem("official-analytics", "/official-analytics", "授权账号数据", ALL, officialChannelGroup()),
   moduleItem("official-publish-records", "/official-publish-records", "官方发布记录", ALL, officialChannelGroup()),
@@ -91,6 +92,8 @@ export function moduleIdForPath(pathname) {
   const aliases = {
     "/psychology-website": "psychology-website",
     "/psychology-website.html": "psychology-website",
+    "/psychology-benchmarks": "psychology-benchmarks",
+    "/psychology-benchmarks.html": "psychology-benchmarks",
     "/psychology-publish-designs": "psychology-publish-designs",
     "/psychology-creative": "psychology-publish-designs",
     "/psychology-video-hits.html": "psychology-video-hits",
@@ -158,7 +161,7 @@ function moduleItem(id, href, label, roles, group = null, navigationParent = nul
   return Object.freeze({ id, href, label, roles: Object.freeze([...roles]), group, ...(navigationParent ? { navigationParent } : {}) });
 }
 
-export const ARCHIVED_SIDEBAR_GROUP_IDS = Object.freeze(["mid-video", "novel-promotion", "photo-factory", "geelark-backup"]);
+export const ARCHIVED_SIDEBAR_GROUP_IDS = Object.freeze(["mid-video", "novel-promotion", "photo-factory", "psychology-legacy", "geelark-backup"]);
 
 function midVideoGroup() {
   return Object.freeze({ id: "mid-video", label: "中视频", archived: true });
@@ -174,6 +177,10 @@ function photoFactoryGroup() {
 
 function psychologyGroup() {
   return Object.freeze({ id: "psychology", label: "内容工厂" });
+}
+
+function legacyPsychologyToolsGroup() {
+  return Object.freeze({ id: "psychology-legacy", label: "模板与文案（旧版）", archived: true });
 }
 
 function tiktokOneGroup() {

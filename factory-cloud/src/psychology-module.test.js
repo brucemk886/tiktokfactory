@@ -25,11 +25,11 @@ test("psychology workbench groups template navigation while preserving child per
   assert.equal(moduleIdForPath("/psychology-photo"), "psychology-photo");
   const module = SIDEBAR_MODULES.find((item) => item.id === "psychology-narrative");
   assert.equal(module?.href, "/psychology-target-2");
-  assert.equal(module?.group?.id, "psychology");
+  assert.equal(module?.group?.id, "psychology-legacy");
   assert.deepEqual(module?.roles, ["admin", "operator"]);
   const templates = SIDEBAR_MODULES.filter(item => ["psychology", "psychology-collage", "psychology-narrative", "psychology-photo"].includes(item.id));
   assert.deepEqual(templates.map(item => item.label), ["模板中心", "纸张拼贴模板", "单图互动测试模板", "图文发布模板"]);
-  assert.ok(templates.every(item => item.group.id === "psychology"));
+  assert.ok(templates.every(item => item.group.id === "psychology-legacy" && item.group.archived === true));
   assert.equal(pageFileFor("/psychology-templates"), "psychology-templates.html");
   assert.equal(moduleIdForPath("/psychology-templates"), "psychology");
   assert.equal(moduleIdForPath("/psychology"), "psychology");

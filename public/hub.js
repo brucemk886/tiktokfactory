@@ -7,8 +7,8 @@ const CORE_BUSINESSES = [
     mark: "工",
     tone: "psy",
     title: "内容工厂",
-    body: "多赛道爆款素材库、视频/图文发布、自动运营排期与独立站转化复盘。",
-    action: "进入爆款素材库"
+    body: "对标账号库、待复刻队列、多赛道爆款素材库与自动运营排期发布。",
+    action: "进入内容工厂"
   },
   {
     id: "tiktok-one",
@@ -18,7 +18,7 @@ const CORE_BUSINESSES = [
     mark: "One",
     tone: "tool",
     title: "TikTok One",
-    body: "独立选片挂锚点发布与 One 官方项目数据报表，不耦合到自动发布/自动运营。",
+    body: "独立选片挂锚点发布、One 官方数据报表与独立站转化归因。",
     action: "进入 TikTok One"
   },
   {

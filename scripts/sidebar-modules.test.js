@@ -257,7 +257,14 @@ test("Stage 3 archives legacy sidebar groups, isolates TikTok One, renames offic
     catalog.filter((entry) => entry.group?.archived).map((entry) => entry.group.id)
   );
   assert.deepEqual([...archivedGroups].sort(), [...ARCHIVED_SIDEBAR_GROUP_IDS].sort());
+  assert.equal(catalog.find((entry) => entry.id === "psychology-benchmarks")?.group?.id, "psychology");
+  assert.equal(catalog.find((entry) => entry.id === "psychology-benchmarks")?.href, "/psychology-benchmarks");
   assert.equal(catalog.find((entry) => entry.id === "psychology-video-hits")?.group?.archived, undefined);
+  assert.equal(catalog.find((entry) => entry.id === "psychology")?.group?.id, "psychology-legacy");
+  assert.equal(catalog.find((entry) => entry.id === "psychology")?.group?.archived, true);
+  assert.equal(catalog.find((entry) => entry.id === "psychology-copy-library")?.group?.id, "psychology-legacy");
+  assert.equal(catalog.find((entry) => entry.id === "psychology-copy-library")?.group?.archived, true);
+  assert.equal(catalog.find((entry) => entry.id === "psychology-website")?.group?.id, "tiktok-one");
   assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.archived, undefined);
   assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.label, "TikTok账号");
   assert.equal(catalog.find((entry) => entry.id === "tiktok-one-publish")?.group?.id, "tiktok-one");

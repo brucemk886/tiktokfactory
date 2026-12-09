@@ -8,6 +8,10 @@ const manage=(resource,method,suffix,description,example={},query=[])=>op(method
 const photo=(method,path,description,query=[],example={})=>op(method,'/api/photo-factory/'+path,'photo',['photo-factory'],description,path==='directions'?query:['directionId',...query],example);
 export const CATALOG={
  psychology:{
+  "benchmarks.list":op("GET","/api/psychology-benchmarks","benchmarks",['psychology-benchmarks','psychology-video-hits'],"读取对标账号列表与待复刻任务队列",["status","importSource","benchmarkAccountId","q","enabledOnly"],{"query":{"status":"pending","enabledOnly":"1"}}),
+  "benchmarks.enqueue":op("POST","/api/psychology-benchmarks/tasks","benchmarks",['psychology-benchmarks','psychology-video-hits'],"批量写入抓取到的对标视频到待复刻队列（按赛道+视频ID自动去重）",[],{"body":{"benchmarkAccountId":"bm-ID","items":[{"videoUrl":"https://www.tiktok.com/@example/video/1234567890","title":"对标爆款标题","playCount":120000,"durationSec":65}]}}),
+  "benchmarks.claim":op("POST","/api/psychology-benchmarks/tasks/claim","benchmarks",['psychology-benchmarks','psychology-video-hits'],"本地生产机原子认领下一条待复刻任务（超时30分钟自动释放）",[],{"body":{"workerId":"local-gpu-1","importSource":"warm-chibi-1"}}),
+  "benchmarks.complete":op("POST","/api/psychology-benchmarks/tasks/:id/complete","benchmarks",['psychology-benchmarks','psychology-video-hits'],"回写复刻任务完成状态（关联爆款素材库ID）或失败原因",[],{"id":"rt-ID","body":{"status":"done","videoHitSourceId":"vh-SOURCE_ID","videoHitVersion":1}}),
   "videoHits.cleanup":op("GET","/api/psychology-video-hits/cleanup","videoHits",['psychology-video-hits'],"读取发布后清理政策和素材状态"),
   "videoHits.ready":op("GET","/api/psychology-video-hits/ready","videoHits",['psychology-video-hits'],"读取待发布素材、各赛道/导入来源数量与图文/视频统计",["page","mediaType","q","importSource"],{"query":{"page":1,"mediaType":"all","importSource":"warm-chibi-1"}}),
   "videoHits.delete":op("POST","/api/psychology-video-hits/:id/delete","videoHits",['psychology-video-hits'],"删除尚未发布的整条导入，包括原文、原图和未发布二创",[],{id:"SOURCE_ID",body:{revision:1}},"已提交发布、已发布或正在合成的版本会拒绝整条删除。删除后同一创建用户可以重新导入相同 importSource 与 externalId，新记录使用新的来源编号。已有发布身份和文件摘要防重记录不会被清除。"),

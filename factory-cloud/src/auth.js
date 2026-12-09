@@ -417,6 +417,7 @@ function withOpsReportModules(value, role) {
     if (role === "admin") insertModuleAfter(modules, "tasks", "novel-exceptions");
   }
   if (role === "admin") {
+    insertModuleAfter(modules, "psychology", "psychology-benchmarks");
     insertModuleAfter(modules, "psychology", "psychology-peer-hits");
     insertModuleAfter(modules, "psychology-peer-hits", "psychology-production");
     insertModuleAfter(modules, "psychology", "psychology-collage");

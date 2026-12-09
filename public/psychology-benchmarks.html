@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>对标账号 · 内容工厂</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/module-pages.css">
+  <link rel="stylesheet" href="/psychology-pages.css">
+  <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light">
+  <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true">
+  <link rel="stylesheet" href="/psychology-workspace.css">
+  <link rel="stylesheet" href="/psychology-benchmarks.css">
+  <script src="/admin-ui.js" defer></script>
+</head>
+<body class="work-page module-page psychology-module lf-console psychology-workspace-page benchmarks-page">
+  <nav class="side-tabs" aria-label="主导航"></nav>
+  <main class="module-main">
+    <header class="page-head">
+      <div>
+        <h1>对标账号与复刻队列</h1>
+        <p class="page-lead">直接填写对标账号并绑定赛道与本地风格包，后续接入抓取器自动拉取新爆款进入待复刻队列；现在也支持手动粘贴对标视频链接直接入队。</p>
+      </div>
+      <div class="bm-head-actions">
+        <a class="copy-header-link" href="/psychology-video-hits">爆款素材库</a>
+        <button type="button" id="openEnqueueBtn">＋ 录入对标视频</button>
+        <button type="button" id="openAccountBtn" class="primary-action">＋ 添加对标账号</button>
+      </div>
+    </header>
+
+    <section class="bm-kpis" aria-label="复刻队列统计">
+      <article><span>启用对标账号</span><strong id="kpiEnabledAccounts">—</strong><small id="kpiTotalAccounts">共 — 个对标号</small></article>
+      <article><span>待复刻</span><strong id="kpiPending">—</strong><small>等待本地机器认领</small></article>
+      <article><span>生产中</span><strong id="kpiClaimed">—</strong><small>本地复刻渲染中</small></article>
+      <article><span>已完成</span><strong id="kpiDone">—</strong><small>已回传至爆款素材库</small></article>
+      <article><span>异常 / 失败</span><strong id="kpiFailed">—</strong><small>可一键重试入队</small></article>
+    </section>
+
+    <nav class="bm-tabs" role="tablist" aria-label="对标管理视图">
+      <button type="button" role="tab" data-bm-tab="accounts" aria-selected="true">对标账号</button>
+      <button type="button" role="tab" data-bm-tab="tasks" aria-selected="false">待复刻队列</button>
+    </nav>
+
+    <div id="bmSourcePills" class="bm-source-pills" role="group" aria-label="按赛道筛选" hidden></div>
+
+    <section id="bmAccountsPanel" class="bm-panel">
+      <div class="bm-toolbar">
+        <p id="bmAccountsStatus" class="bm-status" role="status" aria-live="polite">正在读取对标账号…</p>
+        <button type="button" id="bmRefreshAccounts">刷新</button>
+      </div>
+      <div class="bm-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对标账号</th>
+              <th>绑定赛道 / IP</th>
+              <th>复刻规格</th>
+              <th>抓取门槛</th>
+              <th>队列进度</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bmAccountsRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="bmTasksPanel" class="bm-panel" hidden>
+      <form id="bmTaskFilters" class="bm-toolbar">
+        <label>任务状态
+          <select id="bmTaskStatus">
+            <option value="all">全部状态</option>
+            <option value="pending">待复刻</option>
+            <option value="claimed">生产中</option>
+            <option value="done">已完成</option>
+            <option value="failed">失败</option>
+            <option value="skipped">已跳过</option>
+          </select>
+        </label>
+        <label class="bm-grow">搜索链接 / 标题 / ID
+          <input id="bmTaskQuery" type="search" placeholder="输入关键词、视频 ID 或链接">
+        </label>
+        <button type="submit">查询</button>
+        <button type="button" id="bmRefreshTasks">刷新</button>
+      </form>
+      <p id="bmTasksStatus" class="bm-status" role="status" aria-live="polite"></p>
+      <div class="bm-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对标原视频</th>
+              <th>所属对标号</th>
+              <th>赛道 / 风格</th>
+              <th>播放 / 时长</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bmTasksRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bm-api-hint">
+      <strong>自动化对接已就绪（统一 API）：</strong>
+      本地或云端抓取器可调用 <code>benchmarks.list</code> 拉取启用对标号、<code>benchmarks.enqueue</code> 批量写入新爆款（自动去重）、<code>benchmarks.claim</code> 原子认领复刻、<code>benchmarks.complete</code> 回写结果并关联爆款素材库。
+      <a href="/factory-api">查看统一 API →</a>
+    </section>
+  </main>
+
+  <dialog id="accountDialog" class="bm-dialog" aria-labelledby="accountDialogTitle">
+    <div class="bm-dialog-head">
+      <h2 id="accountDialogTitle">添加对标账号</h2>
+      <button type="button" data-close>关闭</button>
+    </div>
+    <form id="accountForm" class="bm-form">
+      <input type="hidden" id="accId">
+      <div class="bm-grid-2">
+        <label>平台
+          <select id="accPlatform">
+            <option value="tiktok">TikTok</option>
+            <option value="youtube">YouTube</option>
+          </select>
+        </label>
+        <label>对标账号 @handle（或主页链接）
+          <input id="accHandle" required maxlength="120" placeholder="例如：@psychfacts 或主页 URL">
+        </label>
+      </div>
+      <div class="bm-grid-2">
+        <label>备注名称（可选）
+          <input id="accDisplayName" maxlength="80" placeholder="例如：心理科普头部对标 A">
+        </label>
+        <label>主页链接（可选，留空自动生成）
+          <input id="accProfileUrl" type="url" maxlength="500" placeholder="https://www.tiktok.com/@...">
+        </label>
+      </div>
+      <div class="bm-grid-3">
+        <label>绑定赛道 / IP（importSource）
+          <input id="accImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1" placeholder="如 warm-chibi-1">
+        </label>
+        <label>复刻风格预设
+          <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="warm-chibi-1" placeholder="如 warm-chibi-1">
+        </label>
+        <label>目标画幅
+          <select id="accAspectRatio">
+            <option value="9:16">9:16 竖屏（TikTok / Shorts）</option>
+            <option value="16:9">16:9 横屏（YouTube 长视频）</option>
+          </select>
+        </label>
+      </div>
+      <div class="bm-grid-3">
+        <label>最低播放量门槛
+          <input id="accMinViews" type="number" min="0" max="1000000000" value="50000">
+        </label>
+        <label>最小时长（秒，0 不限）
+          <input id="accMinDuration" type="number" min="0" max="7200" value="60">
+        </label>
+        <label>每日最多抓取条数
+          <input id="accMaxDaily" type="number" min="1" max="100" value="5">
+        </label>
+      </div>
+      <label class="bm-check"><input id="accAutoEnable" type="checkbox"> 复刻回传后直接启用进入待发布池（取消勾选则需人工在爆款素材库确认）</label>
+      <label class="bm-check"><input id="accEnabled" type="checkbox" checked> 启用该对标账号</label>
+      <label>备注说明（可选）
+        <textarea id="accNotes" rows="2" maxlength="300" placeholder="例如：只复刻心理对比类选题，剔除纯广告视频"></textarea>
+      </label>
+      <p id="accountFormStatus" class="bm-status" role="status"></p>
+      <div class="bm-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="accountSaveBtn" class="primary-action">保存对标账号</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="enqueueDialog" class="bm-dialog" aria-labelledby="enqueueDialogTitle">
+    <div class="bm-dialog-head">
+      <h2 id="enqueueDialogTitle">录入对标视频到待复刻队列</h2>
+      <button type="button" data-close>关闭</button>
+    </div>
+    <form id="enqueueForm" class="bm-form">
+      <label>关联对标账号（可选，选择后自动带入赛道、风格和画幅）
+        <select id="enqAccount">
+          <option value="">不关联对标号（手动指定下方配置）</option>
+        </select>
+      </label>
+      <div class="bm-grid-3">
+        <label>目标赛道 / IP
+          <input id="enqImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1">
+        </label>
+        <label>复刻风格预设
+          <input id="enqStylePreset" list="bmStylePresets" required maxlength="64" value="warm-chibi-1">
+        </label>
+        <label>目标画幅
+          <select id="enqAspectRatio">
+            <option value="9:16">9:16 竖屏</option>
+            <option value="16:9">16:9 横屏</option>
+          </select>
+        </label>
+      </div>
+      <label>对标视频链接（每行一条，支持 TikTok / YouTube，自动按视频 ID 去重）
+        <textarea id="enqUrls" rows="6" required placeholder="https://www.tiktok.com/@example/video/7712089687774465310&#10;https://www.youtube.com/watch?v=..."></textarea>
+      </label>
+      <p id="enqueueFormStatus" class="bm-status" role="status"></p>
+      <div class="bm-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="enqueueSaveBtn" class="primary-action">加入待复刻队列</button>
+      </div>
+    </form>
+  </dialog>
+
+  <datalist id="bmSourcePresets">
+    <option value="warm-chibi-1">
+    <option value="warm-chibi-2">
+    <option value="warm-chibi-3">
+    <option value="stickman-1">
+  </datalist>
+  <datalist id="bmStylePresets">
+    <option value="warm-chibi-1">
+    <option value="warm-chibi-2">
+    <option value="warm-chibi-3">
+    <option value="stickman-2d">
+  </datalist>
+
+  <script src="/access.js"></script>
+  <script type="module" src="/psychology-benchmarks.js"></script>
+</body>
+</html>
