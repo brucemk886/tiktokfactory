@@ -20,11 +20,11 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("operator-official", "/operator/official", "小说自运营", ALL, novelPromotionGroup()),
   moduleItem("tasks", "/tasks", "Reddit 自动发布", ALL, novelPromotionGroup()),
   moduleItem("novel-exceptions", "/novel-exceptions", "异常处理", ["admin"], novelPromotionGroup()),
-  moduleItem("photo-factory", "/photo-factory", "内容方向", ["admin"], {id:"photo-factory",label:"图文工厂"}),
-  moduleItem("photo-factory-library", "/photo-factory/library", "文案库", ["admin"], {id:"photo-factory",label:"图文工厂"}),
-  moduleItem("photo-factory-templates", "/photo-factory/templates", "模板工作台", ["admin"], {id:"photo-factory",label:"图文工厂"}),
-  moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], {id:"photo-factory",label:"图文工厂"}),
-  moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], {id:"photo-factory",label:"图文工厂"}),
+  moduleItem("photo-factory", "/photo-factory", "内容方向", ["admin"], photoFactoryGroup()),
+  moduleItem("photo-factory-library", "/photo-factory/library", "文案库", ["admin"], photoFactoryGroup()),
+  moduleItem("photo-factory-templates", "/photo-factory/templates", "模板工作台", ["admin"], photoFactoryGroup()),
+  moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], photoFactoryGroup()),
+  moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], photoFactoryGroup()),
   moduleItem("psychology-video-hits", "/psychology-video-hits", "爆款素材库", ALL, psychologyGroup()),
   moduleItem("psychology", "/psychology-templates", "模板中心", ALL, psychologyGroup()),
   moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, psychologyGroup(), "psychology"),
@@ -152,12 +152,18 @@ function moduleItem(id, href, label, roles, group = null, navigationParent = nul
   return Object.freeze({ id, href, label, roles: Object.freeze([...roles]), group, ...(navigationParent ? { navigationParent } : {}) });
 }
 
+export const ARCHIVED_SIDEBAR_GROUP_IDS = Object.freeze(["mid-video", "novel-promotion", "photo-factory", "geelark-backup"]);
+
 function midVideoGroup() {
-  return Object.freeze({ id: "mid-video", label: "中视频" });
+  return Object.freeze({ id: "mid-video", label: "中视频", archived: true });
 }
 
 function novelPromotionGroup() {
-  return Object.freeze({ id: "novel-promotion", label: "小说推文" });
+  return Object.freeze({ id: "novel-promotion", label: "小说推文", archived: true });
+}
+
+function photoFactoryGroup() {
+  return Object.freeze({ id: "photo-factory", label: "图文工厂", archived: true });
 }
 
 function psychologyGroup() {
@@ -169,5 +175,5 @@ function officialChannelGroup() {
 }
 
 function geelarkBackupGroup() {
-  return Object.freeze({ id: "geelark-backup", label: "GeeLark 备用" });
+  return Object.freeze({ id: "geelark-backup", label: "GeeLark 备用", archived: true });
 }

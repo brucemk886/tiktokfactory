@@ -373,6 +373,54 @@ body.work-page.accounts-page {
   background: #f0f7ff !important;
 }
 
+.accounts-page .module-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.accounts-page .module-preset-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d5dfec !important;
+  border-radius: 999px;
+  background: #f8fafd !important;
+  color: #365070 !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accounts-page .module-preset-btn:hover {
+  border-color: #9ec5fe !important;
+  background: #eef5ff !important;
+  color: #0d6efd !important;
+}
+
+.accounts-page .module-preset-btn.is-primary {
+  border-color: #b6d4fe !important;
+  background: #e7f1ff !important;
+  color: #0b5ed7 !important;
+}
+
+.accounts-page .module-card.is-archived:not(.is-on) {
+  background: #fafbfd;
+  border-style: dashed;
+}
+
+.accounts-page .module-archived-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .accounts-page .module-expand.is-open {
   border-color: #9ec5fe !important;
   background: #e7f1ff !important;

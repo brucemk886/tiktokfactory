@@ -11,7 +11,8 @@ async function loadNavigationGuard() {
 
     renderCanonicalSidebars(user, sidebarModules);
     applyRoleVisibility(user);
-    const psychologyHome = sidebarModules.find(item => item.id === "psychology");
+    const hasVideoHits = (user.sidebarModules || []).includes("psychology-video-hits");
+    const psychologyHome = sidebarModules.find(item => item.id === (hasVideoHits ? "psychology-video-hits" : "psychology")) || sidebarModules.find(item => item.id === "psychology");
     if (psychologyHome) {
       document.documentElement.dataset.psychologyHome = psychologyHome.href;
       document.querySelectorAll('[data-business="psychology"]').forEach(card => { card.href = psychologyHome.href; });
@@ -32,8 +33,9 @@ async function loadNavigationGuard() {
       const localWorker = ["localhost", "127.0.0.1"].includes(location.hostname);
       if (small) small.textContent = activeGroup?.textContent || (user.role === "admin" ? (localWorker ? "本地执行" : "业务总览") : "GeeLark 备用");
     });
+    window.__LF_NAV_STATE = { user, home, sidebarModules };
     document.documentElement.dataset.sidebarReady = "true";
-    window.dispatchEvent(new Event("lf:sidebar-ready"));
+    window.dispatchEvent(new CustomEvent("lf:sidebar-ready", { detail: { user, home, sidebarModules } }));
 
     document.querySelectorAll("[data-account-name]").forEach((item) => {
       item.textContent = user.username;
@@ -58,7 +60,7 @@ function renderCanonicalSidebars(user, sidebarModules) {
   const visibleModules = Array.isArray(user.sidebarModules) ? new Set(user.sidebarModules) : null;
   document.querySelectorAll(".tasks-nav, .side-tabs").forEach((nav) => {
     ensureSidebarChrome(nav);
-    nav.querySelectorAll("a[href], .sidebar-group").forEach((item) => {
+    nav.querySelectorAll("a[href], .sidebar-group, .sidebar-archived").forEach((item) => {
       if (!item.classList.contains("app-brand") && !item.classList.contains("tasks-brand")) item.remove();
     });
     const insertionPoint = nav.querySelector("[data-logout]");
@@ -68,21 +70,41 @@ function renderCanonicalSidebars(user, sidebarModules) {
       if (!Array.isArray(item.roles) || !item.roles.includes(user.role)) return false;
       return !visibleModules || visibleModules.has(item.id);
     });
+    const topNodes = [], coreNodes = [], archivedNodes = [], systemNodes = [];
     const emittedGroups = new Set();
+    let archivedActive = false;
     available.forEach((item) => {
       if (!item.group?.id) {
-        fragment.append(createSidebarLink(item));
+        (item.id === "hub" ? topNodes : systemNodes).push(createSidebarLink(item));
         return;
       }
       if (emittedGroups.has(item.group.id)) return;
       emittedGroups.add(item.group.id);
       const items = available.filter((candidate) => candidate.group?.id === item.group.id);
-      if (items.length === 1) {
-        fragment.append(createSidebarLink(items[0]));
-        return;
+      const node = items.length === 1 ? createSidebarLink(items[0]) : createSidebarGroup(item.group, items);
+      if (item.group.archived) {
+        if (items.some(isSidebarActive)) archivedActive = true;
+        archivedNodes.push(node);
+      } else {
+        coreNodes.push(node);
       }
-      fragment.append(createSidebarGroup(item.group, items));
     });
+    topNodes.forEach((node) => fragment.append(node));
+    coreNodes.forEach((node) => fragment.append(node));
+    if (archivedNodes.length) {
+      const drawer = document.createElement("details");
+      drawer.className = "sidebar-archived";
+      if (archivedActive) drawer.open = true;
+      const summary = document.createElement("summary");
+      summary.className = "sidebar-archived-toggle";
+      summary.textContent = `历史与备用（${archivedNodes.length}）`;
+      const body = document.createElement("div");
+      body.className = "sidebar-archived-body";
+      archivedNodes.forEach((node) => body.append(node));
+      drawer.append(summary, body);
+      fragment.append(drawer);
+    }
+    systemNodes.forEach((node) => fragment.append(node));
     nav.insertBefore(fragment, insertionPoint || null);
     if (!nav.querySelector(".sidebar-user")) {
       nav.insertBefore(createSidebarUser(user), insertionPoint || null);

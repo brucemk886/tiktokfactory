@@ -82,3 +82,10 @@ html:has(dialog[open]){overflow:hidden}
 @media(min-width:900px){.lf-console.copy-library-page .hits-table-wrap :is(th:last-child,td.library-actions){position:sticky;right:0;background:#fff;box-shadow:-5px 0 8px #192b4308;z-index:1}}
 
 .lf-console :is(.side-tabs,.tasks-nav) a.is-active .lf-icon,.lf-console .sidebar-group.is-open>.sidebar-group-toggle :is(.lf-icon,.sidebar-group-chevron:before){filter:invert(30%) sepia(94%) saturate(2580%) hue-rotate(209deg) brightness(96%) contrast(91%)}
+.lf-console .sidebar-archived{margin:8px 0 4px;padding-top:8px;border-top:1px dashed #dde5f0}
+.lf-console .sidebar-archived-toggle{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;padding:7px 12px;border-radius:7px;font-size:12px;font-weight:600;color:#73849c;user-select:none}
+.lf-console .sidebar-archived-toggle::-webkit-details-marker{display:none}
+.lf-console .sidebar-archived-toggle::after{content:"▾";font-size:11px;opacity:.75;transition:transform .15s}
+.lf-console .sidebar-archived[open]>.sidebar-archived-toggle::after{transform:rotate(180deg)}
+.lf-console .sidebar-archived-toggle:hover{background:#f2f6fc;color:#1265e6}
+.lf-console .sidebar-archived-body{display:flex;flex-direction:column;gap:2px;padding-top:4px}

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { SIDEBAR_MODULES as CLOUD_SIDEBAR_MODULES } from "../factory-cloud/src/sidebar.js";
+import { ARCHIVED_SIDEBAR_GROUP_IDS, SIDEBAR_MODULES as CLOUD_SIDEBAR_MODULES, publicSidebarModules } from "../factory-cloud/src/sidebar.js";
 import { LOCAL_SIDEBAR_MODULE_IDS, SIDEBAR_MODULES, homePathForUser, shouldRedirectLocalPageToFactory, sidebarModuleIdsForRole } from "./sidebar-modules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -249,4 +249,31 @@ test("factory cloud keeps peer hits under novel promotion", () => {
   );
   assert.deepEqual(CLOUD_SIDEBAR_MODULES.find((entry) => entry.id === "novel-exceptions")?.roles, ["admin"]);
   assert.equal(CLOUD_SIDEBAR_MODULES.find((entry) => entry.id === "novel-exceptions")?.href, "/novel-exceptions");
+});
+
+test("Stage 3 archives legacy sidebar groups while keeping core content factory and presets streamlined", () => {
+  const catalog = publicSidebarModules();
+  const archivedGroups = new Set(
+    catalog.filter((entry) => entry.group?.archived).map((entry) => entry.group.id)
+  );
+  assert.deepEqual([...archivedGroups].sort(), [...ARCHIVED_SIDEBAR_GROUP_IDS].sort());
+  assert.equal(catalog.find((entry) => entry.id === "psychology-video-hits")?.group?.archived, undefined);
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.archived, undefined);
+
+  const access = fs.readFileSync(path.join(publicDir, "access.js"), "utf8");
+  assert.match(access, /sidebar-archived/);
+  assert.match(access, /psychology-video-hits/);
+
+  const accountsHtml = fs.readFileSync(path.join(publicDir, "accounts.html"), "utf8");
+  const accountsJs = fs.readFileSync(path.join(publicDir, "accounts.js"), "utf8");
+  assert.match(accountsHtml, /data-module-preset="core-factory"/);
+  assert.match(accountsHtml, /data-module-preset="hide-archived"/);
+  assert.match(accountsJs, /CORE_FACTORY_PRESET/);
+  assert.match(accountsJs, /applyModulePreset/);
+
+  const hubHtml = fs.readFileSync(path.join(publicDir, "hub.html"), "utf8");
+  const hubJs = fs.readFileSync(path.join(publicDir, "hub.js"), "utf8");
+  assert.match(hubHtml, /id="hubArchivedSection"/);
+  assert.match(hubJs, /\/psychology-video-hits/);
+  assert.match(hubJs, /ARCHIVED_BUSINESSES/);
 });

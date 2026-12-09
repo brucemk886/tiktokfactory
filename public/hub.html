@@ -19,27 +19,31 @@
     <main class="hub-shell">
       <header class="hub-hero">
         <p class="hub-kicker">LOCAL FACTORY</p>
-        <h1>把三条业务线<br>分开运营</h1>
-        <p class="hub-lead">中视频、小说推文、心理学各自独立。官方 API 是主通道，GeeLark 整套留作备用。</p>
+        <h1>多赛道内容工厂<br>统一分发中枢</h1>
+        <p class="hub-lead">聚焦爆款素材库、多赛道隔离发布、自动运营与 TikTok 官方账号矩阵；历史与备用模块收纳在下方，可在账户管理一键隐藏。</p>
         <div class="hub-pills">
+          <span>多赛道内容分发</span>
           <span>官方 API 主通道</span>
-          <span>GeeLark 备用</span>
-          <span>本地打分 · 限额改写</span>
+          <span>统一 API 自动回传</span>
         </div>
       </header>
-      <section id="businessGrid" class="hub-grid" aria-label="业务线"></section>
+      <section id="businessGrid" class="hub-grid" aria-label="核心业务"></section>
+      <details id="hubArchivedSection" class="hub-archived" hidden>
+        <summary>历史与备用模块</summary>
+        <div id="archivedBusinessGrid" class="hub-secondary"></div>
+      </details>
       <section class="hub-secondary">
-        <a class="hub-link-card" href="/tiktok-connections" data-admin-only>
-          <strong>官方通道</strong>
-          <small>授权账号、官方数据和发布记录</small>
+        <a class="hub-link-card" href="/psychology-publish" data-hub-module="psychology-publish">
+          <strong>发布工作台</strong>
+          <small>按赛道筛选二创成片/图文并排期发布</small>
         </a>
-        <a class="hub-link-card" href="/operator/third-party" data-admin-only>
-          <strong>GeeLark 备用</strong>
-          <small>第三方自运营、小说效果、数据抓取和发布记录</small>
+        <a class="hub-link-card" href="/factory-api" data-admin-only data-hub-module="factory-api">
+          <strong>统一 API</strong>
+          <small>管理项目密钥，接入外部 AI 批量生产脚本</small>
         </a>
         <a class="hub-link-card" href="/accounts" data-admin-only>
           <strong>账户管理</strong>
-          <small>本地登录账号与侧边栏权限</small>
+          <small>一键隐藏历史模块与配置侧边栏权限</small>
         </a>
       </section>
     </main>

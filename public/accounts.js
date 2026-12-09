@@ -172,19 +172,37 @@ function editorModules(role) {
   return roleSidebarModules(role).filter((item) => item.id !== "accounts");
 }
 
+const CORE_FACTORY_PRESET = new Set([
+  "hub",
+  "psychology-video-hits",
+  "psychology-publish",
+  "psychology-autopilot",
+  "psychology-effects",
+  "psychology-website",
+  "psychology-ops-report",
+  "psychology-publish-sources",
+  "tiktok-connections",
+  "official-analytics",
+  "official-publish-records",
+  "factory-api",
+]);
+
 function businessGroups(role = $("#userRole").value) {
   const groups = [];
   for (const item of editorModules(role)) {
     const id = item.group?.id || item.id;
     const label = item.group?.label || item.label;
+    const archived = Boolean(item.group?.archived);
     let group = groups.find((entry) => entry.id === id);
     if (!group) {
-      group = { id, label, items: [] };
+      group = { id, label, archived, items: [] };
       groups.push(group);
     }
     group.items.push(item);
   }
-  return groups;
+  const core = groups.filter((group) => !group.archived);
+  const archived = groups.filter((group) => group.archived);
+  return [...core, ...archived];
 }
 
 function defaultBusinessModules(role) {
@@ -197,13 +215,14 @@ function renderSidebarOptions(selected) {
   $("#userSidebarModules").innerHTML = businessGroups().map((group) => {
     const on = group.items.some((item) => selectedSet.has(item.id));
     const canExpand = group.items.length > 1;
+    const openByDefault = !group.archived || on;
     return `
-      <div class="module-card${on ? " is-on" : ""}" data-group-id="${esc(group.id)}">
+      <div class="module-card${on ? " is-on" : ""}${group.archived ? " is-archived" : ""}" data-group-id="${esc(group.id)}"${group.archived ? ' data-archived="true"' : ""}>
         <div class="module-card-head">
           <label class="module-switch">
             <input class="group-switch" type="checkbox"${on ? " checked" : ""}>
             <span>
-              <strong>${esc(group.label)}</strong>
+              <strong>${esc(group.label)}${group.archived ? ' <span class="module-archived-tag">历史/备用</span>' : ""}</strong>
               <small>${esc(group.items.map((item) => item.label).join("、"))}</small>
             </span>
           </label>
@@ -211,12 +230,12 @@ function renderSidebarOptions(selected) {
             <div class="module-actions">
               <button class="module-action" type="button" data-select-group aria-label="全选${esc(group.label)}">全选</button>
               <button class="module-action" type="button" data-clear-group aria-label="清空${esc(group.label)}">清空</button>
-              <button class="module-expand is-open" type="button" aria-expanded="true">收起</button>
+              <button class="module-expand${openByDefault ? " is-open" : ""}" type="button" aria-expanded="${openByDefault}">${openByDefault ? "收起" : "子功能"}</button>
             </div>
           ` : ""}
         </div>
         ${canExpand ? `
-          <div class="module-children">
+          <div class="module-children"${openByDefault ? "" : " hidden"}>
             ${group.items.map((item) => `
               <label class="check-row">
                 <input class="child-switch" type="checkbox" value="${esc(item.id)}"${selectedSet.has(item.id) ? " checked" : ""}>
@@ -228,9 +247,45 @@ function renderSidebarOptions(selected) {
       </div>
     `;
   }).join("");
-  $("#userSidebarHint").textContent = "可整组选取或逐项勾选，保存后生效。管理员始终保留账户管理入口。内容工厂的自动运营发布还需勾选「发布」。可操作账号由下方账号分组控制。关掉「GeeLark 备用」可隐藏该组。";
+  $("#userSidebarHint").textContent = "可一键套用预设、整组选取或逐项勾选，保存后立即生效。管理员始终保留账户管理入口。内容工厂的自动运营发布还需勾选「发布」。可操作账号由下方账号分组控制。关掉「GeeLark 备用」可隐藏该组。";
   bindModuleCards();
 }
+
+function applyModulePreset(preset) {
+  const cards = Array.from($("#userSidebarModules").querySelectorAll(".module-card"));
+  if (preset === "collapse-all" || preset === "expand-all") {
+    const open = preset === "expand-all";
+    cards.forEach((card) => {
+      const panel = card.querySelector(".module-children");
+      const expand = card.querySelector(".module-expand");
+      if (!panel || !expand) return;
+      panel.hidden = !open;
+      expand.classList.toggle("is-open", open);
+      expand.setAttribute("aria-expanded", String(open));
+      expand.textContent = open ? "收起" : "子功能";
+    });
+    return;
+  }
+  cards.forEach((card) => {
+    const isArchived = card.dataset.archived === "true";
+    const groupSwitch = card.querySelector(".group-switch");
+    const children = Array.from(card.querySelectorAll(".child-switch"));
+    if (preset === "hide-archived" && !isArchived) return;
+    children.forEach((input) => {
+      if (preset === "hide-archived") input.checked = false;
+      else if (preset === "core-factory") input.checked = !isArchived && CORE_FACTORY_PRESET.has(input.value);
+    });
+    const anyOn = children.some((input) => input.checked);
+    if (groupSwitch) groupSwitch.checked = anyOn;
+    card.classList.toggle("is-on", anyOn);
+  });
+}
+
+$("#modulePresets")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-module-preset]");
+  if (!button) return;
+  applyModulePreset(button.dataset.modulePreset);
+});
 
 function bindModuleCards() {
   $("#userSidebarModules").querySelectorAll(".module-card").forEach((card) => {
