@@ -40,6 +40,7 @@ let taskGroupsData=null,taskGroupRequest=0,taskMemberRequest=0,taskGroupRole='',
 let taskConfigBusy=false,taskConfigReady=false,taskPreview=null;
 
 let selectedPeriod = 'today';
+let nicheFilter = 'active';
 const PERIOD_LABELS={today:'今天',yesterday:'昨天','7d':'近7天'};
 let data = null, loading = false, pendingPause = null, creating = false, switchingPools = false;
 const selectedGroups = new Set(), createdGroups = new Set(), groupSchedules = new Map();
@@ -104,7 +105,7 @@ async function load(quiet = false, refreshGroups = false, refreshTaskGroups = tr
   loading = true; $('#reload').disabled = true; $('#refreshGroups').disabled = true;
   if (!quiet) notice(refreshGroups ? '正在更新账号分组与发布状态…' : '正在读取本地发布回执…');
   if (refreshGroups) { $('#groupDirectoryStatus').textContent='正在同步授权账号目录…'; $('#createButton').disabled=true; }
-  try { const query=(period==='today'?'':'period='+period)+(refreshGroups?(period==='today'?'':'&')+'refreshGroups=1':''); const pending=api(query?'?'+query:''); if(refreshTaskGroups)void loadTaskGroups(); const next = await pending; if(period!==selectedPeriod)return; data = next; for(const p of data.pilots) if(p.status==='ended')createdGroups.delete(p.groupId); render(); if (refreshGroups) $('#groupDirectoryStatus').textContent='账号分组已更新。'; if (!quiet) notice(data.pilots.length ? '状态已更新。' : '暂无原发布计划。可在项目设置中预览并启用项目自动运营。'); }
+  try { const query=(period==='today'?'':'period='+period)+(refreshGroups?(period==='today'?'':'&')+'refreshGroups=1':''); const pending=api(query?'?'+query:''); if(refreshTaskGroups)void loadTaskGroups(); const next = await pending; if(period!==selectedPeriod)return; data = next; for(const p of data.pilots) if(p.status==='ended')createdGroups.delete(p.groupId); render(); if (refreshGroups) $('#groupDirectoryStatus').textContent='账号分组已更新。'; if (!quiet) notice(data.pilots.length ? '排期状态已更新。' : '当前暂无自动排期计划。'); }
   catch (error) { if(period!==selectedPeriod)return; notice('更新失败，保留上次数据：'+error.message, true); if(refreshGroups) $('#groupDirectoryStatus').textContent='账号目录更新失败，保留上次结果：'+error.message; }
   finally { loading = false; $('#reload').disabled = false; $('#refreshGroups').disabled = false; updateCreateControls(); if(period!==selectedPeriod)load(); }
 }
@@ -203,19 +204,53 @@ function render() {
   const slotBodies = new Map([...document.querySelectorAll('[data-slot-body]')].map(e=>[e.id,e.innerHTML]));
   const nicheHost = $('#nichePilotsList');
   if (nicheHost) {
-    const nichePilots = pilots.filter(p => p.contentSource === 'video-hits' || Boolean(p.contentImportSource));
-    nicheHost.innerHTML = nichePilots.length ? table(
-      ['账号分组 / 赛道', '状态', '每日排期', '本期执行', '操作'],
-      nichePilots.map(p => [
-        `<strong>${esc(p.groupName || executionName(p))}</strong><small>${p.contentImportSource ? `赛道：${esc(p.contentImportSource)}` : '全部爆款素材'} · ${p.accounts.length} 个账号</small>`,
-        `<span class="ops-chip">${STATUS[p.status]}</span>`,
-        `每号每天 ${(p.slots || []).length} 条<small>${esc(beijingSlots(p.slots || [], p.timeZone))}</small>`,
-        esc(totals(p.execution || p.today)),
-        p.status === 'ended'
-          ? '<span class="section-hint">已结束</span>'
-          : `<div class="pilot-actions">${p.status === 'active' ? `<button type="button" data-run="${p.id}">立即排期</button><button type="button" data-pause="${p.id}">暂停…</button>` : `<button type="button" data-status="active" data-pilot="${p.id}">恢复</button>`}<button type="button" data-schedule="${p.id}">改时间</button><button type="button" data-status="ended" data-pilot="${p.id}">结束</button></div>`
-      ])
-    ) : '<p class="section-hint">还没有多赛道自动排期计划。点击右上角「＋ 新建赛道自动排期」，选择账号分组与赛道（如 warm-chibi-1）即可每天定时从爆款素材库自动抽片发布。</p>';
+    const allNichePilots = pilots.filter(p => p.contentSource === 'video-hits' || Boolean(p.contentImportSource));
+    const activePilots = allNichePilots.filter(p => p.status !== 'ended');
+    const visiblePilots = nicheFilter === 'all' ? allNichePilots : activePilots;
+    const kpiHost = $('#nicheKpis');
+    if (kpiHost) {
+      if (allNichePilots.length) {
+        const runningAccounts = activePilots.filter(p => p.status === 'active').reduce((n, p) => n + p.accounts.length, 0);
+        const totalPublished = allNichePilots.reduce((n, p) => n + Number((p.execution || p.today || {}).published || 0), 0);
+        const totalIssues = activePilots.reduce((n, p) => n + Number((p.execution || p.today || {}).failed || 0) + (p.attention?.length || 0), 0);
+        kpiHost.hidden = false;
+        kpiHost.innerHTML = [
+          ['运行中计划', activePilots.filter(p => p.status === 'active').length, `共 ${allNichePilots.length} 个计划`],
+          ['托管账号', runningAccounts, '自动按点错峰发布'],
+          ['今日已发布', totalPublished, '北京时间今日累计'],
+          ['待处理异常', totalIssues, totalIssues ? '请查看对应排期状态' : '当前运行正常']
+        ].map(([label, value, sub]) => `<article class="ap-kpi-card"><span>${label}</span><strong>${fmt(value)}</strong><small>${sub}</small></article>`).join('');
+      } else {
+        kpiHost.hidden = true;
+        kpiHost.innerHTML = '';
+      }
+    }
+    const formatProgress = (c = {}) => {
+      const planned = Number(c.planned || 0), published = Number(c.published || 0), pending = Number(c.pending || 0) + Number(c.queued || 0) + Number(c.producing || 0), failed = Number(c.failed || 0);
+      if (!planned && !published && !failed) return '<span class="ap-progress-muted">等待下一轮排期</span>';
+      const bits = [`<span class="ap-progress-pill">已发 ${published} / ${planned}</span>`];
+      if (pending > 0) bits.push(`<span class="ap-progress-pill is-pending">待发 ${pending}</span>`);
+      if (failed > 0) bits.push(`<span class="ap-progress-pill is-error">失败 ${failed}</span>`);
+      return `<div class="ap-progress-chips">${bits.join('')}</div>`;
+    };
+    if (visiblePilots.length) {
+      nicheHost.innerHTML = table(
+        ['账号分组 / 赛道', '状态', '每日排期', '今日执行', '操作'],
+        visiblePilots.map(p => [
+          `<div class="ap-group-cell"><strong>${esc(p.groupName || executionName(p))}</strong><div class="ap-group-meta"><span class="ap-niche-badge">${p.contentImportSource ? esc(p.contentImportSource) : '全部素材'}</span><span>${p.accounts.length} 个账号</span></div></div>`,
+          `<span class="ap-status-chip is-${esc(p.status)}">${STATUS[p.status]}</span>`,
+          `<div>每天 <strong>${(p.slots || []).length}</strong> 条<small>${esc(beijingSlots(p.slots || [], p.timeZone))}</small></div>`,
+          formatProgress(p.execution || p.today),
+          p.status === 'ended'
+            ? '<span class="section-hint">已结束</span>'
+            : `<div class="pilot-actions">${p.status === 'active' ? `<button type="button" data-run="${p.id}">立即排期</button><button type="button" data-pause="${p.id}">暂停</button>` : `<button type="button" data-status="active" data-pilot="${p.id}">恢复</button>`}<button type="button" data-schedule="${p.id}">改时间</button><button type="button" data-status="ended" data-pilot="${p.id}">结束</button></div>`
+        ])
+      );
+    } else if (!allNichePilots.length) {
+      nicheHost.innerHTML = `<div class="ap-empty-state"><h3>还没有自动排期计划</h3><p>选择 TikTok 账号分组并绑定赛道标签（如 <code>warm-chibi-1</code>），系统每天会自动从「爆款素材库」抽片按点发布。</p><button type="button" class="primary-link" data-open-niche-create>＋ 新建第一个赛道排期</button></div>`;
+    } else {
+      nicheHost.innerHTML = `<div class="ap-empty-state"><p>当前没有进行中的排期计划（共有 ${allNichePilots.length} 条已结束历史）。</p><button type="button" data-niche-filter="all">查看已结束计划</button></div>`;
+    }
   }
   $('#pilots').innerHTML = pilots.map(p=>{
     const actions = p.status==='ended' ? '' : (p.campaignSlots?.length?'':`<button data-schedule="${p.id}">发布设置</button><button data-pool-switch="${p.id}">账号池匹配…</button>`) + (p.status==='active' ? `<button data-run="${p.id}">立即检查并排期</button><button data-pause="${p.id}">暂停…</button>` : `<button data-status="active" data-pilot="${p.id}">恢复运营</button><button data-pause="${p.id}">停止未提交任务…</button>`) + `<button data-status="ended" data-pilot="${p.id}">结束运营</button>`;
@@ -243,6 +278,13 @@ async function openPause(pilot,account=''){
 document.addEventListener('click',async event=>{
   const b=event.target.closest('button');if(!b)return;
   if(b.dataset.close){if((b.dataset.close==='createDialog' && creating)||(b.dataset.close==='scheduleDialog'&&savingSchedule)||(b.dataset.close==='poolSwitchDialog'&&switchingPools)||(b.dataset.close==='taskGroupDialog'&&taskConfigBusy))return;$('#'+b.dataset.close).close();return;}
+  if(b.dataset.openNicheCreate!==undefined){openCreateModal('video-hits');return;}
+  if(b.dataset.nicheFilter){
+    nicheFilter=b.dataset.nicheFilter;
+    for(const btn of document.querySelectorAll('[data-niche-filter]'))btn.setAttribute('aria-pressed',String(btn.dataset.nicheFilter===nicheFilter));
+    if(data)render();
+    return;
+  }
   if(b.dataset.schedule){openSchedule(b.dataset.schedule);return;}
   if(b.dataset.poolSwitch){openPoolSwitch(b.dataset.poolSwitch);return;}
   if(b.dataset.detail){await detail(b.dataset.detail,b.dataset.slot);return;}
@@ -264,6 +306,7 @@ $('#confirmPause').onclick=async()=>{
 };
 function syncCreateContentSource() {
   const isHits = ($('#createContentSource')?.value || 'video-hits') === 'video-hits';
+  if ($('#createContentSourceWrap')) $('#createContentSourceWrap').hidden = isHits;
   if ($('#createImportSourceWrap')) $('#createImportSourceWrap').hidden = !isHits;
   if ($('#strategyField')) $('#strategyField').hidden = isHits;
   if ($('#strategyRulesSection')) $('#strategyRulesSection').hidden = isHits;
@@ -272,7 +315,7 @@ function syncCreateContentSource() {
 }
 async function loadAutopilotImportSources() {
   const dl = $('#autopilotImportSources');
-  if (!dl) return;
+  if (!dl || typeof dl.querySelectorAll !== 'function') return;
   const seen = new Set([...dl.querySelectorAll('option')].map(o => o.value));
   const add = (value) => { if (value && !seen.has(value)) { const opt = document.createElement('option'); opt.value = value; dl.appendChild(opt); seen.add(value); } };
   try {
