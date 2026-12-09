@@ -1,7 +1,7 @@
 ensureThemeStylesheet();
 ensureConsoleAssets();
 
-(async function guard() {
+async function loadNavigationGuard() {
   try {
     const response = await fetch("/api/auth/me?view=navigation", { cache: "no-store" });
     if (!response.ok) return location.assign("/login");
@@ -38,14 +38,21 @@ ensureConsoleAssets();
     document.querySelectorAll("[data-account-name]").forEach((item) => {
       item.textContent = user.username;
     });
-    document.querySelectorAll("[data-logout]").forEach((button) => button.addEventListener("click", async () => {
-      await fetch("/api/auth/logout", { method: "POST" });
-      location.assign("/login");
-    }));
+    document.querySelectorAll("[data-logout]").forEach((button) => {
+      if (button.dataset.logoutBound) return;
+      button.dataset.logoutBound = "true";
+      button.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        location.assign("/login");
+      });
+    });
   } catch {
     location.assign("/login");
   }
-})();
+}
+
+loadNavigationGuard();
+window.addEventListener("lf:refresh-sidebar", () => { loadNavigationGuard(); });
 
 function renderCanonicalSidebars(user, sidebarModules) {
   const visibleModules = Array.isArray(user.sidebarModules) ? new Set(user.sidebarModules) : null;

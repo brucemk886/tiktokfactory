@@ -124,6 +124,7 @@ async function saveUser(event) {
   if (response.ok) {
     clearUserForm();
     await load();
+    if (id && id === state.currentUserId) window.dispatchEvent(new Event("lf:refresh-sidebar"));
   }
 }
 

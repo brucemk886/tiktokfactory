@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture} from './psychology-cloud-test-fixture.js';
 import {toPublicUser,handleAccounts} from './auth.js';
-import {SIDEBAR_MODULES,canAccessPath,sidebarModuleIdsForRole} from './sidebar.js';
+import {SIDEBAR_MODULES,canAccessPath,sidebarModuleIdsForRole,visibleSidebarModules} from './sidebar.js';
 import {handleVideoHits,videoHitUser,sourceRow} from './psychology-video-hits.js';
 import {handlePsychologyAutoPublish,loadAutoUser} from './psychology-auto-publish.js';
 import {handlePsychologyAutopilot} from './psychology-autopilot.js';
@@ -86,4 +86,22 @@ test('autopilot-only grant cannot create active publishing plans; publish-only c
  assert.equal((await call(f,handlePsychologyAutopilot,'/api/psychology-autopilot',actor,'POST',{groupId:'g',strategy:'original',days:7})).status,403);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_autopilots').get().n,0);
  assert.equal((await call(f,handlePsychologyCreative,'/api/psychology-creative/copies',f.grant('psychology-publish'))).status,403);assert.equal(f.requests.length,0);
+});
+
+test('admin unchecking mid-video quiz and ai persists without read-time re-injection',async t=>{
+ const f=await setup(t),admin={id:'admin',role:'admin'};
+ const kept=sidebarModuleIdsForRole('admin').filter(id=>!['quiz','ai'].includes(id));
+ const res=await call(f,handleAccounts,'/api/admin/accounts/admin',admin,'PATCH',{sidebarModules:kept});
+ assert.equal(res.status,200);
+ const returned=(await res.json()).user;
+ assert.equal(returned.sidebarModules.includes('quiz'),false);
+ assert.equal(returned.sidebarModules.includes('ai'),false);
+ const reloaded=toPublicUser(f.sqlite.prepare("SELECT * FROM factory_users WHERE id='admin'").get());
+ assert.equal(reloaded.sidebarModules.includes('quiz'),false);
+ assert.equal(reloaded.sidebarModules.includes('ai'),false);
+ assert.equal(visibleSidebarModules(reloaded).some(m=>m.id==='quiz'||m.id==='ai'),false);
+ assert.equal(canAccessPath(reloaded,'/quiz'),false);
+ assert.equal(canAccessPath(reloaded,'/ai'),false);
+ assert.equal(canAccessPath(reloaded,'/schulte'),true);
+ assert.equal(canAccessPath(reloaded,'/podcast'),true);
 });
