@@ -154,7 +154,7 @@ export const UI_ASSETS = {
   "/tasks.css": "75f6ff5a680dee5972fb",
   "/tasks.js": "75085af491dd8200fbe1",
   "/theme-ops.css": "aa9741373c0619bff97e",
-  "/tiktok-connections.css": "4afb7b9b3916cbda3cc5",
+  "/tiktok-connections.css": "ae17b638d406d886f743",
   "/tiktok-connections.js": "8b31e20c249b0e791c7a",
   "/vendor/bootstrap-icons/book.svg": "ae330ec1609b0a49ba94",
   "/vendor/bootstrap-icons/box-arrow-right.svg": "a1ec3378190a41402956",

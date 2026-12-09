@@ -2,6 +2,18 @@
 .connection-page { margin: 0; }
 .connection-shell { max-width: 1380px; }
 .connection-page .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.connection-page .link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 35px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
 
 /* Collapsible Bridge Settings */
 .bridge-collapse {
@@ -127,17 +139,18 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
-.tc-search-field { flex: 1; min-width: 220px; max-width: 380px; }
+.tc-search-field { flex: 1 1 220px; min-width: 200px; max-width: 340px; }
 .tc-search-field input { width: 100%; }
 .tc-assign-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
-.tc-assign-bar select { min-width: 190px; }
+.tc-assign-bar select { width: 210px; min-width: 170px; }
+.tc-assign-bar button { white-space: nowrap; }
 .selected-count {
   font-size: 12.5px;
   color: var(--lf-muted, #6c837f);
@@ -279,6 +292,7 @@
 
 @media (max-width: 960px) {
   .settings-grid { grid-template-columns: 1fr; }
+  .tc-assign-bar { flex-wrap: wrap; }
   .account-row, .account-row.is-readonly { grid-template-columns: 24px 1fr 1fr; }
   .account-row.is-readonly { grid-template-columns: 1fr 1fr; }
   .tc-create-group input { width: 100%; }

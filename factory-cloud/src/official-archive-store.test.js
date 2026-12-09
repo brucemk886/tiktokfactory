@@ -378,6 +378,19 @@ test('empty complete live directory hides all archived accounts and saves an emp
  assert.equal(f.sqlite.prepare('SELECT count(*) n FROM official_accounts_latest').get().n,65);
 });
 
+test('manual refresh falls back to /api/v1/accounts when legacy local-factory accounts returns empty',async t=>{
+ const {listAllAccounts}=await import('./official.js'),f=await directoryFixture(t);
+ t.mock.method(globalThis,'fetch',async url=>{
+  const u=new URL(url);
+  if(u.pathname==='/api/v1/accounts')return Response.json({accounts:[{id:'acc-live-1',username:'creator1',displayName:'Creator One',status:'active'}]});
+  assert.equal(u.searchParams.has('cursor'),false);
+  return Response.json({accounts:[],hasMore:false});
+ });
+ const fresh=await listAllAccounts(f.env,f.db,true);
+ assert.equal(fresh.accounts.length,1);
+ assert.equal(fresh.accounts[0].profile.username,'creator1');
+});
+
 test('failed or incomplete refresh preserves the last complete snapshot without adding partial accounts',async t=>{
  const {listAllAccounts}=await import('./official.js'),f=await directoryFixture(t);let broken=false;
  t.mock.method(console,'warn',()=>{});

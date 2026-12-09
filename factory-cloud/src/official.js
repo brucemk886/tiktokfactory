@@ -421,7 +421,8 @@ export async function listAllAccounts(env, db, refresh = false) {
   try {
     let cursor = '';
     for (let page = 0; page < 100; page++) {
-      const params = new URLSearchParams({ limit: '100', cursor });
+      const params = new URLSearchParams({ limit: '100' });
+      if (cursor) params.set('cursor', cursor);
       const data = await signalDesk(env, db, '/api/integrations/local-factory/accounts?' + params);
       if (!Array.isArray(data.accounts)) throw Object.assign(new Error('账号目录响应无效。'), { statusCode: 502 });
       liveAccounts.push(...data.accounts);
@@ -436,9 +437,30 @@ export async function listAllAccounts(env, db, refresh = false) {
       snapshot ? 'directory-cache-fallback' : (liveAccounts.length ? 'archive+partial-live' : 'archive-fallback'),
       '中台授权目录刷新失败，已保留上次保存或已有归档，数量不代表中台授权总数。', snapshot?.updatedAt || 0);
   }
-  const accounts = await withPublishFollowers(db, mergeOfficialAccountDirectory(archivedAccounts, liveAccounts));
-  // Refresh historical publishing risk only on this explicit read, and never widen the directory scope.
+  // Refresh historical publishing risk only on this explicit read; if the legacy
+  // integration endpoint returned empty, fall back to live OAuth accounts from /api/v1/accounts.
   const publish = await signalDeskAllAccounts(env, db).catch(() => ({ accounts: [] }));
+  const publishRows = (Array.isArray(publish.accounts) ? publish.accounts : []).map((a) => {
+    const id = String(a.connectionId || a.id || '').trim();
+    const username = String(a.username || a.profile?.username || '').trim().replace(/^@/, '');
+    const displayName = String(a.displayName || a.profile?.displayName || username || '').trim();
+    return {
+      ...a,
+      id: id || String(a.schema || '').replace(/^tiktok:/i, ''),
+      connectionId: id || String(a.schema || '').replace(/^tiktok:/i, ''),
+      schema: a.schema || (id ? `tiktok:${id}` : ''),
+      username,
+      label: a.label || (username ? `@${username}` : displayName || id),
+      profile: {
+        ...(a.profile || {}),
+        username,
+        displayName,
+        avatarUrl: String(a.avatarUrl || a.profile?.avatarUrl || ''),
+      },
+    };
+  });
+  const authoritativeLive = liveAccounts.length ? liveAccounts : publishRows;
+  const accounts = await withPublishFollowers(db, mergeOfficialAccountDirectory(archivedAccounts, authoritativeLive));
   const enriched = attachDirectoryRisk(accounts, publish.accounts);
   const updatedAt = Date.now();
   const storedAccounts = directorySnapshotAccounts(enriched);
