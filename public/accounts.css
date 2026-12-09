@@ -347,6 +347,13 @@ body.work-page.accounts-page {
   line-height: 1.45;
 }
 
+.accounts-page .module-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.accounts-page .module-action,
 .accounts-page .module-expand {
   flex: 0 0 auto;
   min-height: 32px;
@@ -357,7 +364,13 @@ body.work-page.accounts-page {
   color: #0d6efd !important;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.accounts-page .module-action:hover {
+  border-color: #9ec5fe !important;
+  background: #f0f7ff !important;
 }
 
 .accounts-page .module-expand.is-open {

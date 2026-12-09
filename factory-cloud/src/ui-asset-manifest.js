@@ -2,8 +2,8 @@
 export const UI_ASSETS = {
   "/access.css": "4e800ca2244dbfc86a83",
   "/access.js": "09e3d90b49d7d4725be2",
-  "/accounts.css": "ed54a3540bac6526442c",
-  "/accounts.js": "964390a46ab4f9fe3e83",
+  "/accounts.css": "810bb0c3c89fa62a81f8",
+  "/accounts.js": "68267a10e3d0b88cb83d",
   "/admin-ui.css": "d2f107d761e4dbddeaae",
   "/admin-ui.js": "62c25fe5c28d8e37f9dd",
   "/ai.js": "c5dfff0dcbfc91f8c1c5",

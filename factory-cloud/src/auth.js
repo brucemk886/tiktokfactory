@@ -16,6 +16,8 @@ import {
 } from "./http.js";
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Keep grants in a flat array for D1 queries that check individual IDs with json_each.
+const SIDEBAR_SELECTION_VERSION = "@sidebar:v1";
 
 export async function handleAuth(request, env, url) {
   const method = request.method;
@@ -193,7 +195,7 @@ async function createUserRecord(db, payload) {
     allowed_directory: String(payload.allowedDirectory || "").trim(),
     allowed_geelark_groups_json: JSON.stringify(normalizeGroups(payload.allowedGeeLarkGroups)),
     allowed_account_groups_json: JSON.stringify(normalizeGroups(payload.allowedAccountGroups)),
-    sidebar_modules_json: JSON.stringify(normalizeSidebarModules(payload.sidebarModules, role)),
+    sidebar_modules_json: serializeSidebarSelection(payload.sidebarModules, role),
     created_at: now(),
     updated_at: now()
   };
@@ -231,12 +233,20 @@ async function updateUserRecord(db, id, payload) {
     passwordPlain = String(payload.password);
   }
   const displayName = String(payload.displayName ?? row.display_name).trim().slice(0, 40) || row.username;
-  const modules = JSON.stringify(normalizeSidebarModules(payload.sidebarModules ?? parseJson(row.sidebar_modules_json, []), nextRole));
+  let modules = null;
+  if (payload.sidebarModules != null) {
+    modules = serializeSidebarSelection(payload.sidebarModules, nextRole);
+  } else if (nextRole !== row.role) {
+    const stored = parseJson(row.sidebar_modules_json, []);
+    modules = isSavedSidebarSelection(stored)
+      ? serializeSidebarSelection(stored, nextRole)
+      : JSON.stringify(normalizeSidebarModules(stored, nextRole));
+  }
   await db.prepare(`
     UPDATE factory_users SET
       display_name = ?, role = ?, active = ?, password_hash = ?, password_salt = ?, password_plain = ?,
       geelark_profile_id = ?, allowed_directory = ?, allowed_geelark_groups_json = ?,
-      allowed_account_groups_json = ?, sidebar_modules_json = ?, updated_at = ?
+      allowed_account_groups_json = ?, sidebar_modules_json = COALESCE(?, sidebar_modules_json), updated_at = ?
     WHERE id = ?
   `).bind(
     displayName, nextRole, nextActive, hash, salt, passwordPlain,
@@ -320,7 +330,7 @@ export function toPublicUser(row) {
     allowedDirectory: row.allowed_directory || row.allowedDirectory || "",
     allowedGeeLarkGroups: normalizeGroups(parseJson(row.allowed_geelark_groups_json, row.allowedGeeLarkGroups || [])),
     allowedAccountGroups: normalizeGroups(parseJson(row.allowed_account_groups_json, row.allowedAccountGroups || [])),
-    sidebarModules: normalizeSidebarModules(withOpsReportModules(withWorkJournalModule(parseJson(row.sidebar_modules_json, row.sidebarModules), role), role), role)
+    sidebarModules: readSidebarSelection(row, role)
   };
 }
 
@@ -364,6 +374,23 @@ function validatePassword(password) {
 function normalizeGroups(value) {
   const groups = Array.isArray(value) ? value : String(value || "").split(/[,，\n]/);
   return Array.from(new Set(groups.map((group) => String(group || "").trim()).filter(Boolean))).slice(0, 100);
+}
+
+function isSavedSidebarSelection(value) {
+  return Array.isArray(value) && value[0] === SIDEBAR_SELECTION_VERSION;
+}
+
+function serializeSidebarSelection(value, role) {
+  const modules = normalizeSidebarModules(value, role);
+  if (role === "admin" && !modules.includes("accounts")) modules.push("accounts");
+  return JSON.stringify([SIDEBAR_SELECTION_VERSION, ...modules]);
+}
+
+function readSidebarSelection(row, role) {
+  const stored = parseJson(row.sidebar_modules_json, row.sidebarModules);
+  if (isSavedSidebarSelection(stored)) return normalizeSidebarModules(stored, role);
+  // Older rows relied on these implied grants. Preserve their effective selection until it is saved explicitly.
+  return normalizeSidebarModules(withOpsReportModules(withWorkJournalModule(stored, role), role), role);
 }
 
 function withOpsReportModules(value, role) {

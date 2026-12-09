@@ -14,6 +14,8 @@ import {handlePsychologyComments} from './psychology-comments.js';
 import {handlePsychologyAutoReplies} from './psychology-auto-replies.js';
 import {handlePsychologyManagement} from './psychology-management-api.js';
 import {assertOfficialPublishAccess} from './official.js';
+import {sha256Hex} from './http.js';
+import worker from './index.js';
 const psychology=SIDEBAR_MODULES.filter(m=>m.group?.id==='psychology');
 const member=(modules=[])=>({id:'member',username:'member',role:'operator',active:true,sidebarModules:modules,allowedAccountGroups:['g']});
 async function setup(t){const f=await fixture(t);f.sqlite.prepare("INSERT INTO factory_users(id,username,role,password_hash,password_salt,sidebar_modules_json,allowed_account_groups_json,created_at,updated_at) VALUES('member','member','operator','','','[]','[\"g\"]',0,0)").run();f.grant=(...modules)=>{f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='member'").run(JSON.stringify(modules));return toPublicUser(f.sqlite.prepare("SELECT * FROM factory_users WHERE id='member'").get());};return f;}
@@ -88,20 +90,138 @@ test('autopilot-only grant cannot create active publishing plans; publish-only c
  assert.equal((await call(f,handlePsychologyCreative,'/api/psychology-creative/copies',f.grant('psychology-publish'))).status,403);assert.equal(f.requests.length,0);
 });
 
-test('admin unchecking mid-video quiz and ai persists without read-time re-injection',async t=>{
- const f=await setup(t),admin={id:'admin',role:'admin'};
- const kept=sidebarModuleIdsForRole('admin').filter(id=>!['quiz','ai'].includes(id));
- const res=await call(f,handleAccounts,'/api/admin/accounts/admin',admin,'PATCH',{sidebarModules:kept});
- assert.equal(res.status,200);
- const returned=(await res.json()).user;
- assert.equal(returned.sidebarModules.includes('quiz'),false);
- assert.equal(returned.sidebarModules.includes('ai'),false);
- const reloaded=toPublicUser(f.sqlite.prepare("SELECT * FROM factory_users WHERE id='admin'").get());
- assert.equal(reloaded.sidebarModules.includes('quiz'),false);
- assert.equal(reloaded.sidebarModules.includes('ai'),false);
- assert.equal(visibleSidebarModules(reloaded).some(m=>m.id==='quiz'||m.id==='ai'),false);
- assert.equal(canAccessPath(reloaded,'/quiz'),false);
- assert.equal(canAccessPath(reloaded,'/ai'),false);
- assert.equal(canAccessPath(reloaded,'/schulte'),true);
- assert.equal(canAccessPath(reloaded,'/podcast'),true);
+const accountsPath = '/api/admin/accounts';
+const navigationPath = '/api/auth/me?view=navigation';
+const adminSession = 'sidebar-test-session';
+const fixturePassword = 'fixture-password';
+
+async function sidebarFixture(t) {
+  const f = await setup(t);
+  f.sqlite.prepare('INSERT INTO factory_sessions (token_hash, user_id, expires_at, created_at, last_seen_at) VALUES (?, ?, ?, 0, 0)')
+    .run(await sha256Hex(adminSession), 'admin', Date.now() + 60_000);
+  f.request = (path, { method = 'GET', body, cookie = 'lf_session=' + adminSession } = {}) =>
+    worker.fetch(new Request('https://factory.test' + path, {
+      method,
+      headers: { cookie, 'content-type': 'application/json' },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    }), f.env, {});
+  f.readModules = (id) => f.sqlite.prepare('SELECT sidebar_modules_json FROM factory_users WHERE id = ?').get(id).sidebar_modules_json;
+  return f;
+}
+
+async function readResponse(response, status = 200) {
+  assert.equal(response.status, status, await response.clone().text());
+  return response.json();
+}
+
+test('admin can remove every optional sidebar module individually and reload the exact selection', async t => {
+  const f = await sidebarFixture(t);
+  const allowed = sidebarModuleIdsForRole('admin');
+  const optional = allowed.filter(id => id !== 'accounts');
+  for (const removed of optional) {
+    const selection = optional.filter(id => id !== removed);
+    const expected = allowed.filter(id => id !== removed);
+    const body = { sidebarModules: [...selection, selection[0], 'unknown-module'] };
+    const { user: saved } = await readResponse(await f.request(accountsPath + '/admin', { method: 'PATCH', body }));
+    assert.deepEqual(saved.sidebarModules, expected, removed);
+    const { user: reloaded } = await readResponse(await f.request(navigationPath));
+    assert.deepEqual(reloaded.sidebarModules, expected, removed);
+    assert.deepEqual(visibleSidebarModules(reloaded).map(item => item.id), expected, removed);
+    if (removed === 'quiz' || removed === 'ai') {
+      assert.equal(canAccessPath(reloaded, '/' + removed), false);
+      assert.equal(canAccessPath(reloaded, '/schulte'), true);
+      assert.equal(canAccessPath(reloaded, '/podcast'), true);
+    }
+  }
+
+  const { user: saved } = await readResponse(await f.request(accountsPath + '/admin', {
+    method: 'PATCH', body: { sidebarModules: [] }
+  }));
+  assert.deepEqual(saved.sidebarModules, ['accounts']);
+  const { user, home } = await readResponse(await f.request(navigationPath));
+  assert.deepEqual(user.sidebarModules, ['accounts']);
+  assert.equal(home, '/accounts');
+  assert.equal(canAccessPath(user, '/accounts'), true);
+  const { users } = await readResponse(await f.request(accountsPath));
+  assert.deepEqual(users.find(item => item.id === 'admin').sidebarModules, ['accounts']);
+});
+
+test('explicit account creation uses exact grants on login and keeps D1 membership queries compatible', async t => {
+  const f = await sidebarFixture(t);
+  const username = 'optional-admin';
+  const selection = ['schulte', 'novel-library', 'psychology-video-hits', 'psychology-publish', 'analytics-settings'];
+  const expected = [...selection, 'accounts'];
+  const { user: created } = await readResponse(await f.request(accountsPath, {
+    method: 'POST', body: { username, password: fixturePassword, role: 'admin', sidebarModules: selection }
+  }), 201);
+  assert.deepEqual(created.sidebarModules, expected);
+  const login = await f.request('/api/auth/login', { method: 'POST', body: { username, password: fixturePassword } });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.deepEqual((await readResponse(login)).user.sidebarModules, expected);
+  assert.deepEqual((await readResponse(await f.request(navigationPath, { cookie }))).user.sidebarModules, expected);
+
+  const stored = f.readModules(created.id);
+  const hasGrant = f.sqlite.prepare('SELECT EXISTS(SELECT 1 FROM json_each(?) WHERE value = ?) AS granted');
+  assert.equal(hasGrant.get(stored, 'psychology-video-hits').granted, 1);
+  assert.equal(hasGrant.get(stored, 'psychology-copy-library').granted, 0);
+  const { user: updated } = await readResponse(await f.request(accountsPath + '/' + created.id, {
+    method: 'PATCH', body: { displayName: 'Updated account' }
+  }));
+  assert.deepEqual(updated.sidebarModules, expected);
+  assert.equal(f.readModules(created.id), stored);
+});
+
+test('unmarked D1 rows retain their old effective selection until a module list is explicitly saved', async t => {
+  const f = await sidebarFixture(t);
+  const seed = ['schulte', 'novel-library', 'psychology-publish', 'analytics-settings', 'accounts'];
+  const stored = JSON.stringify(seed);
+  f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json = ? WHERE id = 'admin'").run(stored);
+  const { user: legacy } = await readResponse(await f.request(navigationPath));
+  for (const id of ['mid-video-ops-report', 'mid-video-publish', 'photo-factory-library', 'novel-exceptions',
+    'psychology-copy-library', 'geelark-profiles', 'work-journal', 'factory-api']) {
+    assert.ok(legacy.sidebarModules.includes(id), id);
+  }
+  assert.equal(f.readModules('admin'), stored);
+  const { user: renamed } = await readResponse(await f.request(accountsPath + '/admin', {
+    method: 'PATCH', body: { displayName: 'Renamed admin' }
+  }));
+  assert.deepEqual(renamed.sidebarModules, legacy.sidebarModules);
+  assert.equal(f.readModules('admin'), stored);
+
+  const { user: saved } = await readResponse(await f.request(accountsPath + '/admin', {
+    method: 'PATCH', body: { sidebarModules: seed }
+  }));
+  assert.deepEqual(saved.sidebarModules, seed);
+  assert.deepEqual((await readResponse(await f.request(navigationPath))).user.sidebarModules, seed);
+  assert.notEqual(f.readModules('admin'), stored);
+  assert.deepEqual(toPublicUser({ role: 'admin', sidebar_modules_json: '[]' }).sidebarModules, []);
+  assert.deepEqual(toPublicUser({ role: 'operator', sidebar_modules_json: '["schulte","psychology","accounts"]' }).sidebarModules,
+    ['schulte', 'mid-video-ops-report', 'mid-video-publish', 'psychology']);
+});
+
+test('operator saves filter admin grants, and role-only updates preserve exact sidebar intent', async t => {
+  const f = await sidebarFixture(t);
+  const username = 'limited-member';
+  const body = {
+    username, password: fixturePassword, role: 'operator',
+    sidebarModules: ['schulte', 'novel-library', 'psychology', 'quiz', 'photo-factory', 'novel-exceptions', 'geelark-profiles', 'factory-api', 'accounts']
+  };
+  const expected = ['schulte', 'novel-library', 'psychology'];
+  const { user: member } = await readResponse(await f.request(accountsPath, { method: 'POST', body }), 201);
+  assert.deepEqual(member.sidebarModules, expected);
+  const login = await f.request('/api/auth/login', { method: 'POST', body: { username, password: fixturePassword } });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.deepEqual((await readResponse(await f.request(navigationPath, { cookie }))).user.sidebarModules, expected);
+  const denied = await f.request(accountsPath + '/' + member.id, { method: 'PATCH', body: { role: 'admin' }, cookie });
+  assert.equal(denied.status, 403);
+  assert.equal(canAccessPath(member, '/accounts'), false);
+
+  const patch = (body) => f.request(accountsPath + '/' + member.id, { method: 'PATCH', body });
+  const { user: promoted } = await readResponse(await patch({ role: 'admin' }));
+  assert.deepEqual(promoted.sidebarModules, [...expected, 'accounts']);
+  await readResponse(await patch({ sidebarModules: [...expected, 'photo-factory'] }));
+  const { user: demoted } = await readResponse(await patch({ role: 'operator' }));
+  assert.deepEqual(demoted.sidebarModules, expected);
+  assert.deepEqual((await readResponse(await patch({ sidebarModules: [] }))).user.sidebarModules, []);
+  assert.deepEqual((await readResponse(await f.request(navigationPath, { cookie }))).user.sidebarModules, []);
 });

@@ -98,11 +98,13 @@ async function saveUser(event) {
   event.preventDefault();
   const existing = currentUser();
   const role = $("#userRole").value;
+  const sidebarModules = selectedSidebarModules();
+  if (role === "admin") sidebarModules.push("accounts");
   const payload = {
     username: $("#userName").value,
     displayName: $("#userName").value,
     role,
-    sidebarModules: mergeSidebarModules(existing, role),
+    sidebarModules,
     allowedAccountGroups: selectedAccountGroups(),
     active: $("#userActive").checked
   };
@@ -120,12 +122,15 @@ async function saveUser(event) {
     body: JSON.stringify(payload)
   });
   const data = await response.json();
-  $("#userStatus").textContent = response.ok ? "账号已保存。" : data.error || "保存失败。";
-  if (response.ok) {
-    clearUserForm();
-    await load();
-    if (id && id === state.currentUserId) window.dispatchEvent(new Event("lf:refresh-sidebar"));
+  if (!response.ok) {
+    $("#userStatus").textContent = data.error || "保存失败。";
+    return;
   }
+  if (id) state.users = state.users.map((user) => user.id === id ? data.user : user);
+  else state.users.push(data.user);
+  if (id && id === state.currentUserId) window.dispatchEvent(new Event("lf:refresh-sidebar"));
+  clearUserForm();
+  $("#userStatus").textContent = "账号已保存。";
 }
 
 async function deleteUser(id) {
@@ -187,11 +192,6 @@ function defaultBusinessModules(role) {
   return editorModules(role).map((item) => item.id);
 }
 
-function mergeSidebarModules(_user, role) {
-  const pinned = role === "admin" ? ["accounts"] : [];
-  return [...new Set([...selectedSidebarModules(), ...pinned])];
-}
-
 function renderSidebarOptions(selected) {
   const selectedSet = new Set(Array.isArray(selected) ? selected : []);
   $("#userSidebarModules").innerHTML = businessGroups().map((group) => {
@@ -207,7 +207,13 @@ function renderSidebarOptions(selected) {
               <small>${esc(group.items.map((item) => item.label).join("、"))}</small>
             </span>
           </label>
-          ${canExpand ? `<button class="module-expand is-open" type="button">收起</button>` : ""}
+          ${canExpand ? `
+            <div class="module-actions">
+              <button class="module-action" type="button" data-select-group aria-label="全选${esc(group.label)}">全选</button>
+              <button class="module-action" type="button" data-clear-group aria-label="清空${esc(group.label)}">清空</button>
+              <button class="module-expand is-open" type="button" aria-expanded="true">收起</button>
+            </div>
+          ` : ""}
         </div>
         ${canExpand ? `
           <div class="module-children">
@@ -222,31 +228,33 @@ function renderSidebarOptions(selected) {
       </div>
     `;
   }).join("");
-  $("#userSidebarHint").textContent = "心理学全部功能可逐项授权给成员，保存后生效；未勾选的功能不会自动开通。自动运营发布还需勾选「心理学自动发布」。可操作账号仍由下方账号分组控制。关掉「GeeLark 备用」可隐藏该组。";
+  $("#userSidebarHint").textContent = "可整组选取或逐项勾选，保存后生效。管理员始终保留账户管理入口。内容工厂的自动运营发布还需勾选「发布」。可操作账号由下方账号分组控制。关掉「GeeLark 备用」可隐藏该组。";
   bindModuleCards();
 }
 
 function bindModuleCards() {
-  document.querySelectorAll(".module-card").forEach((card) => {
+  $("#userSidebarModules").querySelectorAll(".module-card").forEach((card) => {
     const groupSwitch = card.querySelector(".group-switch");
     const children = Array.from(card.querySelectorAll(".child-switch"));
     const expand = card.querySelector(".module-expand");
     const panel = card.querySelector(".module-children");
-    groupSwitch.addEventListener("change", () => {
-      children.forEach((input) => { input.checked = groupSwitch.checked; });
+    const syncGroup = () => {
+      groupSwitch.checked = children.some((input) => input.checked);
       card.classList.toggle("is-on", groupSwitch.checked);
-    });
-    children.forEach((input) => {
-      input.addEventListener("change", () => {
-        const anyOn = children.some((item) => item.checked);
-        groupSwitch.checked = anyOn;
-        card.classList.toggle("is-on", anyOn);
-      });
-    });
+    };
+    const setGroup = (checked) => {
+      children.forEach((input) => { input.checked = checked; });
+      syncGroup();
+    };
+    groupSwitch.addEventListener("change", () => setGroup(groupSwitch.checked));
+    card.querySelector("[data-select-group]")?.addEventListener("click", () => setGroup(true));
+    card.querySelector("[data-clear-group]")?.addEventListener("click", () => setGroup(false));
+    children.forEach((input) => input.addEventListener("change", syncGroup));
     expand?.addEventListener("click", () => {
       const open = panel.hidden;
       panel.hidden = !open;
       expand.classList.toggle("is-open", open);
+      expand.setAttribute("aria-expanded", String(open));
       expand.textContent = open ? "收起" : "子功能";
     });
   });
@@ -258,11 +266,12 @@ function selectedSidebarModules() {
 
 function sidebarModuleSummary(selected, role) {
   const selectedSet = new Set(Array.isArray(selected) ? selected : []);
-  const labels = businessGroups(role)
+  const groups = businessGroups(role);
+  const labels = groups
     .filter((group) => group.items.some((item) => selectedSet.has(item.id)))
     .map((group) => group.label);
   if (!labels.length) return "未开模块";
-  if (labels.length === businessGroups(role).length) return "全部模块";
+  if (groups.every((group) => group.items.every((item) => selectedSet.has(item.id)))) return "全部模块";
   return labels.join(" · ");
 }
 
