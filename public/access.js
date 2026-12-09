@@ -1,60 +1,99 @@
 ensureThemeStylesheet();
 ensureConsoleAssets();
 
-async function loadNavigationGuard() {
+const NAV_CACHE_KEY = "lf:nav:v2";
+const NAV_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function readNavCache() {
+  try {
+    const raw = sessionStorage.getItem(NAV_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.ts || Date.now() - parsed.ts > NAV_CACHE_TTL_MS || !Array.isArray(parsed.payload?.sidebarModules)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeNavCache(payload, rawJson) {
+  try {
+    sessionStorage.setItem(NAV_CACHE_KEY, JSON.stringify({ ts: Date.now(), json: rawJson, payload }));
+  } catch {}
+}
+
+function clearNavCache() {
+  try { sessionStorage.removeItem(NAV_CACHE_KEY); } catch {}
+}
+
+function applyNavigationPayload({ user, home, sidebarModules }) {
+  document.documentElement.dataset.role = user.role;
+
+  renderCanonicalSidebars(user, sidebarModules);
+  applyRoleVisibility(user);
+  const hasVideoHits = (user.sidebarModules || []).includes("psychology-video-hits");
+  const psychologyHome = sidebarModules.find(item => item.id === (hasVideoHits ? "psychology-video-hits" : "psychology")) || sidebarModules.find(item => item.id === "psychology");
+  if (psychologyHome) {
+    document.documentElement.dataset.psychologyHome = psychologyHome.href;
+    document.querySelectorAll('[data-business="psychology"]').forEach(card => { card.href = psychologyHome.href; });
+  }
+  document.querySelectorAll("[data-template-module]").forEach(card => {
+    card.hidden = !(user.sidebarModules || []).includes(card.dataset.templateModule);
+    if (card.dataset.topicBankHref && (user.sidebarModules || []).includes("psychology-topic-bank")) {
+      card.href = card.dataset.topicBankHref;
+      const action = card.querySelector("b");
+      if (action) action.textContent = "进入题目列表 →";
+    }
+  });
+  const homePath = home || (user.role === "admin" ? "/" : "");
+  document.querySelectorAll(".app-brand, .tasks-brand").forEach((item) => {
+    item.href = homePath || "#";
+    const small = item.querySelector("small");
+    const activeGroup = document.querySelector(".sidebar-group.is-open .sidebar-group-toggle span");
+    const localWorker = ["localhost", "127.0.0.1"].includes(location.hostname);
+    if (small) small.textContent = activeGroup?.textContent || (user.role === "admin" ? (localWorker ? "本地执行" : "业务总览") : "GeeLark 备用");
+  });
+  window.__LF_NAV_STATE = { user, home, sidebarModules };
+  document.documentElement.dataset.sidebarReady = "true";
+  window.dispatchEvent(new CustomEvent("lf:sidebar-ready", { detail: { user, home, sidebarModules } }));
+
+  document.querySelectorAll("[data-account-name]").forEach((item) => {
+    item.textContent = user.username;
+  });
+  document.querySelectorAll("[data-logout]").forEach((button) => {
+    if (button.dataset.logoutBound) return;
+    button.dataset.logoutBound = "true";
+    button.addEventListener("click", async () => {
+      clearNavCache();
+      await fetch("/api/auth/logout", { method: "POST" });
+      location.assign("/login");
+    });
+  });
+}
+
+async function loadNavigationGuard(forceFresh = false) {
+  const cached = forceFresh ? null : readNavCache();
+  if (cached) applyNavigationPayload(cached.payload);
   try {
     const response = await fetch("/api/auth/me?view=navigation", { cache: "no-store" });
-    if (!response.ok) return location.assign("/login");
-    const { user, home, sidebarModules } = await response.json();
-    if (!Array.isArray(sidebarModules)) throw new Error("Sidebar catalog is unavailable.");
-    document.documentElement.dataset.role = user.role;
-
-    renderCanonicalSidebars(user, sidebarModules);
-    applyRoleVisibility(user);
-    const hasVideoHits = (user.sidebarModules || []).includes("psychology-video-hits");
-    const psychologyHome = sidebarModules.find(item => item.id === (hasVideoHits ? "psychology-video-hits" : "psychology")) || sidebarModules.find(item => item.id === "psychology");
-    if (psychologyHome) {
-      document.documentElement.dataset.psychologyHome = psychologyHome.href;
-      document.querySelectorAll('[data-business="psychology"]').forEach(card => { card.href = psychologyHome.href; });
+    if (!response.ok) {
+      clearNavCache();
+      return location.assign("/login");
     }
-    document.querySelectorAll("[data-template-module]").forEach(card => {
-      card.hidden = !(user.sidebarModules || []).includes(card.dataset.templateModule);
-      if (card.dataset.topicBankHref && (user.sidebarModules || []).includes("psychology-topic-bank")) {
-        card.href = card.dataset.topicBankHref;
-        const action = card.querySelector("b");
-        if (action) action.textContent = "进入题目列表 →";
-      }
-    });
-    const homePath = home || (user.role === "admin" ? "/" : "");
-    document.querySelectorAll(".app-brand, .tasks-brand").forEach((item) => {
-      item.href = homePath || "#";
-      const small = item.querySelector("small");
-      const activeGroup = document.querySelector(".sidebar-group.is-open .sidebar-group-toggle span");
-      const localWorker = ["localhost", "127.0.0.1"].includes(location.hostname);
-      if (small) small.textContent = activeGroup?.textContent || (user.role === "admin" ? (localWorker ? "本地执行" : "业务总览") : "GeeLark 备用");
-    });
-    window.__LF_NAV_STATE = { user, home, sidebarModules };
-    document.documentElement.dataset.sidebarReady = "true";
-    window.dispatchEvent(new CustomEvent("lf:sidebar-ready", { detail: { user, home, sidebarModules } }));
-
-    document.querySelectorAll("[data-account-name]").forEach((item) => {
-      item.textContent = user.username;
-    });
-    document.querySelectorAll("[data-logout]").forEach((button) => {
-      if (button.dataset.logoutBound) return;
-      button.dataset.logoutBound = "true";
-      button.addEventListener("click", async () => {
-        await fetch("/api/auth/logout", { method: "POST" });
-        location.assign("/login");
-      });
-    });
+    const payload = await response.json();
+    if (!Array.isArray(payload.sidebarModules)) throw new Error("Sidebar catalog is unavailable.");
+    const rawJson = JSON.stringify(payload);
+    writeNavCache(payload, rawJson);
+    if (!cached || cached.json !== rawJson) {
+      applyNavigationPayload(payload);
+    }
   } catch {
-    location.assign("/login");
+    if (!cached) location.assign("/login");
   }
 }
 
 loadNavigationGuard();
-window.addEventListener("lf:refresh-sidebar", () => { loadNavigationGuard(); });
+window.addEventListener("lf:refresh-sidebar", () => { clearNavCache(); loadNavigationGuard(true); });
 
 function renderCanonicalSidebars(user, sidebarModules) {
   const visibleModules = Array.isArray(user.sidebarModules) ? new Set(user.sidebarModules) : null;

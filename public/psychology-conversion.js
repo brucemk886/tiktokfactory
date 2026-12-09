@@ -35,4 +35,4 @@ async function save(event){
  catch(error){status.textContent=error.message;const retry=document.createElement('button');retry.type='button';retry.className='conversion-reload';retry.textContent='重新读取配置';retry.addEventListener('click',()=>{if(!busy)load();});status.append(' ',retry);}finally{busy=false;button.disabled=false;}
 }
 async function load(){try{model=await api();draw();}catch(error){mount.innerHTML='<div class="conversion-card"><h2>独立站测试转化</h2><p role="status">'+esc(error.message)+'</p><button type="button" id="conversionReload">重新读取</button></div>';mount.querySelector('button').addEventListener('click',load);}}
-if(mount)load();
+if(mount && !mount.closest?.('.autopilot-legacy-archived[hidden]'))load();

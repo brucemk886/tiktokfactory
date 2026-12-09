@@ -266,31 +266,31 @@
 .psychology-autopilot-page .mgmt-api-btn{display:none!important}
 .psychology-autopilot-page .autopilot-legacy-archived[hidden]{display:none!important}
 .ap-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
-.ap-kpi-card{background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:15px 16px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
-.ap-kpi-card span{font-size:12px;color:#6b7280;font-weight:500}
-.ap-kpi-card strong{font-size:24px;line-height:1.2;color:#111827;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.ap-kpi-card small{font-size:12px;color:#9ca3af}
-.ap-main-panel{border-radius:10px}
-.ap-filter-pills{display:inline-flex;gap:3px;background:#f4f4f5;padding:3px;border-radius:8px;border:1px solid #e5e7eb}
-.ap-filter-pills button{border:0!important;background:transparent!important;color:#4b5563!important;font-size:12.5px!important;padding:4px 12px!important;border-radius:6px;cursor:pointer;min-height:28px!important;box-shadow:none!important}
-.ap-filter-pills button[aria-pressed="true"]{background:#ffffff!important;color:#111827!important;font-weight:600!important;box-shadow:0 1px 2px rgba(16,24,40,.08)!important}
-.ap-empty-state{text-align:center;padding:52px 24px;border:1px dashed #d4d4d8;border-radius:10px;background:#fafafa;margin-top:8px}
-.ap-empty-state h3{margin:0 0 6px;font-size:15px;font-weight:600;color:#111827}
-.ap-empty-state p{margin:0 auto 18px;max-width:480px;font-size:13px;line-height:1.65;color:#6b7280}
-.ap-empty-state code{background:#f3f4f6;color:#111827;border:1px solid #e5e7eb;padding:1px 6px;border-radius:5px;font-size:12px}
-.ap-group-cell strong{display:block;font-size:13.5px;font-weight:600;color:#111827}
-.ap-group-meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:#6b7280}
-.ap-niche-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff;font-size:11.5px;font-weight:500}
-.ap-status-chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500}
-.ap-status-chip.is-active{background:#ecfdf3;color:#067647;border:1px solid #abefc6}
-.ap-status-chip.is-paused{background:#fffaeb;color:#b54708;border:1px solid #fedf89}
-.ap-status-chip.is-ended{background:#f4f4f5;color:#6b7280;border:1px solid #e4e4e7}
+.ap-kpi-card{background:#ffffff;border:1px solid #dfe8e6;border-radius:11px;padding:15px 16px;display:flex;flex-direction:column;gap:4px;box-shadow:0 2px 10px rgba(15,41,38,.05)}
+.ap-kpi-card span{font-size:12px;color:#6c837f;font-weight:500}
+.ap-kpi-card strong{font-size:24px;line-height:1.2;color:#102320;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ap-kpi-card small{font-size:12px;color:#8da39f}
+.ap-main-panel{border-radius:11px}
+.ap-filter-pills{display:inline-flex;gap:3px;background:#eef3f2;padding:3px;border-radius:9px;border:1px solid #dfe8e6}
+.ap-filter-pills button{border:0!important;background:transparent!important;color:#4f6965!important;font-size:12.5px!important;padding:4px 12px!important;border-radius:7px;cursor:pointer;min-height:28px!important;box-shadow:none!important}
+.ap-filter-pills button[aria-pressed="true"]{background:#ffffff!important;color:#0f766e!important;font-weight:650!important;box-shadow:0 1px 3px rgba(15,41,38,.08)!important}
+.ap-empty-state{text-align:center;padding:52px 24px;border:1px dashed #cddad7;border-radius:11px;background:#f7faf9;margin-top:8px}
+.ap-empty-state h3{margin:0 0 6px;font-size:15px;font-weight:650;color:#102320}
+.ap-empty-state p{margin:0 auto 18px;max-width:480px;font-size:13px;line-height:1.65;color:#6c837f}
+.ap-empty-state code{background:#e6f7f5;color:#0f766e;border:1px solid #bce8e1;padding:1px 6px;border-radius:5px;font-size:12px}
+.ap-group-cell strong{display:block;font-size:13.5px;font-weight:600;color:#102320}
+.ap-group-meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:#6c837f}
+.ap-niche-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#e6f7f5;color:#0f766e;border:1px solid #bce8e1;font-size:11.5px;font-weight:550}
+.ap-status-chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:550}
+.ap-status-chip.is-active{background:#e6f7ef;color:#0d7a4c;border:1px solid #a7e4c7}
+.ap-status-chip.is-paused{background:#fef5e3;color:#b4690e;border:1px solid #f5d89a}
+.ap-status-chip.is-ended{background:#edf2f1;color:#6c837f;border:1px solid #d7e2e0}
 .ap-progress-chips{display:flex;flex-wrap:wrap;gap:6px}
-.ap-progress-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#f4f4f5;color:#374151;font-size:12px}
-.ap-progress-pill.is-pending{background:#eef2ff;color:#3730a3}
-.ap-progress-pill.is-error{background:#fef3f2;color:#b42318}
-.ap-progress-muted{font-size:12px;color:#9ca3af}
+.ap-progress-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#edf2f1;color:#36524d;font-size:12px}
+.ap-progress-pill.is-pending{background:#e6f7f5;color:#0f766e}
+.ap-progress-pill.is-error{background:#fef2f2;color:#b42318}
+.ap-progress-muted{font-size:12px;color:#8da39f}
 #createImportSource{width:220px}
-.ap-advanced-stagger,.ap-rules-collapse{margin-top:10px;font-size:12.5px;color:#6b7280}
-.ap-advanced-stagger>summary,.ap-rules-collapse>summary{cursor:pointer;font-weight:500;color:#4b5563}
+.ap-advanced-stagger,.ap-rules-collapse{margin-top:10px;font-size:12.5px;color:#6c837f}
+.ap-advanced-stagger>summary,.ap-rules-collapse>summary{cursor:pointer;font-weight:500;color:#36524d}
 @media(max-width:760px){.ap-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

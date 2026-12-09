@@ -1,6 +1,6 @@
 (function(){
  const host=document.querySelector('#transitionDay');
- if(!host)return;
+ if(!host || host.closest?.('.autopilot-legacy-archived[hidden]'))return;
  const endpoint='/api/psychology-autopilot/transition-day',date='2026-10-01';
  const state={data:null,busy:false,error:'',progress:'',sequence:0};
  const runLimit=24;

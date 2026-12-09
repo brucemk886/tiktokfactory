@@ -4,7 +4,7 @@ const names={effects:'数据概览',operations:'运营报表',autopilot:'自动�
 const base='/api/psychology-management/api-key';
 async function api(method='GET',body){const r=await fetch(base,{method,cache:'no-store',headers:{'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw new Error(d.error||'请求失败');return d;}
 async function init(){
- if(!pages.has(location.pathname.replace(/\/$/,'')))return;
+ if(!pages.has(location.pathname.replace(/\/$/,'')) || document.body?.classList?.contains('psychology-module'))return;
  const me=await fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json());
  if(me.user?.role!=='admin')return;
  const button=document.createElement('button');button.type='button';button.className='mgmt-api-btn';button.textContent='API 接口';

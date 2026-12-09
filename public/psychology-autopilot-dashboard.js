@@ -101,7 +101,7 @@ function dashDetailsHTML(row,kind,result,linked=[]){
  (linked.length?'<div class="dash-linked">'+linked.map((r,i)=>'<button class="dash-text-action" data-dash-linked="'+i+'">'+dashEscape(isA?dashContentName(r):(r.name||r.account||r.account_key))+' →</button>').join('')+'</div>':'<p class="dash-note">暂无关联记录。</p>')+'<p class="dash-dialog-note">详情只读取本地记录，不触发测试或发布。关联记录每页最多10条，版本证据仍按整个授权范围计算。</p>';
 }
 const dashRoot=typeof document==='undefined'?null:document.querySelector('#poolDashboard');
-if(dashRoot){
+if(dashRoot && !dashRoot.closest?.('.autopilot-legacy-archived[hidden]')){
  const state={view:'overview',renderedView:'overview',pool:{accounts:'',content:''},q:{accounts:'',content:''},page:{accounts:1,content:1},account:'',data:null,seq:0,controller:null,busy:false,modalSeq:0,linked:[],linkedKind:'',modalRow:null,modalKind:'',evidencePage:1};
  const dialog=document.querySelector('#dashDialog');
  dashRoot.innerHTML='<nav class="dash-tabs" role="tablist" aria-label="自动运营视图">'+[['overview','流量总览'],['accounts','账号流量'],['content','内容执行详情']].map(([id,label])=>'<button type="button" role="tab" id="dash-tab-'+id+'" data-dash-view="'+id+'" aria-selected="'+(id==='overview')+'" aria-controls="dashBody">'+label+'</button>').join('')+'<span id="dashCycle" class="dash-tag"></span></nav><p id="dashStatus" class="dash-status" role="status">正在读取项目账号与内容数据…</p><div id="dashBody" role="tabpanel" aria-labelledby="dash-tab-overview"></div><p id="dashFreshness" class="dash-freshness"></p>';
