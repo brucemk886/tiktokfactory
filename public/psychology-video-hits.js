@@ -77,12 +77,12 @@ function syncTypeFilter(){
 function pageError(error){$('pageStatus').hidden=false;$('pageStatus').textContent=error.message;}
 function setupPage(){
  syncTypeFilter();
- const title=['sources','ready'].includes(view)?'爆款素材库':view==='recreations'?'爆款二创':'二创详情';
+ const title=['sources','ready'].includes(view)?'素材库':view==='recreations'?'二创版本':'版本详情';
  $('pageTitle').textContent=title;document.title=title+' · 内容工厂';
- $('pageLead').textContent=view==='ready'?'查看已准备好的图文与视频，预览后创建发布任务。':view==='sources'?'原选题长期保留，每个来源最多同时保留 20 个未清理二创；发布清理后可持续新建。':view==='recreations'?'查看该爆款视频的全部二创版本，按版本顺序排列。':'对照查看原文案、二创文案，以及每一帧的原图和二创图。';
+ $('pageLead').textContent=view==='ready'?'按赛道管理待发布成片与图文，上传后可直接手动发布或交由自动运营排期。':view==='sources'?'按赛道管理素材来源与历史版本，支持筛选与批量清理。':view==='recreations'?'查看该来源的全部二创版本。':'查看版本文案、成片预览与逐帧素材。';
  $('hitHomeTabs').hidden=!['sources','ready'].includes(view);$('readyHomeTab').setAttribute('aria-current',view==='ready'?'page':'false');$('sourceHomeTab').setAttribute('aria-current',view==='sources'?'page':'false');
  $('pageBreadcrumb').hidden=['sources','ready'].includes(view);$('breadcrumbCurrent').textContent=title;
- $('sourceList').hidden=view!=='sources';$('newSource').hidden=!['sources','ready'].includes(view);if($('quickUploadVideoBtn'))$('quickUploadVideoBtn').hidden=!['sources','ready'].includes(view);
+ $('sourceList').hidden=view!=='sources';$('newSource').hidden=view!=='sources';if($('quickUploadVideoBtn'))$('quickUploadVideoBtn').hidden=!['sources','ready'].includes(view);
  if(view==='detail'){
   $('recreationBreadcrumb').hidden=false;$('recreationBreadcrumb').href=recreationsUrl(sourceId||'');$('detailSeparator').hidden=false;
   $('backToVersions').hidden=false;$('backToVersions').href=recreationsUrl(sourceId||'');

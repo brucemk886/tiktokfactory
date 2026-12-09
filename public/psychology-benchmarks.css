@@ -1,49 +1,54 @@
-.benchmarks-page .bm-head-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.benchmarks-page .bm-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:0 0 20px}
-.benchmarks-page .bm-kpis article{background:#fff;border:1px solid #e1e8f2;border-radius:10px;padding:16px 18px;display:grid;gap:4px}
-.benchmarks-page .bm-kpis span{font-size:12px;color:#62758f;font-weight:600}
-.benchmarks-page .bm-kpis strong{font-size:26px;line-height:1.15;color:#142b47}
-.benchmarks-page .bm-kpis small{font-size:12px;color:#7b8da6}
-.benchmarks-page .bm-tabs{display:flex;gap:24px;border-bottom:1px solid #dce6f4;margin:0 0 18px}
-.benchmarks-page .bm-tabs button{border:0!important;background:transparent!important;padding:11px 2px!important;font-size:14px;font-weight:600;color:#647899;border-radius:0!important;cursor:pointer;border-bottom:3px solid transparent!important}
-.benchmarks-page .bm-tabs button[aria-selected="true"]{color:#1760d7;border-bottom-color:#2165e8!important}
-.benchmarks-page .bm-source-pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-.benchmarks-page .bm-source-pills button{display:inline-flex;align-items:center;gap:6px;padding:6px 12px!important;min-height:32px;border:1px solid #d5e1f1;border-radius:999px;background:#f7faff;color:#3c587c;font-size:12px;font-weight:600;cursor:pointer}
-.benchmarks-page .bm-source-pills button[aria-pressed="true"]{background:#1d63e6!important;border-color:#1d63e6!important;color:#fff!important}
-.benchmarks-page .bm-panel{background:#fff;border:1px solid #e4eaf2;border-radius:10px;padding:20px;margin-bottom:18px}
-.benchmarks-page .bm-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:14px}
-.benchmarks-page .bm-toolbar label{display:grid;gap:6px;font-size:13px;color:#52627a}
+/* Benchmarks & Remake Queue — Linear / Stripe Light */
+.benchmarks-page .bm-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.benchmarks-page .bm-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.benchmarks-page .bm-kpis article{background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:15px 16px;display:grid;gap:4px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.benchmarks-page .bm-kpis span{font-size:12px;color:#6b7280;font-weight:500}
+.benchmarks-page .bm-kpis strong{font-size:24px;line-height:1.2;color:#111827;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.benchmarks-page .bm-kpis small{font-size:12px;color:#9ca3af}
+.benchmarks-page .bm-tabs{display:flex;gap:22px;border-bottom:1px solid #e5e7eb;margin:0 0 18px}
+.benchmarks-page .bm-tabs button{border:0!important;background:transparent!important;padding:10px 2px!important;font-size:13.5px;font-weight:500;color:#6b7280;border-radius:0!important;cursor:pointer;border-bottom:2px solid transparent!important;box-shadow:none!important}
+.benchmarks-page .bm-tabs button[aria-selected="true"]{color:#111827!important;font-weight:600!important;border-bottom-color:#111827!important}
+.benchmarks-page .bm-source-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.benchmarks-page .bm-source-pills button{display:inline-flex;align-items:center;gap:6px;padding:5px 11px!important;min-height:30px;border:1px solid #e5e7eb;border-radius:999px;background:#ffffff;color:#4b5563;font-size:12px;font-weight:500;cursor:pointer;box-shadow:none}
+.benchmarks-page .bm-source-pills button[aria-pressed="true"]{background:#111827!important;border-color:#111827!important;color:#ffffff!important}
+.benchmarks-page .bm-panel{background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:18px 20px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.benchmarks-page .bm-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px}
+.benchmarks-page .bm-toolbar label{display:grid;gap:5px;font-size:12.5px;color:#4b5563}
 .benchmarks-page .bm-grow{flex:1;min-width:200px}
-.benchmarks-page .bm-status{margin:0 0 10px;font-size:13px;color:#5d708b}
-.benchmarks-page .bm-status.is-error{color:#b42332}
-.benchmarks-page .bm-table-wrap{overflow-x:auto}
-.benchmarks-page table{width:100%;border-collapse:collapse;font-size:13px}
-.benchmarks-page :is(th,td){text-align:left;padding:13px 10px;border-bottom:1px solid #edf1f6;vertical-align:top}
-.benchmarks-page td small{display:block;color:#6b7d95;margin-top:4px;overflow-wrap:anywhere}
-.benchmarks-page .bm-badge{display:inline-block;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:600;background:#eef3fa;color:#41597a;white-space:nowrap}
-.benchmarks-page .bm-badge.is-tiktok{background:#edf4ff;color:#175cd3}
-.benchmarks-page .bm-badge.is-youtube{background:#fff1f1;color:#c02a2a}
-.benchmarks-page .bm-badge.is-source{background:#eef2ff;color:#354bb5}
-.benchmarks-page .bm-badge.is-on,.benchmarks-page .bm-badge.is-done{background:#e9f6ef;color:#23714f}
-.benchmarks-page .bm-badge.is-off,.benchmarks-page .bm-badge.is-skipped{background:#f1f3f6;color:#6c7b90}
-.benchmarks-page .bm-badge.is-pending{background:#fff8e6;color:#9a6700}
-.benchmarks-page .bm-badge.is-claimed{background:#e8f2ff;color:#1557ce}
-.benchmarks-page .bm-badge.is-failed{background:#fff0f1;color:#b42332}
-.benchmarks-page .bm-row-actions{display:flex;gap:8px;flex-wrap:wrap}
-.benchmarks-page .bm-row-actions button,.benchmarks-page .bm-row-actions a{padding:6px 10px;font-size:12px;border-radius:6px;border:1px solid #ccd9e9;background:#fff;color:#245fa9;text-decoration:none;cursor:pointer;white-space:nowrap}
-.benchmarks-page .bm-row-actions button.bm-danger{color:#b42332;border-color:#efc9ce}
-.benchmarks-page .bm-api-hint{background:#f6f9fe;border:1px dashed #cbd9ed;border-radius:10px;padding:14px 18px;font-size:13px;color:#48607e;line-height:1.7}
-.benchmarks-page .bm-api-hint code{background:#e9f0fb;padding:2px 6px;border-radius:4px;font-size:12px;color:#1d4e9e}
-.benchmarks-page .bm-dialog{width:min(700px,calc(100vw - 32px));border:1px solid #dbe4ef;border-radius:12px;padding:22px;background:#fff;color:#16304f}
-.benchmarks-page .bm-dialog::backdrop{background:#12223c70}
-.benchmarks-page .bm-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-.benchmarks-page .bm-dialog-head h2{margin:0;font-size:18px}
+.benchmarks-page .bm-status{margin:0 0 10px;font-size:12.5px;color:#6b7280}
+.benchmarks-page .bm-status.is-error{color:#b42318}
+.benchmarks-page .bm-table-wrap{overflow-x:auto;border:1px solid #e5e7eb;border-radius:8px}
+.benchmarks-page table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.benchmarks-page :is(th,td){text-align:left;padding:12px 14px;border-bottom:1px solid #f0f1f3;vertical-align:middle}
+.benchmarks-page tbody tr:last-child td{border-bottom:0}
+.benchmarks-page td small{display:block;color:#6b7280;margin-top:3px;overflow-wrap:anywhere}
+.benchmarks-page .bm-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;background:#f3f4f6;color:#374151;white-space:nowrap}
+.benchmarks-page .bm-badge.is-tiktok{background:#f3f4f6;color:#111827;border:1px solid #e5e7eb}
+.benchmarks-page .bm-badge.is-youtube{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+.benchmarks-page .bm-badge.is-source{background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff}
+.benchmarks-page .bm-badge.is-on,.benchmarks-page .bm-badge.is-done{background:#ecfdf3;color:#067647;border:1px solid #abefc6}
+.benchmarks-page .bm-badge.is-off,.benchmarks-page .bm-badge.is-skipped{background:#f4f4f5;color:#6b7280;border:1px solid #e4e4e7}
+.benchmarks-page .bm-badge.is-pending{background:#fffaeb;color:#b54708;border:1px solid #fedf89}
+.benchmarks-page .bm-badge.is-claimed{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+.benchmarks-page .bm-badge.is-failed{background:#fef3f2;color:#b42318;border:1px solid #fecdca}
+.benchmarks-page .bm-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.benchmarks-page .bm-row-actions button,.benchmarks-page .bm-row-actions a{padding:5px 10px;min-height:30px;font-size:12px;border-radius:6px;border:1px solid #d4d4d8;background:#ffffff;color:#111827;text-decoration:none;cursor:pointer;white-space:nowrap}
+.benchmarks-page .bm-row-actions button.bm-danger{color:#b42318;border-color:#fecdca}
+.benchmarks-page .bm-api-collapse{margin-top:8px;font-size:12.5px;color:#6b7280}
+.benchmarks-page .bm-api-collapse summary{cursor:pointer;font-weight:500;color:#6b7280;padding:4px 0}
+.benchmarks-page .bm-api-hint{margin-top:8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px 16px;font-size:12.5px;color:#4b5563;line-height:1.7}
+.benchmarks-page .bm-api-hint code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;color:#111827}
+.benchmarks-page .bm-dialog{width:min(660px,calc(100vw - 32px));border:1px solid #e5e7eb;border-radius:12px;padding:22px;background:#ffffff;color:#111827}
+.benchmarks-page .bm-dialog::backdrop{background:rgba(17,24,39,.42);backdrop-filter:blur(3px)}
+.benchmarks-page .bm-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e5e7eb}
+.benchmarks-page .bm-dialog-head h2{margin:0;font-size:16px;font-weight:600}
 .benchmarks-page .bm-form{display:grid;gap:14px}
-.benchmarks-page .bm-form label{display:grid;gap:6px;font-size:13px;color:#4a5e78}
-.benchmarks-page .bm-form :is(input:not([type=checkbox]),select,textarea){width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #ccd8e8;border-radius:6px;font:inherit;color:#162c47;background:#fff}
-.benchmarks-page .bm-check{display:flex!important;align-items:center;gap:8px;font-weight:500;color:#274366!important}
-.benchmarks-page .bm-check input{width:16px;height:16px;margin:0;accent-color:#1769ec}
+.benchmarks-page .bm-form label{display:grid;gap:5px;font-size:12.5px;color:#374151}
+.benchmarks-page .bm-form :is(input:not([type=checkbox]),select,textarea){width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d4d4d8;border-radius:7px;font:inherit;color:#111827;background:#ffffff}
+.benchmarks-page .bm-check{display:flex!important;align-items:center;gap:8px;font-weight:500;color:#111827!important}
+.benchmarks-page .bm-check input{width:15px;height:15px;margin:0;accent-color:#111827}
 .benchmarks-page .bm-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .benchmarks-page .bm-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.benchmarks-page .bm-dialog-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+.benchmarks-page .bm-dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid #f0f1f3}
 .benchmarks-page [hidden]{display:none!important}
+@media(max-width:900px){.benchmarks-page .bm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

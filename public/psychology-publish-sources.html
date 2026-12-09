@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>发布记录 · 内容工厂</title>
+<title>数据与记录 · 内容工厂</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/psychology-pages.css"><link rel="stylesheet" href="/psychology-auto-publish.css"><link rel="stylesheet" href="/psychology-production.css"><link rel="stylesheet" href="/psychology-publish-sources.css">
 <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light">
@@ -11,12 +11,13 @@
 <body class="work-page official-data-page psychology-module psychology-sources-page lf-console psychology-workspace-page ">
 <nav class="side-tabs"><a class="app-brand" href="/"><span>LF</span><b>Local Factory<small>内容工厂</small></b></a><button class="nav-logout" type="button" data-logout>退出登录</button></nav>
 <main class="official-data-shell auto-shell">
-<header class="page-head"><div><h1>发布记录</h1><p class="page-lead">集中查看每条已发布与排期中的作品：发布账号、内容来源、对标爆款链接与执行状态。</p></div><nav class="page-links" aria-label="相关页面"><a href="/psychology-video-hits">爆款素材库</a><a href="/psychology-publish">手动发布</a></nav></header>
+<header class="page-head"><div><h1>数据与记录</h1><p class="page-lead">统一查看内容工厂的发布记录、数据概览与运营报表。</p></div></header>
+<nav class="cf-subnav" aria-label="数据与记录视图"><a href="/psychology-publish-sources" aria-current="page">发布记录</a><a href="/psychology-effects">数据概览</a><a href="/psychology-ops-report">运营报表</a></nav>
 <div class="records-views" id="recordsTabs" role="tablist" aria-label="记录类型" hidden>
 <button type="button" role="tab" id="recordsAutoTab" data-view="auto" aria-controls="autoView" aria-selected="true">自动发布</button>
 <button type="button" role="tab" id="recordsManualTab" data-view="manual" aria-controls="manualView" aria-selected="false" tabindex="-1">手动复刻</button>
 </div>
-<section class="panel auto-section" id="autoView" role="tabpanel" aria-labelledby="recordsAutoTab"><div class="section-title"><h2>自动发布记录</h2></div>
+<section class="panel auto-section" id="autoView" role="tabpanel" aria-labelledby="recordsAutoTab"><div class="section-title"><h2>发布记录</h2></div>
 <div class="sources-toolbar">
 <label class="field"><span>搜索</span><input id="query" maxlength="100" placeholder="批次、标题、爆款标题或链接"></label>
 <label class="field"><span>发布时间</span><select id="range"><option value="all">全部</option><option value="today">今天</option><option value="yesterday">昨天</option><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>

@@ -18,8 +18,8 @@
   <main class="module-main">
     <header class="page-head">
       <div>
-        <h1>对标账号与复刻队列</h1>
-        <p class="page-lead">直接填写对标账号并绑定赛道与本地风格包，后续接入抓取器自动拉取新爆款进入待复刻队列；现在也支持手动粘贴对标视频链接直接入队。</p>
+        <h1>对标账号</h1>
+        <p class="page-lead">登记 TikTok / YouTube 对标账号与待复刻视频，按赛道标签自动接入本地复刻流水线。</p>
       </div>
       <div class="bm-head-actions">
         <button type="button" id="openEnqueueBtn">＋ 录入对标视频</button>
@@ -101,11 +101,13 @@
       </div>
     </section>
 
-    <section class="bm-api-hint">
-      <strong>自动化对接已就绪（统一 API）：</strong>
-      本地或云端抓取器可调用 <code>benchmarks.list</code> 拉取启用对标号、<code>benchmarks.enqueue</code> 批量写入新爆款（自动去重）、<code>benchmarks.claim</code> 原子认领复刻、<code>benchmarks.complete</code> 回写结果并关联爆款素材库。
-      <a href="/factory-api">查看统一 API →</a>
-    </section>
+    <details class="bm-api-collapse">
+      <summary>自动化接口说明（统一 API）</summary>
+      <section class="bm-api-hint">
+        本地或云端脚本可通过统一 API 调用 <code>benchmarks.list</code> 拉取启用对标号、<code>benchmarks.enqueue</code> 批量入队（自动去重）、<code>benchmarks.claim</code> 认领复刻、<code>benchmarks.complete</code> 回写结果并关联素材库。
+        <a href="/factory-api">查看统一 API →</a>
+      </section>
+    </details>
   </main>
 
   <dialog id="accountDialog" class="bm-dialog" aria-labelledby="accountDialogTitle">
