@@ -1,4 +1,4 @@
-import {materialId,mountMaterialDelete} from './psychology-video-hit-delete.js';
+import {materialId,mountMaterialDelete,mountSourceDelete} from './psychology-video-hit-delete.js';
 import {parsePublishInput,localPublishInput} from './psychology-publish-time.js';
 import {mountReadyHits} from './psychology-video-hit-ready.js';
 import {mountVideoPosters} from './psychology-video-posters.js';
@@ -34,6 +34,28 @@ const renderCurrent=v=>v.renderRevision===v.revision&&v.renderSourceRevision===d
 const photoState=v=>v.photoReady===false?'图文待补全':!v.enabled?'图文待启用':'可发布图文';
 const versionState=v=>v.publishState==='published'?(v.cleanedAt?'已发布 · 内容已清理':'已发布 · 待清理'):v.publishItemId?'已提交发布':v.inputMode==='video'?(v.videoAssetId?'成片已上传':'待传入成片'):photoState(v)+(renderCurrent(v)&&v.renderState?' · '+({queued:'已提交合成',running:'合成中',done:'已合成视频',failed:'合成失败',cancelled:'已取消合成'}[v.renderState]||''):'');
 const selectedVersions=new Map();let visibleVersions=[];
+const selectedSources=new Map();
+const sourceDeletable=s=>s.canDelete!==false;
+const removeSources=mountSourceDelete(async(data)=>{selectedSources.clear();await load();$('sourceDeleteStatus').textContent='已删除 '+data.deleted+' 条来源。';});
+function sourceSelection(){
+ const available=list.filter(sourceDeletable),count=available.filter(s=>selectedSources.has(s.id)).length;
+ $('sourceSelectPage').checked=available.length>0&&count===available.length;
+ $('sourceSelectPage').indeterminate=count>0&&count<available.length;
+ $('sourceSelectPage').disabled=!available.length;
+ $('sourceSelectedCount').textContent='已选 '+selectedSources.size+' 条（可跨页选择，最多 100 条）';
+ $('sourceClearSelection').disabled=!selectedSources.size;
+ $('sourceDeleteSelected').disabled=!selectedSources.size;
+ $('sources').querySelectorAll('[data-select-source]').forEach(input=>{const checked=selectedSources.has(input.dataset.selectSource);input.checked=checked;input.closest('tr')?.classList.toggle('is-selected',checked);});
+}
+function chooseSource(s,checked){
+ if(!sourceDeletable(s))return;
+ if(checked){if(selectedSources.size>=100&&!selectedSources.has(s.id)){$('sourceDeleteStatus').textContent='一次最多选择 100 条来源。';return;}selectedSources.set(s.id,{id:s.id,revision:s.revision,title:s.title,externalId:s.externalId});}
+ else selectedSources.delete(s.id);
+}
+$('sourceSelectPage').onchange=e=>{for(const s of list)chooseSource(s,e.target.checked);sourceSelection();};
+$('sourceClearSelection').onclick=()=>{selectedSources.clear();$('sourceDeleteStatus').textContent='';sourceSelection();};
+$('sourceDeleteSelected').onclick=()=>removeSources([...selectedSources.values()]);
+$('sources').onchange=e=>{const input=e.target.closest('[data-select-source]');if(!input)return;const s=list.find(x=>x.id===input.dataset.selectSource);if(s)chooseSource(s,input.checked);sourceSelection();};
 const versionRef=v=>({sourceId:detail.source.id,version:v.version,revision:v.revision});
 const deletable=v=>!v.publishItemId&&v.publishState!=='published'&&v.publishState!=='reserved'&&!v.publishedAt&&!['queued','running'].includes(v.renderState);
 const removeVersions=mountMaterialDelete(async(data)=>{selectedVersions.clear();await loadDetail();$('versionDeleteStatus').textContent='已删除 '+data.deleted+' 条素材。';});
@@ -86,7 +108,8 @@ async function load(){
  try{const data=await api('?page='+page+'&q='+encodeURIComponent($('query').value)+'&sort='+$('sort').value+'&scope='+$('sourceScope').value+'&inputMode='+inputMode+'&importSource='+encodeURIComponent(sourceImporter));if(token!==listToken)return;
  syncSourceOptions(data.importSources);renderSourcePills(data.importSources);
  const totalPages=Math.ceil(data.total/data.pageSize);if(page>Math.max(1,totalPages)){page=Math.max(1,totalPages);return load();}
- list=data.items;$('sources').innerHTML=list.map(s=>'<tr><td><strong>'+escape(s.title)+'</strong><small>'+escape(s.externalId)+'</small><small>创建用户：'+escape(s.ownerUsername||'未知')+'</small><small>更新：'+stamp(s.updatedAt)+'（北京时间）</small></td><td data-label="导入来源"><span class="vh-badge vh-import-badge">'+escape(s.importSource)+'</span></td><td data-label="播放 / 互动">'+metric(s.videoData.playCount)+' 播放<small>'+metric(s.videoData.likeCount)+' 赞 · '+metric(s.videoData.commentCount)+' 评论</small><small>'+metric(s.videoData.shareCount)+' 分享</small></td><td data-label="原图">'+s.frameCount+' 帧</td><td data-label="二创类型 / 版本">'+(s.activeVersionCount??s.versionCount)+' / 20 在库<small>累计 '+s.versionCount+' 个版本</small>'+sourceTypes(s)+'</td><td><div class="vh-row-actions"><a class="vh-link-button" data-recreations="'+escape(s.id)+'" href="'+escape(recreationsUrl(s.id))+'">查看二创</a><button type="button" class="vh-link-button vh-delete" data-delete-source="'+escape(s.id)+'">删除</button></div></td></tr>').join('')||'<tr><td colspan="6">当前条件下暂无来源，可调整二创类型或搜索条件。</td></tr>';
+ list=data.items;$('sources').innerHTML=list.map(s=>'<tr class="'+(selectedSources.has(s.id)?'is-selected':'')+'"><td><input type="checkbox" data-select-source="'+escape(s.id)+'" aria-label="选择来源 '+escape(s.title)+'" '+(sourceDeletable(s)?'':'disabled title="含已发布或处理中版本，不能整条删除"')+(selectedSources.has(s.id)?' checked':'')+'></td><td><strong>'+escape(s.title)+'</strong><small>'+escape(s.externalId)+'</small><small>创建用户：'+escape(s.ownerUsername||'未知')+'</small><small>更新：'+stamp(s.updatedAt)+'（北京时间）</small></td><td data-label="导入来源"><span class="vh-badge vh-import-badge">'+escape(s.importSource)+'</span></td><td data-label="播放 / 互动">'+metric(s.videoData.playCount)+' 播放<small>'+metric(s.videoData.likeCount)+' 赞 · '+metric(s.videoData.commentCount)+' 评论</small><small>'+metric(s.videoData.shareCount)+' 分享</small></td><td data-label="原图">'+s.frameCount+' 帧</td><td data-label="二创类型 / 版本">'+(s.activeVersionCount??s.versionCount)+' / 20 在库<small>累计 '+s.versionCount+' 个版本</small>'+sourceTypes(s)+'</td><td><div class="vh-row-actions"><a class="vh-link-button" data-recreations="'+escape(s.id)+'" href="'+escape(recreationsUrl(s.id))+'">查看二创</a><button type="button" class="vh-link-button vh-danger vh-delete" data-delete-source="'+escape(s.id)+'"'+(sourceDeletable(s)?'':' title="含已发布或处理中版本，不能整条删除"')+'>删除</button></div></td></tr>').join('')||'<tr><td colspan="7">当前条件下暂无来源，可调整二创类型或搜索条件。</td></tr>';
+ sourceSelection();
  $('listStatus').textContent='共 '+data.total+' 条来源'+(inputMode==='all'?'':' · 含'+typeName(inputMode)+'二创')+(sourceImporter?' · '+sourceImporter:'');$('recordInfo').textContent='共 '+data.total+' 条记录';$('pageInfo').textContent=totalPages?'第 '+page+' / '+totalPages+' 页':'共 0 页';$('previous').disabled=page===1;$('next').disabled=!data.hasMore;
  }catch(e){if(token===listToken)$('listStatus').textContent=e.message;}
 }
@@ -223,7 +246,7 @@ function versionEditor(edit){
  $('versionInputMode').value=v?.inputMode||'frames';$('versionForm').dataset.videoAssetId=v?.videoAssetId||'';delete $('versionForm').dataset.videoUploadId;updateInputMode();
  $('versionForm').dataset.revision=v?.revision||0;$('versionDialogTitle').textContent=edit?'编辑二创版本 '+n:'新建二创版本';$('versionSaveStatus').textContent='';$('versionDialog').showModal();
 }
-$('filters').addEventListener('submit',e=>{e.preventDefault();sourceImporter=$('sourceImportSource').value.trim().toLowerCase();syncTypeFilter();page=1;load();});$('previous').onclick=()=>{page--;load();};$('next').onclick=()=>{page++;load();};
+$('filters').addEventListener('submit',e=>{e.preventDefault();selectedSources.clear();sourceImporter=$('sourceImportSource').value.trim().toLowerCase();syncTypeFilter();page=1;load();});$('previous').onclick=()=>{page--;load();};$('next').onclick=()=>{page++;load();};
 $('newSource').onclick=()=>location.assign(PAGE+'/import');$('editSource').onclick=()=>sourceEditor(true);
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('sourceForm').onsubmit=e=>{e.preventDefault();action('sourceSaveStatus',e.submitter,async()=>{
@@ -233,14 +256,14 @@ $('sourceForm').onsubmit=e=>{e.preventDefault();action('sourceSaveStatus',e.subm
  if(editingSource)await loadDetail();else location.assign(recreationsUrl(result.id));
  });};
 $('versionScope').onclick=e=>{const b=e.target.closest('[data-scope]');if(b){versionScope=b.dataset.scope;renderRecreations();}};
-$('sourceImportSource').onchange=()=>{sourceImporter=$('sourceImportSource').value.trim().toLowerCase();syncTypeFilter();page=1;load();};
-$('sourceImportPills')?.addEventListener('click',e=>{const b=e.target.closest('[data-source-pill]');if(!b)return;sourceImporter=b.dataset.sourcePill||'';syncTypeFilter();page=1;load();});
-$('sourceScope').onchange=()=>{page=1;load();};
-$('sourceInputMode').onchange=e=>{inputMode=e.target.value;syncTypeFilter();page=1;load();};
+$('sourceImportSource').onchange=()=>{selectedSources.clear();sourceImporter=$('sourceImportSource').value.trim().toLowerCase();syncTypeFilter();page=1;load();};
+$('sourceImportPills')?.addEventListener('click',e=>{const b=e.target.closest('[data-source-pill]');if(!b)return;selectedSources.clear();sourceImporter=b.dataset.sourcePill||'';syncTypeFilter();page=1;load();});
+$('sourceScope').onchange=()=>{selectedSources.clear();page=1;load();};
+$('sourceInputMode').onchange=e=>{selectedSources.clear();inputMode=e.target.value;syncTypeFilter();page=1;load();};
 $('recreationInputMode').onchange=e=>{inputMode=e.target.value;syncTypeFilter();renderRecreations();};
 let deleteTarget=null;
 function openDelete(target){deleteTarget=target;$('deleteDialogTitle').textContent=target.kind==='source'?'删除导入来源':'删除二创版本';$('deleteDialogCopy').textContent=target.kind==='source'?'将删除「'+target.title+'」的原选题、原文、原图和全部未发布二创。已提交发布、已发布或正在合成的内容会拒绝删除。删除后可以重新导入同一来源编号。':'将删除版本 '+target.version+'「'+target.title+'」。原选题和其他版本保留。已提交发布、已发布或正在合成的版本不能删除。';$('deleteStatus').textContent='';$('deleteDialog').showModal();}
-async function finishDelete(){const target=deleteTarget;$('deleteDialog').close();if(target.kind==='source'){if(view==='sources')await load();else location.assign(PAGE+'?view=sources');}else if(target.refresh)await target.refresh();else if(view==='detail'&&n===target.version)location.assign(recreationsUrl(target.id));else await loadDetail();}
+async function finishDelete(){const target=deleteTarget;$('deleteDialog').close();if(target.kind==='source'){selectedSources.delete(target.id);if(view==='sources')await load();else location.assign(PAGE+'?view=sources');}else if(target.refresh)await target.refresh();else if(view==='detail'&&n===target.version)location.assign(recreationsUrl(target.id));else await loadDetail();}
 $('sources').onclick=e=>{const b=e.target.closest('[data-delete-source]');if(!b)return;const s=list.find(x=>x.id===b.dataset.deleteSource);if(s)openDelete({kind:'source',id:s.id,revision:s.revision,title:s.title});};
 $('recreations').onclick=e=>{const b=e.target.closest('[data-delete-version]');if(!b)return;const v=detail.versions.find(x=>x.version===Number(b.dataset.deleteVersion));if(v)openDelete({kind:'version',id:detail.source.id,version:v.version,revision:v.revision,title:v.title});};
 $('confirmDelete').onclick=e=>action('deleteStatus',e.target,async()=>{const target=deleteTarget;await write((target.kind==='source'?'/'+target.id:'/'+target.id+'/versions/'+target.version)+'/delete','POST',{revision:target.revision});await finishDelete();});

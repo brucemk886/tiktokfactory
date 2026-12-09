@@ -61,3 +61,6 @@
 .video-hits-page .vr-source-pills button[aria-pressed="true"]{background:#1d63e6!important;border-color:#1d63e6!important;color:#fff!important}
 .video-hits-page .vr-source-pills button span{opacity:.82;font-weight:500}
 .vr-badges .vr-source-badge{background:#eef2ff;color:#354bb5;font-weight:600}
+.video-hits-page #sources td:first-child,.video-hits-page th.vh-check-col{min-width:44px;width:44px;max-width:44px;text-align:center}
+.video-hits-page #sources td:nth-child(2){min-width:180px;max-width:430px;overflow-wrap:anywhere}
+.video-hits-page #sources tr.is-selected{background:#f3f7ff}

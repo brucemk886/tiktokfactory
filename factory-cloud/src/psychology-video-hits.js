@@ -1,6 +1,6 @@
 import {hitAdmin,hitAssetScope} from './psychology-video-hit-access.js';
 import {hasPsychologyModule} from './psychology-permissions.js';
-import {assetPin} from './psychology-video-hit-cleanup.js';
+import {assetPin,versionBlocked} from './psychology-video-hit-cleanup.js';
 import {readyVideo} from './psychology-video-hit-videos.js';
 import {json,sha256Hex} from './http.js';
 import {toPublicUser} from './auth.js';
@@ -61,9 +61,9 @@ export async function handleVideoHits(request,env,url,session){
   const [count,sourceGroups,rows]=await Promise.all([
    db.prepare('SELECT COUNT(*) n FROM psychology_video_hits h '+where).bind(...args).first(),
    db.prepare('SELECT h.import_source value,COUNT(*) total FROM psychology_video_hits h '+baseWhere+' GROUP BY h.import_source ORDER BY total DESC,h.import_source ASC').bind(...baseArgs).all(),
-   db.prepare('SELECT h.*, (SELECT username FROM factory_users WHERE id=h.owner_id) owner_username, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id) version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.cleaned_at=0) active_version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.input_mode=\'video\') video_version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.input_mode=\'frames\') frame_version_count, (SELECT COUNT(*) FROM psychology_video_hit_frames f WHERE f.source_id=h.id AND f.version=0) frame_count FROM psychology_video_hits h '+where+' ORDER BY '+(sort==='plays'?"CAST(COALESCE(json_extract(h.video_data_json,'$.playCount'),0) AS REAL) DESC, ":'')+'h.updated_at DESC,h.id LIMIT 20 OFFSET ?').bind(...args,(page-1)*20).all()
+   db.prepare('SELECT h.*, (SELECT username FROM factory_users WHERE id=h.owner_id) owner_username, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id) version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.cleaned_at=0) active_version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.input_mode=\'video\') video_version_count, (SELECT COUNT(*) FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND v.input_mode=\'frames\') frame_version_count, (SELECT COUNT(*) FROM psychology_video_hit_frames f WHERE f.source_id=h.id AND f.version=0) frame_count, EXISTS(SELECT 1 FROM psychology_video_hit_versions v WHERE v.source_id=h.id AND '+versionBlocked+') has_blocked FROM psychology_video_hits h '+where+' ORDER BY '+(sort==='plays'?"CAST(COALESCE(json_extract(h.video_data_json,'$.playCount'),0) AS REAL) DESC, ":'')+'h.updated_at DESC,h.id LIMIT 20 OFFSET ?').bind(...args,(page-1)*20).all()
   ]);
-  return json({page,pageSize:20,total:count.n,hasMore:page*20<count.n,importSources:sourceGroups.results.map(r=>({value:r.value,total:Number(r.total||0)})),items:rows.results.map(r=>({...publicSource(r),script:undefined,videoData:{...parse(r.video_data_json)},versionCount:r.version_count,activeVersionCount:r.active_version_count,cleanedVersionCount:r.version_count-r.active_version_count,videoVersionCount:r.video_version_count,frameVersionCount:r.frame_version_count,frameCount:r.frame_count}))});
+  return json({page,pageSize:20,total:count.n,hasMore:page*20<count.n,importSources:sourceGroups.results.map(r=>({value:r.value,total:Number(r.total||0)})),items:rows.results.map(r=>({...publicSource(r),script:undefined,videoData:{...parse(r.video_data_json)},versionCount:r.version_count,activeVersionCount:r.active_version_count,cleanedVersionCount:r.version_count-r.active_version_count,videoVersionCount:r.video_version_count,frameVersionCount:r.frame_version_count,frameCount:r.frame_count,canDelete:!r.has_blocked}))});
  }
  if(path===''&&request.method==='POST'){
   const body=await readManagementBody(request);

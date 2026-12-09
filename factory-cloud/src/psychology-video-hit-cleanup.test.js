@@ -323,3 +323,45 @@ test('hourly cron runs only Video Hit cleanup; five-minute recovery does not col
  for(const cron of ['* * * * *','*/5 * * * *','0 * * * *','0 0 * * *','0 16 * * *'])assert.equal(config.triggers.crons.filter(value=>value===cron).length,1);
  assert.match(fs.readFileSync(new URL('../../public/psychology-video-hits.html',import.meta.url),'utf8'),/每小时检查一次/);
 });
+
+test('batch source delete removes multiple unpublished sources atomically, exposes canDelete, and preserves shared assets',async t=>{
+ const f=await setup(t);
+ const s1=await f.source(),s2=await f.source(),blocked=await f.source(),kept=await f.source();
+ await f.version(s1,1);await f.version(s2,1);await f.version(blocked,1,{published:true});await f.version(kept,1);
+ const shared=f.image(),own1=f.image(),own2=f.image(),clip=f.video();
+ f.frame(s1,0,own1);f.frame(s1,1,shared);f.frame(s2,0,own2);f.frame(kept,1,shared);
+ await f.version(s2,2,{video:clip.id});
+ const listed=await (await f.call('')).json();
+ const byId=new Map(listed.items.map(item=>[item.id,item]));
+ assert.equal(byId.get(s1).canDelete,true);
+ assert.equal(byId.get(s2).canDelete,true);
+ assert.equal(byId.get(blocked).canDelete,false);
+ assert.equal(byId.get(kept).canDelete,true);
+
+ // Any blocked item rolls back the entire batch with zero deletions.
+ await assert.rejects(f.call('/sources/delete','POST',{requestId:crypto.randomUUID(),items:[{id:s1,revision:1},{id:blocked,revision:1}]}),/不能整条删除/);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id IN (?,?)').get(s1,blocked).n,2);
+
+ // Stale revision rolls back cleanly.
+ await assert.rejects(f.call('/sources/delete','POST',{requestId:crypto.randomUUID(),items:[{id:s1,revision:1},{id:s2,revision:99}]}),/已修改/);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id IN (?,?)').get(s1,s2).n,2);
+
+ // Atomic batch delete succeeds and supports idempotent replay.
+ const batchBody={requestId:crypto.randomUUID(),items:[{id:s1,revision:1},{id:s2,revision:1}]};
+ const deleted=await (await f.call('/sources/delete','POST',batchBody)).json();
+ assert.equal(deleted.ok,true);assert.equal(deleted.deleted,2);assert.deepEqual(deleted.ids,[s1,s2]);
+ assert.deepEqual(await (await f.call('/sources/delete','POST',batchBody)).json(),deleted);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hits WHERE id IN (?,?)').get(s1,s2).n,0);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_video_hit_versions WHERE source_id IN (?,?)').get(s1,s2).n,0);
+ assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_assets WHERE id=?').get(own1.id).cleanup_state,'deleting');
+ assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_assets WHERE id=?').get(own2.id).cleanup_state,'deleting');
+ assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_videos WHERE id=?').get(clip.id).cleanup_state,'deleting');
+ assert.equal(f.sqlite.prepare('SELECT cleanup_state FROM psychology_video_hit_assets WHERE id=?').get(shared.id).cleanup_state,'active');
+
+ // Verify UI exposes source batch delete controls.
+ const fs=await import('node:fs');
+ const html=fs.readFileSync(new URL('../../public/psychology-video-hits.html',import.meta.url),'utf8');
+ assert.match(html,/id="sourceSelectPage"/);
+ assert.match(html,/id="sourceDeleteSelected"/);
+ assert.match(html,/id="sourceClearSelection"/);
+});
