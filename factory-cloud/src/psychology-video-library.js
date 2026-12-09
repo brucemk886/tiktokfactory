@@ -69,7 +69,7 @@ export async function handleVideoLibrary(request,env,url,session){
  }
  if(url.pathname===BASE&&request.method==='GET'){
   const page=Number(url.searchParams.get('page')||1);if(!Number.isInteger(page)||page<1||page>10000)fail('页码无效。');
-  if(url.searchParams.get('source')==='video-hits')return json(await hitVideoInventory(env,user,{page}));
+  if(url.searchParams.get('source')==='video-hits')return json(await hitVideoInventory(env,user,{page,query:String(url.searchParams.get('q')||'').slice(0,100),importSource:url.searchParams.get('importSource')||''}));
   const offset=(page-1)*PAGE_SIZE;
   if(url.searchParams.get('source')==='generated'){
    const sql=`FROM factory_jobs j,json_each(COALESCE(json_extract(j.result_json,'$.results'),json_extract(j.result_json,'$.generatedVideos'),'[]')) v

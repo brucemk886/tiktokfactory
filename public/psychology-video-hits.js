@@ -66,9 +66,25 @@ function setupPage(){
   $('backToVersions').hidden=false;$('backToVersions').href=recreationsUrl(sourceId||'');
  }
 }
+function syncSourceOptions(items){
+ const dl=$('importSourceOptions');if(!dl||!Array.isArray(items))return;
+ const seen=new Set([...dl.querySelectorAll('option')].map(o=>o.value));
+ for(const item of items){if(item?.value&&!seen.has(item.value)){const opt=document.createElement('option');opt.value=item.value;dl.appendChild(opt);seen.add(item.value);}}
+}
+function renderSourcePills(items){
+ const host=$('sourceImportPills');if(!host)return;
+ const list=Array.isArray(items)?items:[];
+ if(!list.length&&!sourceImporter){host.hidden=true;host.innerHTML='';return;}
+ const totalAll=list.reduce((sum,item)=>sum+Number(item.total||0),0);
+ const pills=[{value:'',label:'全部赛道/来源',count:totalAll},...list.map(item=>({value:item.value,label:item.value,count:Number(item.total||0)}))];
+ if(sourceImporter&&!pills.some(p=>p.value===sourceImporter))pills.push({value:sourceImporter,label:sourceImporter,count:0});
+ host.hidden=false;
+ host.innerHTML=pills.map(p=>'<button type="button" data-source-pill="'+escape(p.value)+'" aria-pressed="'+String(sourceImporter===p.value)+'">'+escape(p.label)+' <span>'+p.count+'</span></button>').join('');
+}
 async function load(){
  const token=++listToken;$('listStatus').textContent='正在读取…';
  try{const data=await api('?page='+page+'&q='+encodeURIComponent($('query').value)+'&sort='+$('sort').value+'&scope='+$('sourceScope').value+'&inputMode='+inputMode+'&importSource='+encodeURIComponent(sourceImporter));if(token!==listToken)return;
+ syncSourceOptions(data.importSources);renderSourcePills(data.importSources);
  const totalPages=Math.ceil(data.total/data.pageSize);if(page>Math.max(1,totalPages)){page=Math.max(1,totalPages);return load();}
  list=data.items;$('sources').innerHTML=list.map(s=>'<tr><td><strong>'+escape(s.title)+'</strong><small>'+escape(s.externalId)+'</small><small>创建用户：'+escape(s.ownerUsername||'未知')+'</small><small>更新：'+stamp(s.updatedAt)+'（北京时间）</small></td><td data-label="导入来源"><span class="vh-badge vh-import-badge">'+escape(s.importSource)+'</span></td><td data-label="播放 / 互动">'+metric(s.videoData.playCount)+' 播放<small>'+metric(s.videoData.likeCount)+' 赞 · '+metric(s.videoData.commentCount)+' 评论</small><small>'+metric(s.videoData.shareCount)+' 分享</small></td><td data-label="原图">'+s.frameCount+' 帧</td><td data-label="二创类型 / 版本">'+(s.activeVersionCount??s.versionCount)+' / 20 在库<small>累计 '+s.versionCount+' 个版本</small>'+sourceTypes(s)+'</td><td><div class="vh-row-actions"><a class="vh-link-button" data-recreations="'+escape(s.id)+'" href="'+escape(recreationsUrl(s.id))+'">查看二创</a><button type="button" class="vh-link-button vh-delete" data-delete-source="'+escape(s.id)+'">删除</button></div></td></tr>').join('')||'<tr><td colspan="6">当前条件下暂无来源，可调整二创类型或搜索条件。</td></tr>';
  $('listStatus').textContent='共 '+data.total+' 条来源'+(inputMode==='all'?'':' · 含'+typeName(inputMode)+'二创')+(sourceImporter?' · '+sourceImporter:'');$('recordInfo').textContent='共 '+data.total+' 条记录';$('pageInfo').textContent=totalPages?'第 '+page+' / '+totalPages+' 页':'共 0 页';$('previous').disabled=page===1;$('next').disabled=!data.hasMore;
@@ -218,6 +234,7 @@ $('sourceForm').onsubmit=e=>{e.preventDefault();action('sourceSaveStatus',e.subm
  });};
 $('versionScope').onclick=e=>{const b=e.target.closest('[data-scope]');if(b){versionScope=b.dataset.scope;renderRecreations();}};
 $('sourceImportSource').onchange=()=>{sourceImporter=$('sourceImportSource').value.trim().toLowerCase();syncTypeFilter();page=1;load();};
+$('sourceImportPills')?.addEventListener('click',e=>{const b=e.target.closest('[data-source-pill]');if(!b)return;sourceImporter=b.dataset.sourcePill||'';syncTypeFilter();page=1;load();});
 $('sourceScope').onchange=()=>{page=1;load();};
 $('sourceInputMode').onchange=e=>{inputMode=e.target.value;syncTypeFilter();page=1;load();};
 $('recreationInputMode').onchange=e=>{inputMode=e.target.value;syncTypeFilter();renderRecreations();};

@@ -1,4 +1,5 @@
 import {handleVideoHitReady} from './psychology-video-hit-ready.js';
+import {importSource as normalizeImportSource} from '../../scripts/psychology-video-hit-contract.js';
 import {hasPsychologyModule} from './psychology-permissions.js';
 import { handleConversionCampaign } from './psychology-conversion.js';
 import { handleAutopilotDashboard } from './psychology-autopilot-dashboard.js';
@@ -153,9 +154,9 @@ export function pilotContentModeAt(pilot, slot) {
 }
 export function autopilotBatchBody({ pilot, slot, connectionIds, requestId, name, scheduleAt, musicIds }) {
   const shared = { requestId, name, count: connectionIds.length, connectionIds, scheduleAt, intervalMinutes: 60, staggerSeconds: AUTOPILOT.staggerSeconds, styleId: 'classic', musicIds };
-  const contentMode = pilotContentModeAt(pilot, slot);
-  if (contentMode === 'video-hits-video') return { ...shared, mediaType: 'video', template: 'selected-video', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
-  if (contentMode === 'video-hits-photo') return { ...shared, mediaType: 'photo', template: 'selected-photo', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
+  const contentMode = pilotContentModeAt(pilot, slot), importer = pilot.content_import_source || '';
+  if (contentMode === 'video-hits-video') return { ...shared, mediaType: 'video', template: 'selected-video', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(importer ? { importSource: importer } : {}), ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
+  if (contentMode === 'video-hits-photo') return { ...shared, mediaType: 'photo', template: 'selected-photo', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(importer ? { importSource: importer } : {}), ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
   return { ...shared, mediaType: 'photo', template: 'photo-text', sourceType: 'library', ...pilotLibraryConfig(pilot, slot), pairSeed: pilotPairSeed(pilot, slot), styleMode: 'random', ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
 }
 
@@ -164,12 +165,12 @@ export async function prepareAutopilotBatch(env, user, options) {
   if (body.sourceType === 'video-hits' && body.mediaType === 'photo') {
     const refs = [];
     for (let page=1; refs.length<body.count; page++) {
-      const url = new URL('https://autopilot.internal/api/psychology-video-hits/ready?mediaType=photo&page='+page);
+      const url = new URL('https://autopilot.internal/api/psychology-video-hits/ready?mediaType=photo&page='+page+(body.importSource?'&importSource='+encodeURIComponent(body.importSource):''));
       const data = await (await handleVideoHitReady(new Request(url),env,url,{user})).json();
       refs.push(...data.items.slice(0,body.count-refs.length).map(i=>i.ref));
       if (!data.hasMore) break;
     }
-    if (refs.length !== body.count) fail('待发布二创图文不足，请补充素材。',409);
+    if (refs.length !== body.count) fail((body.importSource?'来源 '+body.importSource+' 下':'')+'待发布二创图文不足，请补充素材。',409);
     body.photoVersions = refs;
   }
   return body;
@@ -693,7 +694,7 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
       const dayStart = Date.parse(beijingDate(Date.now()) + 'T00:00:00+08:00');
       const today = executionCounts(items.filter(i => i.scheduleAt >= dayStart && i.scheduleAt < dayStart + DAY));
       const attention = items.filter(i => i.error || i.retrying || ['missing','production_failed','publish_failed'].includes(i.state));
-      out.push({ id: p.id, groupId: p.group_id, groupName: p.group_name, strategy: pilotStrategyAt(p,Date.now()), strategyLabel: STRATEGIES[pilotStrategyAt(p,Date.now())], pendingStrategy:p.strategy_effective_at>Date.now()?p.pending_strategy||null:null, strategyEffectiveAt:p.strategy_effective_at>Date.now()?p.strategy_effective_at:0, status: p.status, campaignSlots:pilotCampaignSlots(p), contentSource:p.content_source, mentionReceivers:Boolean(p.mention_receivers), endsAt: p.ends_at, createdAt: p.created_at, revision:p.updated_at,
+      out.push({ id: p.id, groupId: p.group_id, groupName: p.group_name, strategy: pilotStrategyAt(p,Date.now()), strategyLabel: STRATEGIES[pilotStrategyAt(p,Date.now())], pendingStrategy:p.strategy_effective_at>Date.now()?p.pending_strategy||null:null, strategyEffectiveAt:p.strategy_effective_at>Date.now()?p.strategy_effective_at:0, status: p.status, campaignSlots:pilotCampaignSlots(p), contentSource:p.content_source, contentImportSource:p.content_import_source||'', mentionReceivers:Boolean(p.mention_receivers), endsAt: p.ends_at, createdAt: p.created_at, revision:p.updated_at,
         today, execution:executionCounts(items), performance:performanceRows.results.find(r=>r.pilot_id===p.id)||{n:0,medianViews:null,potentialRate:null}, attention, lastRunError:logs.results.find(l=>l.kind==='error' && l.created_at>=p.last_run_at)?.message || '', lastRunAt:p.last_run_at, nextCheckAt:p.status === 'active' ? nextAutopilotCheck() : null, stopPending:Boolean(p.stop_pending),
         timeZone:pilotTimeZoneAt(p,Date.now()), pendingTimeZone:p.slots_effective_at>Date.now()?normalizeTimeZone(p.pending_schedule_timezone||p.schedule_timezone):null, slots: pilotSlotsAt(p,Date.now()), pendingSlots:p.slots_effective_at>Date.now()?JSON.parse(p.pending_slots_json):null, scheduleEffectiveAt:p.slots_effective_at>Date.now()?p.slots_effective_at:0, accounts: accounts.results.map(a => ({ connectionId: a.connection_id, name: labels.get(a.connection_id) || a.connection_id, status: a.status, reason: a.reason, updatedAt: a.updated_at, revision:a.updated_at, stopPending:Boolean(a.stop_pending) })),
         schedule: slots.results.map(s => ({ slotAt: s.slot_at, status: s.status, batchIds: s.batch_id ? s.batch_id.split(',') : [], detail: s.detail, counts:executionCounts(items.filter(i => i.slotAt === s.slot_at)) })),
@@ -708,6 +709,9 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
     const timeZone=normalizeTimeZone(body.timeZone);
     const contentSource=body.contentSource||'library', mentionReceivers=body.mentionReceivers===true;
     if(!['library','video-hits'].includes(contentSource))fail('素材来源无效。');
+    const rawImportSource=String(body.contentImportSource||'').trim();
+    if(rawImportSource&&contentSource!=='video-hits')fail('导入来源筛选仅用于待发布素材计划。');
+    const contentImportSource=rawImportSource?normalizeImportSource(rawImportSource):'';
     if(body.mentionReceivers!==undefined&&typeof body.mentionReceivers!=='boolean')fail('承接账号选项无效。');
     if(body.deferStart!==undefined&&typeof body.deferStart!=='boolean')fail('启动选项无效。');
     if(body.strategy==='pools'&&(mentionReceivers||contentSource==='video-hits'))fail('账号池策略不支持待发布素材或承接选项。');
@@ -726,7 +730,7 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
     if(apiOptions.external||body.requestId!==undefined){
       if(!/^[a-f0-9-]{36}$/i.test(body.requestId||''))fail('新增须填写 UUID requestId，重试沿用同一个值。');
       apiId='pilot-'+await uuidFrom(user.username+':'+body.requestId);
-      apiHash=await sha256Hex(JSON.stringify([body.groupId,body.strategy,days,slots,body.startNow===true,...(timeZone===DEFAULT_TIME_ZONE?[]:[timeZone]),...(body.contentSource||body.mentionReceivers||body.campaignSlots||body.connectionIds||body.deferStart?[contentSource,mentionReceivers,campaignSlots,contentSchedule,selectedIds,body.deferStart===true]:[])]));
+      apiHash=await sha256Hex(JSON.stringify([body.groupId,body.strategy,days,slots,body.startNow===true,...(timeZone===DEFAULT_TIME_ZONE?[]:[timeZone]),...(body.contentSource||body.mentionReceivers||body.campaignSlots||body.connectionIds||body.deferStart||contentImportSource?[contentSource,mentionReceivers,campaignSlots,contentSchedule,selectedIds,body.deferStart===true,...(contentImportSource?[contentImportSource]:[])]:[])]));
       const prior=await db.prepare('SELECT id,group_id,api_request_hash,status,updated_at FROM psychology_autopilots WHERE id=? AND owner=?').bind(apiId,user.username).first();
       if(prior){if(!(await autopilotDirectory(env,user)).groups.some(g=>g.id===prior.group_id))fail('没有这个心理学分组的权限。',403);if(prior.api_request_hash!==apiHash)fail('requestId 已用于不同运营设置。',409);return json({id:prior.id,status:prior.status,revision:prior.updated_at,duplicate:true});}
     }
@@ -741,8 +745,8 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
     if (await db.prepare("SELECT 1 FROM psychology_autopilots WHERE group_id=? AND status<>'ended'").bind(group.id).first()) fail('这个分组已经在自动运营中。', 409);
     const now = Date.now(), id = apiId || 'pilot-' + crypto.randomUUID(), initialStatus=apiOptions.external||body.deferStart?'paused':'active';
     const endsAt=campaignSlots.length?campaignSlots.at(-1)+Math.max(0,(selectedIds.length||group.accounts)-1)*AUTOPILOT.staggerSeconds*1000+60000:addZonedDays(now,days,timeZone);
-    await db.prepare(`INSERT INTO psychology_autopilots(id,owner,group_id,group_name,strategy,slots_json,status,ends_at,created_at,updated_at,start_now,api_request_hash,current_strategy,strategy_started_at,schedule_timezone,content_source,mention_receivers,content_schedule_json,campaign_slots_json,account_ids_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id, user.username, group.id, group.name, body.strategy==='pools'?'evolve':body.strategy, JSON.stringify(slots),initialStatus, endsAt, now, now, Number(body.startNow===true),apiHash,body.strategy,now,timeZone,contentSource,Number(mentionReceivers),JSON.stringify(contentSchedule),JSON.stringify(campaignSlots),JSON.stringify(selectedIds)).run();
+    await db.prepare(`INSERT INTO psychology_autopilots(id,owner,group_id,group_name,strategy,slots_json,status,ends_at,created_at,updated_at,start_now,api_request_hash,current_strategy,strategy_started_at,schedule_timezone,content_source,content_import_source,mention_receivers,content_schedule_json,campaign_slots_json,account_ids_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id, user.username, group.id, group.name, body.strategy==='pools'?'evolve':body.strategy, JSON.stringify(slots),initialStatus, endsAt, now, now, Number(body.startNow===true),apiHash,body.strategy,now,timeZone,contentSource,contentImportSource,Number(mentionReceivers),JSON.stringify(contentSchedule),JSON.stringify(campaignSlots),JSON.stringify(selectedIds)).run();
     if(selectedIds.length)await db.prepare("INSERT INTO psychology_autopilot_accounts(autopilot_id,connection_id,status,reason,updated_at) SELECT ?,value,'active','',? FROM json_each(?)").bind(id,now,JSON.stringify(selectedIds)).run();
     if(apiOptions.external||body.deferStart){await log(db,id,'status','通过管理 API 创建，已暂停；明确恢复后才会新增排期。',{},now);return json({id,status:initialStatus,revision:now},201);}
     await log(db, id, 'status', `开始自动运营 ${days} 天：${STRATEGIES[body.strategy]}，${group.accounts} 个号，每号每天 ${slots.length} 条，${timeZoneLabel(timeZone)} ${slotLabel(slots)}；${body.startNow?'首日不足 2 小时、距离发布超过 10 分钟的时段立即准备；':''}其余按账号数与积压提前 ${PRODUCTION_POLICY.minLeadMs/HOUR}–${PRODUCTION_POLICY.maxLeadMs/HOUR} 小时开始生成。`, {}, now);

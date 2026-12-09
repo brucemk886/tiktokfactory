@@ -55,3 +55,9 @@
 .vh-delete-items li{padding:12px 0;border-bottom:1px solid #e5ebf4}.vh-delete-items strong{display:block;margin-bottom:5px}
 .vh-delete-items code{color:#5d708b}.vh-delete-status,.video-hits-page .vh-status-error{color:#b42332;overflow-wrap:anywhere}
 .video-hits-page .vh-material-toolbar .primary-action:disabled{opacity:.48;cursor:not-allowed}
+.video-hits-page .vr-source-pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.video-hits-page .vr-source-pills button{display:inline-flex;align-items:center;gap:6px;padding:6px 12px!important;min-height:32px;border:1px solid #d5e1f1;border-radius:999px;background:#f7faff;color:#3c587c;font-size:12px;font-weight:600;cursor:pointer}
+.video-hits-page .vr-source-pills button:hover{background:#edf4ff;border-color:#98b9ee}
+.video-hits-page .vr-source-pills button[aria-pressed="true"]{background:#1d63e6!important;border-color:#1d63e6!important;color:#fff!important}
+.video-hits-page .vr-source-pills button span{opacity:.82;font-weight:500}
+.vr-badges .vr-source-badge{background:#eef2ff;color:#354bb5;font-weight:600}

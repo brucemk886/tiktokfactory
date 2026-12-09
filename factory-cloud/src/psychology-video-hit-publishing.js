@@ -7,6 +7,7 @@ import {insertAutoJob} from './psychology-auto-publish.js';
 import {officialPublishFollowupPayload} from './jobs.js';
 import {ensurePsychologyOneMembers} from './psychology-tiktok-one.js';
 import {photoReceiverPool,requirePhotoReceivers,drawPhotoReceiver,applyPhotoReceiverCaption,photoReceiverGuard} from './psychology-photo-receivers.js';
+import {importSource as normalizeImportSource} from '../../scripts/psychology-video-hit-contract.js';
 import {json} from './http.js';
 const fail=(message,statusCode=409)=>{throw Object.assign(new Error(message),{statusCode});};
 export function normalizeHitRef(ref){
@@ -14,10 +15,9 @@ export function normalizeHitRef(ref){
  return {sourceId:ref.sourceId,version:ref.version,revision:ref.revision};
 }
 // Inventory is private and excludes reserved, cleaned, disabled and stale renders.
-export async function hitVideoInventory(env,actor,{page=1,limit=20,selection='recent',query=''}={}){
- const user=await videoHitUser(env.DB,actor),order={random:'RANDOM()',popular:"CAST(COALESCE(json_extract(s.video_data_json,'$.playCount'),0) AS INTEGER) DESC,v.created_at DESC",recent:'v.created_at DESC,s.id,v.version'}[selection]||'v.created_at DESC,s.id,v.version';
- const data=await env.DB.prepare(`SELECT v.*,s.revision source_revision,s.title source_title,j.worker_id,j.result_json,a.id asset_id,a.file_name,a.file_size,a.status asset_status,prep.status preparation_status,prep.error preparation_error
- FROM psychology_video_hit_versions v JOIN psychology_video_hits s ON s.id=v.source_id
+export async function hitVideoInventory(env,actor,{page=1,limit=20,selection='recent',query='',importSource=''}={}){
+ const user=await videoHitUser(env.DB,actor),importer=importSource?normalizeImportSource(importSource):'',order={random:'RANDOM()',popular:"CAST(COALESCE(json_extract(s.video_data_json,'$.playCount'),0) AS INTEGER) DESC,v.created_at DESC",recent:'v.created_at DESC,s.id,v.version'}[selection]||'v.created_at DESC,s.id,v.version';
+ const fromJoin=`FROM psychology_video_hit_versions v JOIN psychology_video_hits s ON s.id=v.source_id
  LEFT JOIN factory_jobs j ON j.id=v.render_job_id AND j.status='done'
  LEFT JOIN psychology_video_assets a ON a.id=(SELECT candidate.id FROM psychology_video_assets candidate WHERE candidate.cleanup_state='active' AND ((v.input_mode='video' AND candidate.id=v.video_asset_id) OR (v.input_mode='frames' AND candidate.source_job_id=v.render_job_id AND candidate.result_index=0)) ORDER BY (candidate.status='ready') DESC,(candidate.owner=?) DESC,candidate.created_at DESC,candidate.id LIMIT 1)
  LEFT JOIN psychology_video_hit_videos d ON d.id=v.video_asset_id  AND d.cleanup_state='active'
@@ -25,9 +25,13 @@ export async function hitVideoInventory(env,actor,{page=1,limit=20,selection='re
  WHERE (s.owner_id=? OR ?=1) AND s.archived_at=0 AND v.enabled=1 AND v.cleaned_at=0 AND v.publish_item_id='' AND v.publish_state<>'published' AND v.published_at=0
  AND (v.title LIKE ? OR s.title LIKE ? OR v.caption LIKE ?)
  AND ((v.input_mode='video' AND d.id IS NOT NULL AND a.status='ready' AND NOT EXISTS(SELECT 1 FROM psychology_video_hit_video_usage u WHERE u.owner_id=d.owner_id AND u.digest=d.digest))
- OR (v.input_mode='frames' AND v.render_revision=v.revision AND v.render_source_revision=s.revision AND j.id IS NOT NULL AND j.worker_id<>'' AND json_extract(j.result_json,'$.results[0].fileName') IS NOT NULL))
- ORDER BY `+order+' LIMIT ? OFFSET ?').bind(user.username,user.id,hitAdmin(user),'%'+query+'%','%'+query+'%','%'+query+'%',limit+1,(page-1)*limit).all();
- return {page,pageSize:limit,hasMore:data.results.length>limit,videos:data.results.slice(0,limit).map(v=>({id:v.source_id+'-v'+v.version,assetId:v.asset_id||'',videoHit:{sourceId:v.source_id,version:v.version,revision:v.revision},title:v.title,caption:v.caption||v.title,sourceTitle:v.source_title,versionName:v.name,inputMode:v.input_mode,fileName:v.file_name||JSON.parse(v.result_json||'{}').results?.[0]?.fileName||'',fileSize:v.file_size||0,createdAt:v.created_at,status:v.asset_status||'local',sourceJobId:v.render_job_id,resultIndex:0,canPrepare:Boolean(v.worker_id),preparationStatus:v.preparation_status,error:v.preparation_error||'',previewUrl:v.asset_status==='ready'?'/api/psychology-video-library/'+v.asset_id+'/file':''}))};
+ OR (v.input_mode='frames' AND v.render_revision=v.revision AND v.render_source_revision=s.revision AND j.id IS NOT NULL AND j.worker_id<>'' AND json_extract(j.result_json,'$.results[0].fileName') IS NOT NULL))`;
+ const baseArgs=[user.username,user.id,hitAdmin(user),'%'+query+'%','%'+query+'%','%'+query+'%'];
+ const [sourceGroups,data]=await Promise.all([
+  env.DB.prepare(`SELECT s.import_source value,COUNT(*) total ${fromJoin} GROUP BY s.import_source ORDER BY total DESC,s.import_source ASC`).bind(...baseArgs).all(),
+  env.DB.prepare(`SELECT v.*,s.revision source_revision,s.title source_title,s.import_source,j.worker_id,j.result_json,a.id asset_id,a.file_name,a.file_size,a.status asset_status,prep.status preparation_status,prep.error preparation_error ${fromJoin} AND (?='' OR s.import_source=?) ORDER BY `+order+' LIMIT ? OFFSET ?').bind(...baseArgs,importer,importer,limit+1,(page-1)*limit).all()
+ ]);
+ return {page,pageSize:limit,hasMore:data.results.length>limit,importSources:sourceGroups.results.map(r=>({value:r.value,total:Number(r.total||0)})),videos:data.results.slice(0,limit).map(v=>({id:v.source_id+'-v'+v.version,assetId:v.asset_id||'',videoHit:{sourceId:v.source_id,version:v.version,revision:v.revision},title:v.title,caption:v.caption||v.title,sourceTitle:v.source_title,importSource:v.import_source,versionName:v.name,inputMode:v.input_mode,fileName:v.file_name||JSON.parse(v.result_json||'{}').results?.[0]?.fileName||'',fileSize:v.file_size||0,createdAt:v.created_at,status:v.asset_status||'local',sourceJobId:v.render_job_id,resultIndex:0,canPrepare:Boolean(v.worker_id),preparationStatus:v.preparation_status,error:v.preparation_error||'',previewUrl:v.asset_status==='ready'?'/api/psychology-video-library/'+v.asset_id+'/file':''}))};
 }
 export async function resolveHitVideo(env,actor,ref,assetId){
  const user=await videoHitUser(env.DB,actor),origin=normalizeHitRef(ref),source=await sourceRow(env.DB,origin.sourceId,user),v=await versionRow(env.DB,origin.sourceId,origin.version,user);
@@ -75,7 +79,7 @@ export async function commitVideoBatch(env,user,config,batchId,entries,accounts,
 }
 export async function drawHitVideoBatch(env,user,config,batchId,accounts,internal={}){
  if(!env.ARCHIVE)fail('成片存储尚未配置。',503);
- const inventory=config.videoVersions?{videos:config.videoVersions.map(videoHit=>({videoHit}))}:await hitVideoInventory(env,user,{limit:1000,selection:config.selection,query:config.query}),entries=[],digests=new Set();
+ const inventory=config.videoVersions?{videos:config.videoVersions.map(videoHit=>({videoHit}))}:await hitVideoInventory(env,user,{limit:1000,selection:config.selection,query:config.query,importSource:config.importSource||''}),entries=[],digests=new Set();
  for(const v of inventory.videos){
   const hit=await resolveHitVideo(env,user,v.videoHit);
   if(hit.digest&&digests.has(hit.digest))continue;
@@ -87,7 +91,7 @@ export async function drawHitVideoBatch(env,user,config,batchId,accounts,interna
   const pool=await photoReceiverPool(env,user,accounts);requirePhotoReceivers(pool,config.connectionIds);
   for(const entry of entries){const photoReceiver=drawPhotoReceiver(pool,entry.connectionId);entry.photoReceiver=photoReceiver;entry.caption=applyPhotoReceiverCaption({title:entry.hit.title,caption:entry.caption},photoReceiver).caption;}
  }
- if(entries.length<config.count)fail('符合条件且未发布的二创成片只有 '+entries.length+' 条，请减少数量或补充成片。',400);
+ if(entries.length<config.count)fail((config.importSource?'来源 '+config.importSource+' 下':'')+'符合条件且未发布的二创成片只有 '+entries.length+' 条，请减少数量或补充成片。',400);
  if(entries.some(e=>e.caption.length>2200))fail('二创发布文案超过2200字，请先在二创详情修改。',400);
  return commitVideoBatch(env,user,config,batchId,entries,accounts,internal);
 }

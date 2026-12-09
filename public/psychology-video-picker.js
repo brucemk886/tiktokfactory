@@ -16,7 +16,19 @@ export function mountPsychologyVideoPicker({api,accounts,changed,isBusy=()=>fals
  const $=id=>document.getElementById(id),BASE='/api/psychology-video-library';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const posters=mountVideoPosters($('batchForm'));
- const chosen=new Map();let active=false,source='video-hits',page=1,pageSize=20,hasMore=false,rows=[],busy=false,version=0,poll;
+ const chosen=new Map();let active=false,source='video-hits',importer='',sourceFacets=[],page=1,pageSize=20,hasMore=false,rows=[],busy=false,version=0,poll;
+ function syncImporterSelect(){
+  const field=$('videoImportSourceField'),sel=$('videoImportSource');
+  if(!field||!sel)return;
+  field.hidden=source!=='video-hits';
+  if(source!=='video-hits')return;
+  const total=sourceFacets.reduce((s,item)=>s+Number(item.total||0),0);
+  const opts=[{value:'',label:'全部赛道/来源'+(total?'（'+total+'）':'')},...sourceFacets.map(item=>({value:item.value,label:item.value+'（'+item.total+'）'}))];
+  if(importer&&!opts.some(o=>o.value===importer))opts.push({value:importer,label:importer+'（0）'});
+  sel.innerHTML=opts.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('');
+  sel.value=importer;
+  sel.disabled=busy;
+ }
  const say=(text,error=false)=>{$('videoPickerStatus').textContent=text;$('videoPickerStatus').classList.toggle('error',error);};
  const selectable=()=>rows.filter(v=>v.id&&v.previewUrl);
  const addVideo=v=>{if(!chosen.has(v.id))chosen.set(v.id,{...v,caption:v.caption??v.title??''});};
@@ -27,13 +39,13 @@ export function mountPsychologyVideoPicker({api,accounts,changed,isBusy=()=>fals
   $('videoPageSelectionStatus').textContent='本页可选 '+ready.length+' 条 · 本页已选 '+selectedHere+' 条 · 总计 '+chosen.size+' / 20 条';
  }
  function render(){
-  $('videoSource').value=source;$('videoPage').textContent='第 '+page+' 页 · 每页 '+pageSize+' 条';$('videoPrev').disabled=busy||page<=1;$('videoNext').disabled=busy||!hasMore;
-  $('videoCards').innerHTML=rows.length?rows.map((v,i)=>`<article class="selected-video-card ${chosen.has(v.id)?'is-selected':''}"><div class="selected-video-player">${v.previewUrl?`<video controls preload="none" playsinline src="${esc(v.previewUrl)}" data-cover-src="${esc(v.previewUrl)}" aria-label="预览 ${esc(v.title||v.fileName)}"></video><span class="video-cover-status" role="status">读取封面…</span><button type="button" class="video-cover-button" aria-label="播放视频预览" hidden><img alt=""><span aria-hidden="true">▶</span></button>`:'<span>成片保存在工人机<br>准备后可在这里播放</span>'}</div><div class="video-card-copy"><span class="video-origin-tag">${v.videoHit?'二创成片 · '+esc(v.versionName||'版本 '+v.videoHit.version):source==='generated'?'工厂成片':'本地上传'}</span><strong title="${esc(v.title||v.fileName)}">${esc(v.title||v.fileName)}</strong><small title="${esc(v.fileName)}">${esc(v.fileName)}</small></div><small>${new Date(v.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})} · ${v.fileSize?(v.fileSize/1048576).toFixed(1)+' MB':'待取回文件'}</small>${v.previewUrl?`<label class="video-pick-control"><input type="checkbox" data-pick="${i}" ${chosen.has(v.id)?'checked':''} ${busy?'disabled':''}> ${chosen.has(v.id)?'已选择':'选择此视频'}</label>`:`<button type="button" data-prepare="${i}" ${busy||!v.canPrepare||v.preparationStatus==='running'||v.preparationStatus==='queued'?'disabled':''}>${v.preparationStatus==='running'||v.preparationStatus==='queued'?'正在准备预览…':v.error?'重新准备预览':'准备云端预览'}</button>`}${v.error?`<small class="error">${esc(v.error)}</small>`:''}${!v.canPrepare&&!v.previewUrl?'<small>原工人信息缺失，请下载后从本地上传。</small>':''}</article>`).join(''):'<div class="video-empty-state"><span>▷</span><strong>暂无可选视频</strong><p>'+(source==='video-hits'?'请先在视频爆款中传入二创成片并启用版本，或完成图片合成。已提交发布的版本不再显示。':source==='generated'?'暂无已完成的心理学成片。可先去模板工作台生成，或选择本地视频上传。':'暂无上传视频。点击上方“上传本地视频”添加。')+'</p></div>';
+  $('videoSource').value=source;syncImporterSelect();$('videoPage').textContent='第 '+page+' 页 · 每页 '+pageSize+' 条';$('videoPrev').disabled=busy||page<=1;$('videoNext').disabled=busy||!hasMore;
+  $('videoCards').innerHTML=rows.length?rows.map((v,i)=>`<article class="selected-video-card ${chosen.has(v.id)?'is-selected':''}"><div class="selected-video-player">${v.previewUrl?`<video controls preload="none" playsinline src="${esc(v.previewUrl)}" data-cover-src="${esc(v.previewUrl)}" aria-label="预览 ${esc(v.title||v.fileName)}"></video><span class="video-cover-status" role="status">读取封面…</span><button type="button" class="video-cover-button" aria-label="播放视频预览" hidden><img alt=""><span aria-hidden="true">▶</span></button>`:'<span>成片保存在工人机<br>准备后可在这里播放</span>'}</div><div class="video-card-copy"><span class="video-origin-tag">${v.videoHit?(v.importSource?esc(v.importSource)+' · ':'二创成片 · ')+esc(v.versionName||'版本 '+v.videoHit.version):source==='generated'?'工厂成片':'本地上传'}</span><strong title="${esc(v.title||v.fileName)}">${esc(v.title||v.fileName)}</strong><small title="${esc(v.fileName)}">${esc(v.fileName)}</small></div><small>${new Date(v.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})} · ${v.fileSize?(v.fileSize/1048576).toFixed(1)+' MB':'待取回文件'}</small>${v.previewUrl?`<label class="video-pick-control"><input type="checkbox" data-pick="${i}" ${chosen.has(v.id)?'checked':''} ${busy?'disabled':''}> ${chosen.has(v.id)?'已选择':'选择此视频'}</label>`:`<button type="button" data-prepare="${i}" ${busy||!v.canPrepare||v.preparationStatus==='running'||v.preparationStatus==='queued'?'disabled':''}>${v.preparationStatus==='running'||v.preparationStatus==='queued'?'正在准备预览…':v.error?'重新准备预览':'准备云端预览'}</button>`}${v.error?`<small class="error">${esc(v.error)}</small>`:''}${!v.canPrepare&&!v.previewUrl?'<small>原工人信息缺失，请下载后从本地上传。</small>':''}</article>`).join(''):'<div class="video-empty-state"><span>▷</span><strong>暂无可选视频</strong><p>'+(source==='video-hits'?'请先在视频爆款中传入二创成片并启用版本，或完成图片合成。已提交发布的版本不再显示。':source==='generated'?'暂无已完成的心理学成片。可先去模板工作台生成，或选择本地视频上传。':'暂无上传视频。点击上方“上传本地视频”添加。')+'</p></div>';
   update();
  }
  async function load(){
   const current=++version;busy=true;render();say('正在读取视频…');
-  try{const data=await api(BASE+'?source='+source+'&page='+page);if(current!==version)return;rows=data.videos||[];pageSize=data.pageSize||20;hasMore=Boolean(data.hasMore);say('预览后勾选视频，已选内容会保留在下方清单中。');}
+  try{const qs=new URLSearchParams({source,page:String(page)});if(source==='video-hits'&&importer)qs.set('importSource',importer);const data=await api(BASE+'?'+qs);if(current!==version)return;rows=data.videos||[];if(source==='video-hits')sourceFacets=data.importSources||[];pageSize=data.pageSize||20;hasMore=Boolean(data.hasMore);say('预览后勾选视频，已选内容会保留在下方清单中。');}
   catch(e){if(current===version)say(e.message,true);}
   finally{if(current===version){busy=false;render();clearTimeout(poll);if(active&&rows.some(v=>['running','queued'].includes(v.preparationStatus)))poll=setTimeout(()=>load(),5000);}}
  }
@@ -60,7 +72,7 @@ export function mountPsychologyVideoPicker({api,accounts,changed,isBusy=()=>fals
  $('videoCards').addEventListener('change',e=>{if(e.target.dataset.pick===undefined)return;const v=rows[Number(e.target.dataset.pick)];if(!v?.previewUrl)return;if(e.target.checked){if(chosen.size>=20){e.target.checked=false;return say('每批最多20条视频。',true);}addVideo(v);}else chosen.delete(v.id);render();changed();});
  $('videoCards').addEventListener('click',async e=>{const key=e.target.dataset.prepare;if(key===undefined||busy)return;const v=rows[Number(key)];e.target.disabled=true;try{await api(BASE+'/import',{jobId:v.sourceJobId,resultIndex:v.resultIndex});await load();}catch(error){say(error.message,true);e.target.disabled=false;}});
  document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')document.querySelectorAll('#batchForm video').forEach(v=>{if(v!==e.target)v.pause();});},true);
- $('videoSource').onchange=()=>{source=$('videoSource').value;page=1;rows=[];load();};$('videoRefresh').onclick=()=>{posters.retryFailures();load();};$('videoPrev').onclick=()=>{page--;load();};$('videoNext').onclick=()=>{page++;load();};
+ $('videoSource').onchange=()=>{source=$('videoSource').value;if(source!=='video-hits')importer='';page=1;rows=[];load();};$('videoImportSource')?.addEventListener('change',()=>{importer=$('videoImportSource').value;page=1;rows=[];load();});$('videoRefresh').onclick=()=>{posters.retryFailures();load();};$('videoPrev').onclick=()=>{page--;load();};$('videoNext').onclick=()=>{page++;load();};
  $('videoFiles').onchange=async()=>{
   const files=[...$('videoFiles').files];if(!files.length)return;busy=true;render();$('videoFiles').disabled=true;
   try{for(const file of files){if(!/\.(mp4|mov|webm)$/i.test(file.name)||file.size<=0||file.size>95*1048576)throw new Error(file.name+'：仅支持95MB以内的 MP4、MOV、WebM。');

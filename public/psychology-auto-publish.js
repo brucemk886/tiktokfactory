@@ -48,6 +48,7 @@ function renderSources(){
   const hits=sourceType()==='video-hits';
   $('#sourceType option[value="video-hits"]').disabled=!state.canUseVideoHits;
   $('#hitSourceNote').hidden=!hits||hitPhotos();
+  const hitImpWrap=$('#hitVideoImportSource')?.closest('label');if(hitImpWrap)hitImpWrap.hidden=fixedHitVideo();
   $('#photoSource option[value="video-hits"]').disabled=!state.canUseVideoHits;
   photoPicker.sync(hitPhotos());
   $('#countField').hidden=hitPhotos();$('#count').disabled=hitPhotos();
@@ -330,7 +331,8 @@ $('#batchForm').addEventListener('submit',async event=>{
   if(count<ids.length)return message(hitPhotos()?'已选图文数量少于发布账号数，请减少账号或增加图文。':'生成总数不能少于所选账号数。',true);
   if(sourceType()==='topic-bank'&&(!$('#topicBank').value||$('#topicBank').value!==$('#template').value))return message('请选择与生成模板对应的具体题库。',true);
   let tiktokOne;try{tiktokOne=one.context();}catch(e){return message(e.message,true);}
-  const body=state.submittedInput||{...(photoReceivers.enabled()?{mentionReceiver:true}:{}),...(state.minFollowers?{minFollowers:state.minFollowers}:{}),...(tiktokOne?{tiktokOne}:{}),styleMode:$('#styleMode').value,styleId:$('#styleId').value,...(sourceType()==='video-hits'?{isAiGenerated:hitPhotos()?$('#hitPhotoAi').checked:$('#hitVideoAi').checked,...(hitPhotos()?{photoVersions:photoPicker.refs()}:fixedHitVideo()?{videoVersions:[state.readyVideo.ref]}:{} )}:{}),allowPeerReuse:sourceType()!=='video-hits'&&$('#allowPeerReuse').value==='yes',requestId:state.requestId,name:$('#batchName').value,mediaType:state.mediaType,template:sourceType()==='video-hits'?(hitPhotos()?'selected-photo':'selected-video'):$('#template').value,sourceType:sourceType(),...(sourceType()==='copy-library'?{libraryMediaType:$('#libraryMediaType').value}:{}),onlyUnused:sourceType()==='topic-bank'&&$('#onlyUnused').checked,count,connectionIds:ids,selection:$('#selection').value,query:$('#query').value,scheduleAt:Math.floor(parsePublishInput($('#scheduleAt').value)/1000),intervalMinutes:Number($('#intervalMinutes').value),rewriteCopy:state.mediaType==='photo'&&$('#rewriteCopy')?.checked===true,musicIds:state.mediaType==='photo'?musicPool():[]};
+  const hitVideoImportSource=sourceType()==='video-hits'&&!hitPhotos()&&!fixedHitVideo()?String($('#hitVideoImportSource')?.value||'').trim().toLowerCase():'';
+  const body=state.submittedInput||{...(photoReceivers.enabled()?{mentionReceiver:true}:{}),...(hitVideoImportSource?{importSource:hitVideoImportSource}:{}),...(state.minFollowers?{minFollowers:state.minFollowers}:{}),...(tiktokOne?{tiktokOne}:{}),styleMode:$('#styleMode').value,styleId:$('#styleId').value,...(sourceType()==='video-hits'?{isAiGenerated:hitPhotos()?$('#hitPhotoAi').checked:$('#hitVideoAi').checked,...(hitPhotos()?{photoVersions:photoPicker.refs()}:fixedHitVideo()?{videoVersions:[state.readyVideo.ref]}:{} )}:{}),allowPeerReuse:sourceType()!=='video-hits'&&$('#allowPeerReuse').value==='yes',requestId:state.requestId,name:$('#batchName').value,mediaType:state.mediaType,template:sourceType()==='video-hits'?(hitPhotos()?'selected-photo':'selected-video'):$('#template').value,sourceType:sourceType(),...(sourceType()==='copy-library'?{libraryMediaType:$('#libraryMediaType').value}:{}),onlyUnused:sourceType()==='topic-bank'&&$('#onlyUnused').checked,count,connectionIds:ids,selection:$('#selection').value,query:$('#query').value,scheduleAt:Math.floor(parsePublishInput($('#scheduleAt').value)/1000),intervalMinutes:Number($('#intervalMinutes').value),rewriteCopy:state.mediaType==='photo'&&$('#rewriteCopy')?.checked===true,musicIds:state.mediaType==='photo'?musicPool():[]};
   if(hitPhotos()&&!confirm('确认发布所选 '+body.count+' 条二创图文？将按图片顺序直接发布，使用已保存文案，并按已选账号轮流分配。'+(body.mentionReceiver?'每条随机 @ 一个其他承接账号并追加引导文案。':'')+'每个二创版本只提交一次。'))return;
   if(body.sourceType==='video-hits'&&body.mediaType==='video'&&!confirm((body.videoVersions?'确认发布已选的 '+body.count+' 条二创成片？':'确认从视频爆款抽取 '+body.count+' 条二创成片并发布？')+'\n将使用已保存的二创文案，按已选账号分配。'+(body.mentionReceiver?'每条随机 @ 一个其他承接账号并追加引导文案。':'')+'每个二创只提交一次。'))return;
   state.submittedInput=body;state.busy=true;$('#closeCreateBatch').disabled=true;
@@ -437,6 +439,12 @@ async function loadCreation(){
     const data=await api('/api/psychology-auto-publish/options');Object.assign(state,{templates:data.templates,counts:data.counts,libraryCounts:data.libraryCounts,libraryRewrites:data.libraryRewrites,topicCounts:data.topicCounts,canUseVideoHits:data.canUseVideoHits,canUseTopics:data.canUseTopics});
     // New manual batches never apply a previous batch's saved music selection.
     state.optionsLoaded=true;renderTemplates();renderBatches();
+    if(state.canUseVideoHits&&$('#hitVideoImportSourceOptions')){
+      api('/api/psychology-video-hits/ready?mediaType=video').then(ready=>{
+        const dl=$('#hitVideoImportSourceOptions');if(!dl||!Array.isArray(ready.importSources))return;
+        dl.innerHTML=ready.importSources.map(s=>`<option value="${esc(s.value)}">${esc(s.value)}（${s.videos} 条视频）</option>`).join('');
+      }).catch(()=>{});
+    }
    })(),
   ]);
   const error=results.find(r=>r.status==='rejected');if(error)throw error.reason;

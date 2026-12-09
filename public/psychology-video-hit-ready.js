@@ -3,7 +3,18 @@ import {downloadReadyMaterials,formatBytes} from './psychology-video-hit-downloa
 import {mountVideoPosters} from './psychology-video-posters.js';
 export function mountReadyHits(hooks={}){
  const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,rows=[],canPublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer='',kind='all',imageIndex=0,previewRow=null;
+ const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,rows=[],sourceFacets=[],canPublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer='',kind='all',imageIndex=0,previewRow=null;
+ const syncSourceOptions=list=>{const dl=$('importSourceOptions');if(!dl||!Array.isArray(list))return;const seen=new Set([...dl.querySelectorAll('option')].map(o=>o.value));for(const item of list){if(item?.value&&!seen.has(item.value)){const opt=document.createElement('option');opt.value=item.value;dl.appendChild(opt);seen.add(item.value);}}};
+ function renderSourcePills(){
+  const host=$('readySourcePills');if(!host)return;
+  if(!sourceFacets.length&&!importer){host.hidden=true;host.innerHTML='';return;}
+  const metricFor=item=>kind==='photo'?item.photos:kind==='video'?item.videos:item.total;
+  const totalAll=sourceFacets.reduce((sum,item)=>sum+metricFor(item),0);
+  const pills=[{value:'',label:'全部赛道/来源',count:totalAll},...sourceFacets.map(item=>({value:item.value,label:item.value,count:metricFor(item)}))];
+  if(importer&&!pills.some(p=>p.value===importer))pills.push({value:importer,label:importer,count:0});
+  host.hidden=false;
+  host.innerHTML=pills.map(p=>'<button type="button" data-ready-source="'+esc(p.value)+'" aria-pressed="'+String(importer===p.value)+'">'+esc(p.label)+' <span>'+p.count+'</span></button>').join('');
+ }
  const selected=new Map();let loading=false,downloading=false,downloadController=null;
  const setDownloadStatus=(text,isError=false)=>{const el=$('readyDownloadStatus');el.textContent=text;el.classList.toggle('vh-status-error',Boolean(isError));};
  const remove=mountMaterialDelete(async(data)=>{selected.clear();if($('readyPreviewDialog').open)$('readyPreviewDialog').close();await load();$('readyDeleteStatus').textContent='已删除 '+data.deleted+' 条素材。';});
@@ -57,7 +68,7 @@ export function mountReadyHits(hooks={}){
   $('readyCards').innerHTML=rows.map((r,i)=>{
    const photo=r.canPhoto&&kind!=='video';
    const cover=photo?'<button class="vr-photo-cover" data-preview="'+i+'" aria-label="预览图文：'+esc(r.title)+'"><img src="'+esc(r.frames[0].previewUrl)+'" alt="'+esc(r.title)+' · 第1张" loading="lazy" referrerpolicy="no-referrer"><span>'+r.frames.length+' 张图片 · 点击预览</span></button>':'<div class="vr-player"><video controls playsinline preload="none" src="'+esc(r.previewUrl)+'" data-cover-src="'+esc(r.previewUrl)+'" aria-label="预览 '+esc(r.title)+'"></video><span class="video-cover-status" role="status">读取封面…</span><button type="button" class="video-cover-button" aria-label="播放视频预览" hidden><img alt="成片封面"><span aria-hidden="true">▶</span></button></div>';
-   return '<article class="vr-card"><label class="vr-select"><input type="checkbox" data-select-material="'+i+'" aria-label="选择素材 '+esc(materialId(r.ref))+'">选择素材</label>'+cover+'<div class="vr-card-body"><div class="vr-badges">'+(r.canPhoto?'<span>图文 · '+r.frames.length+' 张</span>':'')+(r.canVideo?'<span>视频成片</span>':'')+'<span class="vr-ready">待发布</span></div><h3>'+esc(r.title)+'</h3><p class="vh-material-id">素材 ID <code>'+esc(materialId(r.ref))+'</code></p><p class="vr-provenance">'+esc(r.importSource)+' · '+esc(r.ownerUsername||'未知用户')+' · '+esc(r.name)+'</p><p class="vr-created">创建时间 <time datetime="'+(Number(r.createdAt)>0?new Date(r.createdAt).toISOString():'')+'">'+esc(created(r.createdAt))+'</time></p><details class="vr-caption"><summary>查看发布文案</summary><p>'+esc(r.caption)+'</p></details><div class="vr-card-actions">'+(canPublish?(r.canPhoto?'<a class="vr-primary" href="'+publish(r,'photo')+'">创建图文任务</a>':'')+(r.canVideo?'<a class="vr-primary" href="'+publish(r,'video')+'">创建视频任务</a>':''):'<span class="vh-note">需要心理学发布权限才能创建任务</span>')+'</div><div class="vr-secondary"><a href="'+detail(r)+'">查看二创详情</a><button type="button" class="vh-danger" data-delete-ready="'+i+'">删除</button>'+(photo&&r.canVideo?'<button data-preview-video="'+i+'">播放成片</button>':'')+(canPublish&&r.canVideo?'<a href="'+publish(r,'video','one')+'">TikTok One 发布</a>':'')+'</div></div></article>';
+   return '<article class="vr-card"><label class="vr-select"><input type="checkbox" data-select-material="'+i+'" aria-label="选择素材 '+esc(materialId(r.ref))+'">选择素材</label>'+cover+'<div class="vr-card-body"><div class="vr-badges"><span class="vr-source-badge">'+esc(r.importSource)+'</span>'+(r.canPhoto?'<span>图文 · '+r.frames.length+' 张</span>':'')+(r.canVideo?'<span>视频成片</span>':'')+'<span class="vr-ready">待发布</span></div><h3>'+esc(r.title)+'</h3><p class="vh-material-id">素材 ID <code>'+esc(materialId(r.ref))+'</code></p><p class="vr-provenance">'+esc(r.importSource)+' · '+esc(r.ownerUsername||'未知用户')+' · '+esc(r.name)+'</p><p class="vr-created">创建时间 <time datetime="'+(Number(r.createdAt)>0?new Date(r.createdAt).toISOString():'')+'">'+esc(created(r.createdAt))+'</time></p><details class="vr-caption"><summary>查看发布文案</summary><p>'+esc(r.caption)+'</p></details><div class="vr-card-actions">'+(canPublish?(r.canPhoto?'<a class="vr-primary" href="'+publish(r,'photo')+'">创建图文任务</a>':'')+(r.canVideo?'<a class="vr-primary" href="'+publish(r,'video')+'">创建视频任务</a>':''):'<span class="vh-note">需要心理学发布权限才能创建任务</span>')+'</div><div class="vr-secondary"><a href="'+detail(r)+'">查看二创详情</a><button type="button" class="vh-danger" data-delete-ready="'+i+'">删除</button>'+(photo&&r.canVideo?'<button data-preview-video="'+i+'">播放成片</button>':'')+(canPublish&&r.canVideo?'<a href="'+publish(r,'video','one')+'">TikTok One 发布</a>':'')+'</div></div></article>';
   }).join('')||'<div class="vr-empty"><strong>暂无符合条件的待发布素材</strong><p>仅展示已启用、素材齐全且未提交发布的二创。可调整筛选，或到来源管理补齐并启用版本。</p><a href="/psychology-video-hits?view=sources">查看来源管理 →</a></div>';
   posters.refresh();selectionState();
  }
@@ -66,7 +77,8 @@ export function mountReadyHits(hooks={}){
   try{
    const response=await fetch('/api/psychology-video-hits/ready?'+new URLSearchParams({page,mediaType:kind,q:query,importSource:importer}),{cache:'no-store',signal:controller.signal}),data=await response.json();if(!response.ok)throw Error(data.error||'待发布素材读取失败');if(seq!==requestId)return;
    if(page>Math.max(1,Math.ceil(data.total/data.pageSize))){page=1;return load();}
-   rows=data.items;canPublish=data.canPublish;more=data.hasMore;
+   rows=data.items;sourceFacets=data.importSources||[];canPublish=data.canPublish;more=data.hasMore;
+   syncSourceOptions(sourceFacets);renderSourcePills();
    for(const [k,value] of Object.entries({all:data.counts.total,photo:data.counts.photos,video:data.counts.videos}))$('readyCount-'+k).textContent=value;
    const signature=JSON.stringify([rows,canPublish,kind]);if(signature!==lastSignature){lastSignature=signature;render();}
    $('readyStatus').textContent='当前筛选共 '+data.total+' 个待发布版本 · 已排除已发布、已提交任务和未准备好的内容';$('readyPage').textContent='第 '+(data.total?page:0)+' / '+Math.ceil(data.total/data.pageSize)+' 页';
@@ -79,8 +91,9 @@ export function mountReadyHits(hooks={}){
  $('readyCards').onclick=e=>{const deletion=e.target.closest('[data-delete-ready]');if(deletion){const row=rows[Number(deletion.dataset.deleteReady)];hooks.onDelete?.({kind:'version',id:row.ref.sourceId,version:row.ref.version,revision:row.ref.revision,title:row.title,refresh:async()=>{selected.clear();await load();}});return;}const image=e.target.closest('[data-preview]'),video=e.target.closest('[data-preview-video]');if(image)preview(rows[Number(image.dataset.preview)],false);if(video)preview(rows[Number(video.dataset.previewVideo)],true);};
  $('readyClosePreview').onclick=()=>$('readyPreviewDialog').close();$('readyPreviewDialog').addEventListener('close',()=>{$('readyPreviewVideo').pause();$('readyPreviewVideo').removeAttribute('src');$('readyPreviewImage').removeAttribute('src');});
  $('readyImagePrev').onclick=()=>{if(imageIndex>0){imageIndex--;showPhoto();}};$('readyImageNext').onclick=()=>{if(imageIndex<previewRow.frames.length-1){imageIndex++;showPhoto();}};
- $('readyFilters').onsubmit=e=>{e.preventDefault();if(downloading)return;clearSelection();query=$('readyQuery').value.trim();importer=$('readyImporter').value.trim();page=1;load();};
- $('readyTypes').onclick=e=>{if(downloading)return;const b=e.target.closest('[data-ready-type]');if(!b)return;clearSelection();kind=b.dataset.readyType;page=1;for(const n of $('readyTypes').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));load();};
+ $('readyFilters').onsubmit=e=>{e.preventDefault();if(downloading)return;clearSelection();query=$('readyQuery').value.trim();importer=$('readyImporter').value.trim().toLowerCase();$('readyImporter').value=importer;page=1;load();};
+ $('readySourcePills')?.addEventListener('click',e=>{if(downloading)return;const b=e.target.closest('[data-ready-source]');if(!b)return;clearSelection();importer=b.dataset.readySource||'';$('readyImporter').value=importer;page=1;load();});
+ $('readyTypes').onclick=e=>{if(downloading)return;const b=e.target.closest('[data-ready-type]');if(!b)return;clearSelection();kind=b.dataset.readyType;page=1;for(const n of $('readyTypes').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));renderSourcePills();load();};
  $('readyRefresh').onclick=()=>{if(downloading)return;clearSelection();posters.retryFailures();load();};$('readyPrev').onclick=()=>{page--;load();};$('readyNext').onclick=()=>{page++;load();};
  root.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')root.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause();});},true);
  window.addEventListener('pageshow',e=>{if(e.persisted)load();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});

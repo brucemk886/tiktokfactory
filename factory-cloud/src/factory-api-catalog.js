@@ -9,6 +9,7 @@ const photo=(method,path,description,query=[],example={})=>op(method,'/api/photo
 export const CATALOG={
  psychology:{
   "videoHits.cleanup":op("GET","/api/psychology-video-hits/cleanup","videoHits",['psychology-video-hits'],"读取发布后清理政策和素材状态"),
+  "videoHits.ready":op("GET","/api/psychology-video-hits/ready","videoHits",['psychology-video-hits'],"读取待发布素材、各赛道/导入来源数量与图文/视频统计",["page","mediaType","q","importSource"],{"query":{"page":1,"mediaType":"all","importSource":"warm-chibi-1"}}),
   "videoHits.delete":op("POST","/api/psychology-video-hits/:id/delete","videoHits",['psychology-video-hits'],"删除尚未发布的整条导入，包括原文、原图和未发布二创",[],{id:"SOURCE_ID",body:{revision:1}},"已提交发布、已发布或正在合成的版本会拒绝整条删除。删除后同一创建用户可以重新导入相同 importSource 与 externalId，新记录使用新的来源编号。已有发布身份和文件摘要防重记录不会被清除。"),
   "videoHits.versions.delete":op("POST","/api/psychology-video-hits/:id/versions/:version/delete","videoHits",['psychology-video-hits'],"删除一个尚未发布的二创版本，保留原选题和其他版本",[],{id:"SOURCE_ID",version:"1",body:{revision:1}},"已提交发布、已发布或正在合成的版本不能删除。原文、原图和其他版本保留。"),
   "videoHits.archive":op("POST","/api/psychology-video-hits/:id/archive","videoHits",['psychology-video-hits'],"全部版本确认发布成功后归档来源，长期保留原选题、原文和原图",[],{id:"SOURCE_ID",body:{revision:1}},"归档仅隐藏并冻结来源；调用videoHits.restore恢复到进行中后可继续二创。原选题、原文和原图长期保留；已发布二创满24小时清理，保留链接和防重身份。"),
@@ -46,7 +47,7 @@ export const CATALOG={
   'publish.options':op('GET','/api/psychology-auto-publish/options','publish',publish,'读取模板及可用题库数量'),
   'publish.accounts':op('GET','/api/official-tiktok/publish-accounts','official',publish,'读取心理学可发布账号及分组',['media'],{query:{media:'video'}}),
   'publish.list':op('GET','/api/psychology-auto-publish','publish',publish,'读取本账号发布批次及状态',['page','attention','range','startDate','endDate'],{query:{range:'today',page:1}}),
-  'publish.create':op('POST','/api/psychology-auto-publish','publish',publish,'生成素材并排期发布；可附加 tiktokOne 项目挂锚点',[],{body:{name:'AI 模板测试',mediaType:'video',sourceType:'topic-bank',template:'psychology',count:1,connectionIds:['ACCOUNT_ID'],scheduleAt:1900000000,intervalMinutes:60,selection:'random',onlyUnused:true}},'scheduleAt 为秒级 Unix 时间戳；会创建真实任务。已有二创成片可传 sourceType:video-hits、template:selected-video、isAiGenerated:boolean，按 count/selection/query 抽取未提交版本并直接发布；要求视频爆款权限，数量不足不建任务。可选 tiktokOne:{connectionId,accountId,campaignId}。'),
+  'publish.create':op('POST','/api/psychology-auto-publish','publish',publish,'生成素材并排期发布；可附加 tiktokOne 项目挂锚点',[],{body:{name:'AI 模板测试',mediaType:'video',sourceType:'topic-bank',template:'psychology',count:1,connectionIds:['ACCOUNT_ID'],scheduleAt:1900000000,intervalMinutes:60,selection:'random',onlyUnused:true}},'scheduleAt 为秒级 Unix 时间戳；会创建真实任务。已有二创成片可传 sourceType:video-hits、template:selected-video、isAiGenerated:boolean，按 count/selection/query/importSource 抽取未提交版本并直接发布；要求视频爆款权限，数量不足不建任务。可选 tiktokOne:{connectionId,accountId,campaignId}。'),
   'publish.retry':op('POST','/api/psychology-auto-publish/:id/retry','publish',publish,'重试一个现有失败任务',[],{id:'ITEM_ID',body:{}}),
   'publish.groupRetry':op('POST','/api/psychology-auto-publish/groups/:id/retry','publish',publish,'重试一个发布合批',[],{id:'GROUP_ID',body:{}}),
   'tiktokOne.brands':op('GET','/api/psychology-tiktok-one','one',publish,'读取可用品牌账号'),
@@ -59,7 +60,7 @@ export const CATALOG={
   'styles.update':manage('styles','PATCH','/:id','按 revision 修改样式，仅影响未来任务',{id:'STYLE_ID',body:{revision:1,enabled:false}}),
   'autopilot.list':manage('autopilot','GET','','读取自动运营计划、分组及状态',{query:{period:'today',page:1}},['period','page','pageSize','refreshGroups','account']),
   'autopilot.get':manage('autopilot','GET','/:id','读取单个自动运营计划',{id:'pilot-UUID'},['period']),
-  'autopilot.create':manage('autopilot','POST','','创建暂停的自动运营计划',{body:{groupId:'GROUP_ID',strategy:'original',days:7,slots:[{hour:0,minute:15},{hour:0,minute:45}]}}),
+  'autopilot.create':manage('autopilot','POST','','创建暂停的自动运营计划；支持 contentSource=video-hits 与 contentImportSource 按赛道隔离抽取',{body:{groupId:'GROUP_ID',strategy:'original',days:7,slots:[{hour:0,minute:15},{hour:0,minute:45}]}}),
   'autopilot.update':manage('autopilot','PATCH','/:id','修改运营计划；status=active 启动真实自动运营',{id:'pilot-UUID',body:{revision:1,status:'active'}}),
   'autopilot.schedule':manage('autopilot','PATCH','/:id/schedule','修改未来生效的发布时间',{id:'pilot-UUID',body:{revision:1,slots:[{hour:0,minute:15},{hour:0,minute:45}]}}),
  },

@@ -1,5 +1,6 @@
 import { normalizeTimeZone } from './psychology-schedule-time.js';
 import { styleById } from '../public/psychology-visual-styles.js';
+import { importSource as normalizeImportSource } from './psychology-video-hit-contract.js';
 export const AUTO_TEMPLATES = Object.freeze({
   video: [
     { id: 'psychology', label: '四图测试' },
@@ -83,9 +84,12 @@ export function normalizeAutoPublish(input, now = Date.now(), { validateSchedule
   if(!Number.isInteger(staggerSeconds)||staggerSeconds<0||staggerSeconds>600)fail('账号错开秒数应为 0–600。');
   const libraryMediaType=String(input.libraryMediaType||'all');
   if(sourceType==='copy-library'&&!['all','video','photo'].includes(libraryMediaType))fail('请选择有效的原素材类型。');
+  const rawImportSource=String(input.importSource||'').trim();
+  if(rawImportSource&&sourceType!=='video-hits')fail('导入来源筛选仅用于视频爆款素材。');
+  const contentImportSource=rawImportSource?normalizeImportSource(rawImportSource):'';
   const tiktokOne=input.tiktokOne==null?null:normalizeOneProject(input.tiktokOne);
   if(tiktokOne&&mediaType!=='video')fail('TikTok One 挂锚点发布仅支持视频模板。');
-  return { ...(input.mentionReceiver===true?{mentionReceiver:true}:{}),...(videoVersions?{videoVersions}:{}),...(hitVideos||hitPhotos?{isAiGenerated:input.isAiGenerated}:{}),...(hitPhotos?{photoVersions}:{}),...(minFollowers?{minFollowers}:{}),...(poolContext?{poolContext}:{}),...(tiktokOne?{tiktokOne}:{}),...(libraryTestPolicy?{libraryTestPolicy}:{}),...(sourceType==='copy-library'?{libraryMediaType}:{}),...(sourceType==='library'&&libraryStrategy!=='evolve'?{libraryStrategy}:{}),...(staggerSeconds?{staggerSeconds}:{}),...(pairSeed?{pairSeed}:{}),styleMode,styleId,allowPeerReuse: input.allowPeerReuse === true, requestId: input.requestId, name: String(input.name || '心理学自动发布').trim().slice(0, 100), mediaType, template, sourceType, onlyUnused, count, connectionIds, scheduleAt, intervalMinutes, selection, query: String(input.query || '').trim().slice(0, 100), rewriteCopy: input.rewriteCopy === true, musicIds };
+  return { ...(input.mentionReceiver===true?{mentionReceiver:true}:{}),...(contentImportSource?{importSource:contentImportSource}:{}),...(videoVersions?{videoVersions}:{}),...(hitVideos||hitPhotos?{isAiGenerated:input.isAiGenerated}:{}),...(hitPhotos?{photoVersions}:{}),...(minFollowers?{minFollowers}:{}),...(poolContext?{poolContext}:{}),...(tiktokOne?{tiktokOne}:{}),...(libraryTestPolicy?{libraryTestPolicy}:{}),...(sourceType==='copy-library'?{libraryMediaType}:{}),...(sourceType==='library'&&libraryStrategy!=='evolve'?{libraryStrategy}:{}),...(staggerSeconds?{staggerSeconds}:{}),...(pairSeed?{pairSeed}:{}),styleMode,styleId,allowPeerReuse: input.allowPeerReuse === true, requestId: input.requestId, name: String(input.name || '心理学自动发布').trim().slice(0, 100), mediaType, template, sourceType, onlyUnused, count, connectionIds, scheduleAt, intervalMinutes, selection, query: String(input.query || '').trim().slice(0, 100), rewriteCopy: input.rewriteCopy === true, musicIds };
 }
 
 export function assignments(config, sources) {
