@@ -378,6 +378,20 @@ test('empty complete live directory hides all archived accounts and saves an emp
  assert.equal(f.sqlite.prepare('SELECT count(*) n FROM official_accounts_latest').get().n,65);
 });
 
+test('manual refresh keeps schema-only live accounts even when no group assignments exist yet',async t=>{
+ const {listAllAccounts}=await import('./official.js'),f=await directoryFixture(t);
+ f.sqlite.prepare('DELETE FROM official_account_assignments').run();
+ f.sqlite.prepare("DELETE FROM factory_kv WHERE key='official-account-groups'").run();
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(new URL(url).pathname==='/api/v1/accounts')return Response.json({accounts:[]});
+  return Response.json({accounts:[{schema:'tiktok:live-only-1',label:'@creator1',profile:{username:'creator1',displayName:'Creator One'}}],hasMore:false});
+ });
+ const fresh=await listAllAccounts(f.env,f.db,true);
+ assert.equal(fresh.accounts.length,1);
+ assert.equal(fresh.accounts[0].schema,'tiktok:live-only-1');
+ assert.equal(fresh.accounts[0].profile.username,'creator1');
+});
+
 test('manual refresh falls back to /api/v1/accounts when legacy local-factory accounts returns empty',async t=>{
  const {listAllAccounts}=await import('./official.js'),f=await directoryFixture(t);
  t.mock.method(globalThis,'fetch',async url=>{
