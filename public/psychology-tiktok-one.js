@@ -3,7 +3,7 @@ const PSYCHOLOGY_ANCHOR_PROJECT_IDS = new Set([
  '7693454687705595917',
  '7584639271164739598',
 ]);
-export function mountPsychologyOne({api,accounts,media,changed,isBusy=()=>false,setBusy=()=>{}}){
+export function mountPsychologyOne({api,accounts,media,changed,isOneMode=()=>true,isBusy=()=>false,setBusy=()=>{}}){
  const $=id=>document.getElementById(id),base='/api/psychology-tiktok-one';
  const cache=new Map(),joinChoices=new Map();let brands=[],loaded=false,loadVersion=0,checkVersion=0,timer,joining=false,checking=false,checkAbort;
  function cancelCheck(){
@@ -13,7 +13,7 @@ export function mountPsychologyOne({api,accounts,media,changed,isBusy=()=>false,
  const option=(text,value)=>new Option(text,value);
  const status=(text,error=false)=>{$('oneStatus').textContent=text;$('oneStatus').classList.toggle('error',error);};
  function context(){
-  if(media()!=='video'||!$('oneEnabled').checked)return null;
+  if(!isOneMode()||media()!=='video'||!$('oneEnabled').checked)return null;
   const brand=$('oneBrand').value===''?null:brands[Number($('oneBrand').value)],campaignId=$('oneProject').value;
   if(!brand||!PSYCHOLOGY_ANCHOR_PROJECT_IDS.has(campaignId))throw new Error('请先选择 TikTok One 品牌账号和带锚点的项目。');
   return {connectionId:brand.connectionId,accountId:brand.accountId,campaignId};
@@ -155,9 +155,12 @@ export function mountPsychologyOne({api,accounts,media,changed,isBusy=()=>false,
   timer=setTimeout(()=>check().catch(e=>status(e.message,true)),300);
  }
  function sync(){
-  $('oneSection').hidden=media()!=='video';$('oneFields').hidden=!$('oneEnabled').checked;
-  if(media()!=='video'||!$('oneEnabled').checked){cancelCheck();return;}
-  if($('oneEnabled').checked)loadBrands().then(()=>selectionChanged()).catch(e=>status(e.message,true));
+  const visible=isOneMode()&&media()==='video';
+  $('oneSection').hidden=!visible;
+  if(!visible){$('oneEnabled').checked=false;$('oneFields').hidden=true;cancelCheck();return;}
+  $('oneFields').hidden=!$('oneEnabled').checked;
+  if(!$('oneEnabled').checked){cancelCheck();return;}
+  loadBrands().then(()=>selectionChanged()).catch(e=>status(e.message,true));
  }
  $('oneEnabled').onchange=()=>{changed();sync();};
  $('oneBrand').onchange=()=>loadProjects().catch(e=>status(e.message,true));

@@ -3,12 +3,18 @@ import {hasPsychologyModule} from './psychology-permissions.js';
 import { signalDesk } from './signal-desk.js';
 import { assertOfficialPublishAccess } from './official.js';
 import { json, readJson } from './http.js';
-import { loadAutoUser } from './psychology-auto-publish.js';
+import { toPublicUser } from './auth.js';
 import { normalizeOneProject } from '../../scripts/psychology-auto-publish.js';
 const BASE='/api/psychology-tiktok-one';
 const fail=(message,statusCode=400)=>{throw Object.assign(new Error(message),{statusCode});};
 export function assertPsychologyOneUser(user){
- if(!hasPsychologyModule(user,'psychology-publish'))fail('需要心理学自动发布权限才能使用 TikTok One 挂锚点发布。',403);
+ if(!hasPsychologyModule(user,'tiktok-one-publish','psychology-publish'))fail('需要 TikTok One 选片发布权限才能使用 TikTok One 挂锚点发布。',403);
+}
+export async function loadOneUser(db,username){
+ const row=await db.prepare('SELECT * FROM factory_users WHERE username=? AND active=1').bind(username).first();
+ const user=row?toPublicUser(row):null;
+ assertPsychologyOneUser(user);
+ return user;
 }
 export async function ensurePsychologyOneMembers(env,user,config,accounts=[]){
  if(!config.tiktokOne)return;
@@ -27,7 +33,7 @@ export async function handlePsychologyOne(request,env,url,session){
  assertPsychologyOneUser(session?.user);
  if(request.method==='POST'){
   if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)fail('请求来源无效。',403);
-  const user=await loadAutoUser(env.DB,session?.user?.username),input=await readJson(request);
+  const user=await loadOneUser(env.DB,session?.user?.username),input=await readJson(request);
   if(!input||input.action!=='ensure')fail('不支持此操作。');
   const project=normalizeOneProject(input),creatorConnectionId=String(input.creatorConnectionId||'').trim();
   if(!creatorConnectionId||creatorConnectionId.length>100)fail('请选择发布账号。');

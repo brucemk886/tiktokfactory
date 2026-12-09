@@ -92,27 +92,6 @@
 .hub-card.tone-tool { --hub-glow: rgba(214, 232, 106, 0.16); }
 .hub-card.tone-photo { --hub-glow: rgba(240, 194, 122, 0.22); }
 
-.hub-archived {
-  max-width: 1180px;
-  margin-top: 24px;
-  padding: 14px 18px;
-  border: 1px dashed var(--lf-line-strong);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.65);
-}
-
-.hub-archived > summary {
-  cursor: pointer;
-  color: var(--lf-muted);
-  font-size: 13px;
-  font-weight: 600;
-  user-select: none;
-}
-
-.hub-archived[open] > summary {
-  margin-bottom: 14px;
-}
-
 .hub-card-top {
   display: flex;
   align-items: center;

@@ -12,7 +12,7 @@
 </head><body class="work-page official-data-page psychology-module psychology-auto-page lf-console psychology-workspace-page ">
 <nav class="side-tabs"><a class="app-brand" href="/"><span>LF</span><b>Local Factory<small>内容工厂</small></b></a><button class="nav-logout" type="button" data-logout>退出登录</button></nav>
 <main class="official-data-shell auto-shell">
-<header class="page-head"><div><h1>自动发布</h1><p class="page-lead">批量生成与排期，集中查看任务进度和需要处理的内容。</p></div><div class="page-links"><a href="/psychology-publish-sources">发布记录</a><a id="newOneBatch" href="/psychology-publish?create=one">选视频 · TikTok One 发布</a><a id="newBatch" href="/psychology-publish?create=normal" class="primary-action"><img class="lf-icon" src="/vendor/bootstrap-icons/plus-lg.svg" alt=""> 新建发布任务</a></div></header>
+<header class="page-head"><div><h1>自动发布</h1><p class="page-lead">批量生成与排期，集中查看任务进度和需要处理的内容。</p></div><div class="page-links"><a href="/psychology-publish-sources">发布记录</a><a id="newBatch" href="/psychology-publish?create=normal" class="primary-action"><img class="lf-icon" src="/vendor/bootstrap-icons/plus-lg.svg" alt=""> 新建发布任务</a></div></header>
 <p id="queueMessage" role="status" aria-live="polite"></p>
 <div class="task-layout">
 <section id="createBatchDialog" class="publish-composer" hidden aria-labelledby="createBatchTitle"><div class="composer-heading"><div><a class="composer-back" href="/psychology-publish" id="closeCreateBatch">← 返回发布任务</a><p class="composer-eyebrow">心理学 / 发布工作台</p><h1 id="createBatchTitle">新建发布任务</h1><p id="createBatchLead">选择内容、分配账号并设置发布时间。</p></div><span class="composer-mode" id="composerMode">普通发布</span></div><nav class="composer-steps" aria-label="发布步骤"><a href="#videoSelectionSection" id="contentStepLink"><b>01</b> 选择内容</a><a href="#accountsSection"><b>02</b> 勾选账号</a><a href="#oneSection" id="projectStepLink" hidden><b>03</b> 选择项目</a><a href="#scheduleSection" id="scheduleStepLink"><b>03</b> 设置时间并发布</a></nav><form id="batchForm" class="task-create-panel publish-create-grid">
@@ -59,7 +59,7 @@
 <p id="accountSelectionStatus" class="field-hint" role="status" aria-live="polite"></p>
 <p class="field-hint">粉丝数来自已同步数据，非实时查询。千粉模式会移除不达标或待同步的选择；创建时再次核对。刷新账号只重读已有数据，缺失时请先在中台同步。</p>
 <div id="accounts" class="account-grid" aria-live="polite">正在读取心理学项目账号…</div></section>
-<section class="panel auto-section" id="oneSection"><div class="section-title"><h2 id="projectSectionTitle">TikTok One 项目</h2></div>
+<section class="panel auto-section" id="oneSection" hidden><div class="section-title"><h2 id="projectSectionTitle">TikTok One 项目</h2></div>
 <label class="auto-check"><input type="checkbox" id="oneEnabled"> 挂锚点发布</label>
 <div id="oneFields" hidden><div class="auto-grid">
 <label class="field">品牌账号<select id="oneBrand"><option value="">请选择品牌账号</option></select></label>

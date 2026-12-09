@@ -8,7 +8,7 @@ import {json,readJson,sha256Hex} from './http.js';
 import {loadAutoUser,assertAutoJobAccess,insertAutoJob} from './psychology-auto-publish.js';
 import {assertOfficialPublishAccess} from './official.js';
 import {assertPublishFollowers} from './psychology-publish-followers.js';
-import {ensurePsychologyOneMembers} from './psychology-tiktok-one.js';
+import {ensurePsychologyOneMembers,loadOneUser} from './psychology-tiktok-one.js';
 import {normalizeOneProject} from '../../scripts/psychology-auto-publish.js';
 import {signalDeskBinary} from './signal-desk.js';
 import {stagePublishItem} from './psychology-publish-groups.js';
@@ -55,7 +55,7 @@ async function selectedPublish(request,env,user){
 }
 export async function handleVideoLibrary(request,env,url,session){
  if(!url.pathname.startsWith(BASE)&&url.pathname!=='/api/psychology-video-publish')return null;
- const user=await loadAutoUser(env.DB,session?.user?.username);
+ const user=await loadOneUser(env.DB,session?.user?.username);
  if(!env.ARCHIVE)fail('视频存储尚未配置。',503);
  if(!['GET','HEAD'].includes(request.method)&&request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)fail('请求来源无效。',403);
  if(url.pathname==='/api/psychology-video-publish'){if(request.method!=='POST')fail('不支持此请求。',405);return selectedPublish(request,env,user);}

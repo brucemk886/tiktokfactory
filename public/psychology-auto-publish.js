@@ -16,7 +16,7 @@ async function api(path, body, method, options = {}) {
   if(!response.ok) throw Object.assign(new Error(data.error || '请求失败'),{status:response.status});
   return data;
 }
-const one=mountPsychologyOne({api,accounts:()=>state.accounts.filter(a=>state.selectedAccounts.has(accountId(a))),media:()=>state.mediaType,isBusy:()=>state.busy,setBusy:value=>{state.busy=value;$('#closeCreateBatch').disabled=value;renderAccountControls();},changed:()=>{resetAccountInput();summary();}});
+const one=mountPsychologyOne({api,accounts:()=>state.accounts.filter(a=>state.selectedAccounts.has(accountId(a))),media:()=>state.mediaType,isOneMode:()=>picker.active,isBusy:()=>state.busy,setBusy:value=>{state.busy=value;$('#closeCreateBatch').disabled=value;renderAccountControls();},changed:()=>{resetAccountInput();summary();}});
 const picker=mountPsychologyVideoPicker({api,isBusy:()=>state.busy,accounts:()=>state.accounts.filter(a=>state.selectedAccounts.has(accountId(a))&&meetsFollowers(a)),changed:()=>{resetAccountInput();summary();}});
 const photoPicker=mountHitPhotoPicker({api,isBusy:()=>state.busy,changed:()=>{$('#count').value=photoPicker.refs().length;resetAccountInput();summary();}});
 const photoReceivers=mountPhotoReceivers({api,isBusy:()=>state.busy,changed:()=>{resetAccountInput();summary();}});
@@ -388,19 +388,22 @@ function renderSelectedBatch(){
 function detailTab(items){$('#batchDetailBody').hidden=items;$('#batchDetailItems').hidden=!items;$('#detailOverviewTab').setAttribute('aria-selected',String(!items));$('#detailItemsTab').setAttribute('aria-selected',String(items));$('#detailOverviewTab').tabIndex=items?-1:0;$('#detailItemsTab').tabIndex=items?0:-1;}
 $('#detailOverviewTab').addEventListener('click',()=>detailTab(false));$('#detailItemsTab').addEventListener('click',()=>detailTab(true));
 for(const id of ['detailOverviewTab','detailItemsTab'])$('#'+id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const items=e.key==='End'||(e.key!=='Home'&&id==='detailOverviewTab');detailTab(items);$('#'+(items?'detailItemsTab':'detailOverviewTab')).focus();}});
+const isStandaloneOnePath=(globalThis.location?.pathname||'').replace(/\/$/,'')==='/tiktok-one';
 function showCreation(oneMode){
  document.body.classList.add('is-publish-create');$('#createBatchDialog').hidden=false;
  $('#contentStepLink').href=oneMode?'#videoSelectionSection':'#automaticContent';
  $('#composerMode').textContent=oneMode?'TikTok One':'普通发布';
+ const eyebrow=$('.composer-eyebrow');if(eyebrow)eyebrow.textContent=oneMode?'TikTok One / 选片发布':'内容工厂 / 自动发布';
+ const backLink=$('#closeCreateBatch');if(backLink){if(isStandaloneOnePath&&oneMode){backLink.href='/tiktok-one-report';backLink.textContent='查看 One 数据报表 →';}else{backLink.href='/psychology-publish';backLink.textContent='← 返回发布任务';}}
  $('#projectStepLink').hidden=!oneMode;
  $('#scheduleStepLink').innerHTML='<b>'+(oneMode?'04':'03')+'</b> 设置时间并发布';
  $('#projectSectionTitle').textContent=oneMode?'03 · TikTok One 项目':'TikTok One 项目';
  $('#scheduleSectionTitle').textContent=(oneMode?'04':'03')+' · 发布计划';
  $('#accountDistributionHint').textContent=oneMode?'视频随机均分给已选账号，条数相差不超过 1；同账号按设置的间隔发布。':'内容按已选账号轮流分配。';
  $('#createBatchLead').textContent=oneMode?'勾选视频和账号，选择项目、设置时间后直接发布。文案自动带入，视频随机均分。':'从二创成片或模板题库选择内容，设置账号与排期。';
- document.title=(oneMode?'TikTok One 发布':'新建发布任务')+' · 心理学';
+ document.title=oneMode?'TikTok One · 选片发布':'新建发布任务 · 内容工厂';
 }
-function finishCreation(){ globalThis.location.assign('/psychology-publish'); }
+function finishCreation(){ globalThis.location.assign(isStandaloneOnePath?'/tiktok-one-report?oneSource=tasks':'/psychology-publish'); }
 async function openOnePage(){
  showCreation(true);picker.open();state.mediaType='video';state.minFollowers=1000;$('#accountFollowers').value='1000';$('#oneEnabled').checked=true;
  pruneFollowerSelection();resetAccountInput();
@@ -410,7 +413,7 @@ async function openOnePage(){
 }
 async function openNormalPage(){
  if(new URLSearchParams(globalThis.location.search).get('readyType')==='photo')state.mediaType='photo';
- showCreation(false);picker.close();$('#oneEnabled').checked=false;$('#oneEnabled').disabled=false;$('#photoOptions').open=false;
+ showCreation(false);picker.close();$('#oneEnabled').checked=false;$('#oneEnabled').disabled=false;$('#photoOptions').open=false;one.sync();
  if(!state.optionsLoaded)renderTemplates();try{await loadCreation();}catch(e){message(e.message,true);}
 }
 $('#closeCreateBatch').addEventListener('click',e=>{if(state.busy)e.preventDefault();});
@@ -457,7 +460,7 @@ async function applyReadySelection(){
  try{
   const mediaType=p.get('readyType');if(!['photo','video'].includes(mediaType)||creationMode==='one'&&mediaType!=='video')throw Error('素材类型无效，请返回待发布素材重新选择。');
   const data=await api('/api/psychology-video-hits/ready?'+new URLSearchParams({sourceId:id,version:p.get('readyVersion')||'',revision:p.get('readyRevision')||'',mediaType}));
-  const row=data.items?.[0];if(!row||!data.canPublish)throw Error('素材不可用或没有发布权限，请返回待发布素材重新选择。');
+  const row=data.items?.[0],allowed=picker.active?(data.canOnePublish??data.canPublish):data.canPublish;if(!row||!allowed)throw Error('素材不可用或没有发布权限，请返回待发布素材重新选择。');
   if(picker.active)picker.preselect(row);
   else{
    state.mediaType=mediaType;$('#sourceType').value='video-hits';$('#photoSource').value='video-hits';
@@ -468,7 +471,7 @@ async function applyReadySelection(){
   message('已带入「'+row.title+'」。请选择账号与发布时间后提交任务。');
  }catch(e){state.readyError=e.message;message(e.message,true);}finally{state.readyLoading=false;}
 }
-const creationMode=new URLSearchParams(globalThis.location.search).get('create');
+const creationMode=new URLSearchParams(globalThis.location.search).get('create')||(isStandaloneOnePath?'one':null);
 if(creationMode)setInterval(()=>{if(!document.hidden)updateScheduleHint();},30000);
 if(creationMode==='one')await openOnePage();else if(creationMode==='normal'){if(new URLSearchParams(location.search).get('source')==='video-hit-photos'){state.mediaType='photo';document.querySelectorAll('[data-media]').forEach(b=>{const active=b.dataset.media==='photo';b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}await openNormalPage();if(new URLSearchParams(location.search).get('source')==='video-hit-photos'){$('#photoSource').value='video-hits';$('#photoSource').dispatchEvent(new Event('change'));}}else try{await loadBatches();}catch(e){message(e.message,true);}
 if(['normal','one'].includes(creationMode))await applyReadySelection();

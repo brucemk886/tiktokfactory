@@ -91,6 +91,7 @@ function renderCanonicalSidebars(user, sidebarModules) {
     });
     topNodes.forEach((node) => fragment.append(node));
     coreNodes.forEach((node) => fragment.append(node));
+    systemNodes.forEach((node) => fragment.append(node));
     if (archivedNodes.length) {
       const drawer = document.createElement("details");
       drawer.className = "sidebar-archived";
@@ -104,7 +105,6 @@ function renderCanonicalSidebars(user, sidebarModules) {
       drawer.append(summary, body);
       fragment.append(drawer);
     }
-    systemNodes.forEach((node) => fragment.append(node));
     nav.insertBefore(fragment, insertionPoint || null);
     if (!nav.querySelector(".sidebar-user")) {
       nav.insertBefore(createSidebarUser(user), insertionPoint || null);

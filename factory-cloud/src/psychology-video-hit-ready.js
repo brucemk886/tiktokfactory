@@ -80,5 +80,5 @@ export async function handleVideoHitReady(request,env,url,session){
  const importSources=sources.results.map(r=>({value:r.value,total:Number(r.total||0),photos:Number(r.photos||0),videos:Number(r.videos||0)}));
  const items=await Promise.all(rows.results.map(async v=>({materialId:v.source_id+':v'+v.version,ref:{sourceId:v.source_id,version:v.version,revision:v.revision},title:v.title,caption:v.caption||v.title,name:v.name,sourceTitle:v.source_title,externalId:v.external_id,importSource:v.import_source,ownerUsername:v.owner_username||'',canPhoto:Boolean(v.can_photo),canVideo:Boolean(v.ready_asset_id),assetId:v.ready_asset_id||'',previewUrl:v.ready_asset_id?'/api/psychology-video-hits/ready/media/'+v.ready_asset_id+'/file':'',frames:v.can_photo?(await allFrames(env.DB,v.source_id,v.version)).map(f=>({index:f.index,previewUrl:f.previewUrl,text:f.text})):[],createdAt:v.created_at,updatedAt:v.updated_at})));
  if(id&&!items.length)fail('这条素材已修改、已提交发布或尚未准备好，请返回待发布素材刷新后重新选择。',409);
- return json({page,pageSize:size,total,hasMore:page*size<total,counts,importSources,canPublish:hasPsychologyModule(user,'psychology-publish'),items});
+ return json({page,pageSize:size,total,hasMore:page*size<total,counts,importSources,canPublish:hasPsychologyModule(user,'psychology-publish'),canOnePublish:hasPsychologyModule(user,'tiktok-one-publish','psychology-publish'),items});
 }

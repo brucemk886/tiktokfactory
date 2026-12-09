@@ -251,7 +251,7 @@ test("factory cloud keeps peer hits under novel promotion", () => {
   assert.equal(CLOUD_SIDEBAR_MODULES.find((entry) => entry.id === "novel-exceptions")?.href, "/novel-exceptions");
 });
 
-test("Stage 3 archives legacy sidebar groups while keeping core content factory and presets streamlined", () => {
+test("Stage 3 archives legacy sidebar groups, isolates TikTok One, renames official channel, and places archived drawer below accounts", () => {
   const catalog = publicSidebarModules();
   const archivedGroups = new Set(
     catalog.filter((entry) => entry.group?.archived).map((entry) => entry.group.id)
@@ -259,21 +259,41 @@ test("Stage 3 archives legacy sidebar groups while keeping core content factory 
   assert.deepEqual([...archivedGroups].sort(), [...ARCHIVED_SIDEBAR_GROUP_IDS].sort());
   assert.equal(catalog.find((entry) => entry.id === "psychology-video-hits")?.group?.archived, undefined);
   assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.archived, undefined);
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-connections")?.group?.label, "TikTok账号");
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-one-publish")?.group?.id, "tiktok-one");
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-one-publish")?.group?.label, "TikTok One");
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-one-publish")?.href, "/tiktok-one");
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-one-report")?.group?.id, "tiktok-one");
+  assert.equal(catalog.find((entry) => entry.id === "tiktok-one-report")?.href, "/tiktok-one-report");
 
   const access = fs.readFileSync(path.join(publicDir, "access.js"), "utf8");
   assert.match(access, /sidebar-archived/);
   assert.match(access, /psychology-video-hits/);
+  assert.ok(
+    access.indexOf("systemNodes.forEach") < access.indexOf("if (archivedNodes.length)"),
+    "archived drawer must render below system links (accounts)"
+  );
 
   const accountsHtml = fs.readFileSync(path.join(publicDir, "accounts.html"), "utf8");
   const accountsJs = fs.readFileSync(path.join(publicDir, "accounts.js"), "utf8");
   assert.match(accountsHtml, /data-module-preset="core-factory"/);
   assert.match(accountsHtml, /data-module-preset="hide-archived"/);
   assert.match(accountsJs, /CORE_FACTORY_PRESET/);
+  assert.match(accountsJs, /"tiktok-one-publish"/);
+  assert.match(accountsJs, /"tiktok-one-report"/);
   assert.match(accountsJs, /applyModulePreset/);
 
   const hubHtml = fs.readFileSync(path.join(publicDir, "hub.html"), "utf8");
   const hubJs = fs.readFileSync(path.join(publicDir, "hub.js"), "utf8");
-  assert.match(hubHtml, /id="hubArchivedSection"/);
+  assert.doesNotMatch(hubHtml, /id="hubArchivedSection"/);
+  assert.doesNotMatch(hubJs, /ARCHIVED_BUSINESSES/);
   assert.match(hubJs, /\/psychology-video-hits/);
-  assert.match(hubJs, /ARCHIVED_BUSINESSES/);
+  assert.match(hubJs, /\/tiktok-one/);
+  assert.match(hubJs, /title: "TikTok账号"/);
+
+  const autoPublishHtml = fs.readFileSync(path.join(publicDir, "psychology-auto-publish.html"), "utf8");
+  assert.doesNotMatch(autoPublishHtml, /id="newOneBatch"/);
+  assert.match(autoPublishHtml, /id="oneSection" hidden/);
+  const oneJs = fs.readFileSync(path.join(publicDir, "psychology-tiktok-one.js"), "utf8");
+  assert.match(oneJs, /isOneMode/);
 });

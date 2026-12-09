@@ -43,7 +43,9 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("psychology-production", "/psychology-production", "爆款复刻", ALL, psychologyGroup(), "psychology-publish-sources"),
   moduleItem("psychology-topic-bank", "/psychology-topic-bank", "模板题库", ALL, psychologyGroup(), "psychology"),
   moduleItem("psychology-publish-designs", "/psychology-publish-designs", "图文样式", ALL, psychologyGroup(), "psychology-publish"),
-  moduleItem("tiktok-connections", "/tiktok-connections", "TikTok 账号", ALL, officialChannelGroup()),
+  moduleItem("tiktok-one-publish", "/tiktok-one", "选片发布", ALL, tiktokOneGroup()),
+  moduleItem("tiktok-one-report", "/tiktok-one-report", "One 数据报表", ALL, tiktokOneGroup()),
+  moduleItem("tiktok-connections", "/tiktok-connections", "账号授权与分组", ALL, officialChannelGroup()),
   moduleItem("official-analytics", "/official-analytics", "授权账号数据", ALL, officialChannelGroup()),
   moduleItem("official-publish-records", "/official-publish-records", "官方发布记录", ALL, officialChannelGroup()),
   moduleItem("operator-third-party", "/operator/third-party", "小说自运营 · GeeLark 备用", ALL, geelarkBackupGroup()),
@@ -100,6 +102,8 @@ export function moduleIdForPath(pathname) {
     "/psychology-copy-usage": "psychology-copy-library",
     "/psychology-copy-usage.html": "psychology-copy-library",
     "/psychology-autopilot.html": "psychology-autopilot",
+    "/tiktok-one.html": "tiktok-one-publish",
+    "/tiktok-one-report.html": "tiktok-one-report",
     "/tiktok-connections-organize": "tiktok-connections",
     "/official-account-detail": "official-analytics",
     "/official-account-videos": "official-analytics",
@@ -136,6 +140,8 @@ export function canAccessPath(user, pathname) {
   if(['/psychology-production','/psychology-production.html','/psychology-publish-sources','/psychology-publish-sources.html'].includes(clean))return hasPsychologyModule(user,'psychology-production','psychology-publish-sources');
   const moduleId = moduleIdForPath(pathname);
   if (!moduleId) return true;
+  if (moduleId === "tiktok-one-publish") return hasPsychologyModule(user, "tiktok-one-publish", "psychology-publish");
+  if (moduleId === "tiktok-one-report") return hasPsychologyModule(user, "tiktok-one-report", "psychology-effects", "psychology-ops-report");
   if(moduleId.startsWith('psychology')) {
     // Preserve administrator bookmarks; members need the explicit new page grant.
     if(user.role==='admin' && moduleId==='psychology-website')return hasPsychologyModule(user,'psychology-website','psychology-autopilot');
@@ -170,8 +176,12 @@ function psychologyGroup() {
   return Object.freeze({ id: "psychology", label: "内容工厂" });
 }
 
+function tiktokOneGroup() {
+  return Object.freeze({ id: "tiktok-one", label: "TikTok One" });
+}
+
 function officialChannelGroup() {
-  return Object.freeze({ id: "official-channel", label: "官方通道" });
+  return Object.freeze({ id: "official-channel", label: "TikTok账号" });
 }
 
 function geelarkBackupGroup() {

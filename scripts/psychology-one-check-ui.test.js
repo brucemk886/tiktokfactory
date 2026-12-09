@@ -58,3 +58,20 @@ test('switching projects aborts old checks and late replies cannot overwrite new
  await f.dom.oneRecheck.onclick();old.forEach(resolve=>resolve({joinStatus:'success'}));await first;
  assert.match(f.dom.oneStatus.textContent,/已确认加入 0 \/ 4/);assert.ok(f.rows().every(row=>row.dataset.memberState==='unknown'));
 });
+
+test('normal auto-publish mode keeps TikTok One hidden and decoupled',async t=>{
+ const dom=new Proxy({}, {get:(target,id)=>target[id]??=new Element()});
+ const priorDocument=globalThis.document,priorOption=globalThis.Option;
+ globalThis.document={getElementById:id=>dom[id],createElement:()=>new Element()};
+ globalThis.Option=class extends Element{constructor(text,value){super();this.textContent=text;this.value=value;}};
+ let called=0;
+ const one=mountPsychologyOne({api:async()=>{called++;return {};},accounts:()=>[{id:'a',username:'a'}],media:()=>'video',isOneMode:()=>false,changed(){}});
+ t.after(()=>{globalThis.document=priorDocument;globalThis.Option=priorOption;});
+ dom.oneEnabled.checked=true;
+ one.sync();await turn();
+ assert.equal(dom.oneSection.hidden,true);
+ assert.equal(dom.oneEnabled.checked,false);
+ assert.equal(dom.oneFields.hidden,true);
+ assert.equal(one.context(),null);
+ assert.equal(called,0);
+});

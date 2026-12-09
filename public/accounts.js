@@ -181,6 +181,8 @@ const CORE_FACTORY_PRESET = new Set([
   "psychology-website",
   "psychology-ops-report",
   "psychology-publish-sources",
+  "tiktok-one-publish",
+  "tiktok-one-report",
   "tiktok-connections",
   "official-analytics",
   "official-publish-records",
@@ -366,7 +368,7 @@ function renderAccountGroups(selected) {
         </div>
       </div>
     `).join("")
-    : '<p class="empty-state">还没有账号分组。先到官方通道的 TikTok 账号页建项目和分组。</p>';
+    : '<p class="empty-state">还没有账号分组。先到 TikTok账号 下的账号授权与分组页建项目和分组。</p>';
   node.querySelectorAll(".module-card").forEach((card) => {
     const groupSwitch = card.querySelector(".group-switch");
     const children = Array.from(card.querySelectorAll(".account-group-switch"));

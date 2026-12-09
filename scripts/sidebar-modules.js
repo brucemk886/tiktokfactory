@@ -151,7 +151,7 @@ function psychologyGroup() {
 }
 
 function officialChannelGroup() {
-  return Object.freeze({ id: "official-channel", label: "官方通道" });
+  return Object.freeze({ id: "official-channel", label: "TikTok账号" });
 }
 
 function geelarkBackupGroup() {

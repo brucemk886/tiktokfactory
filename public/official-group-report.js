@@ -42,6 +42,7 @@ function reportCopy(project = {}) {
 }
 
 const IS_PSYCHOLOGY_OVERVIEW = REPORT_PATH === "/psychology-effects";
+const IS_STANDALONE_ONE = REPORT_PATH === "/tiktok-one-report";
 const PAGE_SIZE = 10;
 const PAGE_BUCKETS = { high: "highView", low: "lowView", normal: "midView" };
 const PRESET_PERIODS = ["today", "yesterday", "7d", "30d"];
@@ -77,7 +78,7 @@ let reportController;
 bindToolbar();
 if (document.documentElement?.classList.contains("psychology-module")) document.body?.classList.add("psychology-module");
 if (IS_PSYCHOLOGY_OVERVIEW) document.body?.classList.add("psychology-effects-page");
-if(!IS_PSYCHOLOGY_OVERVIEW||params.get('channel')!=='tiktok-one')loadReport();
+if(!IS_STANDALONE_ONE&&(!IS_PSYCHOLOGY_OVERVIEW||params.get('channel')!=='tiktok-one'))loadReport();
 
 function bindToolbar() {
   if(IS_PSYCHOLOGY_OVERVIEW){const select=document.querySelector('#effectsMedia');select.value=state.media;select.addEventListener('change',()=>{state.media=select.value;syncQuery();loadReport();});}

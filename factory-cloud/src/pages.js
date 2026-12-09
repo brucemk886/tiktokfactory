@@ -56,6 +56,8 @@ const PAGE_FILES = {
   "/psychology-copy-library": "psychology-copy-library.html",
   "/psychology-copy-usage": "psychology-copy-usage.html",
   "/psychology-publish": "psychology-auto-publish.html",
+  "/tiktok-one": "psychology-auto-publish.html",
+  "/tiktok-one-report": "official-group-report.html",
   "/psychology-comments": "psychology-comments.html",
   "/psychology-publish-sources": "psychology-publish-sources.html",
   "/psychology-autopilot": "psychology-autopilot.html",

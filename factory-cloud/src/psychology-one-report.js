@@ -1,4 +1,5 @@
 import {readOfficialOneReport} from './psychology-one-official-report.js';
+import {hasPsychologyModule} from './psychology-permissions.js';
 import {json,errorJson} from './http.js';
 import {reportAccountScopeSQL} from './official-report-account-scope.js';
 import {operationsWindow} from '../../scripts/psychology-operations.js';
@@ -15,9 +16,10 @@ const normalize=r=>({...r,...Object.fromEntries(['total','published','submitted'
 export async function handlePsychologyOneReport(request,env,url,session){
  if(url.pathname!=='/api/psychology-one-report')return null;
  if(request.method!=='GET')return errorJson('仅支持读取报表。',405);
- const surface=url.searchParams.get('surface')||'effects',module={effects:'psychology-effects',operations:'psychology-ops-report'}[surface];
- if(!module)return errorJson('报表页面无效。',400);
- if(!session?.user?.sidebarModules?.includes(module))return errorJson('没有此报表页面权限。',403);
+ const surface=url.searchParams.get('surface')||'effects';
+ const allowedModules={one:['tiktok-one-report','psychology-effects','psychology-ops-report'],effects:['psychology-effects','tiktok-one-report'],operations:['psychology-ops-report','tiktok-one-report']}[surface];
+ if(!allowedModules)return errorJson('报表页面无效。',400);
+ if(!hasPsychologyModule(session?.user,...allowedModules))return errorJson('没有此报表页面权限。',403);
  try{
   const allDates=url.searchParams.get('period')==='all',dateQuery=new URLSearchParams(url.searchParams);if(allDates)dateQuery.set('period','7d');
   const db=env.DB,window={...operationsWindow(dateQuery),...(allDates?{period:'all'}:{})},basis=url.searchParams.get('basis')||'schedule',group=url.searchParams.get('group')||'',campaign=url.searchParams.get('campaign')||'',view=url.searchParams.get('view')||'videos';
