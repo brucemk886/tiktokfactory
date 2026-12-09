@@ -17,7 +17,8 @@ import {
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // Keep grants in a flat array for D1 queries that check individual IDs with json_each.
-const SIDEBAR_SELECTION_VERSION = "@sidebar:v1";
+const SIDEBAR_SELECTION_VERSION = "@sidebar:v2";
+const LEGACY_SAVED_SIDEBAR_VERSION = "@sidebar:v1";
 
 export async function handleAuth(request, env, url) {
   const method = request.method;
@@ -377,7 +378,7 @@ function normalizeGroups(value) {
 }
 
 function isSavedSidebarSelection(value) {
-  return Array.isArray(value) && value[0] === SIDEBAR_SELECTION_VERSION;
+  return Array.isArray(value) && (value[0] === SIDEBAR_SELECTION_VERSION || value[0] === LEGACY_SAVED_SIDEBAR_VERSION);
 }
 
 function serializeSidebarSelection(value, role) {
@@ -386,9 +387,18 @@ function serializeSidebarSelection(value, role) {
   return JSON.stringify([SIDEBAR_SELECTION_VERSION, ...modules]);
 }
 
+function migrateV1SavedSelection(stored) {
+  const modules = [...stored];
+  if (modules.includes("psychology-publish") && !modules.includes("tiktok-one-publish")) modules.push("tiktok-one-publish");
+  if ((modules.includes("psychology-effects") || modules.includes("psychology-ops-report")) && !modules.includes("tiktok-one-report")) modules.push("tiktok-one-report");
+  if (modules.includes("psychology-video-hits") && !modules.includes("psychology-benchmarks")) modules.push("psychology-benchmarks");
+  return modules;
+}
+
 function readSidebarSelection(row, role) {
   const stored = parseJson(row.sidebar_modules_json, row.sidebarModules);
-  if (isSavedSidebarSelection(stored)) return normalizeSidebarModules(stored, role);
+  if (Array.isArray(stored) && stored[0] === SIDEBAR_SELECTION_VERSION) return normalizeSidebarModules(stored, role);
+  if (Array.isArray(stored) && stored[0] === LEGACY_SAVED_SIDEBAR_VERSION) return normalizeSidebarModules(migrateV1SavedSelection(stored), role);
   // Older rows relied on these implied grants. Preserve their effective selection until it is saved explicitly.
   return normalizeSidebarModules(withOpsReportModules(withWorkJournalModule(stored, role), role), role);
 }

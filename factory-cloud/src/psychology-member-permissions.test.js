@@ -225,3 +225,16 @@ test('operator saves filter admin grants, and role-only updates preserve exact s
   assert.deepEqual((await readResponse(await patch({ sidebarModules: [] }))).user.sidebarModules, []);
   assert.deepEqual((await readResponse(await f.request(navigationPath, { cookie }))).user.sidebarModules, []);
 });
+
+test('v1 saved sidebar selections carry forward newly split TikTok One and benchmark modules while keeping removals', async t => {
+  const f = await sidebarFixture(t);
+  const v1 = ['@sidebar:v1', 'hub', 'psychology-video-hits', 'psychology-publish', 'psychology-effects', 'psychology-website', 'accounts'];
+  f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json = ? WHERE id = 'admin'").run(JSON.stringify(v1));
+  const { user } = await readResponse(await f.request(navigationPath));
+  assert.ok(user.sidebarModules.includes('tiktok-one-publish'));
+  assert.ok(user.sidebarModules.includes('tiktok-one-report'));
+  assert.ok(user.sidebarModules.includes('psychology-benchmarks'));
+  assert.ok(user.sidebarModules.includes('psychology-website'));
+  assert.equal(user.sidebarModules.includes('quiz'), false);
+  assert.equal(user.sidebarModules.includes('ai'), false);
+});

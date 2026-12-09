@@ -81,7 +81,7 @@ function renderCanonicalSidebars(user, sidebarModules) {
       if (emittedGroups.has(item.group.id)) return;
       emittedGroups.add(item.group.id);
       const items = available.filter((candidate) => candidate.group?.id === item.group.id);
-      const node = items.length === 1 ? createSidebarLink(items[0]) : createSidebarGroup(item.group, items);
+      const node = items.length === 1 && item.group.id !== "tiktok-one" ? createSidebarLink(items[0]) : createSidebarGroup(item.group, items);
       if (item.group.archived) {
         if (items.some(isSidebarActive)) archivedActive = true;
         archivedNodes.push(node);
