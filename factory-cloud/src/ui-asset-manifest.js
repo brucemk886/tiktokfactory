@@ -61,6 +61,8 @@ export const UI_ASSETS = {
   "/psychology-autopilot-dashboard.js": "937839a50dc690f793c0",
   "/psychology-autopilot.css": "880320571c9d247a114e",
   "/psychology-autopilot.js": "4d4b7831beeec8109748",
+  "/psychology-benchmarks.css": "5a4135da6b87eda5a950",
+  "/psychology-benchmarks.js": "7e398458583ecdae06b2",
   "/psychology-card-renderer.js": "0b5858f46b93f27a09e8",
   "/psychology-card-runtime.js": "13808cce78beb6afef6b",
   "/psychology-collage.css": "e34acb7df4846d853ffe",
