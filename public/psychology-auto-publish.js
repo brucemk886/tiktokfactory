@@ -48,6 +48,7 @@ function renderSources(){
   const hits=sourceType()==='video-hits';
   $('#sourceType option[value="video-hits"]').disabled=!state.canUseVideoHits;
   $('#hitSourceNote').hidden=!hits||hitPhotos();
+  $('#hitSourceNote').classList.toggle('is-compact-fixed', fixedHitVideo());
   const hitImpWrap=$('#hitVideoImportSource')?.closest('label');if(hitImpWrap)hitImpWrap.hidden=fixedHitVideo();
   $('#photoSource option[value="video-hits"]').disabled=!state.canUseVideoHits;
   photoPicker.sync(hitPhotos());
@@ -55,7 +56,7 @@ function renderSources(){
   $('#photoOptions').hidden=state.mediaType!=='photo'||hitPhotos();
   if(hitPhotos()){$('#count').readOnly=true;$('#count').value=photoPicker.refs().length;}else if(fixedHitVideo()){$('#count').readOnly=true;$('#count').value=1;}else if($('#count').readOnly){$('#count').readOnly=false;$('#count').value=3;}
   $('#selection').closest('label').hidden=hitPhotos()||fixedHitVideo();$('#query').closest('label').hidden=hitPhotos()||fixedHitVideo();
-  $('#readyFixedVideo').hidden=!fixedHitVideo();$('#readyFixedVideo').innerHTML=fixedHitVideo()?'<h3>已选择待发布视频</h3><video controls playsinline preload="metadata" src="'+esc(state.readyVideo.previewUrl)+'" style="width:100%;max-height:300px"></video><strong>'+esc(state.readyVideo.title)+'</strong><p>'+esc(state.readyVideo.caption)+'</p><a href="/psychology-video-hits">返回选择其他素材 →</a>':'';
+  $('#readyFixedVideo').hidden=!fixedHitVideo();$('#readyFixedVideo').innerHTML=fixedHitVideo()?'<div class="ready-fixed-card"><video class="ready-fixed-video" controls playsinline preload="metadata" src="'+esc(state.readyVideo.previewUrl)+'"></video><div class="ready-fixed-meta"><span class="ready-fixed-kicker">已选择待发布视频</span><strong>'+esc(state.readyVideo.title)+'</strong><p>'+esc(state.readyVideo.caption)+'</p><a href="/psychology-video-hits">返回选择其他素材 →</a></div></div>':'';
   $('#photoOptions summary small').textContent='20套样式';$('#styleMode').closest('label').hidden=hitPhotos();$('#styleId').closest('label').hidden=hitPhotos();
   $('#template').disabled=hits||picker.active;
   $('#countLabel').textContent=hits?'发布总条数':'生成总条数';

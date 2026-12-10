@@ -168,3 +168,11 @@ body.psychology-workspace-page.psychology-auto-page .create-batch-dialog .publis
 .one-account-row span{min-width:0;overflow-wrap:anywhere}.one-account-row button{flex-shrink:0}.one-account-row[data-member-state="joined"] span{color:#15734a}
 
 .one-account-choice{display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer}.one-account-choice input[type=checkbox],.one-select-all input[type=checkbox]{width:17px;height:17px;flex-shrink:0;accent-color:#2765e8}.one-select-all{display:inline-flex;align-items:center;gap:7px;margin:0 6px;font-size:13px;cursor:pointer}
+.hit-source-note.is-compact-fixed{padding:10px 14px}
+.hit-source-note.is-compact-fixed>strong,.hit-source-note.is-compact-fixed>p,.hit-source-note.is-compact-fixed>a{display:none}
+.ready-fixed-card{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:center}
+.ready-fixed-video{width:260px;max-height:165px;border-radius:8px;background:#0b1413;display:block;object-fit:contain}
+.ready-fixed-meta{display:grid;gap:6px;min-width:0;align-content:center}
+.ready-fixed-kicker{font-size:11.5px;font-weight:600;color:#0f766e}
+.ready-fixed-meta strong{font-size:14.5px;color:#102320;line-height:1.35}
+.ready-fixed-meta p{margin:0;font-size:12.5px;color:#5b726e;line-height:1.5;overflow-wrap:anywhere}
