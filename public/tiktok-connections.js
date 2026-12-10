@@ -355,7 +355,7 @@ function renderAccounts() {
       : "";
     return `<article class="account-row${canSelectAccounts ? "" : " is-readonly"}${risk?.flagged ? " is-risk" : ""}">
       ${checkbox}
-      <div><strong>${escapeHtml(username)}${risk?.flagged ? `<span class="risk-pill" title="${escapeHtml(riskTitle)}">风控</span>` : ""}</strong><span>${escapeHtml(displayName)}</span></div>
+      <div class="account-identity">${avatarMarkup(profile, username)}<div class="account-identity-text"><strong>${escapeHtml(username)}${risk?.flagged ? `<span class="risk-pill" title="${escapeHtml(riskTitle)}">风控</span>` : ""}</strong><span>${escapeHtml(displayName)}</span></div></div>
       <div><small>粉丝</small><b>${escapeHtml(followerText(account))}</b></div>
       <div><small>分组</small><b class="group-chip${account.groupName ? "" : " is-empty"}">${escapeHtml(account.groupName || "未分组")}</b></div>
       <div><small>视频</small><b>${formatNumber(videoCount)}</b></div>
@@ -363,6 +363,11 @@ function renderAccounts() {
       <div><small>状态</small><b class="${risk?.flagged ? "risk-pill" : "ready-pill"}" title="${escapeHtml(riskTitle)}">${risk?.flagged ? "风控" : "已授权"}</b></div>
     </article>`;
   }).join("");
+  elements.accountList.querySelectorAll(".account-avatar-img").forEach((img) => img.addEventListener("error", () => {
+    img.hidden = true;
+    const fallback = img.nextElementSibling;
+    if (fallback) fallback.hidden = false;
+  }, { once: true }));
   elements.accountList.querySelectorAll(".account-check").forEach((input) => input.addEventListener("change", () => {
     input.closest(".account-row")?.classList.toggle("is-checked", input.checked);
     updateSelectedCount();
@@ -863,6 +868,13 @@ function followerText(account) {
 function formatTime(value) {
   const timestamp = Number(value || 0);
   return timestamp ? new Date(timestamp).toLocaleString("zh-CN", { hour12: false }) : "尚未同步";
+}
+function avatarMarkup(profile = {}, username = "") {
+  const raw = String(profile?.avatarUrl || profile?.profileImage || "").trim();
+  const safeSrc = /^https?:\/\//i.test(raw) ? raw : "";
+  const clean = String(username || "").replace(/^@/, "").trim();
+  const initial = (clean[0] || "T").toUpperCase();
+  return `<span class="account-avatar" aria-hidden="true">${safeSrc ? `<img class="account-avatar-img" src="${escapeHtml(safeSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ""}<span class="account-avatar-fallback"${safeSrc ? " hidden" : ""}>${escapeHtml(initial)}</span></span>`;
 }
 function escapeHtml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");

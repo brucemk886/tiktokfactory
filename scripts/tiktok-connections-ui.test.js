@@ -139,7 +139,7 @@ test("account rows show synced follower counts and leave unknown values unmarked
   const script = read("tiktok-connections.js").replace("await loadSettings();", "").replace("await loadAccounts();", "");
   vm.runInContext(`${script}\nglobalThis.ui = { state, renderAccounts };`, context);
   context.ui.state.accounts = [
-    { connectionId: "a", profile: { username: "alpha" }, followers: 25082 },
+    { connectionId: "a", profile: { username: "alpha", avatarUrl: "https://cdn.example.com/a.jpg" }, followers: 25082 },
     { connectionId: "b", profile: { username: "beta", followerCount: 0 } },
     { connectionId: "c", profile: { username: "gamma" } }
   ];
@@ -148,6 +148,8 @@ test("account rows show synced follower counts and leave unknown values unmarked
   assert.match(accountList.innerHTML, /25,082/);
   assert.match(accountList.innerHTML, /<b>0<\/b>/);
   assert.match(accountList.innerHTML, /<b>—<\/b>/);
+  assert.match(accountList.innerHTML, /class="account-avatar-img" src="https:\/\/cdn\.example\.com\/a\.jpg"[^>]*referrerpolicy="no-referrer"/);
+  assert.match(accountList.innerHTML, /class="account-avatar-fallback">B<\/span>/);
 });
 
 
