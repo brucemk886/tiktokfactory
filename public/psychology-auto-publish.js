@@ -41,9 +41,9 @@ function renderSources(){
   $('#musicPoolField').hidden=state.mediaType!=='photo'||picker.active;
   one.sync();photoReceivers.sync(!picker.active);
   if(picker.active){$('#oneEnabled').checked=true;$('#oneEnabled').disabled=true;}
-  $('#sourceTypeField').hidden=state.mediaType!=='video';
+  $('#sourceTypeField').hidden=true;
   $('#photoSourceField').hidden=state.mediaType!=='photo';
-  if(!['topic-bank','video-hits'].includes($('#sourceType').value))$('#sourceType').value='topic-bank';
+  if(!['topic-bank','video-hits'].includes($('#sourceType').value))$('#sourceType').value='video-hits';
   if(state.optionsLoaded&&!state.canUseVideoHits&&state.canUseTopics)$('#sourceType').value='topic-bank';
   const hits=sourceType()==='video-hits';
   $('#sourceType option[value="video-hits"]').disabled=!state.canUseVideoHits;
