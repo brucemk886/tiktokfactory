@@ -126,6 +126,7 @@ function renderTracks() {
   const trackCards = state.tracks.map((tr) => {
     const active = state.importSource === tr.id;
     const paused = tr.enabled === false;
+    const accCount = state.accounts.filter((a) => a.importSource === tr.id).length;
     const count = facetMap.get(tr.id) || 0;
     return `
       <article class="bm-track-card${active ? ' is-active' : ''}${paused ? ' is-paused' : ''}" data-select-track="${esc(tr.id)}">
@@ -133,14 +134,14 @@ function renderTracks() {
           <strong>${esc(tr.name)}</strong>
           <span class="bm-badge ${paused ? 'is-off' : 'is-on'}">${paused ? '已暂停' : '运行中'}</span>
         </div>
-        ${tr.styleNote ? `<p class="bm-track-note">${esc(tr.styleNote)}</p>` : `<p class="bm-track-note">标识：${esc(tr.id)} · ${count} 条</p>`}
+        ${tr.styleNote ? `<p class="bm-track-note">${esc(tr.styleNote)}</p>` : `<p class="bm-track-note">点击筛选该赛道的对标账号与待复刻队列</p>`}
         <div class="bm-track-meta">
-          <span class="bm-badge is-source">已绑 ${tr.accountIds.length} 个 TK 账号</span>
-          <span class="bm-badge">${esc(ratioLabel(tr.aspectRatio))}</span>
+          <span class="bm-badge is-source">${accCount} 个对标号</span>
+          <span class="bm-badge">${count} 条记录</span>
         </div>
         <div class="bm-track-actions">
           <button type="button" data-toggle-track="${esc(tr.id)}">${paused ? '开启赛道' : '暂停赛道'}</button>
-          <button type="button" data-edit-track="${esc(tr.id)}">编辑 / 绑号</button>
+          <button type="button" data-edit-track="${esc(tr.id)}">编辑</button>
           <a href="/psychology-video-hits?importSource=${encodeURIComponent(tr.id)}">素材库 ↗</a>
           <button type="button" class="bm-danger" data-delete-track="${esc(tr.id)}">删除</button>
         </div>
@@ -153,9 +154,9 @@ function renderTracks() {
 }
 
 function syncTrackSelects() {
-  const opts = '<option value="">自定义 / 手填标识</option>' + state.tracks.map((t) =>
-    `<option value="${esc(t.id)}">${esc(t.name)}（已绑 ${t.accountIds.length} 个号）</option>`
-  ).join('');
+  const opts = state.tracks.length
+    ? state.tracks.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')
+    : '<option value="default">默认赛道</option>';
   for (const id of ['accTrackSelect', 'enqTrackSelect']) {
     const sel = $(id);
     if (sel) sel.innerHTML = opts;
@@ -200,7 +201,6 @@ function renderAccounts() {
       <td>
         <span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span>
         <small>🎭 ${esc(stylePresetLabel(a.stylePreset))}</small>
-        <small>画幅 ${esc(a.aspectRatio)}</small>
       </td>
       <td>
         播放 ≥ ${fmt(a.minViews)}
@@ -345,15 +345,11 @@ async function openTrackDialog(track = null) {
   $('trackDialogTitle').textContent = track ? `编辑赛道 · ${track.name}` : '新建内容赛道';
   $('trackId').value = track?.id || '';
   $('trackName').value = track?.name || '';
-  $('trackAspectRatio').value = track?.aspectRatio || 'auto';
+  $('trackAspectRatio').value = 'auto';
   $('trackStyleNote').value = track?.styleNote || '';
-  $('trackAccountSearch').value = '';
   state.trackSelectedAccounts = new Set(track?.accountIds || []);
   setStatus('trackFormStatus', '');
-  $('trackAccountList').innerHTML = '<p class="bm-status">正在读取 TikTok 账号…</p>';
   $('trackDialog').showModal();
-  await ensureTikTokAccountsLoaded();
-  renderTrackAccountList();
 }
 
 function syncAccountBindingSelects(currentAcc = null) {
@@ -432,9 +428,11 @@ async function openAccountDialog(account = null) {
   $('accStylePreset').value = presetVal;
   const presetSel = $('accStylePresetSelect');
   if (presetSel) {
-    presetSel.value = [...presetSel.options].some((o) => o.value === presetVal) ? presetVal : '__custom__';
+    const isKnown = [...presetSel.options].some((o) => o.value === presetVal);
+    presetSel.value = isKnown ? presetVal : '__custom__';
+    $('accStylePreset').hidden = isKnown;
   }
-  $('accAspectRatio').value = account?.aspectRatio || (tr && tr.aspectRatio !== 'auto' ? tr.aspectRatio : '16:9');
+  $('accAspectRatio').value = account?.aspectRatio || '16:9';
   $('accMinViews').value = account ? String(account.minViews) : '100000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
   $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
@@ -614,7 +612,10 @@ $('accTrackSelect')?.addEventListener('change', () => {
 $('accTargetAccount')?.addEventListener('change', updateAccountBindingHints);
 $('accStylePresetSelect')?.addEventListener('change', () => {
   const v = $('accStylePresetSelect').value;
-  if (v !== '__custom__') $('accStylePreset').value = v;
+  const isCustom = v === '__custom__';
+  $('accStylePreset').hidden = !isCustom;
+  if (!isCustom) $('accStylePreset').value = v;
+  else { $('accStylePreset').value = ''; $('accStylePreset').focus(); }
   updateAccountBindingHints();
 });
 $('accStylePreset')?.addEventListener('input', updateAccountBindingHints);
