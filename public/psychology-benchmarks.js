@@ -170,7 +170,7 @@ function renderAccounts() {
       <td><span class="bm-badge ${a.enabled ? 'is-on' : 'is-off'}">${a.enabled ? '启用中' : '已暂停'}</span></td>
       <td>
         <div class="bm-row-actions">
-          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">抓爆款</button>` : ''}
+          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">抓爆款</button><button type="button" data-sync-history="${esc(a.id)}">挖历史爆款</button>` : ''}
           <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
           <button type="button" data-edit-account="${esc(a.id)}">编辑</button>
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
@@ -368,21 +368,22 @@ $('openEnqueueBtn').addEventListener('click', () => openEnqueueDialog(''));
 $('openTrackBtn')?.addEventListener('click', () => openTrackDialog(null));
 $('bmTracksRefresh')?.addEventListener('click', load);
 
-async function runSync(path, triggerBtn, label) {
-  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = '抓取中…'; }
-  setStatus('bmAccountsStatus', `正在通过 TikHub 扫描${label}的新爆款…`);
+async function runSync(path, triggerBtn, label, mode = 'recent') {
+  const idleLabel = triggerBtn?.textContent || '抓爆款';
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = mode === 'history' ? '挖掘中…' : '抓取中…'; }
+  setStatus('bmAccountsStatus', `正在通过 TikHub ${mode === 'history' ? '翻页挖掘历史爆款（最多 100 条）：' : '扫描新爆款：'}${label}…`);
   try {
-    const body = path === '/sync' && state.importSource ? { importSource: state.importSource } : {};
+    const body = { ...(path === '/sync' && state.importSource ? { importSource: state.importSource } : {}), mode };
     const res = await api(path, 'POST', body);
     await load();
     const errNote = res.errors?.length ? ` · 异常 ${res.errors.length} 个（${res.errors[0]}）` : '';
-    const msg = `抓取完成：扫描 ${res.scannedAccounts} 个对标号，新增 ${res.createdCount} 条达标爆款入队，跳过重复 ${res.duplicateCount} 条、未达门槛 ${res.skippedThreshold} 条${errNote}。`;
+    const msg = `${mode === 'history' ? '历史爆款挖掘' : '抓取'}完成：扫描 ${res.scannedAccounts} 个对标号，新增 ${res.createdCount} 条达标爆款入队，跳过重复 ${res.duplicateCount} 条、未达门槛 ${res.skippedThreshold} 条${errNote}。`;
     setStatus('bmAccountsStatus', msg, Boolean(res.errors?.length && !res.createdCount));
     if (res.createdCount > 0) setTab('tasks');
   } catch (err) {
     setStatus('bmAccountsStatus', err.message || '抓取失败', true);
   } finally {
-    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = path === '/sync' ? '⚡ 一键抓新爆款' : '抓爆款'; }
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = idleLabel; }
   }
 }
 
@@ -543,7 +544,13 @@ $('bmAccountsRows').addEventListener('click', async (e) => {
   const syncBtn = e.target.closest('[data-sync-account]');
   if (syncBtn) {
     const acc = state.accounts.find((a) => a.id === syncBtn.dataset.syncAccount);
-    if (acc) runSync(`/accounts/${acc.id}/sync`, syncBtn, acc.handle);
+    if (acc) runSync(`/accounts/${acc.id}/sync`, syncBtn, acc.handle, 'recent');
+    return;
+  }
+  const histBtn = e.target.closest('[data-sync-history]');
+  if (histBtn) {
+    const acc = state.accounts.find((a) => a.id === histBtn.dataset.syncHistory);
+    if (acc) runSync(`/accounts/${acc.id}/sync`, histBtn, acc.handle, 'history');
     return;
   }
   const enq = e.target.closest('[data-enqueue-account]');

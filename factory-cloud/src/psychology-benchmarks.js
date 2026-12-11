@@ -656,7 +656,8 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   if (path === '/sync' && request.method === 'POST') {
     const body = await readJson(request).catch(() => ({}));
     const importer = body.importSource ? normalizeImportSource(body.importSource) : '';
-    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), importSource: importer });
+    const mode = body.mode === 'history' ? 'history' : 'recent';
+    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), importSource: importer, mode });
     return json(result);
   }
 
@@ -664,8 +665,45 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   const syncAccMatch = path.match(/^\/accounts\/(bm-[a-f0-9]{24})\/sync$/);
   if (syncAccMatch && request.method === 'POST') {
     const account = await loadOwnedAccount(db, syncAccMatch[1], user);
-    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), accountId: account.id });
+    const body = await readJson(request).catch(() => ({}));
+    const mode = body.mode === 'history' ? 'history' : 'recent';
+    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), accountId: account.id, mode });
     return json(result);
+  }
+
+  // POST /api/psychology-benchmarks/tasks/requeue-by-source — reject rendered video and requeue original task for remake
+  if (path === '/tasks/requeue-by-source' && request.method === 'POST') {
+    const body = await readJson(request).catch(() => ({}));
+    const sourceId = String(body.sourceId || '').trim().slice(0, 64);
+    const reason = String(body.reason || '人工审核不满意，打回重新生成').trim().slice(0, 300);
+    if (!sourceId) fail('缺少 sourceId。');
+    const now = Date.now();
+    const existing = await db.prepare(
+      'SELECT * FROM psychology_remake_tasks WHERE video_hit_source_id=? AND (owner_id=? OR ?=1) ORDER BY updated_at DESC LIMIT 1'
+    ).bind(sourceId, user.id, adminFlag).first();
+    if (existing) {
+      await db.prepare(`
+        UPDATE psychology_remake_tasks
+        SET status='pending', claimed_by='', claimed_at=0, error=?, updated_at=?
+        WHERE id=?
+      `).bind(reason, now, existing.id).run();
+      return json({ ok: true, requeued: true, taskId: existing.id });
+    }
+    // Fallback: look up source in psychology_video_hits and create a fresh pending remake task
+    const src = await db.prepare('SELECT id, import_source, external_id, video_url, title FROM psychology_video_hits WHERE id=?').bind(sourceId).first();
+    if (!src || !src.video_url) return json({ ok: true, requeued: false, message: '未找到关联的原视频任务。' });
+    const { platform, externalId, videoUrl } = extractVideoIdentity(src.video_url, 'tiktok');
+    const id = 'rt-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+    await db.prepare(`
+      INSERT INTO psychology_remake_tasks (
+        id, owner_id, benchmark_account_id, platform, import_source, style_preset, aspect_ratio,
+        external_id, video_url, title, play_count, duration_sec, status, claimed_by, claimed_at,
+        video_hit_source_id, video_hit_version, error, created_at, updated_at
+      ) VALUES (?, ?, '', ?, ?, ?, '16:9', ?, ?, ?, 0, 0, 'pending', '', 0, ?, 0, ?, ?, ?)
+      ON CONFLICT(owner_id, import_source, external_id) DO UPDATE SET
+        status='pending', claimed_by='', claimed_at=0, error=excluded.error, updated_at=excluded.updated_at
+    `).bind(id, user.id, platform, src.import_source || 'manual', src.import_source || 'manual', externalId, videoUrl, src.title || '', sourceId, reason, now, now).run();
+    return json({ ok: true, requeued: true, taskId: id });
   }
 
   // PATCH / DELETE /api/psychology-benchmarks/tasks/:id
@@ -695,8 +733,9 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   fail('接口或请求方法不存在。', 404);
 }
 
-export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '' } = {}) {
+export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '', mode = 'recent' } = {}) {
   const db = env.DB;
+  const isHistory = mode === 'history';
   if (!String(env.TIKHUB_API_KEY || '').trim()) {
     fail('尚未配置 TIKHUB_API_KEY，无法自动抓取 TikTok 对标爆款。', 503);
   }
@@ -732,10 +771,10 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         secCache[cleanHandle] = secUid;
         secCacheDirty = true;
       }
-      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, username: cleanHandle });
+      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, maxPages: isHistory ? 5 : 1, username: cleanHandle });
       const minViews = Number(acc.min_views || 0);
       const minDur = Number(acc.min_duration_sec || 0);
-      const maxDaily = Math.max(1, Number(acc.max_daily_items || 5));
+      const maxDaily = isHistory ? Math.max(20, Number(acc.max_daily_items || 5)) : Math.max(1, Number(acc.max_daily_items || 5));
       const qualified = posts.filter((p) => {
         if (minViews > 0 && p.playCount < minViews) return false;
         if (minDur > 0 && p.durationSec > 0 && p.durationSec < minDur) return false;

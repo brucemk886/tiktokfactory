@@ -40,40 +40,55 @@ export async function fetchTikHubSecUid(env, username) {
   return secUid;
 }
 
-export async function fetchTikHubUserPosts(env, secUserId, { count = 20, username = '' } = {}) {
+export async function fetchTikHubUserPosts(env, secUserId, { count = 20, maxPages = 1, username = '' } = {}) {
   const sec = String(secUserId || '').trim();
   if (!sec) fail('缺少 sec_user_id。', 400);
-  const url = new URL(USER_POSTS_ENDPOINT);
-  url.searchParams.set('sec_user_id', sec);
-  url.searchParams.set('count', String(Math.max(1, Math.min(35, Number(count) || 20))));
-  const payload = await callTikHubJson(env, url.href);
-  const list = Array.isArray(payload.data?.aweme_list)
-    ? payload.data.aweme_list
-    : (Array.isArray(payload.data?.itemList) ? payload.data.itemList : []);
+  const pages = Math.max(1, Math.min(5, Number(maxPages) || 1));
+  const perPage = Math.max(1, Math.min(35, Number(count) || 20));
   const cleanHandle = String(username || '').trim().replace(/^@+/, '');
-  return list.map((item) => {
-    const id = String(item?.aweme_id || item?.id || '').trim();
-    if (!id) return null;
-    const authorHandle = String(item?.author?.unique_id || item?.author?.uniqueId || cleanHandle || 'tiktok').trim().replace(/^@+/, '');
-    const stats = item?.statistics || item?.stats || {};
-    const playCount = Number(stats.play_count ?? stats.playCount ?? 0) || 0;
-    const rawDur = Number(item?.video?.duration ?? item?.duration ?? 0) || 0;
-    // TikTok app/v3 duration is usually milliseconds (> 1000); web endpoints use seconds
-    const durationSec = rawDur > 600 ? Math.round(rawDur / 1000) : Math.round(rawDur);
-    const title = String(item?.desc || item?.title || '').trim().slice(0, 300);
-    const shareUrl = String(item?.share_url || '').split('?')[0].trim();
-    const videoUrl = /^https:\/\/(www\.)?tiktok\.com\/.+\/video\/\d+/i.test(shareUrl)
-      ? shareUrl
-      : `https://www.tiktok.com/@${authorHandle}/video/${id}`;
-    return {
-      videoId: id,
-      videoUrl,
-      title,
-      playCount,
-      durationSec,
-      createTime: Number(item?.create_time || item?.createTime || 0) || 0,
-    };
-  }).filter(Boolean);
+  const seen = new Set();
+  const out = [];
+  let cursor = '0';
+
+  for (let page = 0; page < pages; page += 1) {
+    const url = new URL(USER_POSTS_ENDPOINT);
+    url.searchParams.set('sec_user_id', sec);
+    url.searchParams.set('count', String(perPage));
+    if (cursor && cursor !== '0') url.searchParams.set('max_cursor', cursor);
+    const payload = await callTikHubJson(env, url.href);
+    const data = payload.data || {};
+    const list = Array.isArray(data.aweme_list)
+      ? data.aweme_list
+      : (Array.isArray(data.itemList) ? data.itemList : []);
+    for (const item of list) {
+      const id = String(item?.aweme_id || item?.id || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const authorHandle = String(item?.author?.unique_id || item?.author?.uniqueId || cleanHandle || 'tiktok').trim().replace(/^@+/, '');
+      const stats = item?.statistics || item?.stats || {};
+      const playCount = Number(stats.play_count ?? stats.playCount ?? 0) || 0;
+      const rawDur = Number(item?.video?.duration ?? item?.duration ?? 0) || 0;
+      const durationSec = rawDur > 600 ? Math.round(rawDur / 1000) : Math.round(rawDur);
+      const title = String(item?.desc || item?.title || '').trim().slice(0, 300);
+      const shareUrl = String(item?.share_url || '').split('?')[0].trim();
+      const videoUrl = /^https:\/\/(www\.)?tiktok\.com\/.+\/video\/\d+/i.test(shareUrl)
+        ? shareUrl
+        : `https://www.tiktok.com/@${authorHandle}/video/${id}`;
+      out.push({
+        videoId: id,
+        videoUrl,
+        title,
+        playCount,
+        durationSec,
+        createTime: Number(item?.create_time || item?.createTime || 0) || 0,
+      });
+    }
+    const nextCursor = String(data.max_cursor ?? data.cursor ?? '').trim();
+    const hasMore = data.has_more === 1 || data.has_more === true || data.hasMore === true;
+    if (!hasMore || !nextCursor || nextCursor === '0' || nextCursor === cursor) break;
+    cursor = nextCursor;
+  }
+  return out;
 }
 
 export function validateTikTokPageUrl(value) {
