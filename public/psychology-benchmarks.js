@@ -352,33 +352,59 @@ async function openTrackDialog(track = null) {
   $('trackDialog').showModal();
 }
 
+function formatTargetDisplay(id) {
+  if (!id) return '暂未绑定（先仅抓取入库）';
+  const a = tiktokAccountById(id);
+  if (!a) return `@${id.slice(0, 12)}`;
+  const fans = a.followers === null || a.followers === undefined ? '' : ` · ${fmt(a.followers)}粉`;
+  return `${a.label}${fans}`;
+}
+
+function setTargetComboOpen(open) {
+  const menu = $('accTargetMenu');
+  const trigger = $('accTargetTrigger');
+  if (!menu || !trigger) return;
+  menu.hidden = !open;
+  trigger.setAttribute('aria-expanded', String(Boolean(open)));
+  if (open) {
+    renderTargetAccountOptions($('accId')?.value || '', $('accTargetAccount')?.value || '', state.editingPrevTargetId);
+    setTimeout(() => $('accTargetSearch')?.focus(), 0);
+  }
+}
+
 function renderTargetAccountOptions(editingId = '', selectedId = '', prevTargetId = '') {
-  const targetSel = $('accTargetAccount');
-  if (!targetSel) return;
+  const listEl = $('accTargetList');
+  if ($('accTargetDisplay')) $('accTargetDisplay').textContent = formatTargetDisplay(selectedId);
+  if (!listEl) return;
   const q = String($('accTargetSearch')?.value || '').trim().toLowerCase();
   const usedBy = new Map();
   for (const a of state.accounts) {
     if (a.id !== editingId && a.targetAccountId) usedBy.set(a.targetAccountId, a.handle);
   }
-  const matches = (a) => !q || a.id === selectedId || `${a.label} ${a.username} ${a.displayName}`.toLowerCase().includes(q);
+  const matches = (a) => !q || `${a.label} ${a.username} ${a.displayName}`.toLowerCase().includes(q);
   const active = state.tiktokAccounts.filter((a) => (!a.retired || a.id === prevTargetId || a.id === selectedId) && matches(a));
   const retired = state.tiktokAccounts.filter((a) => a.retired && a.id !== prevTargetId && a.id !== selectedId && matches(a));
-  const optHtml = (a) => {
+  const rowHtml = (a) => {
     const busy = usedBy.get(a.id);
-    const fans = a.followers === null || a.followers === undefined ? '' : ` · ${fmt(a.followers)}粉`;
-    const suffix = busy ? ` [已被 ${busy} 占用]` : (a.retired ? ' [已弃用/限流]' : '');
-    return `<option value="${esc(a.id)}">${esc(a.label)}${fans}${esc(suffix)}</option>`;
+    const fans = a.followers === null || a.followers === undefined ? '' : `${fmt(a.followers)}粉`;
+    const tag = busy ? `已被 ${busy} 占用` : (a.retired ? '已弃用/限流' : fans);
+    const cls = a.id === selectedId ? 'bm-combo-opt is-selected' : 'bm-combo-opt';
+    return `<button type="button" class="${cls}" data-pick-target="${esc(a.id)}"><span>${esc(a.label)}</span>${tag ? `<small>${esc(tag)}</small>` : ''}</button>`;
   };
-  const emptyLabel = q && !active.length && !retired.length ? '未找到匹配的 TikTok 账号' : '暂未绑定（先仅抓取入库）';
-  targetSel.innerHTML = `<option value="">${emptyLabel}</option>`
-    + active.map(optHtml).join('')
-    + (retired.length ? `<optgroup label="已弃用 / 限流旧号">${retired.map(optHtml).join('')}</optgroup>` : '');
-  targetSel.value = selectedId || '';
+  const noneRow = !q
+    ? `<button type="button" class="${!selectedId ? 'bm-combo-opt is-selected' : 'bm-combo-opt'}" data-pick-target=""><span>暂未绑定（先仅抓取入库）</span></button>`
+    : '';
+  const body = noneRow
+    + active.map(rowHtml).join('')
+    + (retired.length ? `<div class="bm-combo-group">已弃用 / 限流旧号</div>${retired.map(rowHtml).join('')}` : '');
+  listEl.innerHTML = body || '<div class="bm-combo-empty">未找到匹配的 TikTok 账号</div>';
 }
 
 function syncAccountBindingSelects(currentAcc = null) {
   const editingId = currentAcc?.id || '';
   if ($('accTargetSearch')) $('accTargetSearch').value = '';
+  if ($('accTargetAccount')) $('accTargetAccount').value = currentAcc?.targetAccountId || '';
+  setTargetComboOpen(false);
   renderTargetAccountOptions(editingId, currentAcc?.targetAccountId || '', currentAcc?.targetAccountId || '');
 
   const presetSel = $('accStylePresetSelect');
@@ -623,11 +649,28 @@ $('accTrackSelect')?.addEventListener('change', () => {
   $('accImportSource').value = tr.id;
   if (tr.aspectRatio !== 'auto') $('accAspectRatio').value = tr.aspectRatio;
 });
-$('accTargetAccount')?.addEventListener('change', updateAccountBindingHints);
+$('accTargetTrigger')?.addEventListener('click', () => {
+  const isOpen = !$('accTargetMenu')?.hidden;
+  setTargetComboOpen(!isOpen);
+});
 $('accTargetSearch')?.addEventListener('input', () => {
   const editingId = $('accId')?.value || '';
   const currentVal = $('accTargetAccount')?.value || '';
   renderTargetAccountOptions(editingId, currentVal, state.editingPrevTargetId);
+});
+$('accTargetList')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-pick-target]');
+  if (!btn) return;
+  const val = btn.dataset.pickTarget || '';
+  if ($('accTargetAccount')) $('accTargetAccount').value = val;
+  if ($('accTargetDisplay')) $('accTargetDisplay').textContent = formatTargetDisplay(val);
+  setTargetComboOpen(false);
+  updateAccountBindingHints();
+});
+$('accountDialog')?.addEventListener('click', (e) => {
+  if (!$('accTargetMenu')?.hidden && !e.target.closest('#accTargetCombo')) {
+    setTargetComboOpen(false);
+  }
 });
 $('accStylePresetSelect')?.addEventListener('change', () => {
   const v = $('accStylePresetSelect').value;

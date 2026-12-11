@@ -169,13 +169,23 @@
       <input type="hidden" id="accImportSource" value="warm-chibi-1">
       <input type="hidden" id="accAspectRatio" value="16:9">
       <div class="bm-grid-2">
-        <label>1 对 1 专属发布账号（自有 TikTok 号，随时 5 秒换绑）
-          <input id="accTargetSearch" type="search" placeholder="输入 @用户名或昵称快速筛选…" style="margin-bottom:6px">
-          <select id="accTargetAccount">
-            <option value="">暂未绑定（先仅抓取入库）</option>
-          </select>
+        <div class="bm-field">
+          <span class="bm-field-label">1 对 1 专属发布账号（自有 TikTok 号，随时 5 秒换绑）</span>
+          <input type="hidden" id="accTargetAccount" value="">
+          <div class="bm-combo" id="accTargetCombo">
+            <button type="button" class="bm-combo-trigger" id="accTargetTrigger" aria-expanded="false">
+              <span id="accTargetDisplay">暂未绑定（先仅抓取入库）</span>
+              <span class="bm-combo-arrow" aria-hidden="true">▾</span>
+            </button>
+            <div class="bm-combo-menu" id="accTargetMenu" hidden>
+              <div class="bm-combo-search-wrap">
+                <input id="accTargetSearch" type="search" placeholder="输入 @用户名或昵称搜索…" autocomplete="off">
+              </div>
+              <div class="bm-combo-list" id="accTargetList" role="listbox"></div>
+            </div>
+          </div>
           <small id="accTargetHint" class="bm-status"></small>
-        </label>
+        </div>
         <label>固定角色 IP / 画风预设
           <select id="accStylePresetSelect"></select>
           <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="follow-source" placeholder="输入自定义新角色编号，如 warm-chibi-4" style="margin-top:6px" hidden>
