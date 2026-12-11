@@ -474,7 +474,7 @@ async function openAccountDialog(account = null) {
     presetSel.value = isKnown ? presetVal : '__custom__';
     $('accStylePreset').hidden = isKnown;
   }
-  $('accAspectRatio').value = account?.aspectRatio || '16:9';
+  $('accAspectRatio').value = account?.aspectRatio || ($('accPlatform').value === 'youtube' ? '16:9' : '9:16');
   if ($('accFetchMode')) $('accFetchMode').value = account?.fetchMode === 'once' ? 'once' : 'daily';
   if ($('accMaxPages')) $('accMaxPages').value = String(account?.maxPages || 5);
   $('accMinViews').value = account ? String(account.minViews) : '100000';
@@ -718,7 +718,7 @@ $('accountForm').addEventListener('submit', async (e) => {
     retirePreviousAccount: Boolean($('accRetirePrev')?.checked && state.editingPrevTargetId && ($('accTargetAccount')?.value || '') !== state.editingPrevTargetId),
     fetchMode: $('accFetchMode')?.value === 'once' ? 'once' : 'daily',
     maxPages: Number($('accMaxPages')?.value || 5),
-    aspectRatio: $('accAspectRatio').value,
+    aspectRatio: $('accPlatform').value === 'youtube' ? '16:9' : '9:16',
     minViews: Number($('accMinViews').value || 0),
     minDurationSec: Number($('accMinDuration').value || 0),
     maxDailyItems: Number($('accMaxDaily').value || 5),
