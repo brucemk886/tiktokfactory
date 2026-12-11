@@ -9,11 +9,27 @@ const state = {
   importSource: new URLSearchParams(location.search).get('importSource') || '',
   status: 'all',
   query: '',
+  tracks: [],
+  tiktokAccounts: [],
+  trackSelectedAccounts: new Set(),
   accounts: [],
   tasks: [],
   facets: [],
   summary: {}
 };
+
+function trackById(id) {
+  return state.tracks.find((t) => t.id === id) || null;
+}
+
+function trackLabel(id) {
+  if (!id) return '全部赛道';
+  return trackById(id)?.name || id;
+}
+
+function ratioLabel(r) {
+  return r === '16:9' ? '16:9 横屏' : r === '9:16' ? '9:16 竖屏' : '跟随原片';
+}
 
 async function api(path = '', method = 'GET', body) {
   const res = await fetch(BASE + path, {
@@ -56,6 +72,59 @@ function renderSummary() {
   $('kpiFailed').textContent = fmt(s.failed);
 }
 
+function renderTracks() {
+  const host = $('bmTrackCards');
+  if (!host) return;
+  const facetMap = new Map(state.facets.map((f) => [f.value, Number(f.total || 0)]));
+  const allTotal = state.facets.reduce((s, f) => s + Number(f.total || 0), 0);
+  const allCard = `
+    <article class="bm-track-card${!state.importSource ? ' is-active' : ''}" data-select-track="">
+      <div class="bm-track-card-top">
+        <strong>全部赛道</strong>
+        <span class="bm-badge is-source">${allTotal} 条</span>
+      </div>
+      <p class="bm-track-note">查看全部赛道的对标账号与待复刻队列；点击具体赛道可专注管理该赛道。</p>
+      <div class="bm-track-meta">
+        <span class="bm-badge">共 ${state.tracks.length} 个赛道</span>
+      </div>
+    </article>`;
+  const trackCards = state.tracks.map((tr) => {
+    const active = state.importSource === tr.id;
+    const count = facetMap.get(tr.id) || 0;
+    return `
+      <article class="bm-track-card${active ? ' is-active' : ''}" data-select-track="${esc(tr.id)}">
+        <div class="bm-track-card-top">
+          <strong>${esc(tr.name)}</strong>
+          <span class="bm-badge is-source">${count} 条</span>
+        </div>
+        ${tr.styleNote ? `<p class="bm-track-note">${esc(tr.styleNote)}</p>` : `<p class="bm-track-note">标识：${esc(tr.id)}</p>`}
+        <div class="bm-track-meta">
+          <span class="bm-badge is-on">已绑 ${tr.accountIds.length} 个 TK 账号</span>
+          <span class="bm-badge">${esc(ratioLabel(tr.aspectRatio))}</span>
+        </div>
+        <div class="bm-track-actions">
+          <button type="button" data-edit-track="${esc(tr.id)}">编辑 / 绑号</button>
+          <a href="/psychology-video-hits?importSource=${encodeURIComponent(tr.id)}">去素材库 ↗</a>
+          <button type="button" class="bm-danger" data-delete-track="${esc(tr.id)}">删除</button>
+        </div>
+      </article>`;
+  }).join('');
+  host.innerHTML = allCard + trackCards;
+  setStatus('bmTracksStatus', state.tracks.length
+    ? `已创建 ${state.tracks.length} 个内容赛道${state.importSource ? ` · 当前选中：${trackLabel(state.importSource)}` : ''}。`
+    : '还没有创建赛道。先点击右上角「＋ 新建赛道」（如 2D悬疑赛道、2D卡通人物赛道）并绑定 TikTok 账号。');
+}
+
+function syncTrackSelects() {
+  const opts = '<option value="">自定义 / 手填标识</option>' + state.tracks.map((t) =>
+    `<option value="${esc(t.id)}">${esc(t.name)}（已绑 ${t.accountIds.length} 个号）</option>`
+  ).join('');
+  for (const id of ['accTrackSelect', 'enqTrackSelect']) {
+    const sel = $(id);
+    if (sel) sel.innerHTML = opts;
+  }
+}
+
 function renderPills() {
   const host = $('bmSourcePills');
   if (!state.facets.length && !state.importSource) {
@@ -64,9 +133,9 @@ function renderPills() {
     return;
   }
   const total = state.facets.reduce((sum, item) => sum + Number(item.total || 0), 0);
-  const pills = [{ value: '', label: '全部赛道', count: total }, ...state.facets.map((f) => ({ value: f.value, label: f.value, count: f.total }))];
+  const pills = [{ value: '', label: '全部赛道', count: total }, ...state.facets.map((f) => ({ value: f.value, label: trackLabel(f.value), count: f.total }))];
   if (state.importSource && !pills.some((p) => p.value === state.importSource)) {
-    pills.push({ value: state.importSource, label: state.importSource, count: 0 });
+    pills.push({ value: state.importSource, label: trackLabel(state.importSource), count: 0 });
   }
   host.hidden = false;
   host.innerHTML = pills.map((p) =>
@@ -85,7 +154,7 @@ function renderAccounts() {
         <small><a href="${esc(a.profileUrl)}" target="_blank" rel="noopener noreferrer">打开主页 ↗</a> · 上次同步：${esc(stamp(a.lastSyncedAt))}</small>
         ${a.notes ? `<small>${esc(a.notes)}</small>` : ''}
       </td>
-      <td><span class="bm-badge is-source">${esc(a.importSource)}</span></td>
+      <td><span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span></td>
       <td>
         <strong>${esc(a.stylePreset)}</strong>
         <small>画幅 ${esc(a.aspectRatio)} · ${a.autoEnableReady ? '回传自动启用' : '回传待人工确认'}</small>
@@ -131,8 +200,8 @@ function renderTasks() {
       </td>
       <td>${t.benchmarkHandle ? esc(t.benchmarkHandle) : '<small>手动录入</small>'}</td>
       <td>
-        <span class="bm-badge is-source">${esc(t.importSource)}</span>
-        <small>${esc(t.stylePreset)} · ${esc(t.aspectRatio)}</small>
+        <span class="bm-badge is-source">${esc(trackLabel(t.importSource))}</span>
+        <small>${esc(t.aspectRatio)}</small>
       </td>
       <td>
         ${t.playCount ? `${fmt(t.playCount)} 播放` : '—'}
@@ -171,9 +240,12 @@ async function load() {
     if (state.query) qs.set('q', state.query);
     const data = await api('?' + qs.toString());
     state.summary = data.summary || {};
+    state.tracks = Array.isArray(data.tracks) ? data.tracks : [];
     state.facets = data.importSources || [];
     state.accounts = data.accounts || [];
     state.tasks = data.tasks || [];
+    renderTracks();
+    syncTrackSelects();
     renderSummary();
     renderPills();
     renderAccounts();
@@ -184,16 +256,71 @@ async function load() {
   }
 }
 
+async function ensureTikTokAccountsLoaded() {
+  if (state.tiktokAccounts.length) return;
+  try {
+    const data = await api('/tracks');
+    if (Array.isArray(data.tracks)) state.tracks = data.tracks;
+    state.tiktokAccounts = Array.isArray(data.accounts) ? data.accounts : [];
+  } catch {
+    state.tiktokAccounts = [];
+  }
+}
+
+function filteredTrackTikTokAccounts() {
+  const q = String($('trackAccountSearch')?.value || '').trim().toLowerCase();
+  return state.tiktokAccounts.filter((a) => !q || `${a.label} ${a.username} ${a.displayName}`.toLowerCase().includes(q));
+}
+
+function renderTrackAccountList() {
+  const host = $('trackAccountList');
+  if (!host) return;
+  const list = filteredTrackTikTokAccounts();
+  $('trackAccountCount').textContent = `已选 ${state.trackSelectedAccounts.size} 个`;
+  if (!state.tiktokAccounts.length) {
+    host.innerHTML = '<p class="bm-status">暂无已同步的 TikTok 账号，请先到左侧「TikTok 账号」页点击一次「刷新账号」。</p>';
+    return;
+  }
+  host.innerHTML = list.length ? list.map((a) => {
+    const checked = state.trackSelectedAccounts.has(a.id);
+    const initial = (String(a.username || a.label || 'T').replace(/^@/, '')[0] || 'T').toUpperCase();
+    const avatar = /^https?:\/\//i.test(a.avatarUrl || '')
+      ? `<img src="${esc(a.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : esc(initial);
+    const fans = a.followers === null || a.followers === undefined ? '粉丝待同步' : `${fmt(a.followers)} 粉丝`;
+    return `<label class="bm-tk-row"><input type="checkbox" data-tk-acc="${esc(a.id)}" ${checked ? 'checked' : ''}><span class="bm-tk-avatar">${avatar}</span><span class="bm-tk-info"><b>${esc(a.label)}</b><small>${esc(fans)}</small></span></label>`;
+  }).join('') : '<p class="bm-status">没有匹配的 TikTok 账号。</p>';
+}
+
+async function openTrackDialog(track = null) {
+  $('trackDialogTitle').textContent = track ? `编辑赛道 · ${track.name}` : '新建内容赛道';
+  $('trackId').value = track?.id || '';
+  $('trackName').value = track?.name || '';
+  $('trackAspectRatio').value = track?.aspectRatio || 'auto';
+  $('trackStyleNote').value = track?.styleNote || '';
+  $('trackAccountSearch').value = '';
+  state.trackSelectedAccounts = new Set(track?.accountIds || []);
+  setStatus('trackFormStatus', '');
+  $('trackAccountList').innerHTML = '<p class="bm-status">正在读取 TikTok 账号…</p>';
+  $('trackDialog').showModal();
+  await ensureTikTokAccountsLoaded();
+  renderTrackAccountList();
+}
+
 function openAccountDialog(account = null) {
+  syncTrackSelects();
+  const defaultSource = account?.importSource || state.importSource || state.tracks[0]?.id || 'warm-chibi-1';
+  const tr = trackById(defaultSource);
   $('accountDialogTitle').textContent = account ? `编辑对标账号 · ${account.handle}` : '添加对标账号';
   $('accId').value = account?.id || '';
   $('accPlatform').value = account?.platform || 'tiktok';
   $('accHandle').value = account?.handle || '';
   $('accDisplayName').value = account?.displayName || '';
   $('accProfileUrl').value = account?.profileUrl || '';
-  $('accImportSource').value = account?.importSource || state.importSource || 'warm-chibi-1';
-  $('accStylePreset').value = account?.stylePreset || account?.importSource || 'warm-chibi-1';
-  $('accAspectRatio').value = account?.aspectRatio || '9:16';
+  $('accTrackSelect').value = tr ? tr.id : '';
+  $('accImportSource').value = defaultSource;
+  $('accStylePreset').value = account?.stylePreset || defaultSource;
+  $('accAspectRatio').value = account?.aspectRatio || (tr && tr.aspectRatio !== 'auto' ? tr.aspectRatio : '16:9');
   $('accMinViews').value = account ? String(account.minViews) : '50000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
   $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
@@ -205,11 +332,15 @@ function openAccountDialog(account = null) {
 }
 
 function openEnqueueDialog(accountId = '') {
+  syncTrackSelects();
   syncEnqueueAccountSelect(accountId);
   const acc = state.accounts.find((a) => a.id === accountId);
-  $('enqImportSource').value = acc?.importSource || state.importSource || 'warm-chibi-1';
-  $('enqStylePreset').value = acc?.stylePreset || acc?.importSource || 'warm-chibi-1';
-  $('enqAspectRatio').value = acc?.aspectRatio || '9:16';
+  const defaultSource = acc?.importSource || state.importSource || state.tracks[0]?.id || 'warm-chibi-1';
+  const tr = trackById(defaultSource);
+  $('enqTrackSelect').value = tr ? tr.id : '';
+  $('enqImportSource').value = defaultSource;
+  $('enqStylePreset').value = acc?.stylePreset || defaultSource;
+  $('enqAspectRatio').value = acc?.aspectRatio || (tr && tr.aspectRatio !== 'auto' ? tr.aspectRatio : '16:9');
   $('enqUrls').value = '';
   setStatus('enqueueFormStatus', '');
   $('enqueueDialog').showModal();
@@ -233,6 +364,91 @@ $('bmTaskStatus').addEventListener('change', () => { state.status = $('bmTaskSta
 $('bmTaskFilters').addEventListener('submit', (e) => { e.preventDefault(); state.query = $('bmTaskQuery').value.trim(); load(); });
 $('openAccountBtn').addEventListener('click', () => openAccountDialog(null));
 $('openEnqueueBtn').addEventListener('click', () => openEnqueueDialog(''));
+$('openTrackBtn')?.addEventListener('click', () => openTrackDialog(null));
+$('bmTracksRefresh')?.addEventListener('click', load);
+
+$('bmTrackCards')?.addEventListener('click', async (e) => {
+  if (e.target.closest('a')) return;
+  const editBtn = e.target.closest('[data-edit-track]');
+  if (editBtn) {
+    const tr = trackById(editBtn.dataset.editTrack);
+    if (tr) openTrackDialog(tr);
+    return;
+  }
+  const delBtn = e.target.closest('[data-delete-track]');
+  if (delBtn) {
+    const tr = trackById(delBtn.dataset.deleteTrack);
+    if (!tr || !confirm(`确定删除赛道「${tr.name}」？已录入的对标账号和素材不会丢失。`)) return;
+    try {
+      await api(`/tracks/${encodeURIComponent(tr.id)}`, 'DELETE');
+      if (state.importSource === tr.id) state.importSource = '';
+      await load();
+    } catch (err) {
+      setStatus('bmTracksStatus', err.message, true);
+    }
+    return;
+  }
+  const card = e.target.closest('[data-select-track]');
+  if (card) {
+    state.importSource = card.dataset.selectTrack || '';
+    load();
+  }
+});
+
+$('trackAccountSearch')?.addEventListener('input', renderTrackAccountList);
+$('trackAccountList')?.addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-tk-acc]');
+  if (!cb) return;
+  if (cb.checked) state.trackSelectedAccounts.add(cb.dataset.tkAcc);
+  else state.trackSelectedAccounts.delete(cb.dataset.tkAcc);
+  $('trackAccountCount').textContent = `已选 ${state.trackSelectedAccounts.size} 个`;
+});
+$('trackSelectVisibleBtn')?.addEventListener('click', () => {
+  for (const a of filteredTrackTikTokAccounts()) state.trackSelectedAccounts.add(a.id);
+  renderTrackAccountList();
+});
+$('trackClearSelectedBtn')?.addEventListener('click', () => {
+  state.trackSelectedAccounts.clear();
+  renderTrackAccountList();
+});
+
+$('trackForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = $('trackId').value.trim();
+  const payload = {
+    name: $('trackName').value.trim(),
+    aspectRatio: $('trackAspectRatio').value,
+    styleNote: $('trackStyleNote').value.trim(),
+    accountIds: [...state.trackSelectedAccounts],
+  };
+  $('trackSaveBtn').disabled = true;
+  setStatus('trackFormStatus', '正在保存赛道…');
+  try {
+    const res = await api(id ? `/tracks/${encodeURIComponent(id)}` : '/tracks', id ? 'PATCH' : 'POST', payload);
+    $('trackDialog').close();
+    if (!id && res.track?.id) state.importSource = res.track.id;
+    await load();
+  } catch (err) {
+    setStatus('trackFormStatus', err.message, true);
+  } finally {
+    $('trackSaveBtn').disabled = false;
+  }
+});
+
+$('accTrackSelect')?.addEventListener('change', () => {
+  const tr = trackById($('accTrackSelect').value);
+  if (!tr) return;
+  $('accImportSource').value = tr.id;
+  $('accStylePreset').value = tr.id;
+  if (tr.aspectRatio !== 'auto') $('accAspectRatio').value = tr.aspectRatio;
+});
+$('enqTrackSelect')?.addEventListener('change', () => {
+  const tr = trackById($('enqTrackSelect').value);
+  if (!tr) return;
+  $('enqImportSource').value = tr.id;
+  $('enqStylePreset').value = tr.id;
+  if (tr.aspectRatio !== 'auto') $('enqAspectRatio').value = tr.aspectRatio;
+});
 
 $('enqAccount').addEventListener('change', () => {
   const acc = state.accounts.find((a) => a.id === $('enqAccount').value);

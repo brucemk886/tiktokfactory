@@ -18,14 +18,26 @@
   <main class="module-main">
     <header class="page-head">
       <div>
-        <h1>对标账号</h1>
-        <p class="page-lead">登记 TikTok / YouTube 对标账号与待复刻视频，按赛道标签自动接入本地复刻流水线。</p>
+        <h1>赛道与对标</h1>
+        <p class="page-lead">先创建内容赛道并绑定专属 TikTok 发布账号，再提交对标账号或批量粘贴爆款视频链接自动入队复刻。</p>
       </div>
       <div class="bm-head-actions">
-        <button type="button" id="openEnqueueBtn">＋ 录入对标视频</button>
-        <button type="button" id="openAccountBtn" class="primary-action">＋ 添加对标账号</button>
+        <button type="button" id="openEnqueueBtn">＋ 录入爆款视频</button>
+        <button type="button" id="openAccountBtn">＋ 添加对标账号</button>
+        <button type="button" id="openTrackBtn" class="primary-action">＋ 新建赛道</button>
       </div>
     </header>
+
+    <section class="bm-panel bm-tracks-panel" id="bmTracksPanel" aria-label="内容赛道">
+      <div class="bm-tracks-head">
+        <div>
+          <h2>内容赛道</h2>
+          <p class="bm-status" id="bmTracksStatus">点击赛道即可按赛道筛选对标账号、待复刻队列，并默认带入新提交的链接。</p>
+        </div>
+        <button type="button" id="bmTracksRefresh">刷新赛道</button>
+      </div>
+      <div id="bmTrackCards" class="bm-track-grid"></div>
+    </section>
 
     <section class="bm-kpis" aria-label="复刻队列统计">
       <article><span>启用对标账号</span><strong id="kpiEnabledAccounts">—</strong><small id="kpiTotalAccounts">共 — 个对标号</small></article>
@@ -137,11 +149,11 @@
         </label>
       </div>
       <div class="bm-grid-3">
-        <label>绑定赛道 / IP（importSource）
-          <input id="accImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1" placeholder="如 warm-chibi-1">
+        <label>所属赛道
+          <select id="accTrackSelect"></select>
         </label>
-        <label>复刻风格预设
-          <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="warm-chibi-1" placeholder="如 warm-chibi-1">
+        <label>赛道标识（importSource）
+          <input id="accImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1" placeholder="如 track-2d-suspense">
         </label>
         <label>目标画幅
           <select id="accAspectRatio">
@@ -150,6 +162,7 @@
           </select>
         </label>
       </div>
+      <input type="hidden" id="accStylePreset" value="warm-chibi-1">
       <div class="bm-grid-3">
         <label>最低播放量门槛
           <input id="accMinViews" type="number" min="0" max="1000000000" value="50000">
@@ -186,19 +199,20 @@
         </select>
       </label>
       <div class="bm-grid-3">
-        <label>目标赛道 / IP
-          <input id="enqImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1">
+        <label>所属赛道
+          <select id="enqTrackSelect"></select>
         </label>
-        <label>复刻风格预设
-          <input id="enqStylePreset" list="bmStylePresets" required maxlength="64" value="warm-chibi-1">
+        <label>赛道标识（importSource）
+          <input id="enqImportSource" list="bmSourcePresets" required maxlength="64" value="warm-chibi-1">
         </label>
         <label>目标画幅
           <select id="enqAspectRatio">
-            <option value="9:16">9:16 竖屏</option>
             <option value="16:9">16:9 横屏</option>
+            <option value="9:16">9:16 竖屏</option>
           </select>
         </label>
       </div>
+      <input type="hidden" id="enqStylePreset" value="warm-chibi-1">
       <label>对标视频链接（每行一条，支持 TikTok / YouTube，自动按视频 ID 去重）
         <textarea id="enqUrls" rows="6" required placeholder="https://www.tiktok.com/@example/video/7712089687774465310&#10;https://www.youtube.com/watch?v=..."></textarea>
       </label>
@@ -222,6 +236,48 @@
     <option value="warm-chibi-3">
     <option value="stickman-2d">
   </datalist>
+
+  <dialog id="trackDialog" class="bm-dialog bm-track-dialog" aria-labelledby="trackDialogTitle">
+    <div class="bm-dialog-head">
+      <h2 id="trackDialogTitle">新建内容赛道</h2>
+      <button type="button" data-close>关闭</button>
+    </div>
+    <form id="trackForm" class="bm-form">
+      <input type="hidden" id="trackId">
+      <div class="bm-grid-2">
+        <label>赛道名称（如：2D悬疑赛道、2D卡通人物赛道、3D科普赛道）
+          <input id="trackName" required maxlength="60" placeholder="例如：2D悬疑赛道">
+        </label>
+        <label>默认画幅
+          <select id="trackAspectRatio">
+            <option value="auto">跟随原视频（推荐）</option>
+            <option value="16:9">16:9 横屏</option>
+            <option value="9:16">9:16 竖屏</option>
+          </select>
+        </label>
+      </div>
+      <label>画风与制作备注（可选）
+        <input id="trackStyleNote" maxlength="300" placeholder="例如：暗黑悬疑胶囊风，自动美式本土化，长视频按悬念拆集">
+      </label>
+      <div class="bm-track-picker">
+        <div class="bm-track-picker-head">
+          <strong>绑定本赛道的 TikTok 发布账号</strong>
+          <span id="trackAccountCount" class="bm-badge is-source">已选 0 个</span>
+        </div>
+        <div class="bm-track-picker-bar">
+          <input id="trackAccountSearch" type="search" placeholder="搜索 @用户名或昵称…">
+          <button type="button" id="trackSelectVisibleBtn">全选当前</button>
+          <button type="button" id="trackClearSelectedBtn">清空</button>
+        </div>
+        <div id="trackAccountList" class="bm-tk-list"></div>
+      </div>
+      <p id="trackFormStatus" class="bm-status" role="status"></p>
+      <div class="bm-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="trackSaveBtn" class="primary-action">保存赛道</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/access.js"></script>
   <script type="module" src="/psychology-benchmarks.js"></script>

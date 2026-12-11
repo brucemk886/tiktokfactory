@@ -1,13 +1,80 @@
 import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
 import { json, readJson } from './http.js';
+import { kvGet, kvSet } from './kv.js';
 import { importSource as normalizeImportSource, fail } from '../../scripts/psychology-video-hit-contract.js';
 
 export const BENCHMARKS_BASE = '/api/psychology-benchmarks';
+const TRACKS_KV_KEY = 'psychology-content-tracks';
+const ACCOUNT_DIRECTORY_KEY = 'official-account-directory';
 const PLATFORMS = new Set(['tiktok', 'youtube']);
 const RATIOS = new Set(['9:16', '16:9']);
+const TRACK_RATIOS = new Set(['auto', '9:16', '16:9']);
 const TASK_STATUSES = new Set(['pending', 'claimed', 'done', 'failed', 'skipped']);
 const CLAIM_TTL_MS = 30 * 60 * 1000;
+
+function normalizeAccountId(raw) {
+  return String(raw || '').trim().replace(/^tiktok:/i, '').trim();
+}
+
+function normalizeTrack(item = {}) {
+  const id = normalizeImportSource(item.id || item.importSource || 'track');
+  const name = String(item.name || id).trim().slice(0, 60) || id;
+  const styleNote = String(item.styleNote || '').trim().slice(0, 300);
+  const aspectRatio = TRACK_RATIOS.has(String(item.aspectRatio || 'auto')) ? String(item.aspectRatio || 'auto') : 'auto';
+  const accountIds = [...new Set((Array.isArray(item.accountIds) ? item.accountIds : []).map(normalizeAccountId).filter(Boolean))];
+  return {
+    id,
+    name,
+    styleNote,
+    aspectRatio,
+    accountIds,
+    createdAt: Number(item.createdAt || 0),
+    updatedAt: Number(item.updatedAt || 0),
+  };
+}
+
+async function loadTracks(db) {
+  const saved = await kvGet(db, TRACKS_KV_KEY, null);
+  const list = Array.isArray(saved?.tracks) ? saved.tracks : [];
+  return list.map(normalizeTrack);
+}
+
+async function saveTracks(db, tracks) {
+  const clean = tracks.map(normalizeTrack);
+  await kvSet(db, TRACKS_KV_KEY, { version: 1, tracks: clean, updatedAt: Date.now() });
+  return clean;
+}
+
+async function listDirectoryTikTokAccounts(db) {
+  const saved = await kvGet(db, ACCOUNT_DIRECTORY_KEY, null);
+  const rows = Array.isArray(saved?.accounts) ? saved.accounts : [];
+  return rows.map((a) => {
+    const id = normalizeAccountId(a.connectionId || a.id || a.schema || a.accountKey);
+    const profile = a.profile || {};
+    const username = String(profile.username || a.username || '').trim().replace(/^@/, '');
+    const displayName = String(profile.displayName || a.displayName || '').trim();
+    const avatarUrl = String(profile.avatarUrl || profile.profileImage || '').trim();
+    const followers = a.followers ?? profile.followers ?? profile.followerCount ?? null;
+    return {
+      id,
+      schema: a.schema || (id ? `tiktok:${id}` : ''),
+      username,
+      label: username ? `@${username}` : (a.label || displayName || id),
+      displayName,
+      avatarUrl,
+      followers: typeof followers === 'number' && Number.isFinite(followers) ? followers : null,
+    };
+  }).filter((a) => a.id);
+}
+
+function makeTrackSlug(name, explicitId, existingIds) {
+  if (explicitId) return normalizeImportSource(explicitId);
+  const ascii = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28);
+  const base = ascii && /^[a-z0-9]/.test(ascii) ? `track-${ascii}` : `track-${crypto.randomUUID().replaceAll('-', '').slice(0, 8)}`;
+  if (!existingIds.has(base)) return normalizeImportSource(base);
+  return normalizeImportSource(`${base.slice(0, 48)}-${crypto.randomUUID().replaceAll('-', '').slice(0, 4)}`);
+}
 
 async function benchmarkUser(db, actor) {
   const row = actor?.id && await db.prepare('SELECT * FROM factory_users WHERE id=? AND active=1').bind(actor.id).first();
@@ -256,6 +323,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       `).bind(user.id, adminFlag, user.id, adminFlag).all()
     ]);
 
+    const tracks = await loadTracks(db);
     return json({
       summary: {
         enabledAccounts: Number(summaryRow?.enabled_accounts || 0),
@@ -265,10 +333,108 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         done: Number(summaryRow?.done || 0),
         failed: Number(summaryRow?.failed || 0)
       },
+      tracks,
       importSources: (facetsRes.results || []).map((r) => ({ value: r.value, total: Number(r.total || 0) })),
       accounts: (accountsRes.results || []).map(publicAccount),
       tasks: (tasksRes.results || []).map(publicTask)
     });
+  }
+
+  // GET / POST /api/psychology-benchmarks/tracks — Content Tracks with direct TikTok account binding
+  if (path === '/tracks' && request.method === 'GET') {
+    const [tracks, tiktokAccounts] = await Promise.all([loadTracks(db), listDirectoryTikTokAccounts(db)]);
+    return json({ tracks, accounts: tiktokAccounts });
+  }
+  if (path === '/tracks' && request.method === 'POST') {
+    const body = await readJson(request);
+    const name = String(body.name || '').trim().slice(0, 60);
+    if (!name) fail('请输入赛道名称（例如：2D悬疑赛道）。');
+    const tracks = await loadTracks(db);
+    if (tracks.some((t) => t.name.toLowerCase() === name.toLowerCase())) fail('已存在同名赛道，请换一个名称。', 409);
+    const existingIds = new Set(tracks.map((t) => t.id));
+    const id = makeTrackSlug(name, body.id, existingIds);
+    if (existingIds.has(id)) fail('赛道标识已存在。', 409);
+    const now = Date.now();
+    const created = normalizeTrack({
+      id,
+      name,
+      styleNote: body.styleNote || '',
+      aspectRatio: body.aspectRatio || 'auto',
+      accountIds: Array.isArray(body.accountIds) ? body.accountIds : [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const next = await saveTracks(db, [created, ...tracks]);
+    return json({ ok: true, track: created, tracks: next }, 201);
+  }
+  const trackMatch = path.match(/^\/tracks\/([a-zA-Z0-9._-]+)$/);
+  if (trackMatch) {
+    const trackId = decodeURIComponent(trackMatch[1]);
+    const tracks = await loadTracks(db);
+    const idx = tracks.findIndex((t) => t.id === trackId);
+    if (idx < 0) fail('赛道不存在。', 404);
+    if (request.method === 'PATCH') {
+      const body = await readJson(request);
+      const current = tracks[idx];
+      const nextName = body.name !== undefined ? String(body.name || '').trim().slice(0, 60) : current.name;
+      if (!nextName) fail('赛道名称不能为空。');
+      if (tracks.some((t, i) => i !== idx && t.name.toLowerCase() === nextName.toLowerCase())) fail('已存在同名赛道。', 409);
+      const updated = normalizeTrack({
+        ...current,
+        name: nextName,
+        styleNote: body.styleNote !== undefined ? body.styleNote : current.styleNote,
+        aspectRatio: body.aspectRatio !== undefined ? body.aspectRatio : current.aspectRatio,
+        accountIds: Array.isArray(body.accountIds) ? body.accountIds : current.accountIds,
+        updatedAt: Date.now(),
+      });
+      tracks[idx] = updated;
+      const next = await saveTracks(db, tracks);
+      return json({ ok: true, track: updated, tracks: next });
+    }
+    if (request.method === 'DELETE') {
+      const next = await saveTracks(db, tracks.filter((t) => t.id !== trackId));
+      return json({ ok: true, id: trackId, deleted: true, tracks: next });
+    }
+    fail('请求方法无效。', 405);
+  }
+
+  // POST /api/psychology-benchmarks/tasks/batch — bulk enqueue viral video URLs into a Track
+  if (path === '/tasks/batch' && request.method === 'POST') {
+    const body = await readJson(request);
+    const importSource = normalizeImportSource(body.importSource || 'warm-chibi-1');
+    const rawUrls = Array.isArray(body.urls)
+      ? body.urls
+      : String(body.urlsText || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
+    const uniqueUrls = [...new Set(rawUrls.map((u) => String(u || '').trim()).filter(Boolean))].slice(0, 50);
+    if (!uniqueUrls.length) fail('请至少粘贴一条视频链接。');
+    const tracks = await loadTracks(db);
+    const track = tracks.find((t) => t.id === importSource);
+    const defaultRatio = body.aspectRatio && RATIOS.has(body.aspectRatio)
+      ? body.aspectRatio
+      : (track && RATIOS.has(track.aspectRatio) ? track.aspectRatio : '16:9');
+    const stylePreset = cleanStylePreset(body.stylePreset, importSource);
+    const now = Date.now();
+    let created = 0;
+    let skipped = 0;
+    const errors = [];
+    for (const rawUrl of uniqueUrls) {
+      try {
+        const { platform, externalId, videoUrl } = extractVideoIdentity(rawUrl, 'tiktok');
+        const id = 'rt-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+        await db.prepare(`
+          INSERT INTO psychology_remake_tasks (
+            id, owner_id, benchmark_account_id, platform, import_source, style_preset, aspect_ratio,
+            external_id, video_url, title, play_count, duration_sec, status, claimed_by, claimed_at,
+            video_hit_source_id, video_hit_version, error, created_at, updated_at
+          ) VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, '', 0, 0, 'pending', '', 0, '', 0, '', ?, ?)
+        `).bind(id, user.id, platform, importSource, stylePreset, defaultRatio, externalId, videoUrl, now, now).run();
+        created += 1;
+      } catch (err) {
+        if (/UNIQUE constraint/i.test(String(err.message))) skipped += 1;
+        else errors.push(`${rawUrl.slice(0, 60)}: ${err.message}`);
+      }
+    }
+    return json({ ok: true, created, skipped, errors }, created ? 201 : 200);
   }
 
   // POST /api/psychology-benchmarks/accounts

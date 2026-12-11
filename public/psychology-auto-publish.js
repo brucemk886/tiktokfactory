@@ -6,7 +6,8 @@ import { mountPsychologyVideoPicker } from './psychology-video-picker.js';
 import { mountPsychologyOne } from './psychology-tiktok-one.js';
 import { VISUAL_STYLES } from './psychology-visual-styles.js';
 const $ = s => document.querySelector(s);
-const state = { mediaType:'video', templates:{}, counts:{}, accounts:[], groups:[], selectedAccounts:new Set(), accountGroup:"", accountQuery:"", minFollowers:0, accountsLoadId:0, accountsLoading:false, accountsMedia:"", accountsLoaded:false, batches:[], batchesLoaded:false, batchesError:false, requestId:crypto.randomUUID(), busy:false, submittedInput:null,submittedScheduleKey:null };
+const initialTrackId = new URLSearchParams(location.search).get('trackId') || '';
+const state = { mediaType:'video', templates:{}, counts:{}, accounts:[], groups:[], tracks:[], selectedAccounts:new Set(), accountGroup: initialTrackId ? 'track:' + initialTrackId : "", accountQuery:"", minFollowers:0, accountsLoadId:0, accountsLoading:false, accountsMedia:"", accountsLoaded:false, batches:[], batchesLoaded:false, batchesError:false, requestId:crypto.randomUUID(), busy:false, submittedInput:null,submittedScheduleKey:null };
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const templateLabel=id=>id==='selected-photo'?'已选二创图文':id==='selected-video'?'已选成片':id==='psychology-video-remix'?'二创合成视频':id;
 const time = seconds => new Date(seconds*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
@@ -119,13 +120,17 @@ function followerLabel(a){
 }
 function visibleAccounts() {
   const query=state.accountQuery.trim().replace(/^@/,'').toLowerCase();
-  return state.accounts.filter(a=>meetsFollowers(a)&&(!state.accountGroup||(state.accountGroup==='__ungrouped__'?!a.groupId:a.groupId===state.accountGroup))&&(!query||[a.username,a.displayName,a.label].some(v=>String(v||'').toLowerCase().includes(query))));
+  const trackFilter=state.accountGroup.startsWith('track:')?state.tracks.find(t=>t.id===state.accountGroup.slice(6)):null;
+  const trackIds=trackFilter?new Set(trackFilter.accountIds||[]):null;
+  return state.accounts.filter(a=>meetsFollowers(a)&&(trackIds?trackIds.has(accountId(a)):(!state.accountGroup||(state.accountGroup==='__ungrouped__'?!a.groupId:a.groupId===state.accountGroup)))&&(!query||[a.username,a.displayName,a.label].some(v=>String(v||'').toLowerCase().includes(query))));
 }
 function resetAccountInput() { state.requestId=crypto.randomUUID();state.submittedInput=null;state.submittedScheduleKey=null; }
 function renderAccountGroups() {
   const groups=new Map(state.groups.map(g=>[g.id,g.name]));
   for(const a of state.accounts)if(a.groupId&&!groups.has(a.groupId))groups.set(a.groupId,a.groupName||'未命名分组');
-  const choices=[['',`全部分组（${state.accounts.length}）`],...[...groups].map(([id,name])=>[id,`${name}（${state.accounts.filter(a=>a.groupId===id).length}）`])];
+  const validIds=new Set(state.accounts.map(accountId));
+  const trackChoices=state.tracks.filter(t=>Array.isArray(t.accountIds)&&t.accountIds.length).map(t=>['track:'+t.id,`赛道：${t.name}（${t.accountIds.filter(id=>validIds.has(id)).length}）`]);
+  const choices=[['',`全部分组（${state.accounts.length}）`],...trackChoices,...[...groups].map(([id,name])=>[id,`${name}（${state.accounts.filter(a=>a.groupId===id).length}）`])];
   if(state.accounts.some(a=>!a.groupId))choices.push(['__ungrouped__','未分组']);
   if(!choices.some(([id])=>id===state.accountGroup))state.accountGroup='';
   $('#accountGroup').innerHTML=choices.map(([id,label])=>`<option value="${esc(id)}">${esc(label)}</option>`).join('');
@@ -152,10 +157,13 @@ async function loadAccounts() {
   const loadId=++state.accountsLoadId,media=state.mediaType;
   state.accountsLoading=true;renderAccounts();
   try {
-    const data=await api('/api/official-tiktok/publish-accounts?module=psychology&media='+media);
+    const [data, trackData]=await Promise.all([
+      api('/api/official-tiktok/publish-accounts?module=psychology&media='+media),
+      api('/api/psychology-benchmarks/tracks').catch(()=>({tracks:[]}))
+    ]);
     if(loadId!==state.accountsLoadId)return;
     const before=selected().join('|');
-    state.accounts=data.accounts||[];state.groups=data.groups||[];
+    state.accounts=data.accounts||[];state.groups=data.groups||[];state.tracks=Array.isArray(trackData?.tracks)?trackData.tracks:[];
     const valid=new Set(state.accounts.map(accountId));
     state.selectedAccounts=new Set([...state.selectedAccounts].filter(id=>valid.has(id)));
     pruneFollowerSelection();
