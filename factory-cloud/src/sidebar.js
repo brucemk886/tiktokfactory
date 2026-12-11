@@ -25,7 +25,7 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("photo-factory-templates", "/photo-factory/templates", "模板工作台", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], photoFactoryGroup()),
-  moduleItem("psychology-benchmarks", "/psychology-benchmarks", "对标账号", ALL, psychologyGroup()),
+  moduleItem("psychology-benchmarks", "/psychology-benchmarks", "赛道与对标", ALL, psychologyGroup()),
   moduleItem("psychology-video-hits", "/psychology-video-hits", "素材库", ALL, psychologyGroup()),
   moduleItem("psychology", "/psychology-templates", "模板中心", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, legacyPsychologyToolsGroup(), "psychology"),

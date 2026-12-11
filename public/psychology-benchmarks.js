@@ -352,27 +352,34 @@ async function openTrackDialog(track = null) {
   $('trackDialog').showModal();
 }
 
+function renderTargetAccountOptions(editingId = '', selectedId = '', prevTargetId = '') {
+  const targetSel = $('accTargetAccount');
+  if (!targetSel) return;
+  const q = String($('accTargetSearch')?.value || '').trim().toLowerCase();
+  const usedBy = new Map();
+  for (const a of state.accounts) {
+    if (a.id !== editingId && a.targetAccountId) usedBy.set(a.targetAccountId, a.handle);
+  }
+  const matches = (a) => !q || a.id === selectedId || `${a.label} ${a.username} ${a.displayName}`.toLowerCase().includes(q);
+  const active = state.tiktokAccounts.filter((a) => (!a.retired || a.id === prevTargetId || a.id === selectedId) && matches(a));
+  const retired = state.tiktokAccounts.filter((a) => a.retired && a.id !== prevTargetId && a.id !== selectedId && matches(a));
+  const optHtml = (a) => {
+    const busy = usedBy.get(a.id);
+    const fans = a.followers === null || a.followers === undefined ? '' : ` · ${fmt(a.followers)}粉`;
+    const suffix = busy ? ` [已被 ${busy} 占用]` : (a.retired ? ' [已弃用/限流]' : '');
+    return `<option value="${esc(a.id)}">${esc(a.label)}${fans}${esc(suffix)}</option>`;
+  };
+  const emptyLabel = q && !active.length && !retired.length ? '未找到匹配的 TikTok 账号' : '暂未绑定（先仅抓取入库）';
+  targetSel.innerHTML = `<option value="">${emptyLabel}</option>`
+    + active.map(optHtml).join('')
+    + (retired.length ? `<optgroup label="已弃用 / 限流旧号">${retired.map(optHtml).join('')}</optgroup>` : '');
+  targetSel.value = selectedId || '';
+}
+
 function syncAccountBindingSelects(currentAcc = null) {
   const editingId = currentAcc?.id || '';
-  const targetSel = $('accTargetAccount');
-  if (targetSel) {
-    const usedBy = new Map();
-    for (const a of state.accounts) {
-      if (a.id !== editingId && a.targetAccountId) usedBy.set(a.targetAccountId, a.handle);
-    }
-    const active = state.tiktokAccounts.filter((a) => !a.retired || a.id === currentAcc?.targetAccountId);
-    const retired = state.tiktokAccounts.filter((a) => a.retired && a.id !== currentAcc?.targetAccountId);
-    const optHtml = (a) => {
-      const busy = usedBy.get(a.id);
-      const fans = a.followers === null || a.followers === undefined ? '' : ` · ${fmt(a.followers)}粉`;
-      const suffix = busy ? ` [已被 ${busy} 占用]` : (a.retired ? ' [已弃用/限流]' : '');
-      return `<option value="${esc(a.id)}">${esc(a.label)}${fans}${esc(suffix)}</option>`;
-    };
-    targetSel.innerHTML = '<option value="">暂未绑定（先仅抓取入库）</option>'
-      + active.map(optHtml).join('')
-      + (retired.length ? `<optgroup label="已弃用 / 限流旧号">${retired.map(optHtml).join('')}</optgroup>` : '');
-    targetSel.value = currentAcc?.targetAccountId || '';
-  }
+  if ($('accTargetSearch')) $('accTargetSearch').value = '';
+  renderTargetAccountOptions(editingId, currentAcc?.targetAccountId || '', currentAcc?.targetAccountId || '');
 
   const presetSel = $('accStylePresetSelect');
   if (presetSel) {
@@ -617,6 +624,11 @@ $('accTrackSelect')?.addEventListener('change', () => {
   if (tr.aspectRatio !== 'auto') $('accAspectRatio').value = tr.aspectRatio;
 });
 $('accTargetAccount')?.addEventListener('change', updateAccountBindingHints);
+$('accTargetSearch')?.addEventListener('input', () => {
+  const editingId = $('accId')?.value || '';
+  const currentVal = $('accTargetAccount')?.value || '';
+  renderTargetAccountOptions(editingId, currentVal, state.editingPrevTargetId);
+});
 $('accStylePresetSelect')?.addEventListener('change', () => {
   const v = $('accStylePresetSelect').value;
   const isCustom = v === '__custom__';
