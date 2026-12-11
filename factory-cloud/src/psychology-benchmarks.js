@@ -999,7 +999,7 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         secCache[cleanHandle] = secUid;
         secCacheDirty = true;
       }
-      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, maxPages: pagesToFetch, username: cleanHandle });
+      const posts = await fetchTikHubUserPosts(env, secUid, { count: 35, maxPages: pagesToFetch, username: cleanHandle });
       const minViews = Number(acc.min_views || 0);
       const minDur = Number(acc.min_duration_sec || 0);
       const maxTake = Math.max(1, Number(acc.max_daily_items || 5));

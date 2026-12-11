@@ -196,13 +196,13 @@
       <div class="bm-grid-2">
         <label>抓取模式
           <select id="accFetchMode">
-            <option value="daily">每日抓取（每次拉最新 1 页 / 20 条）</option>
+            <option value="daily">每日抓取（每次拉最新 1 页 / 最多 35 条）</option>
             <option value="once">一次性抓取（按页数拉历史，不参与每日自动扫）</option>
           </select>
         </label>
-        <label id="accMaxPagesWrap" hidden>请求页数（每页 20 条，1–20 页）
+        <label id="accMaxPagesWrap" hidden>请求页数（每页最多 35 条，1–20 页）
           <input id="accMaxPages" type="number" min="1" max="20" value="5">
-          <small id="accMaxPagesHint" class="bm-status">预计最多扫描 100 条，再按播放量与时长筛选</small>
+          <small id="accMaxPagesHint" class="bm-status">预计最多扫描 175 条，再按播放量与时长筛选</small>
         </label>
       </div>
       <div class="bm-grid-3">

@@ -203,7 +203,7 @@ function renderAccounts() {
         <small>🎭 ${esc(stylePresetLabel(a.stylePreset))}</small>
       </td>
       <td>
-        <strong>${a.fetchMode === 'once' ? `一次性 · ${a.maxPages || 5}页（${(a.maxPages || 5) * 20}条）` : '每日抓取（最新20条）'}</strong>
+        <strong>${a.fetchMode === 'once' ? `一次性 · ${a.maxPages || 5}页（最多${(a.maxPages || 5) * 35}条）` : '每日抓取（最新35条）'}</strong>
         <small>播放 ≥ ${fmt(a.minViews)}${a.minDurationSec ? ` · ≥${a.minDurationSec}秒` : ''} · 最多入队 ${a.maxDailyItems} 条</small>
       </td>
       <td>
@@ -427,7 +427,7 @@ function updateFetchModeUI() {
   const isOnce = mode === 'once';
   if ($('accMaxPagesWrap')) $('accMaxPagesWrap').hidden = !isOnce;
   const pages = Math.max(1, Math.min(20, Number($('accMaxPages')?.value || 5)));
-  if ($('accMaxPagesHint')) $('accMaxPagesHint').textContent = `预计最多扫描 ${pages * 20} 条，再按播放量与时长筛选`;
+  if ($('accMaxPagesHint')) $('accMaxPagesHint').textContent = `预计最多扫描 ${pages * 35} 条，再按播放量与时长筛选`;
   if ($('accMaxItemsLabel')) $('accMaxItemsLabel').textContent = isOnce ? '本次最多筛选入队条数' : '每日最多入队条数';
 }
 
