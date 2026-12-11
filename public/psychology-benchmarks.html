@@ -182,6 +182,18 @@
         </label>
       </div>
       <label class="bm-check" id="accRetireWrap" hidden><input id="accRetirePrev" type="checkbox" checked> 换绑时将原旧号标记为「已弃用 / 限流」（防止以后误选；已发过的内容永久锁死不复用）</label>
+      <div class="bm-grid-2">
+        <label>抓取模式
+          <select id="accFetchMode">
+            <option value="daily">每日抓取（每次拉最新 1 页 / 20 条）</option>
+            <option value="once">一次性抓取（按页数拉历史，不参与每日自动扫）</option>
+          </select>
+        </label>
+        <label id="accMaxPagesWrap" hidden>请求页数（每页 20 条，1–20 页）
+          <input id="accMaxPages" type="number" min="1" max="20" value="5">
+          <small id="accMaxPagesHint" class="bm-status">预计最多扫描 100 条，再按播放量与时长筛选</small>
+        </label>
+      </div>
       <div class="bm-grid-3">
         <label>最低播放量门槛（只抓真爆款）
           <input id="accMinViews" type="number" min="0" max="1000000000" value="100000">
@@ -189,7 +201,7 @@
         <label>最小时长（秒，0 不限）
           <input id="accMinDuration" type="number" min="0" max="7200" value="60">
         </label>
-        <label>每日最多抓取条数
+        <label><span id="accMaxItemsLabel">每日最多入队条数</span>
           <input id="accMaxDaily" type="number" min="1" max="100" value="5">
         </label>
       </div>

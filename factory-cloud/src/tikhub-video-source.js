@@ -43,7 +43,7 @@ export async function fetchTikHubSecUid(env, username) {
 export async function fetchTikHubUserPosts(env, secUserId, { count = 20, maxPages = 1, username = '' } = {}) {
   const sec = String(secUserId || '').trim();
   if (!sec) fail('缺少 sec_user_id。', 400);
-  const pages = Math.max(1, Math.min(5, Number(maxPages) || 1));
+  const pages = Math.max(1, Math.min(20, Number(maxPages) || 1));
   const perPage = Math.max(1, Math.min(35, Number(count) || 20));
   const cleanHandle = String(username || '').trim().replace(/^@+/, '');
   const seen = new Set();

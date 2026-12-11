@@ -203,8 +203,8 @@ function renderAccounts() {
         <small>🎭 ${esc(stylePresetLabel(a.stylePreset))}</small>
       </td>
       <td>
-        播放 ≥ ${fmt(a.minViews)}
-        <small>${a.minDurationSec ? `时长 ≥ ${a.minDurationSec} 秒` : '不限时长'} · 每日最多 ${a.maxDailyItems} 条</small>
+        <strong>${a.fetchMode === 'once' ? `一次性 · ${a.maxPages || 5}页（${(a.maxPages || 5) * 20}条）` : '每日抓取（最新20条）'}</strong>
+        <small>播放 ≥ ${fmt(a.minViews)}${a.minDurationSec ? ` · ≥${a.minDurationSec}秒` : ''} · 最多入队 ${a.maxDailyItems} 条</small>
       </td>
       <td>
         待复刻 ${a.pendingCount} · 生产中 ${a.claimedCount}
@@ -213,7 +213,7 @@ function renderAccounts() {
       <td><span class="bm-badge ${a.enabled ? 'is-on' : 'is-off'}">${a.enabled ? '启用中' : '已暂停'}</span></td>
       <td>
         <div class="bm-row-actions">
-          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">⚡ 抓新爆款</button><button type="button" data-sync-history="${esc(a.id)}">挖历史爆款</button>` : ''}
+          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">⚡ ${a.fetchMode === 'once' ? `抓取 ${a.maxPages || 5} 页` : '抓新爆款'}</button>` : ''}
           <button type="button" data-edit-account="${esc(a.id)}">🔄 换绑/编辑</button>
           <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
@@ -389,6 +389,15 @@ function syncAccountBindingSelects(currentAcc = null) {
   }
 }
 
+function updateFetchModeUI() {
+  const mode = $('accFetchMode')?.value || 'daily';
+  const isOnce = mode === 'once';
+  if ($('accMaxPagesWrap')) $('accMaxPagesWrap').hidden = !isOnce;
+  const pages = Math.max(1, Math.min(20, Number($('accMaxPages')?.value || 5)));
+  if ($('accMaxPagesHint')) $('accMaxPagesHint').textContent = `预计最多扫描 ${pages * 20} 条，再按播放量与时长筛选`;
+  if ($('accMaxItemsLabel')) $('accMaxItemsLabel').textContent = isOnce ? '本次最多筛选入队条数' : '每日最多入队条数';
+}
+
 function updateAccountBindingHints() {
   const editingId = $('accId').value;
   const targetId = $('accTargetAccount')?.value || '';
@@ -433,6 +442,8 @@ async function openAccountDialog(account = null) {
     $('accStylePreset').hidden = isKnown;
   }
   $('accAspectRatio').value = account?.aspectRatio || '16:9';
+  if ($('accFetchMode')) $('accFetchMode').value = account?.fetchMode === 'once' ? 'once' : 'daily';
+  if ($('accMaxPages')) $('accMaxPages').value = String(account?.maxPages || 5);
   $('accMinViews').value = account ? String(account.minViews) : '100000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
   $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
@@ -441,6 +452,7 @@ async function openAccountDialog(account = null) {
   if ($('accRetirePrev')) $('accRetirePrev').checked = true;
   $('accNotes').value = account?.notes || '';
   setStatus('accountFormStatus', '');
+  updateFetchModeUI();
   updateAccountBindingHints();
   $('accountDialog').showModal();
 }
@@ -614,6 +626,13 @@ $('accStylePresetSelect')?.addEventListener('change', () => {
   updateAccountBindingHints();
 });
 $('accStylePreset')?.addEventListener('input', updateAccountBindingHints);
+$('accFetchMode')?.addEventListener('change', () => {
+  if ($('accFetchMode').value === 'once' && Number($('accMaxDaily').value) <= 5) {
+    $('accMaxDaily').value = '20';
+  }
+  updateFetchModeUI();
+});
+$('accMaxPages')?.addEventListener('input', updateFetchModeUI);
 $('enqTrackSelect')?.addEventListener('change', () => {
   const tr = trackById($('enqTrackSelect').value);
   if (!tr) return;
@@ -642,6 +661,8 @@ $('accountForm').addEventListener('submit', async (e) => {
     stylePreset: $('accStylePreset').value.trim(),
     targetAccountId: $('accTargetAccount')?.value || '',
     retirePreviousAccount: Boolean($('accRetirePrev')?.checked && state.editingPrevTargetId && ($('accTargetAccount')?.value || '') !== state.editingPrevTargetId),
+    fetchMode: $('accFetchMode')?.value === 'once' ? 'once' : 'daily',
+    maxPages: Number($('accMaxPages')?.value || 5),
     aspectRatio: $('accAspectRatio').value,
     minViews: Number($('accMinViews').value || 0),
     minDurationSec: Number($('accMinDuration').value || 0),
@@ -693,7 +714,7 @@ $('bmAccountsRows').addEventListener('click', async (e) => {
   const syncBtn = e.target.closest('[data-sync-account]');
   if (syncBtn) {
     const acc = state.accounts.find((a) => a.id === syncBtn.dataset.syncAccount);
-    if (acc) runSync(`/accounts/${acc.id}/sync`, syncBtn, acc.handle, 'recent');
+    if (acc) runSync(`/accounts/${acc.id}/sync`, syncBtn, acc.handle, acc.fetchMode === 'once' ? 'history' : 'recent');
     return;
   }
   const histBtn = e.target.closest('[data-sync-history]');

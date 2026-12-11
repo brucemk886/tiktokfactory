@@ -57,8 +57,18 @@ function normalizeBindingStore(raw = {}) {
       if (bid && tid) bindings[bid] = tid;
     }
   }
+  const fetchConfigs = {};
+  if (raw?.fetchConfigs && typeof raw.fetchConfigs === 'object') {
+    for (const [k, v] of Object.entries(raw.fetchConfigs)) {
+      const bid = String(k || '').trim();
+      if (!bid || !v || typeof v !== 'object') continue;
+      const fetchMode = v.fetchMode === 'once' ? 'once' : 'daily';
+      const maxPages = Math.max(1, Math.min(20, Number(v.maxPages) || (fetchMode === 'once' ? 5 : 1)));
+      fetchConfigs[bid] = { fetchMode, maxPages };
+    }
+  }
   const retiredAccountIds = [...new Set((Array.isArray(raw?.retiredAccountIds) ? raw.retiredAccountIds : []).map(normalizeAccountId).filter(Boolean))];
-  return { bindings, retiredAccountIds, updatedAt: Number(raw?.updatedAt || 0) };
+  return { bindings, fetchConfigs, retiredAccountIds, updatedAt: Number(raw?.updatedAt || 0) };
 }
 
 async function loadBindings(db) {
@@ -237,7 +247,10 @@ export function extractVideoIdentity(rawUrl, fallbackPlatform = 'tiktok') {
   return { platform: fallbackPlatform, externalId, videoUrl: parsed.href.slice(0, 1000) };
 }
 
-function publicAccount(row, bindingMap = {}) {
+function publicAccount(row, bindingMap = {}, fetchConfigMap = {}) {
+  const fc = fetchConfigMap[row.id] || {};
+  const fetchMode = fc.fetchMode === 'once' ? 'once' : 'daily';
+  const maxPages = Math.max(1, Math.min(20, Number(fc.maxPages) || (fetchMode === 'once' ? 5 : 1)));
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -249,6 +262,8 @@ function publicAccount(row, bindingMap = {}) {
     importSource: row.import_source,
     stylePreset: row.style_preset,
     targetAccountId: bindingMap[row.id] || '',
+    fetchMode,
+    maxPages,
     aspectRatio: row.aspect_ratio,
     minViews: Number(row.min_views || 0),
     minDurationSec: Number(row.min_duration_sec || 0),
@@ -388,8 +403,9 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       listDirectoryTikTokAccounts(db),
     ]);
     const bindingMap = bindingStore.bindings || {};
+    const fetchConfigMap = bindingStore.fetchConfigs || {};
     const retiredSet = new Set(bindingStore.retiredAccountIds || []);
-    const publicAccounts = (accountsRes.results || []).map((r) => publicAccount(r, bindingMap));
+    const publicAccounts = (accountsRes.results || []).map((r) => publicAccount(r, bindingMap, fetchConfigMap));
     const publicTasks = (tasksRes.results || []).map((r) => publicTask(r, bindingMap));
     const sourceRouting = {};
     for (const t of publicTasks) {
@@ -622,13 +638,19 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       throw error;
     }
     const bindingStore = await loadBindings(db);
+    let bindingDirty = false;
     if (targetAccountId) {
       bindingStore.bindings[id] = targetAccountId;
       bindingStore.retiredAccountIds = bindingStore.retiredAccountIds.filter((x) => x !== targetAccountId);
-      await saveBindings(db, bindingStore);
+      bindingDirty = true;
     }
+    const fetchMode = body.fetchMode === 'once' ? 'once' : 'daily';
+    const maxPages = cleanInt(body.maxPages, fetchMode === 'once' ? 5 : 1, 1, 20, '请求页数');
+    bindingStore.fetchConfigs[id] = { fetchMode, maxPages };
+    bindingDirty = true;
+    if (bindingDirty) await saveBindings(db, bindingStore);
     const created = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(id).first();
-    return json({ ok: true, account: publicAccount(created, bindingStore.bindings) }, 201);
+    return json({ ok: true, account: publicAccount(created, bindingStore.bindings, bindingStore.fetchConfigs) }, 201);
   }
 
   const accountMatch = path.match(/^\/accounts\/(bm-[a-f0-9]{24})$/);
@@ -670,6 +692,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         throw error;
       }
       const bindingStore = await loadBindings(db);
+      let bindingDirty = false;
       if (body.targetAccountId !== undefined) {
         const prevTarget = bindingStore.bindings[existing.id] || '';
         const nextTarget = normalizeAccountId(body.targetAccountId || '');
@@ -682,15 +705,26 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         if (body.retirePreviousAccount && prevTarget && prevTarget !== nextTarget) {
           bindingStore.retiredAccountIds = [...new Set([...bindingStore.retiredAccountIds, prevTarget])];
         }
-        await saveBindings(db, bindingStore);
+        bindingDirty = true;
       }
+      if (body.fetchMode !== undefined || body.maxPages !== undefined) {
+        const prevFc = bindingStore.fetchConfigs[existing.id] || { fetchMode: 'daily', maxPages: 1 };
+        const nextMode = body.fetchMode !== undefined ? (body.fetchMode === 'once' ? 'once' : 'daily') : prevFc.fetchMode;
+        const nextPages = body.maxPages !== undefined
+          ? cleanInt(body.maxPages, nextMode === 'once' ? 5 : 1, 1, 20, '请求页数')
+          : prevFc.maxPages;
+        bindingStore.fetchConfigs[existing.id] = { fetchMode: nextMode, maxPages: nextPages };
+        bindingDirty = true;
+      }
+      if (bindingDirty) await saveBindings(db, bindingStore);
       const updated = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(existing.id).first();
-      return json({ ok: true, account: publicAccount(updated, bindingStore.bindings) });
+      return json({ ok: true, account: publicAccount(updated, bindingStore.bindings, bindingStore.fetchConfigs) });
     }
     if (request.method === 'DELETE') {
       const bindingStore = await loadBindings(db);
-      if (bindingStore.bindings[existing.id]) {
+      if (bindingStore.bindings[existing.id] || bindingStore.fetchConfigs[existing.id]) {
         delete bindingStore.bindings[existing.id];
+        delete bindingStore.fetchConfigs[existing.id];
         await saveBindings(db, bindingStore);
       }
       await db.batch([
@@ -843,8 +877,9 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   if (syncAccMatch && request.method === 'POST') {
     const account = await loadOwnedAccount(db, syncAccMatch[1], user);
     const body = await readJson(request).catch(() => ({}));
-    const mode = body.mode === 'history' ? 'history' : 'recent';
-    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), accountId: account.id, mode });
+    const mode = body.mode === 'history' ? 'history' : (body.mode === 'recent' ? 'recent' : 'auto');
+    const maxPages = body.maxPages ? cleanInt(body.maxPages, 5, 1, 20, '请求页数') : 0;
+    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), accountId: account.id, mode, maxPages });
     return json(result);
   }
 
@@ -910,7 +945,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   fail('接口或请求方法不存在。', 404);
 }
 
-export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '', mode = 'recent', scheduled = false } = {}) {
+export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '', mode = 'auto', maxPages = 0, scheduled = false } = {}) {
   const db = env.DB;
   if (scheduled) {
     const auto = await loadAutomation(db);
@@ -918,11 +953,11 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
       return { ok: true, skipped: 'auto-scan-disabled', scannedAccounts: 0, createdCount: 0, duplicateCount: 0, skippedThreshold: 0, errors: [] };
     }
   }
-  const isHistory = mode === 'history';
   if (!String(env.TIKHUB_API_KEY || '').trim()) {
     fail('尚未配置 TIKHUB_API_KEY，无法自动抓取 TikTok 对标爆款。', 503);
   }
-  const tracks = await loadTracks(db);
+  const [tracks, bindingStore] = await Promise.all([loadTracks(db), loadBindings(db)]);
+  const fetchConfigMap = bindingStore.fetchConfigs || {};
   const disabledTrackIds = new Set(tracks.filter((t) => !t.enabled).map((t) => t.id));
   const rowsRes = accountId
     ? await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(accountId).all()
@@ -934,7 +969,12 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         ORDER BY last_synced_at ASC, updated_at DESC
         LIMIT 30
       `).bind(Number(Boolean(admin)), ownerId, importSource, importSource).all();
-  const targets = (rowsRes.results || []).filter((r) => r.platform === 'tiktok' && (accountId || !disabledTrackIds.has(r.import_source)));
+  const targets = (rowsRes.results || []).filter((r) => {
+    if (r.platform !== 'tiktok') return false;
+    if (!accountId && disabledTrackIds.has(r.import_source)) return false;
+    if (scheduled && fetchConfigMap[r.id]?.fetchMode === 'once') return false;
+    return true;
+  });
   if (!targets.length) {
     return { ok: true, scannedAccounts: 0, createdCount: 0, duplicateCount: 0, skippedThreshold: 0, errors: [] };
   }
@@ -949,6 +989,9 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
   for (const acc of targets) {
     const cleanHandle = String(acc.handle || '').trim().replace(/^@+/, '').toLowerCase();
     if (!cleanHandle) continue;
+    const fc = fetchConfigMap[acc.id] || { fetchMode: 'daily', maxPages: 1 };
+    const useOnce = mode === 'history' || (mode === 'auto' && fc.fetchMode === 'once');
+    const pagesToFetch = maxPages > 0 ? maxPages : (useOnce ? Math.max(1, Math.min(20, Number(fc.maxPages) || 5)) : 1);
     try {
       let secUid = secCache[cleanHandle];
       if (!secUid) {
@@ -956,10 +999,10 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         secCache[cleanHandle] = secUid;
         secCacheDirty = true;
       }
-      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, maxPages: isHistory ? 5 : 1, username: cleanHandle });
+      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, maxPages: pagesToFetch, username: cleanHandle });
       const minViews = Number(acc.min_views || 0);
       const minDur = Number(acc.min_duration_sec || 0);
-      const maxDaily = isHistory ? Math.max(20, Number(acc.max_daily_items || 5)) : Math.max(1, Number(acc.max_daily_items || 5));
+      const maxTake = Math.max(1, Number(acc.max_daily_items || 5));
       const qualified = posts.filter((p) => {
         if (minViews > 0 && p.playCount < minViews) return false;
         if (minDur > 0 && p.durationSec > 0 && p.durationSec < minDur) return false;
@@ -970,7 +1013,7 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
       let addedForAcc = 0;
       const now = Date.now();
       for (const post of qualified) {
-        if (addedForAcc >= maxDaily) break;
+        if (addedForAcc >= maxTake) break;
         const { externalId, videoUrl } = extractVideoIdentity(post.videoUrl, 'tiktok');
         const id = 'rt-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
         try {

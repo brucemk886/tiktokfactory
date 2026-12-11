@@ -300,4 +300,18 @@ test('1-to-1 target account binding, quick rebind with retire, fixed stylePreset
   const tracksRes = await (await req('/tracks')).json();
   assert.equal(tracksRes.sourceRouting['vh-source-001'].targetAccountId, 'tk-new-2');
   assert.deepEqual(tracksRes.retiredAccountIds, ['tk-old-1']);
+
+  // Verify once fetchMode + maxPages persists on account
+  const onceAcc = await (await req('/accounts', 'POST', {
+    platform: 'tiktok',
+    handle: '@archive_viral',
+    importSource: 'track-2d-love',
+    stylePreset: 'warm-chibi-2',
+    fetchMode: 'once',
+    maxPages: 8,
+    minViews: 200000,
+    maxDailyItems: 25,
+  })).json();
+  assert.equal(onceAcc.account.fetchMode, 'once');
+  assert.equal(onceAcc.account.maxPages, 8);
 });
