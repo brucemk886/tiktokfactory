@@ -82,9 +82,9 @@
           <thead>
             <tr>
               <th>对标账号</th>
-              <th>绑定赛道 / IP</th>
-              <th>复刻规格</th>
-              <th>抓取门槛</th>
+              <th>1对1 绑定 TK 号</th>
+              <th>赛道 / 固定角色 IP</th>
+              <th>爆款门槛</th>
               <th>队列进度</th>
               <th>状态</th>
               <th>操作</th>
@@ -180,10 +180,23 @@
           </select>
         </label>
       </div>
-      <input type="hidden" id="accStylePreset" value="warm-chibi-1">
+      <div class="bm-grid-2">
+        <label>1 对 1 专属发布账号（自有 TikTok 号，随时 5 秒换绑）
+          <select id="accTargetAccount">
+            <option value="">暂未绑定（先仅抓取入库）</option>
+          </select>
+          <small id="accTargetHint" class="bm-status"></small>
+        </label>
+        <label>固定角色 IP / 画风预设
+          <select id="accStylePresetSelect"></select>
+          <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="warm-chibi-1" placeholder="自定义如 warm-chibi-4" style="margin-top:6px">
+          <small id="accStyleHint" class="bm-status"></small>
+        </label>
+      </div>
+      <label class="bm-check" id="accRetireWrap" hidden><input id="accRetirePrev" type="checkbox" checked> 换绑时将原旧号标记为「已弃用 / 限流」（防止以后误选；已发过的内容永久锁死不复用）</label>
       <div class="bm-grid-3">
-        <label>最低播放量门槛
-          <input id="accMinViews" type="number" min="0" max="1000000000" value="50000">
+        <label>最低播放量门槛（只抓真爆款）
+          <input id="accMinViews" type="number" min="0" max="1000000000" value="100000">
         </label>
         <label>最小时长（秒，0 不限）
           <input id="accMinDuration" type="number" min="0" max="7200" value="60">

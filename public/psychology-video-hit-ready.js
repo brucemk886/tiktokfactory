@@ -3,9 +3,13 @@ import {downloadReadyMaterials,formatBytes} from './psychology-video-hit-downloa
 import {mountVideoPosters} from './psychology-video-posters.js';
 export function mountReadyHits(hooks={}){
  const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,pageSize=12,rows=[],sourceFacets=[],trackMap=new Map(),trackObjMap=new Map(),canPublish=false,canOnePublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer=new URLSearchParams(location.search).get('importSource')||'',kind='all',imageIndex=0,previewRow=null;
+ const root=$('readyLibrary'),posters=mountVideoPosters(root);let page=1,pageSize=12,rows=[],sourceFacets=[],trackMap=new Map(),trackObjMap=new Map(),tkAccMap=new Map(),stylePresetMap=new Map(),sourceRouting={},trackPrimaryTarget={},canPublish=false,canOnePublish=false,more=false,requestId=0,controller,lastSignature='',query='',importer=new URLSearchParams(location.search).get('importSource')||'',kind='all',imageIndex=0,previewRow=null;
  const trackLabel=v=>trackMap.get(v)||v;
- fetch('/api/psychology-benchmarks/tracks',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d?.tracks)){trackMap=new Map(d.tracks.map(t=>[t.id,t.name]));trackObjMap=new Map(d.tracks.map(t=>[t.id,t]));renderSourcePills();if(rows.length)render();}}).catch(()=>{});
+ const styleLabel=v=>stylePresetMap.get(v)||v||'';
+ const tkLabel=id=>tkAccMap.get(id)?.label||(id?'@'+id.slice(0,12):'');
+ const resolveRoute=r=>{const direct=sourceRouting[r?.ref?.sourceId];if(direct?.targetAccountId)return direct;const fallback=trackPrimaryTarget[r?.importSource];if(fallback?.targetAccountId)return fallback;const tr=trackObjMap.get(r?.importSource);return {targetAccountId:tr?.accountIds?.[0]||'',stylePreset:direct?.stylePreset||fallback?.stylePreset||'',benchmarkHandle:direct?.benchmarkHandle||fallback?.benchmarkHandle||''};};
+ const calcScheduleTs=dayOffset=>{const n=Number(dayOffset)||0;if(n<=0)return Math.floor(Date.now()/1000)+600;const d=new Date(Date.now()+n*86400000);d.setHours(20,0,0,0);return Math.floor(d.getTime()/1000);};
+ fetch('/api/psychology-benchmarks/tracks',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d?.tracks)){trackMap=new Map(d.tracks.map(t=>[t.id,t.name]));trackObjMap=new Map(d.tracks.map(t=>[t.id,t]));}if(Array.isArray(d?.accounts))tkAccMap=new Map(d.accounts.map(a=>[a.id,a]));if(Array.isArray(d?.stylePresets))stylePresetMap=new Map(d.stylePresets.map(p=>[p.id,p.label]));if(d?.sourceRouting)sourceRouting=d.sourceRouting;if(d?.trackPrimaryTarget)trackPrimaryTarget=d.trackPrimaryTarget;renderSourcePills();if(rows.length)render();}).catch(()=>{});
  const syncSourceOptions=list=>{const dl=$('importSourceOptions');if(!dl||!Array.isArray(list))return;const seen=new Set([...dl.querySelectorAll('option')].map(o=>o.value));for(const item of list){if(item?.value&&!seen.has(item.value)){const opt=document.createElement('option');opt.value=item.value;dl.appendChild(opt);seen.add(item.value);}}};
  function renderSourcePills(){
   const host=$('readySourcePills');if(!host)return;
@@ -71,10 +75,12 @@ export function mountReadyHits(hooks={}){
   $('readyCards').innerHTML=rows.map((r,i)=>{
    const photo=r.canPhoto&&kind!=='video';
    const cover=photo?'<button class="vr-photo-cover" data-preview="'+i+'" aria-label="预览图文：'+esc(r.title)+'"><img src="'+esc(r.frames[0].previewUrl)+'" alt="'+esc(r.title)+' · 第1张" loading="lazy" referrerpolicy="no-referrer"><span>'+r.frames.length+' 张图片 · 点击预览</span></button>':'<div class="vr-player"><video controls playsinline preload="none" src="'+esc(r.previewUrl)+'" data-cover-src="'+esc(r.previewUrl)+'" aria-label="预览 '+esc(r.title)+'"></video><span class="video-cover-status" role="status">读取封面…</span><button type="button" class="video-cover-button" aria-label="播放视频预览" hidden><img alt="成片封面"><span aria-hidden="true">▶</span></button></div>';
-   const track=trackObjMap.get(r.importSource);
-   const boundCount=Array.isArray(track?.accountIds)?track.accountIds.length:0;
-   const approveBtn=canPublish&&r.canVideo&&boundCount?'<button type="button" class="vr-primary" data-approve-publish="'+i+'">✅ 通过并发布（'+boundCount+'个号）</button>':'';
-   return '<article class="vr-card"><label class="vr-select"><input type="checkbox" data-select-material="'+i+'" aria-label="选择素材 '+esc(materialId(r.ref))+'">选择素材</label>'+cover+'<div class="vr-card-body"><div class="vr-badges"><span class="vr-source-badge">'+esc(trackLabel(r.importSource))+'</span>'+(r.canPhoto?'<span>图文 · '+r.frames.length+' 张</span>':'')+(r.canVideo?'<span>视频成片</span>':'')+'<span class="vr-ready">待审核发布</span></div><h3>'+esc(r.title)+'</h3><p class="vh-material-id">素材 ID <code>'+esc(materialId(r.ref))+'</code></p><p class="vr-provenance">'+esc(trackLabel(r.importSource))+' · '+esc(r.ownerUsername||'未知用户')+' · '+esc(r.name)+'</p><p class="vr-created">创建时间 <time datetime="'+(Number(r.createdAt)>0?new Date(r.createdAt).toISOString():'')+'">'+esc(created(r.createdAt))+'</time></p><details class="vr-caption"><summary>查看发布文案</summary><p>'+esc(r.caption)+'</p></details><div class="vr-card-actions">'+(canPublish?(approveBtn+(r.canPhoto?'<a class="vr-primary" href="'+publish(r,'photo')+'">创建图文任务</a>':'')+(r.canVideo&&!boundCount?'<a class="vr-primary" href="'+publish(r,'video')+'">创建视频任务</a>':'')):'<span class="vh-note">需要心理学发布权限才能创建任务</span>')+'</div><div class="vr-secondary"><button type="button" data-requeue-remake="'+i+'">🔄 不满意重做</button>'+(canPublish&&r.canVideo&&boundCount?'<a href="'+publish(r,'video')+'">自定义排期</a>':'')+'<a href="'+detail(r)+'">查看详情</a><button type="button" class="vh-danger" data-delete-ready="'+i+'">删除</button>'+(photo&&r.canVideo?'<button data-preview-video="'+i+'">播放成片</button>':'')+(canOnePublish&&r.canVideo?'<a href="'+publish(r,'video','one')+'">TikTok One 发布</a>':'')+'</div></div></article>';
+   const route=resolveRoute(r);
+   const targetId=route.targetAccountId;
+   const styleBadge=route.stylePreset?'<span class="vr-source-badge">🎭 '+esc(styleLabel(route.stylePreset))+'</span>':'';
+   const targetBadge=targetId?'<span class="vr-ready">🎯 '+esc(tkLabel(targetId))+'</span>':'<span class="vr-ready">待绑 1对1 账号</span>';
+   const scheduleBar=canPublish&&r.canVideo&&targetId?'<select data-schedule-day="'+i+'" aria-label="选择发布时间" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:12px"><option value="0">今天（+10分钟）</option><option value="1">明天 20:00</option><option value="2">后天 20:00</option><option value="3">3天后 20:00</option><option value="4">4天后 20:00</option></select><button type="button" class="vr-primary" data-approve-publish="'+i+'">✅ 排期发给 '+esc(tkLabel(targetId))+'</button>':'';
+   return '<article class="vr-card"><label class="vr-select"><input type="checkbox" data-select-material="'+i+'" aria-label="选择素材 '+esc(materialId(r.ref))+'">选择素材</label>'+cover+'<div class="vr-card-body"><div class="vr-badges"><span class="vr-source-badge">'+esc(trackLabel(r.importSource))+'</span>'+styleBadge+targetBadge+(r.canPhoto?'<span>图文 · '+r.frames.length+' 张</span>':'')+(r.canVideo?'<span>视频成片</span>':'')+'</div><h3>'+esc(r.title)+'</h3><p class="vh-material-id">素材 ID <code>'+esc(materialId(r.ref))+'</code></p><p class="vr-provenance">'+esc(trackLabel(r.importSource))+(route.benchmarkHandle?' · 对标 '+esc(route.benchmarkHandle):'')+' · '+esc(r.name)+'</p><p class="vr-created">创建时间 <time datetime="'+(Number(r.createdAt)>0?new Date(r.createdAt).toISOString():'')+'">'+esc(created(r.createdAt))+'</time></p><details class="vr-caption"><summary>查看发布文案</summary><p>'+esc(r.caption)+'</p></details><div class="vr-card-actions">'+(canPublish?(scheduleBar+(r.canPhoto?'<a class="vr-primary" href="'+publish(r,'photo')+'">创建图文任务</a>':'')+(r.canVideo&&!targetId?'<a class="vr-primary" href="'+publish(r,'video')+'">创建视频任务</a>':'')):'<span class="vh-note">需要心理学发布权限才能创建任务</span>')+'</div><div class="vr-secondary"><button type="button" data-requeue-remake="'+i+'">🔄 不满意重做</button>'+(canPublish&&r.canVideo&&targetId?'<a href="'+publish(r,'video')+'">自定义排期</a>':'')+'<a href="'+detail(r)+'">查看详情</a><button type="button" class="vh-danger" data-delete-ready="'+i+'">删除</button>'+(photo&&r.canVideo?'<button data-preview-video="'+i+'">播放成片</button>':'')+(canOnePublish&&r.canVideo?'<a href="'+publish(r,'video','one')+'">TikTok One 发布</a>':'')+'</div></div></article>';
   }).join('')||'<div class="vr-empty"><strong>暂无符合条件的待发布素材</strong><p>仅展示已启用、素材齐全且未提交发布的二创。可调整筛选，或到来源管理补齐并启用版本。</p><a href="/psychology-video-hits?view=sources">查看来源管理 →</a></div>';
   posters.refresh();selectionState();
  }
@@ -97,19 +103,23 @@ export function mountReadyHits(hooks={}){
  $('readyCards').onclick=async e=>{
   const approve=e.target.closest('[data-approve-publish]');
   if(approve){
-   const row=rows[Number(approve.dataset.approvePublish)],track=trackObjMap.get(row?.importSource);
-   if(!row||!track?.accountIds?.length)return;
-   if(!confirm('确认通过并自动发布到赛道「'+track.name+'」绑定的 '+track.accountIds.length+' 个 TikTok 账号？（将在 10 分钟后开始发布）'))return;
-   approve.disabled=true;approve.textContent='正在提交发布…';
+   const idx=Number(approve.dataset.approvePublish),row=rows[idx],route=resolveRoute(row);
+   if(!row||!route.targetAccountId)return;
+   const daySel=approve.closest('.vr-card')?.querySelector('[data-schedule-day]');
+   const dayVal=daySel?Number(daySel.value):0;
+   const dayText=daySel?.selectedOptions?.[0]?.textContent||'今天（+10分钟）';
+   const targetName=tkLabel(route.targetAccountId);
+   if(!confirm('确认 1 对 1 排期发给专属号 '+targetName+'（时间：'+dayText+'）？\n发布后该成片将永久锁定，绝不复发给其他账号。'))return;
+   approve.disabled=true;approve.textContent='正在排期…';
    try{
-    const res=await fetch('/api/psychology-auto-publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),name:(track.name+' · '+row.title).slice(0,80),mediaType:'video',template:'selected-video',sourceType:'video-hits',isAiGenerated:true,videoVersions:[row.ref],count:1,connectionIds:track.accountIds,selection:'recent',query:'',scheduleAt:Math.floor(Date.now()/1000)+600,intervalMinutes:60,allowPeerReuse:false,rewriteCopy:false,musicIds:[]})});
+    const res=await fetch('/api/psychology-auto-publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),name:(trackLabel(row.importSource)+' · '+targetName+' · '+row.title).slice(0,80),mediaType:'video',template:'selected-video',sourceType:'video-hits',isAiGenerated:true,videoVersions:[row.ref],count:1,connectionIds:[route.targetAccountId],selection:'recent',query:'',scheduleAt:calcScheduleTs(dayVal),intervalMinutes:60,allowPeerReuse:false,rewriteCopy:false,musicIds:[]})});
     const data=await res.json();
-    if(!res.ok)throw new Error(data.error||'提交发布失败');
-    globalThis.LFUI?.toast('已通过审核并加入自动发布队列！');
+    if(!res.ok)throw new Error(data.error||'提交排期失败');
+    globalThis.LFUI?.toast('已排期发给 '+targetName+'（'+dayText+'），该成片已锁定防复发！');
     await load();
    }catch(err){
-    globalThis.LFUI?.toast(err.message||'提交发布失败',true);
-    approve.disabled=false;approve.textContent='✅ 通过并发布（'+track.accountIds.length+'个号）';
+    globalThis.LFUI?.toast(err.message||'提交排期失败',true);
+    approve.disabled=false;approve.textContent='✅ 排期发给 '+targetName;
    }
    return;
   }

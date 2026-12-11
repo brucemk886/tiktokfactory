@@ -245,3 +245,59 @@ test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps dail
   const claimPaused = await (await req('/tasks/claim', 'POST', { workerId: 'local' })).json();
   assert.equal(claimPaused.task, null);
 });
+
+test('1-to-1 target account binding, quick rebind with retire, fixed stylePreset catalog, and live sourceRouting', async (t) => {
+  const f = await setup(t);
+  const session = { user: { id: 'admin', username: 'admin', role: 'admin' } };
+  const req = (path, method = 'GET', body) => handlePsychologyBenchmarks(
+    new Request('https://factory.test/api/psychology-benchmarks' + path, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    f.env,
+    new URL('https://factory.test/api/psychology-benchmarks' + path),
+    session
+  );
+
+  // Create 1-to-1 benchmark account bound to tk-old-1 with fixed character IP warm-chibi-1
+  const created = await (await req('/accounts', 'POST', {
+    platform: 'tiktok',
+    handle: '@chibi_hit',
+    importSource: 'track-2d-love',
+    stylePreset: 'warm-chibi-1',
+    targetAccountId: 'tk-old-1',
+    aspectRatio: '9:16',
+  })).json();
+  assert.equal(created.ok, true);
+  assert.equal(created.account.targetAccountId, 'tk-old-1');
+  assert.equal(created.account.stylePreset, 'warm-chibi-1');
+  assert.equal(created.account.minViews, 100000);
+
+  // Enqueue + complete a task linked to vh-source-001
+  const enq = await (await req('/tasks', 'POST', {
+    benchmarkAccountId: created.account.id,
+    videoUrl: 'https://www.tiktok.com/@chibi_hit/video/7999000000000000001',
+  })).json();
+  assert.equal(enq.createdCount, 1);
+  const taskId = enq.tasks[0].id;
+  await req(`/tasks/${taskId}/complete`, 'POST', { status: 'done', videoHitSourceId: 'vh-source-001', videoHitVersion: 1 });
+
+  // Quick rebind to tk-new-2 and retire tk-old-1
+  const rebound = await (await req(`/accounts/${created.account.id}`, 'PATCH', {
+    targetAccountId: 'tk-new-2',
+    retirePreviousAccount: true,
+  })).json();
+  assert.equal(rebound.account.targetAccountId, 'tk-new-2');
+
+  // Verify overview & /tracks both expose live sourceRouting pointing to tk-new-2 + retired list + stylePresets
+  const overview = await (await req('')).json();
+  assert.ok(overview.stylePresets.some((p) => p.id === 'warm-chibi-1' && p.fixedCharacter === true));
+  assert.deepEqual(overview.retiredAccountIds, ['tk-old-1']);
+  assert.equal(overview.sourceRouting['vh-source-001'].targetAccountId, 'tk-new-2');
+  assert.equal(overview.sourceRouting['vh-source-001'].stylePreset, 'warm-chibi-1');
+
+  const tracksRes = await (await req('/tracks')).json();
+  assert.equal(tracksRes.sourceRouting['vh-source-001'].targetAccountId, 'tk-new-2');
+  assert.deepEqual(tracksRes.retiredAccountIds, ['tk-old-1']);
+});

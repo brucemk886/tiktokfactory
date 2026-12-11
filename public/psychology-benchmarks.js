@@ -11,13 +11,33 @@ const state = {
   query: '',
   tracks: [],
   automation: { autoScanEnabled: false, autoRemakeEnabled: false },
+  stylePresets: [],
+  retiredAccountIds: [],
   tiktokAccounts: [],
   trackSelectedAccounts: new Set(),
   accounts: [],
   tasks: [],
   facets: [],
-  summary: {}
+  summary: {},
+  editingPrevTargetId: ''
 };
+
+function stylePresetLabel(id) {
+  if (!id) return '未指定';
+  const hit = state.stylePresets.find((p) => p.id === id);
+  return hit ? hit.label : id;
+}
+
+function tiktokAccountById(id) {
+  if (!id) return null;
+  return state.tiktokAccounts.find((a) => a.id === id) || null;
+}
+
+function targetAccountLabel(id) {
+  if (!id) return '';
+  const acc = tiktokAccountById(id);
+  return acc ? acc.label : `@${id.slice(0, 12)}`;
+}
 
 function trackById(id) {
   return state.tracks.find((t) => t.id === id) || null;
@@ -162,7 +182,12 @@ function renderPills() {
 
 function renderAccounts() {
   const rows = state.accounts;
-  $('bmAccountsRows').innerHTML = rows.length ? rows.map((a) => `
+  $('bmAccountsRows').innerHTML = rows.length ? rows.map((a) => {
+    const tkAcc = tiktokAccountById(a.targetAccountId);
+    const targetBadge = a.targetAccountId
+      ? `<span class="bm-badge is-on">🎯 ${esc(targetAccountLabel(a.targetAccountId))}</span>${tkAcc && tkAcc.followers !== null ? `<small>${fmt(tkAcc.followers)} 粉丝</small>` : ''}`
+      : '<span class="bm-badge is-off">未绑 TK 号</span><small>点击「换绑」绑定 1 个专属号</small>';
+    return `
     <tr>
       <td>
         <span class="bm-badge is-${esc(a.platform)}">${a.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span>
@@ -171,10 +196,11 @@ function renderAccounts() {
         <small><a href="${esc(a.profileUrl)}" target="_blank" rel="noopener noreferrer">打开主页 ↗</a> · 上次同步：${esc(stamp(a.lastSyncedAt))}</small>
         ${a.notes ? `<small>${esc(a.notes)}</small>` : ''}
       </td>
-      <td><span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span></td>
+      <td>${targetBadge}</td>
       <td>
-        <strong>${esc(a.stylePreset)}</strong>
-        <small>画幅 ${esc(a.aspectRatio)} · ${a.autoEnableReady ? '回传自动启用' : '回传待人工确认'}</small>
+        <span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span>
+        <small>🎭 ${esc(stylePresetLabel(a.stylePreset))}</small>
+        <small>画幅 ${esc(a.aspectRatio)}</small>
       </td>
       <td>
         播放 ≥ ${fmt(a.minViews)}
@@ -188,15 +214,15 @@ function renderAccounts() {
       <td>
         <div class="bm-row-actions">
           ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">抓爆款</button><button type="button" data-sync-history="${esc(a.id)}">挖历史爆款</button>` : ''}
+          <button type="button" data-edit-account="${esc(a.id)}">🔄 换绑/编辑</button>
           <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
-          <button type="button" data-edit-account="${esc(a.id)}">编辑</button>
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
           <button type="button" class="bm-danger" data-delete-account="${esc(a.id)}">删除</button>
         </div>
       </td>
-    </tr>
-  `).join('') : '<tr><td colspan="7">还没有添加对标账号。点击右上角「＋ 添加对标账号」绑定一个对标源即可开始。</td></tr>';
-  setStatus('bmAccountsStatus', `共 ${rows.length} 个对标账号${state.importSource ? `（赛道：${state.importSource}）` : ''}`);
+    </tr>`;
+  }).join('') : '<tr><td colspan="7">还没有添加对标账号。点击右上角「＋ 添加对标账号」绑定 1 对 1 爆款镜像即可开始。</td></tr>';
+  setStatus('bmAccountsStatus', `共 ${rows.length} 个对标账号${state.importSource ? `（赛道：${trackLabel(state.importSource)}）` : ''}`);
 }
 
 const STATUS_LABELS = {
@@ -260,6 +286,9 @@ async function load() {
     state.summary = data.summary || {};
     state.automation = data.automation || { autoScanEnabled: false, autoRemakeEnabled: false };
     state.tracks = Array.isArray(data.tracks) ? data.tracks : [];
+    state.stylePresets = Array.isArray(data.stylePresets) ? data.stylePresets : state.stylePresets;
+    state.retiredAccountIds = Array.isArray(data.retiredAccountIds) ? data.retiredAccountIds : [];
+    if (Array.isArray(data.tiktokAccounts)) state.tiktokAccounts = data.tiktokAccounts;
     state.facets = data.importSources || [];
     state.accounts = data.accounts || [];
     state.tasks = data.tasks || [];
@@ -327,11 +356,72 @@ async function openTrackDialog(track = null) {
   renderTrackAccountList();
 }
 
-function openAccountDialog(account = null) {
+function syncAccountBindingSelects(currentAcc = null) {
+  const editingId = currentAcc?.id || '';
+  const targetSel = $('accTargetAccount');
+  if (targetSel) {
+    const usedBy = new Map();
+    for (const a of state.accounts) {
+      if (a.id !== editingId && a.targetAccountId) usedBy.set(a.targetAccountId, a.handle);
+    }
+    const active = state.tiktokAccounts.filter((a) => !a.retired || a.id === currentAcc?.targetAccountId);
+    const retired = state.tiktokAccounts.filter((a) => a.retired && a.id !== currentAcc?.targetAccountId);
+    const optHtml = (a) => {
+      const busy = usedBy.get(a.id);
+      const fans = a.followers === null || a.followers === undefined ? '' : ` · ${fmt(a.followers)}粉`;
+      const suffix = busy ? ` [已被 ${busy} 占用]` : (a.retired ? ' [已弃用/限流]' : '');
+      return `<option value="${esc(a.id)}">${esc(a.label)}${fans}${esc(suffix)}</option>`;
+    };
+    targetSel.innerHTML = '<option value="">暂未绑定（先仅抓取入库）</option>'
+      + active.map(optHtml).join('')
+      + (retired.length ? `<optgroup label="已弃用 / 限流旧号">${retired.map(optHtml).join('')}</optgroup>` : '');
+    targetSel.value = currentAcc?.targetAccountId || '';
+  }
+
+  const presetSel = $('accStylePresetSelect');
+  if (presetSel) {
+    const catalog = state.stylePresets.length ? state.stylePresets : [
+      { id: 'warm-chibi-1', label: 'Q漫暖纸风1（宝蓝卫衣男 + 珊瑚粉裙女）', fixedCharacter: true },
+      { id: 'warm-chibi-2', label: 'Q漫暖纸风2（反戴帽橘夹克男 + 墨镜淡紫女）', fixedCharacter: true },
+      { id: 'warm-chibi-3', label: 'Q漫暖纸风3（毛线帽姜黄外套男 + 丸子头酒红女）', fixedCharacter: true },
+      { id: 'stickman-dialogue', label: '极简抽象火柴人（情景对话）', fixedCharacter: false },
+      { id: 'suspense-25d', label: '2.5D暗黑悬疑（胶囊人/电影光影）', fixedCharacter: false },
+      { id: 'follow-source', label: '无固定角色（跟随原片风格）', fixedCharacter: false },
+    ];
+    presetSel.innerHTML = catalog.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')
+      + '<option value="__custom__">自定义新角色 IP 编号…</option>';
+  }
+}
+
+function updateAccountBindingHints() {
+  const editingId = $('accId').value;
+  const targetId = $('accTargetAccount')?.value || '';
+  const styleId = $('accStylePreset')?.value.trim() || '';
+  const usedTarget = targetId ? state.accounts.find((a) => a.id !== editingId && a.targetAccountId === targetId) : null;
+  setStatus('accTargetHint', usedTarget ? `⚠️ 注意：该 TK 号已被对标号 ${usedTarget.handle} 绑定，建议保持 1 对 1 防重复。` : '', Boolean(usedTarget));
+
+  const retireWrap = $('accRetireWrap');
+  if (retireWrap) {
+    const changed = Boolean(state.editingPrevTargetId && targetId !== state.editingPrevTargetId);
+    retireWrap.hidden = !changed;
+  }
+
+  const presetMeta = state.stylePresets.find((p) => p.id === styleId);
+  const usedStyle = (presetMeta?.fixedCharacter && styleId)
+    ? state.accounts.find((a) => a.id !== editingId && a.stylePreset === styleId)
+    : null;
+  setStatus('accStyleHint', usedStyle ? `⚠️ 固定角色 IP 冲突：${stylePresetLabel(styleId)} 已被 ${usedStyle.handle} 使用，避免跨号撞脸。` : '', Boolean(usedStyle));
+}
+
+async function openAccountDialog(account = null) {
+  await ensureTikTokAccountsLoaded();
   syncTrackSelects();
+  syncAccountBindingSelects(account);
   const defaultSource = account?.importSource || state.importSource || state.tracks[0]?.id || 'warm-chibi-1';
   const tr = trackById(defaultSource);
-  $('accountDialogTitle').textContent = account ? `编辑对标账号 · ${account.handle}` : '添加对标账号';
+  const presetVal = account?.stylePreset || (defaultSource.startsWith('warm-chibi') ? defaultSource : 'follow-source');
+  state.editingPrevTargetId = account?.targetAccountId || '';
+  $('accountDialogTitle').textContent = account ? `换绑 / 编辑对标账号 · ${account.handle}` : '添加 1 对 1 对标账号';
   $('accId').value = account?.id || '';
   $('accPlatform').value = account?.platform || 'tiktok';
   $('accHandle').value = account?.handle || '';
@@ -339,15 +429,21 @@ function openAccountDialog(account = null) {
   $('accProfileUrl').value = account?.profileUrl || '';
   $('accTrackSelect').value = tr ? tr.id : '';
   $('accImportSource').value = defaultSource;
-  $('accStylePreset').value = account?.stylePreset || defaultSource;
+  $('accStylePreset').value = presetVal;
+  const presetSel = $('accStylePresetSelect');
+  if (presetSel) {
+    presetSel.value = [...presetSel.options].some((o) => o.value === presetVal) ? presetVal : '__custom__';
+  }
   $('accAspectRatio').value = account?.aspectRatio || (tr && tr.aspectRatio !== 'auto' ? tr.aspectRatio : '16:9');
-  $('accMinViews').value = account ? String(account.minViews) : '50000';
+  $('accMinViews').value = account ? String(account.minViews) : '100000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
   $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
   $('accAutoEnable').checked = Boolean(account?.autoEnableReady);
   $('accEnabled').checked = account ? Boolean(account.enabled) : true;
+  if ($('accRetirePrev')) $('accRetirePrev').checked = true;
   $('accNotes').value = account?.notes || '';
   setStatus('accountFormStatus', '');
+  updateAccountBindingHints();
   $('accountDialog').showModal();
 }
 
@@ -513,9 +609,15 @@ $('accTrackSelect')?.addEventListener('change', () => {
   const tr = trackById($('accTrackSelect').value);
   if (!tr) return;
   $('accImportSource').value = tr.id;
-  $('accStylePreset').value = tr.id;
   if (tr.aspectRatio !== 'auto') $('accAspectRatio').value = tr.aspectRatio;
 });
+$('accTargetAccount')?.addEventListener('change', updateAccountBindingHints);
+$('accStylePresetSelect')?.addEventListener('change', () => {
+  const v = $('accStylePresetSelect').value;
+  if (v !== '__custom__') $('accStylePreset').value = v;
+  updateAccountBindingHints();
+});
+$('accStylePreset')?.addEventListener('input', updateAccountBindingHints);
 $('enqTrackSelect')?.addEventListener('change', () => {
   const tr = trackById($('enqTrackSelect').value);
   if (!tr) return;
@@ -542,6 +644,8 @@ $('accountForm').addEventListener('submit', async (e) => {
     profileUrl: $('accProfileUrl').value.trim(),
     importSource: $('accImportSource').value.trim().toLowerCase(),
     stylePreset: $('accStylePreset').value.trim(),
+    targetAccountId: $('accTargetAccount')?.value || '',
+    retirePreviousAccount: Boolean($('accRetirePrev')?.checked && state.editingPrevTargetId && ($('accTargetAccount')?.value || '') !== state.editingPrevTargetId),
     aspectRatio: $('accAspectRatio').value,
     minViews: Number($('accMinViews').value || 0),
     minDurationSec: Number($('accMinDuration').value || 0),

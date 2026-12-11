@@ -8,8 +8,18 @@ import { importSource as normalizeImportSource, fail } from '../../scripts/psych
 export const BENCHMARKS_BASE = '/api/psychology-benchmarks';
 const TRACKS_KV_KEY = 'psychology-content-tracks';
 const AUTOMATION_KV_KEY = 'psychology-benchmarks-automation';
+const BINDINGS_KV_KEY = 'psychology-benchmark-bindings';
 const SECUID_CACHE_KEY = 'benchmark-tikhub-secuids';
 const ACCOUNT_DIRECTORY_KEY = 'official-account-directory';
+
+export const STYLE_PRESET_CATALOG = [
+  { id: 'warm-chibi-1', label: 'Q漫暖纸风1（宝蓝卫衣男 + 珊瑚粉裙女）', fixedCharacter: true },
+  { id: 'warm-chibi-2', label: 'Q漫暖纸风2（反戴帽橘夹克男 + 墨镜淡紫女）', fixedCharacter: true },
+  { id: 'warm-chibi-3', label: 'Q漫暖纸风3（毛线帽姜黄外套男 + 丸子头酒红女）', fixedCharacter: true },
+  { id: 'stickman-dialogue', label: '极简抽象火柴人（情景对话）', fixedCharacter: false },
+  { id: 'suspense-25d', label: '2.5D暗黑悬疑（胶囊人/电影光影）', fixedCharacter: false },
+  { id: 'follow-source', label: '无固定角色（跟随原片风格）', fixedCharacter: false },
+];
 const PLATFORMS = new Set(['tiktok', 'youtube']);
 const RATIOS = new Set(['9:16', '16:9']);
 const TRACK_RATIOS = new Set(['auto', '9:16', '16:9']);
@@ -35,6 +45,29 @@ async function loadAutomation(db) {
 async function saveAutomation(db, next) {
   const clean = normalizeAutomation({ ...next, updatedAt: Date.now() });
   await kvSet(db, AUTOMATION_KV_KEY, clean);
+  return clean;
+}
+
+function normalizeBindingStore(raw = {}) {
+  const bindings = {};
+  if (raw?.bindings && typeof raw.bindings === 'object') {
+    for (const [k, v] of Object.entries(raw.bindings)) {
+      const bid = String(k || '').trim();
+      const tid = normalizeAccountId(v);
+      if (bid && tid) bindings[bid] = tid;
+    }
+  }
+  const retiredAccountIds = [...new Set((Array.isArray(raw?.retiredAccountIds) ? raw.retiredAccountIds : []).map(normalizeAccountId).filter(Boolean))];
+  return { bindings, retiredAccountIds, updatedAt: Number(raw?.updatedAt || 0) };
+}
+
+async function loadBindings(db) {
+  return normalizeBindingStore(await kvGet(db, BINDINGS_KV_KEY, null));
+}
+
+async function saveBindings(db, next) {
+  const clean = normalizeBindingStore({ ...next, updatedAt: Date.now() });
+  await kvSet(db, BINDINGS_KV_KEY, clean);
   return clean;
 }
 
@@ -204,7 +237,7 @@ export function extractVideoIdentity(rawUrl, fallbackPlatform = 'tiktok') {
   return { platform: fallbackPlatform, externalId, videoUrl: parsed.href.slice(0, 1000) };
 }
 
-function publicAccount(row) {
+function publicAccount(row, bindingMap = {}) {
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -215,6 +248,7 @@ function publicAccount(row) {
     profileUrl: row.profile_url || '',
     importSource: row.import_source,
     stylePreset: row.style_preset,
+    targetAccountId: bindingMap[row.id] || '',
     aspectRatio: row.aspect_ratio,
     minViews: Number(row.min_views || 0),
     minDurationSec: Number(row.min_duration_sec || 0),
@@ -232,13 +266,14 @@ function publicAccount(row) {
   };
 }
 
-function publicTask(row) {
+function publicTask(row, bindingMap = {}) {
   return {
     id: row.id,
     ownerId: row.owner_id,
     ownerUsername: row.owner_username || '',
     benchmarkAccountId: row.benchmark_account_id || '',
     benchmarkHandle: row.benchmark_handle || '',
+    targetAccountId: row.benchmark_account_id ? (bindingMap[row.benchmark_account_id] || '') : '',
     platform: row.platform,
     externalId: row.external_id,
     videoUrl: row.video_url,
@@ -346,7 +381,27 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       `).bind(user.id, adminFlag, user.id, adminFlag).all()
     ]);
 
-    const [tracks, automation] = await Promise.all([loadTracks(db), loadAutomation(db)]);
+    const [tracks, automation, bindingStore, tiktokAccounts] = await Promise.all([
+      loadTracks(db),
+      loadAutomation(db),
+      loadBindings(db),
+      listDirectoryTikTokAccounts(db),
+    ]);
+    const bindingMap = bindingStore.bindings || {};
+    const retiredSet = new Set(bindingStore.retiredAccountIds || []);
+    const publicAccounts = (accountsRes.results || []).map((r) => publicAccount(r, bindingMap));
+    const publicTasks = (tasksRes.results || []).map((r) => publicTask(r, bindingMap));
+    const sourceRouting = {};
+    for (const t of publicTasks) {
+      if (t.videoHitSourceId && !sourceRouting[t.videoHitSourceId]) {
+        sourceRouting[t.videoHitSourceId] = {
+          benchmarkAccountId: t.benchmarkAccountId,
+          benchmarkHandle: t.benchmarkHandle,
+          targetAccountId: t.targetAccountId,
+          stylePreset: t.stylePreset,
+        };
+      }
+    }
     return json({
       summary: {
         enabledAccounts: Number(summaryRow?.enabled_accounts || 0),
@@ -358,9 +413,13 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       },
       automation,
       tracks,
+      stylePresets: STYLE_PRESET_CATALOG,
+      retiredAccountIds: bindingStore.retiredAccountIds || [],
+      tiktokAccounts: tiktokAccounts.map((a) => ({ ...a, retired: retiredSet.has(a.id) })),
+      sourceRouting,
       importSources: (facetsRes.results || []).map((r) => ({ value: r.value, total: Number(r.total || 0) })),
-      accounts: (accountsRes.results || []).map(publicAccount),
-      tasks: (tasksRes.results || []).map(publicTask)
+      accounts: publicAccounts,
+      tasks: publicTasks
     });
   }
 
@@ -379,10 +438,60 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
     fail('请求方法无效。', 405);
   }
 
-  // GET / POST /api/psychology-benchmarks/tracks — Content Tracks with direct TikTok account binding
+  // GET / POST /api/psychology-benchmarks/tracks — Content Tracks + 1-to-1 bindings & style presets
   if (path === '/tracks' && request.method === 'GET') {
-    const [tracks, tiktokAccounts] = await Promise.all([loadTracks(db), listDirectoryTikTokAccounts(db)]);
-    return json({ tracks, accounts: tiktokAccounts });
+    const [tracks, tiktokAccounts, bindingStore, linkedTasksRes, linkedAccsRes] = await Promise.all([
+      loadTracks(db),
+      listDirectoryTikTokAccounts(db),
+      loadBindings(db),
+      db.prepare(`
+        SELECT t.video_hit_source_id, t.benchmark_account_id, t.style_preset,
+          (SELECT handle FROM psychology_benchmark_accounts a WHERE a.id=t.benchmark_account_id) benchmark_handle
+        FROM psychology_remake_tasks t
+        WHERE (t.owner_id=? OR ?=1) AND t.video_hit_source_id!=''
+        ORDER BY t.updated_at DESC
+        LIMIT 300
+      `).bind(user.id, adminFlag).all(),
+      db.prepare(`
+        SELECT id, handle, import_source, style_preset
+        FROM psychology_benchmark_accounts
+        WHERE (owner_id=? OR ?=1)
+      `).bind(user.id, adminFlag).all(),
+    ]);
+    const bindingMap = bindingStore.bindings || {};
+    const retiredSet = new Set(bindingStore.retiredAccountIds || []);
+    const sourceRouting = {};
+    for (const r of (linkedTasksRes.results || [])) {
+      if (r.video_hit_source_id && !sourceRouting[r.video_hit_source_id]) {
+        sourceRouting[r.video_hit_source_id] = {
+          benchmarkAccountId: r.benchmark_account_id || '',
+          benchmarkHandle: r.benchmark_handle || '',
+          targetAccountId: r.benchmark_account_id ? (bindingMap[r.benchmark_account_id] || '') : '',
+          stylePreset: r.style_preset || '',
+        };
+      }
+    }
+    const trackPrimaryTarget = {};
+    for (const a of (linkedAccsRes.results || [])) {
+      const tid = bindingMap[a.id] || '';
+      if (tid && !trackPrimaryTarget[a.import_source]) {
+        trackPrimaryTarget[a.import_source] = {
+          benchmarkAccountId: a.id,
+          benchmarkHandle: a.handle,
+          targetAccountId: tid,
+          stylePreset: a.style_preset || '',
+        };
+      }
+    }
+    return json({
+      tracks,
+      accounts: tiktokAccounts.map((a) => ({ ...a, retired: retiredSet.has(a.id) })),
+      stylePresets: STYLE_PRESET_CATALOG,
+      bindings: bindingMap,
+      retiredAccountIds: bindingStore.retiredAccountIds || [],
+      sourceRouting,
+      trackPrimaryTarget,
+    });
   }
   if (path === '/tracks' && request.method === 'POST') {
     const body = await readJson(request);
@@ -485,13 +594,14 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
     const importSource = normalizeImportSource(body.importSource || 'warm-chibi-1');
     const stylePreset = cleanStylePreset(body.stylePreset, importSource);
     const aspectRatio = cleanRatio(body.aspectRatio);
-    const minViews = cleanInt(body.minViews, 50000, 0, 1000000000, '最低播放量');
+    const minViews = cleanInt(body.minViews, 100000, 0, 1000000000, '最低播放量');
     const minDurationSec = cleanInt(body.minDurationSec, 0, 0, 7200, '最小时长');
     const maxDailyItems = cleanInt(body.maxDailyItems, 5, 1, 100, '每日抓取上限');
     const autoEnableReady = body.autoEnableReady ? 1 : 0;
     const enabled = body.enabled === false ? 0 : 1;
     const displayName = String(body.displayName || '').trim().slice(0, 80);
     const notes = String(body.notes || '').trim().slice(0, 300);
+    const targetAccountId = normalizeAccountId(body.targetAccountId || '');
     const now = Date.now();
     const id = 'bm-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
     try {
@@ -511,8 +621,14 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       }
       throw error;
     }
+    const bindingStore = await loadBindings(db);
+    if (targetAccountId) {
+      bindingStore.bindings[id] = targetAccountId;
+      bindingStore.retiredAccountIds = bindingStore.retiredAccountIds.filter((x) => x !== targetAccountId);
+      await saveBindings(db, bindingStore);
+    }
     const created = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(id).first();
-    return json({ ok: true, account: publicAccount(created) }, 201);
+    return json({ ok: true, account: publicAccount(created, bindingStore.bindings) }, 201);
   }
 
   const accountMatch = path.match(/^\/accounts\/(bm-[a-f0-9]{24})$/);
@@ -553,10 +669,30 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         }
         throw error;
       }
+      const bindingStore = await loadBindings(db);
+      if (body.targetAccountId !== undefined) {
+        const prevTarget = bindingStore.bindings[existing.id] || '';
+        const nextTarget = normalizeAccountId(body.targetAccountId || '');
+        if (nextTarget) {
+          bindingStore.bindings[existing.id] = nextTarget;
+          bindingStore.retiredAccountIds = bindingStore.retiredAccountIds.filter((x) => x !== nextTarget);
+        } else {
+          delete bindingStore.bindings[existing.id];
+        }
+        if (body.retirePreviousAccount && prevTarget && prevTarget !== nextTarget) {
+          bindingStore.retiredAccountIds = [...new Set([...bindingStore.retiredAccountIds, prevTarget])];
+        }
+        await saveBindings(db, bindingStore);
+      }
       const updated = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(existing.id).first();
-      return json({ ok: true, account: publicAccount(updated) });
+      return json({ ok: true, account: publicAccount(updated, bindingStore.bindings) });
     }
     if (request.method === 'DELETE') {
+      const bindingStore = await loadBindings(db);
+      if (bindingStore.bindings[existing.id]) {
+        delete bindingStore.bindings[existing.id];
+        await saveBindings(db, bindingStore);
+      }
       await db.batch([
         db.prepare("UPDATE psychology_remake_tasks SET benchmark_account_id='' WHERE benchmark_account_id=?").bind(existing.id),
         db.prepare('DELETE FROM psychology_benchmark_accounts WHERE id=?').bind(existing.id)
