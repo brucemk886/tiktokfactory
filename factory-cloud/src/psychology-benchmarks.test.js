@@ -167,3 +167,69 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   const claimed = await claimRes.json();
   assert.equal(claimed.task.externalId, 'tt-9876543210');
 });
+
+test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps daily items, and deduplicates', async (t) => {
+  const f = await setup(t);
+  let secUidCalls = 0;
+  let postsCalls = 0;
+  f.env.TIKHUB_API_KEY = 'tikhub-mock-key';
+  f.env.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('get_user_id_and_sec_user_id_by_username')) {
+      secUidCalls += 1;
+      return new Response(JSON.stringify({ code: 200, data: { sec_uid: 'MS4wLjAB_mock_sec_123' } }), { status: 200 });
+    }
+    if (u.includes('fetch_user_post_videos')) {
+      postsCalls += 1;
+      return new Response(JSON.stringify({
+        code: 200,
+        data: {
+          aweme_list: [
+            { aweme_id: '7001', desc: 'Viral Mystery 1', statistics: { play_count: 500000 }, video: { duration: 95000 }, author: { unique_id: 'mysteryhub' } },
+            { aweme_id: '7002', desc: 'Too Short', statistics: { play_count: 800000 }, video: { duration: 25000 }, author: { unique_id: 'mysteryhub' } },
+            { aweme_id: '7003', desc: 'Low Views', statistics: { play_count: 12000 }, video: { duration: 120000 }, author: { unique_id: 'mysteryhub' } },
+            { aweme_id: '7004', desc: 'Viral Mystery 2', statistics: { play_count: 220000 }, video: { duration: 130000 }, author: { unique_id: 'mysteryhub' } },
+            { aweme_id: '7005', desc: 'Viral Mystery 3 (over cap)', statistics: { play_count: 150000 }, video: { duration: 110000 }, author: { unique_id: 'mysteryhub' } },
+          ]
+        }
+      }), { status: 200 });
+    }
+    throw new Error('Unexpected fetch: ' + u);
+  };
+
+  const session = { user: { id: 'admin', username: 'admin', role: 'admin' } };
+  const req = (path, method = 'GET', body) => handlePsychologyBenchmarks(
+    new Request('https://factory.test/api/psychology-benchmarks' + path, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    f.env,
+    new URL('https://factory.test/api/psychology-benchmarks' + path),
+    session
+  );
+
+  // Add benchmark account: minViews=100k, minDurationSec=60, maxDailyItems=2
+  const createdAcc = await (await req('/accounts', 'POST', {
+    platform: 'tiktok', handle: '@mysteryhub', importSource: 'track-2d', aspectRatio: '16:9',
+    minViews: 100000, minDurationSec: 60, maxDailyItems: 2,
+  })).json();
+  assert.equal(createdAcc.ok, true);
+
+  // First sync: resolves sec_uid once, fetches posts, enqueues top 2 (7001, 7004), skips 2 below threshold (7002, 7003)
+  const sync1 = await (await req('/sync', 'POST', { importSource: 'track-2d' })).json();
+  assert.equal(sync1.ok, true);
+  assert.equal(sync1.scannedAccounts, 1);
+  assert.equal(sync1.createdCount, 2);
+  assert.equal(sync1.skippedThreshold, 2);
+  assert.equal(secUidCalls, 1);
+  assert.equal(postsCalls, 1);
+
+  // Second sync: reuses cached sec_uid (secUidCalls stays 1!), deduplicates 7001 & 7004, picks up 7005!
+  const sync2 = await (await req('/sync', 'POST', { importSource: 'track-2d' })).json();
+  assert.equal(sync2.ok, true);
+  assert.equal(sync2.createdCount, 1);
+  assert.equal(sync2.duplicateCount, 2);
+  assert.equal(secUidCalls, 1);
+  assert.equal(postsCalls, 2);
+});

@@ -170,6 +170,7 @@ function renderAccounts() {
       <td><span class="bm-badge ${a.enabled ? 'is-on' : 'is-off'}">${a.enabled ? '启用中' : '已暂停'}</span></td>
       <td>
         <div class="bm-row-actions">
+          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">抓爆款</button>` : ''}
           <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
           <button type="button" data-edit-account="${esc(a.id)}">编辑</button>
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
@@ -367,6 +368,29 @@ $('openEnqueueBtn').addEventListener('click', () => openEnqueueDialog(''));
 $('openTrackBtn')?.addEventListener('click', () => openTrackDialog(null));
 $('bmTracksRefresh')?.addEventListener('click', load);
 
+async function runSync(path, triggerBtn, label) {
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = '抓取中…'; }
+  setStatus('bmAccountsStatus', `正在通过 TikHub 扫描${label}的新爆款…`);
+  try {
+    const body = path === '/sync' && state.importSource ? { importSource: state.importSource } : {};
+    const res = await api(path, 'POST', body);
+    await load();
+    const errNote = res.errors?.length ? ` · 异常 ${res.errors.length} 个（${res.errors[0]}）` : '';
+    const msg = `抓取完成：扫描 ${res.scannedAccounts} 个对标号，新增 ${res.createdCount} 条达标爆款入队，跳过重复 ${res.duplicateCount} 条、未达门槛 ${res.skippedThreshold} 条${errNote}。`;
+    setStatus('bmAccountsStatus', msg, Boolean(res.errors?.length && !res.createdCount));
+    if (res.createdCount > 0) setTab('tasks');
+  } catch (err) {
+    setStatus('bmAccountsStatus', err.message || '抓取失败', true);
+  } finally {
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = path === '/sync' ? '⚡ 一键抓新爆款' : '抓爆款'; }
+  }
+}
+
+$('bmSyncAllBtn')?.addEventListener('click', () => {
+  const scopeLabel = state.importSource ? `赛道「${trackLabel(state.importSource)}」` : '全部启用对标号';
+  runSync('/sync', $('bmSyncAllBtn'), scopeLabel);
+});
+
 $('bmTrackCards')?.addEventListener('click', async (e) => {
   if (e.target.closest('a')) return;
   const editBtn = e.target.closest('[data-edit-track]');
@@ -516,6 +540,12 @@ $('enqueueForm').addEventListener('submit', async (e) => {
 });
 
 $('bmAccountsRows').addEventListener('click', async (e) => {
+  const syncBtn = e.target.closest('[data-sync-account]');
+  if (syncBtn) {
+    const acc = state.accounts.find((a) => a.id === syncBtn.dataset.syncAccount);
+    if (acc) runSync(`/accounts/${acc.id}/sync`, syncBtn, acc.handle);
+    return;
+  }
   const enq = e.target.closest('[data-enqueue-account]');
   if (enq) return openEnqueueDialog(enq.dataset.enqueueAccount);
   const edit = e.target.closest('[data-edit-account]');

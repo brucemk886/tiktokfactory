@@ -2,10 +2,12 @@ import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
 import { json, readJson } from './http.js';
 import { kvGet, kvSet } from './kv.js';
+import { fetchTikHubSecUid, fetchTikHubUserPosts } from './tikhub-video-source.js';
 import { importSource as normalizeImportSource, fail } from '../../scripts/psychology-video-hit-contract.js';
 
 export const BENCHMARKS_BASE = '/api/psychology-benchmarks';
 const TRACKS_KV_KEY = 'psychology-content-tracks';
+const SECUID_CACHE_KEY = 'benchmark-tikhub-secuids';
 const ACCOUNT_DIRECTORY_KEY = 'official-account-directory';
 const PLATFORMS = new Set(['tiktok', 'youtube']);
 const RATIOS = new Set(['9:16', '16:9']);
@@ -650,6 +652,22 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
     return json({ ok: true, task: publicTask(updated) });
   }
 
+  // POST /api/psychology-benchmarks/sync — scan enabled TikTok benchmark accounts via TikHub
+  if (path === '/sync' && request.method === 'POST') {
+    const body = await readJson(request).catch(() => ({}));
+    const importer = body.importSource ? normalizeImportSource(body.importSource) : '';
+    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), importSource: importer });
+    return json(result);
+  }
+
+  // POST /api/psychology-benchmarks/accounts/:id/sync — scan a single benchmark account via TikHub
+  const syncAccMatch = path.match(/^\/accounts\/(bm-[a-f0-9]{24})\/sync$/);
+  if (syncAccMatch && request.method === 'POST') {
+    const account = await loadOwnedAccount(db, syncAccMatch[1], user);
+    const result = await syncAllBenchmarkAccounts(env, { ownerId: user.id, admin: isAdmin(user), accountId: account.id });
+    return json(result);
+  }
+
   // PATCH / DELETE /api/psychology-benchmarks/tasks/:id
   const taskMatch = path.match(/^\/tasks\/(rt-[a-f0-9]{24})$/);
   if (taskMatch) {
@@ -675,4 +693,89 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   }
 
   fail('接口或请求方法不存在。', 404);
+}
+
+export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '' } = {}) {
+  const db = env.DB;
+  if (!String(env.TIKHUB_API_KEY || '').trim()) {
+    fail('尚未配置 TIKHUB_API_KEY，无法自动抓取 TikTok 对标爆款。', 503);
+  }
+  const rowsRes = accountId
+    ? await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(accountId).all()
+    : await db.prepare(`
+        SELECT * FROM psychology_benchmark_accounts
+        WHERE platform='tiktok' AND enabled=1
+          AND (?=1 OR owner_id=?)
+          AND (?='' OR import_source=?)
+        ORDER BY last_synced_at ASC, updated_at DESC
+        LIMIT 30
+      `).bind(Number(Boolean(admin)), ownerId, importSource, importSource).all();
+  const targets = (rowsRes.results || []).filter((r) => r.platform === 'tiktok');
+  if (!targets.length) {
+    return { ok: true, scannedAccounts: 0, createdCount: 0, duplicateCount: 0, skippedThreshold: 0, errors: [] };
+  }
+  const secCache = (await kvGet(db, SECUID_CACHE_KEY, {})) || {};
+  let secCacheDirty = false;
+  let scannedAccounts = 0;
+  let createdCount = 0;
+  let duplicateCount = 0;
+  let skippedThreshold = 0;
+  const errors = [];
+
+  for (const acc of targets) {
+    const cleanHandle = String(acc.handle || '').trim().replace(/^@+/, '').toLowerCase();
+    if (!cleanHandle) continue;
+    try {
+      let secUid = secCache[cleanHandle];
+      if (!secUid) {
+        secUid = await fetchTikHubSecUid(env, cleanHandle);
+        secCache[cleanHandle] = secUid;
+        secCacheDirty = true;
+      }
+      const posts = await fetchTikHubUserPosts(env, secUid, { count: 20, username: cleanHandle });
+      const minViews = Number(acc.min_views || 0);
+      const minDur = Number(acc.min_duration_sec || 0);
+      const maxDaily = Math.max(1, Number(acc.max_daily_items || 5));
+      const qualified = posts.filter((p) => {
+        if (minViews > 0 && p.playCount < minViews) return false;
+        if (minDur > 0 && p.durationSec > 0 && p.durationSec < minDur) return false;
+        return true;
+      }).sort((a, b) => b.playCount - a.playCount);
+      skippedThreshold += Math.max(0, posts.length - qualified.length);
+
+      let addedForAcc = 0;
+      const now = Date.now();
+      for (const post of qualified) {
+        if (addedForAcc >= maxDaily) break;
+        const { externalId, videoUrl } = extractVideoIdentity(post.videoUrl, 'tiktok');
+        const id = 'rt-' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+        try {
+          await db.prepare(`
+            INSERT INTO psychology_remake_tasks (
+              id, owner_id, benchmark_account_id, platform, import_source, style_preset, aspect_ratio,
+              external_id, video_url, title, play_count, duration_sec, status, claimed_by, claimed_at,
+              video_hit_source_id, video_hit_version, error, created_at, updated_at
+            ) VALUES (?, ?, ?, 'tiktok', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', 0, '', 0, '', ?, ?)
+          `).bind(
+            id, acc.owner_id, acc.id, acc.import_source, acc.style_preset, acc.aspect_ratio,
+            externalId, videoUrl, post.title, post.playCount, post.durationSec, now, now
+          ).run();
+          createdCount += 1;
+          addedForAcc += 1;
+        } catch (err) {
+          if (/UNIQUE constraint/i.test(String(err.message))) duplicateCount += 1;
+          else throw err;
+        }
+      }
+      await db.prepare('UPDATE psychology_benchmark_accounts SET last_synced_at=?, updated_at=? WHERE id=?')
+        .bind(now, now, acc.id).run();
+      scannedAccounts += 1;
+    } catch (err) {
+      errors.push(`@${cleanHandle}: ${err.message || err}`);
+    }
+  }
+  if (secCacheDirty) {
+    await kvSet(db, SECUID_CACHE_KEY, secCache);
+  }
+  return { ok: true, scannedAccounts, createdCount, duplicateCount, skippedThreshold, errors };
 }

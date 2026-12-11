@@ -1,6 +1,80 @@
 const ENDPOINT = 'https://api.tikhub.io/api/v1/tiktok/app/v3/fetch_one_video_by_share_url';
+const SEC_UID_ENDPOINT = 'https://api.tikhub.io/api/v1/tiktok/app/v3/get_user_id_and_sec_user_id_by_username';
+const USER_POSTS_ENDPOINT = 'https://api.tikhub.io/api/v1/tiktok/app/v3/fetch_user_post_videos';
 export const TIKTOK_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const fail = (message, statusCode = 502) => { throw Object.assign(new Error(message), { statusCode }); };
+
+async function callTikHubJson(env, endpointUrl) {
+  const key = String(env.TIKHUB_API_KEY || '').trim();
+  if (!key) fail('TikHub API Key 尚未配置，请先在 Worker 密钥中设置 TIKHUB_API_KEY。', 503);
+  let response;
+  try {
+    response = await (env.fetch || fetch)(endpointUrl, {
+      headers: { authorization: `Bearer ${key}`, accept: 'application/json', 'user-agent': TIKTOK_USER_AGENT },
+      redirect: 'manual', signal: AbortSignal.timeout(45000)
+    });
+  } catch (error) {
+    console.warn(JSON.stringify({ event: 'tikhub-fetch-failed', type: error?.name, message: String(error?.message || '').replaceAll(key, '[redacted]').slice(0, 300) }));
+    fail('TikHub 请求失败或超时，请稍后重试。');
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 401) fail('TikHub API Key 无效，请检查服务器配置。', 401);
+    if (response.status === 402) fail('TikHub 余额或免费额度不足，请充值后重试。', 402);
+    fail(`TikHub 接口请求失败：HTTP ${response.status}。`);
+  }
+  const payload = await readBoundedJson(response);
+  if (Number(payload?.code) !== 200) fail(`TikHub 返回异常（状态 ${Number(payload?.code) || '未知'}）。`);
+  return payload;
+}
+
+export async function fetchTikHubSecUid(env, username) {
+  const clean = String(username || '').trim().replace(/^@+/, '');
+  if (!clean) fail('请输入有效的 TikTok 用户名。', 400);
+  const url = new URL(SEC_UID_ENDPOINT);
+  url.searchParams.set('username', clean);
+  const payload = await callTikHubJson(env, url.href);
+  const d = payload.data || {};
+  const secUid = String(d.sec_uid || d.sec_user_id || d.secUid || d.user?.sec_uid || d.user?.secUid || '').trim();
+  if (!secUid) fail(`TikHub 未查到用户 @${clean} 的 sec_uid，请检查账号是否存在。`, 404);
+  return secUid;
+}
+
+export async function fetchTikHubUserPosts(env, secUserId, { count = 20, username = '' } = {}) {
+  const sec = String(secUserId || '').trim();
+  if (!sec) fail('缺少 sec_user_id。', 400);
+  const url = new URL(USER_POSTS_ENDPOINT);
+  url.searchParams.set('sec_user_id', sec);
+  url.searchParams.set('count', String(Math.max(1, Math.min(35, Number(count) || 20))));
+  const payload = await callTikHubJson(env, url.href);
+  const list = Array.isArray(payload.data?.aweme_list)
+    ? payload.data.aweme_list
+    : (Array.isArray(payload.data?.itemList) ? payload.data.itemList : []);
+  const cleanHandle = String(username || '').trim().replace(/^@+/, '');
+  return list.map((item) => {
+    const id = String(item?.aweme_id || item?.id || '').trim();
+    if (!id) return null;
+    const authorHandle = String(item?.author?.unique_id || item?.author?.uniqueId || cleanHandle || 'tiktok').trim().replace(/^@+/, '');
+    const stats = item?.statistics || item?.stats || {};
+    const playCount = Number(stats.play_count ?? stats.playCount ?? 0) || 0;
+    const rawDur = Number(item?.video?.duration ?? item?.duration ?? 0) || 0;
+    // TikTok app/v3 duration is usually milliseconds (> 1000); web endpoints use seconds
+    const durationSec = rawDur > 600 ? Math.round(rawDur / 1000) : Math.round(rawDur);
+    const title = String(item?.desc || item?.title || '').trim().slice(0, 300);
+    const shareUrl = String(item?.share_url || '').split('?')[0].trim();
+    const videoUrl = /^https:\/\/(www\.)?tiktok\.com\/.+\/video\/\d+/i.test(shareUrl)
+      ? shareUrl
+      : `https://www.tiktok.com/@${authorHandle}/video/${id}`;
+    return {
+      videoId: id,
+      videoUrl,
+      title,
+      playCount,
+      durationSec,
+      createTime: Number(item?.create_time || item?.createTime || 0) || 0,
+    };
+  }).filter(Boolean);
+}
 
 export function validateTikTokPageUrl(value) {
   let url;

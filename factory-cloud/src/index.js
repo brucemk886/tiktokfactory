@@ -159,6 +159,7 @@ export default {
       ["factory-storage-sample", () => collectFactoryStorageSample(env, env.DB)],
       ["novel-exceptions-reconcile", () => reconcileNovelExceptions(env.DB)],
       ["psychology-copy-performance", async () => (await import("./psychology-copy-evolution.js")).refreshCopyPerformance(env)],
+      ["psychology-benchmarks-sync", async () => (await import("./psychology-benchmarks.js")).syncAllBenchmarkAccounts(env)],
     ]);
     console.info(JSON.stringify({ event: "scheduled-steps-completed", cron: controller.cron, ...results }));
     ctx?.waitUntil?.(backfillMissingAudioDurations(env, env.DB, { limit: 40 }).catch(() => {}));
