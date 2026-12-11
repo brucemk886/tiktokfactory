@@ -29,6 +29,23 @@
       </div>
     </header>
 
+    <section class="bm-panel bm-automation-bar" aria-label="自动化总开关">
+      <div class="bm-auto-item">
+        <div>
+          <strong>云端每日自动扫对标（TikHub）</strong>
+          <small>关闭时绝不自动扣费，仅手动点击「抓爆款 / 挖历史爆款」时抓取</small>
+        </div>
+        <label class="bm-switch"><input type="checkbox" id="bmAutoScanToggle"><span class="bm-slider"></span><em id="bmAutoScanLabel">已关闭</em></label>
+      </div>
+      <div class="bm-auto-item">
+        <div>
+          <strong>允许本地自动拉取复刻</strong>
+          <small>关闭时本地巡检自动跳过，不触发 Flow 生图与渲染；同时受各赛道独立开关控制</small>
+        </div>
+        <label class="bm-switch"><input type="checkbox" id="bmAutoRemakeToggle"><span class="bm-slider"></span><em id="bmAutoRemakeLabel">已关闭</em></label>
+      </div>
+    </section>
+
     <section class="bm-panel bm-tracks-panel" id="bmTracksPanel" aria-label="内容赛道">
       <div class="bm-tracks-head">
         <div>

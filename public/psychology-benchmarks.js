@@ -10,6 +10,7 @@ const state = {
   status: 'all',
   query: '',
   tracks: [],
+  automation: { autoScanEnabled: false, autoRemakeEnabled: false },
   tiktokAccounts: [],
   trackSelectedAccounts: new Set(),
   accounts: [],
@@ -72,6 +73,20 @@ function renderSummary() {
   $('kpiFailed').textContent = fmt(s.failed);
 }
 
+function renderAutomation() {
+  const a = state.automation || {};
+  const scan = $('bmAutoScanToggle');
+  const remake = $('bmAutoRemakeToggle');
+  if (scan) {
+    scan.checked = Boolean(a.autoScanEnabled);
+    if ($('bmAutoScanLabel')) $('bmAutoScanLabel').textContent = scan.checked ? '已开启' : '已关闭';
+  }
+  if (remake) {
+    remake.checked = Boolean(a.autoRemakeEnabled);
+    if ($('bmAutoRemakeLabel')) $('bmAutoRemakeLabel').textContent = remake.checked ? '已开启' : '已关闭';
+  }
+}
+
 function renderTracks() {
   const host = $('bmTrackCards');
   if (!host) return;
@@ -90,21 +105,23 @@ function renderTracks() {
     </article>`;
   const trackCards = state.tracks.map((tr) => {
     const active = state.importSource === tr.id;
+    const paused = tr.enabled === false;
     const count = facetMap.get(tr.id) || 0;
     return `
-      <article class="bm-track-card${active ? ' is-active' : ''}" data-select-track="${esc(tr.id)}">
+      <article class="bm-track-card${active ? ' is-active' : ''}${paused ? ' is-paused' : ''}" data-select-track="${esc(tr.id)}">
         <div class="bm-track-card-top">
           <strong>${esc(tr.name)}</strong>
-          <span class="bm-badge is-source">${count} 条</span>
+          <span class="bm-badge ${paused ? 'is-off' : 'is-on'}">${paused ? '已暂停' : '运行中'}</span>
         </div>
-        ${tr.styleNote ? `<p class="bm-track-note">${esc(tr.styleNote)}</p>` : `<p class="bm-track-note">标识：${esc(tr.id)}</p>`}
+        ${tr.styleNote ? `<p class="bm-track-note">${esc(tr.styleNote)}</p>` : `<p class="bm-track-note">标识：${esc(tr.id)} · ${count} 条</p>`}
         <div class="bm-track-meta">
-          <span class="bm-badge is-on">已绑 ${tr.accountIds.length} 个 TK 账号</span>
+          <span class="bm-badge is-source">已绑 ${tr.accountIds.length} 个 TK 账号</span>
           <span class="bm-badge">${esc(ratioLabel(tr.aspectRatio))}</span>
         </div>
         <div class="bm-track-actions">
+          <button type="button" data-toggle-track="${esc(tr.id)}">${paused ? '开启赛道' : '暂停赛道'}</button>
           <button type="button" data-edit-track="${esc(tr.id)}">编辑 / 绑号</button>
-          <a href="/psychology-video-hits?importSource=${encodeURIComponent(tr.id)}">去素材库 ↗</a>
+          <a href="/psychology-video-hits?importSource=${encodeURIComponent(tr.id)}">素材库 ↗</a>
           <button type="button" class="bm-danger" data-delete-track="${esc(tr.id)}">删除</button>
         </div>
       </article>`;
@@ -241,10 +258,12 @@ async function load() {
     if (state.query) qs.set('q', state.query);
     const data = await api('?' + qs.toString());
     state.summary = data.summary || {};
+    state.automation = data.automation || { autoScanEnabled: false, autoRemakeEnabled: false };
     state.tracks = Array.isArray(data.tracks) ? data.tracks : [];
     state.facets = data.importSources || [];
     state.accounts = data.accounts || [];
     state.tasks = data.tasks || [];
+    renderAutomation();
     renderTracks();
     syncTrackSelects();
     renderSummary();
@@ -392,8 +411,38 @@ $('bmSyncAllBtn')?.addEventListener('click', () => {
   runSync('/sync', $('bmSyncAllBtn'), scopeLabel);
 });
 
+async function saveAutomationSwitch(patch) {
+  try {
+    const res = await api('/automation', 'PATCH', patch);
+    state.automation = res.automation || state.automation;
+    renderAutomation();
+    globalThis.LFUI?.toast('自动化开关已保存。');
+  } catch (err) {
+    renderAutomation();
+    globalThis.LFUI?.toast(err.message || '保存失败', true);
+  }
+}
+$('bmAutoScanToggle')?.addEventListener('change', (e) => saveAutomationSwitch({ autoScanEnabled: e.target.checked }));
+$('bmAutoRemakeToggle')?.addEventListener('change', (e) => saveAutomationSwitch({ autoRemakeEnabled: e.target.checked }));
+
 $('bmTrackCards')?.addEventListener('click', async (e) => {
   if (e.target.closest('a')) return;
+  const toggleBtn = e.target.closest('[data-toggle-track]');
+  if (toggleBtn) {
+    const tr = trackById(toggleBtn.dataset.toggleTrack);
+    if (!tr) return;
+    toggleBtn.disabled = true;
+    try {
+      await api(`/tracks/${encodeURIComponent(tr.id)}`, 'PATCH', { enabled: tr.enabled === false });
+      await load();
+      globalThis.LFUI?.toast(tr.enabled === false ? `已开启赛道「${tr.name}」` : `已暂停赛道「${tr.name}」（自动扫号与复刻将跳过该赛道）`);
+    } catch (err) {
+      setStatus('bmTracksStatus', err.message, true);
+    } finally {
+      toggleBtn.disabled = false;
+    }
+    return;
+  }
   const editBtn = e.target.closest('[data-edit-track]');
   if (editBtn) {
     const tr = trackById(editBtn.dataset.editTrack);

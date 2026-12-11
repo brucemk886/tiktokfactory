@@ -7,6 +7,7 @@ import { importSource as normalizeImportSource, fail } from '../../scripts/psych
 
 export const BENCHMARKS_BASE = '/api/psychology-benchmarks';
 const TRACKS_KV_KEY = 'psychology-content-tracks';
+const AUTOMATION_KV_KEY = 'psychology-benchmarks-automation';
 const SECUID_CACHE_KEY = 'benchmark-tikhub-secuids';
 const ACCOUNT_DIRECTORY_KEY = 'official-account-directory';
 const PLATFORMS = new Set(['tiktok', 'youtube']);
@@ -19,18 +20,38 @@ function normalizeAccountId(raw) {
   return String(raw || '').trim().replace(/^tiktok:/i, '').trim();
 }
 
+function normalizeAutomation(raw = {}) {
+  return {
+    autoScanEnabled: Boolean(raw?.autoScanEnabled),
+    autoRemakeEnabled: Boolean(raw?.autoRemakeEnabled),
+    updatedAt: Number(raw?.updatedAt || 0),
+  };
+}
+
+async function loadAutomation(db) {
+  return normalizeAutomation(await kvGet(db, AUTOMATION_KV_KEY, null));
+}
+
+async function saveAutomation(db, next) {
+  const clean = normalizeAutomation({ ...next, updatedAt: Date.now() });
+  await kvSet(db, AUTOMATION_KV_KEY, clean);
+  return clean;
+}
+
 function normalizeTrack(item = {}) {
   const id = normalizeImportSource(item.id || item.importSource || 'track');
   const name = String(item.name || id).trim().slice(0, 60) || id;
   const styleNote = String(item.styleNote || '').trim().slice(0, 300);
   const aspectRatio = TRACK_RATIOS.has(String(item.aspectRatio || 'auto')) ? String(item.aspectRatio || 'auto') : 'auto';
   const accountIds = [...new Set((Array.isArray(item.accountIds) ? item.accountIds : []).map(normalizeAccountId).filter(Boolean))];
+  const enabled = item.enabled === false ? false : true;
   return {
     id,
     name,
     styleNote,
     aspectRatio,
     accountIds,
+    enabled,
     createdAt: Number(item.createdAt || 0),
     updatedAt: Number(item.updatedAt || 0),
   };
@@ -325,7 +346,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       `).bind(user.id, adminFlag, user.id, adminFlag).all()
     ]);
 
-    const tracks = await loadTracks(db);
+    const [tracks, automation] = await Promise.all([loadTracks(db), loadAutomation(db)]);
     return json({
       summary: {
         enabledAccounts: Number(summaryRow?.enabled_accounts || 0),
@@ -335,11 +356,27 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         done: Number(summaryRow?.done || 0),
         failed: Number(summaryRow?.failed || 0)
       },
+      automation,
       tracks,
       importSources: (facetsRes.results || []).map((r) => ({ value: r.value, total: Number(r.total || 0) })),
       accounts: (accountsRes.results || []).map(publicAccount),
       tasks: (tasksRes.results || []).map(publicTask)
     });
+  }
+
+  // GET / PATCH /api/psychology-benchmarks/automation — global automation master switches (default OFF)
+  if (path === '/automation') {
+    if (request.method === 'GET') return json({ ok: true, automation: await loadAutomation(db) });
+    if (request.method === 'PATCH') {
+      const current = await loadAutomation(db);
+      const body = await readJson(request);
+      const next = await saveAutomation(db, {
+        autoScanEnabled: body.autoScanEnabled !== undefined ? Boolean(body.autoScanEnabled) : current.autoScanEnabled,
+        autoRemakeEnabled: body.autoRemakeEnabled !== undefined ? Boolean(body.autoRemakeEnabled) : current.autoRemakeEnabled,
+      });
+      return json({ ok: true, automation: next });
+    }
+    fail('请求方法无效。', 405);
   }
 
   // GET / POST /api/psychology-benchmarks/tracks — Content Tracks with direct TikTok account binding
@@ -387,6 +424,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         styleNote: body.styleNote !== undefined ? body.styleNote : current.styleNote,
         aspectRatio: body.aspectRatio !== undefined ? body.aspectRatio : current.aspectRatio,
         accountIds: Array.isArray(body.accountIds) ? body.accountIds : current.accountIds,
+        enabled: body.enabled !== undefined ? Boolean(body.enabled) : current.enabled,
         updatedAt: Date.now(),
       });
       tracks[idx] = updated;
@@ -602,16 +640,19 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       WHERE status='claimed' AND claimed_at>0 AND claimed_at<=?
     `).bind(now, staleBefore).run();
 
-    const candidate = await db.prepare(`
-      SELECT id FROM psychology_remake_tasks
+    const tracks = await loadTracks(db);
+    const disabledTrackIds = new Set(tracks.filter((t) => !t.enabled).map((t) => t.id));
+    const candidatesRes = await db.prepare(`
+      SELECT id, import_source FROM psychology_remake_tasks
       WHERE (owner_id=? OR ?=1)
         AND status='pending'
         AND (?='' OR import_source=?)
         AND (?='' OR style_preset=?)
         AND (?='' OR aspect_ratio=?)
       ORDER BY play_count DESC, created_at ASC
-      LIMIT 1
-    `).bind(user.id, adminFlag, importer, importer, stylePreset, stylePreset, aspectRatio, aspectRatio).first();
+      LIMIT 30
+    `).bind(user.id, adminFlag, importer, importer, stylePreset, stylePreset, aspectRatio, aspectRatio).all();
+    const candidate = (candidatesRes.results || []).find((r) => !disabledTrackIds.has(r.import_source)) || null;
 
     if (!candidate) return json({ ok: true, task: null });
 
@@ -733,12 +774,20 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   fail('接口或请求方法不存在。', 404);
 }
 
-export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '', mode = 'recent' } = {}) {
+export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true, importSource = '', accountId = '', mode = 'recent', scheduled = false } = {}) {
   const db = env.DB;
+  if (scheduled) {
+    const auto = await loadAutomation(db);
+    if (!auto.autoScanEnabled) {
+      return { ok: true, skipped: 'auto-scan-disabled', scannedAccounts: 0, createdCount: 0, duplicateCount: 0, skippedThreshold: 0, errors: [] };
+    }
+  }
   const isHistory = mode === 'history';
   if (!String(env.TIKHUB_API_KEY || '').trim()) {
     fail('尚未配置 TIKHUB_API_KEY，无法自动抓取 TikTok 对标爆款。', 503);
   }
+  const tracks = await loadTracks(db);
+  const disabledTrackIds = new Set(tracks.filter((t) => !t.enabled).map((t) => t.id));
   const rowsRes = accountId
     ? await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(accountId).all()
     : await db.prepare(`
@@ -749,7 +798,7 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         ORDER BY last_synced_at ASC, updated_at DESC
         LIMIT 30
       `).bind(Number(Boolean(admin)), ownerId, importSource, importSource).all();
-  const targets = (rowsRes.results || []).filter((r) => r.platform === 'tiktok');
+  const targets = (rowsRes.results || []).filter((r) => r.platform === 'tiktok' && (accountId || !disabledTrackIds.has(r.import_source)));
   if (!targets.length) {
     return { ok: true, scannedAccounts: 0, createdCount: 0, duplicateCount: 0, skippedThreshold: 0, errors: [] };
   }

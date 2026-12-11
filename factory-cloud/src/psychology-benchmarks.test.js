@@ -232,4 +232,16 @@ test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps dail
   assert.equal(sync2.duplicateCount, 2);
   assert.equal(secUidCalls, 1);
   assert.equal(postsCalls, 2);
+
+  // Global automation switches default OFF; pausing a track skips it in bulk sync & claim
+  const auto0 = await (await req('/automation')).json();
+  assert.equal(auto0.automation.autoScanEnabled, false);
+  assert.equal(auto0.automation.autoRemakeEnabled, false);
+  const tr = await (await req('/tracks', 'POST', { name: '2D悬疑', id: 'track-2d' })).json();
+  assert.equal(tr.track.enabled, true);
+  await req('/tracks/track-2d', 'PATCH', { enabled: false });
+  const syncPaused = await (await req('/sync', 'POST', {})).json();
+  assert.equal(syncPaused.scannedAccounts, 0);
+  const claimPaused = await (await req('/tasks/claim', 'POST', { workerId: 'local' })).json();
+  assert.equal(claimPaused.task, null);
 });
