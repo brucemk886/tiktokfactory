@@ -213,7 +213,7 @@ function renderAccounts() {
       <td><span class="bm-badge ${a.enabled ? 'is-on' : 'is-off'}">${a.enabled ? '启用中' : '已暂停'}</span></td>
       <td>
         <div class="bm-row-actions">
-          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">抓爆款</button><button type="button" data-sync-history="${esc(a.id)}">挖历史爆款</button>` : ''}
+          ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">⚡ 抓新爆款</button><button type="button" data-sync-history="${esc(a.id)}">挖历史爆款</button>` : ''}
           <button type="button" data-edit-account="${esc(a.id)}">🔄 换绑/编辑</button>
           <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
@@ -499,11 +499,6 @@ async function runSync(path, triggerBtn, label, mode = 'recent') {
     if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = idleLabel; }
   }
 }
-
-$('bmSyncAllBtn')?.addEventListener('click', () => {
-  const scopeLabel = state.importSource ? `赛道「${trackLabel(state.importSource)}」` : '全部启用对标号';
-  runSync('/sync', $('bmSyncAllBtn'), scopeLabel);
-});
 
 async function saveAutomationSwitch(patch) {
   try {
