@@ -126,7 +126,7 @@ export const UI_ASSETS = {
   "/psychology-video-hit-import-model.js": "93fb203e00752a958e82",
   "/psychology-video-hit-import.css": "b13d7105152e87f3027e",
   "/psychology-video-hit-import.js": "77df8e0ad0ac4a6a1a23",
-  "/psychology-video-hit-ready.js": "baabfd127cc378222b8b",
+  "/psychology-video-hit-ready.js": "8d5b03f55c9c6f2f35b2",
   "/psychology-video-hits.css": "706bddc67f61c24313ba",
   "/psychology-video-hits.js": "1c5fb99ba1903805186e",
   "/psychology-video-picker.js": "afe13c44bd6cb6f147a6",
