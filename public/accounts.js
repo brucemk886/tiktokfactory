@@ -187,6 +187,7 @@ const CORE_FACTORY_PRESET = new Set([
   "tiktok-connections",
   "official-analytics",
   "official-publish-records",
+  "image-settings",
   "factory-api",
 ]);
 

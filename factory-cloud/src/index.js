@@ -98,6 +98,9 @@ export default {
         if (!session && !url.pathname.startsWith("/api/worker/") && !projectImageRead(request, url)) {
           return errorJson("请先登录。", 401);
         }
+        if (url.pathname === '/api/image-settings') {
+          return await (await import('./image-settings.js')).imageSettings(request,env,session.user);
+        }
         const handlers = [handlePsychologyReceivingReport,handlePsychologyOneReport,handlePsychologyBenchmarks,handleVideoHitReady,handleVideoHitCleanup,handleVideoHitVideos,handleVideoHitAssets,handleVideoHitProduction,handleVideoHits,handlePsychologyWebsite,handleFactoryApi,handlePsychologyManagement,handlePsychologyOne,handleVideoLibrary,handlePhotoFactory,handlePsychologyCopyLibrary,handlePsychologyCreative,handlePsychologyAutoReplies,handlePsychologyComments, handlePsychologyTopicBank, handlePsychologyOperations, handlePsychologyAutopilot, handlePsychologyAutoPublish, handlePsychologyPeerHits, handleGeminiVideoAnalysis, handleAi, handleJobs, handleAccounts, handleOfficial, handleNovels, handlePeerHits, handleJournal, handleGeeLark, handleNovelExceptions, handleCompat];
         for (const handler of handlers) {
           const response = await handler(request, env, url, session, ctx);

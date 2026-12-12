@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>AI 生图设置 · 内容工厂</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/module-pages.css">
+  <link rel="stylesheet" href="/image-settings.css">
+  <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light">
+  <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true">
+  <script src="/admin-ui.js" defer></script>
+</head>
+<body class="work-page module-page lf-console">
+<nav class="side-tabs" aria-label="主导航"></nav>
+<main class="module-main image-settings">
+  <header><h1>AI 生图设置</h1><p>复刻任务优先复用素材，再尝试免费 Flow。遇到验证、收费提示或生成失败时，可由 Gemini 补齐缺图。</p></header>
+  <p role="status" id="notice">正在读取设置…</p>
+  <section>
+    <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
+    <p>最多保存 3 把专用密钥。密钥加密保存，仅显示末四位。测试连接只查询模型信息，不生成图片。</p>
+    <table><thead><tr><th>账号备注</th><th>密钥</th><th>使用状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+  <section>
+    <div class="image-head"><h2>Flow 失败后的处理</h2><strong id="usage"></strong></div>
+    <form id="policy">
+      <fieldset disabled>
+        <label>补图密钥<select id="source"></select></label>
+        <label>每日请求上限<input type="number" id="limit" min="1" max="100" required></label>
+        <label class="check"><input type="checkbox" id="enabled">开启 Gemini 付费补图</label>
+        <button class="primary-action">保存设置</button>
+      </fieldset>
+    </form>
+    <p>Nano Banana 3 · 标准 1K。所有密钥共享每日次数，按北京时间零点重置。失败请求也计次，实际费用以 Google 账单为准。</p>
+    <p>每次仅使用所选密钥，不自动切换。更换或删除当前密钥会暂停付费补图。视频分析设置不受影响。</p>
+  </section>
+  <dialog id="editor">
+    <form id="credentials" autocomplete="off">
+      <h2 id="title">添加密钥</h2>
+      <label>账号备注<input id="label" required maxlength="32" placeholder="例如 Pro 01"></label>
+      <label>Gemini API Key<input id="secret" type="password" autocomplete="new-password" spellcheck="false" minlength="20" maxlength="512"></label>
+      <p id="validation" role="alert"></p>
+      <div class="image-actions"><button type="button" id="cancel">取消</button><button class="primary-action">保存密钥</button></div>
+    </form>
+  </dialog>
+</main>
+<script src="/access.js"></script><script type="module" src="/image-settings.js"></script>
+</body></html>

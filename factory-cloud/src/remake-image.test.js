@@ -1,17 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './psychology-cloud-test-fixture.js';
-import { generateMissingImage, imagePolicy } from './remake-image.js';
+import { generateMissingImage } from './remake-image.js';
 import { kvSet } from './kv.js';
-import { handlePsychologyBenchmarks } from './psychology-benchmarks.js';
+import { imageSettings } from './image-settings.js';
 
 test('remake fallback is opt-in, same origin, scoped, capped and replay-safe',async t=>{
   const {env,sqlite}=await fixture(t);
   sqlite.prepare('UPDATE factory_users SET sidebar_modules_json=?').run('["psychology-benchmarks"]');
   const user={id:'admin',role:'admin',sidebarModules:['psychology-benchmarks']};
-  const url=new URL('https://factory.test/api/psychology-benchmarks/image-policy');
-  const config=(body,origin=url.origin)=>handlePsychologyBenchmarks(new Request(url,body?{
-    method:'PATCH',headers:{origin},body:JSON.stringify(body)}:{}),env,url,{user});
+  const url=new URL('https://factory.test/api/image-settings');
+  let revision='';
+  const config=async(body,origin=url.origin)=>{
+    const response=await imageSettings(new Request(url,body?{
+      method:'POST',headers:{origin},body:JSON.stringify({action:'policy',id:'system',revision,...body})}:{}),env,user);
+    revision=(await response.clone().json()).revision;
+    return response;
+  };
   const objects=new Map();
   env.ARCHIVE={get:async key=>objects.get(key),put:async(key,body,meta)=>objects.set(key,{body,...meta})};
   let calls=0;
@@ -47,5 +52,53 @@ test('remake fallback is opt-in, same origin, scoped, capped and replay-safe',as
   await assert.rejects(request({file:'b.png'}),{statusCode:409});
   await config({enabled:false,limit:3});
   await assert.rejects(request({file:'c.png'}),{statusCode:403});
-  assert.equal((await (await imagePolicy(new Request(url),env)).json()).used,2);
+  assert.equal((await (await imageSettings(new Request(url),env,user)).json()).used,2);
+});
+
+test('admin keys are encrypted, masked and selected explicitly; deletion fails closed',async t=>{
+  const {env,sqlite}=await fixture(t);
+  env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
+  env.GEMINI_API_KEY='system-key';
+  const secret='mock-key-'+crypto.randomUUID();
+  const url='https://factory.test/api/image-settings';
+  let revision='';
+  async function call(body,role='admin'){
+    const req=new Request(url,body?{method:'POST',headers:{origin:'https://factory.test'},body:JSON.stringify({revision,...body})}:{});
+    const value=await (await imageSettings(req,env,{role})).json();
+    assert.ok(!JSON.stringify(value).includes(secret));
+    if(value.revision) revision=value.revision;
+    return value;
+  }
+  const {generationSettings}=await import('./image-settings.js');
+  const {canAccessPath}=await import('./sidebar.js');
+  const {pageFileFor}=await import('./pages.js');
+  assert.equal(pageFileFor('/image-settings'),'image-settings.html');
+  assert.equal(canAccessPath({role:'operator'},'/image-settings'),false);
+  await assert.rejects(call(null,'operator'),{statusCode:403});
+  const saved=await call({action:'saveKey',name:'Pro 01',key:secret});
+  assert.equal(saved.enabled,false);
+  assert.equal(saved.keys[0].suffix,secret.slice(-4));
+  const id=saved.keys[0].id;
+  assert.ok(!sqlite.prepare("SELECT value_json FROM factory_kv WHERE key='remake-image-policy'").get().value_json.includes(secret));
+  await assert.rejects(call({action:'remove',id,revision:''}),{statusCode:409});
+  env.fetch=async(url,init)=>{
+    assert.equal(init.headers['x-goog-api-key'],secret);
+    assert.equal(init.body,undefined);
+    assert.ok(url.endsWith('/models/gemini-nano-banana-3'));
+    return Response.json({});
+  };
+  await call({action:'test',id});
+  await call({action:'policy',enabled:true,id,limit:4});
+  assert.equal((await generationSettings(env)).key,secret);
+  await call({action:'saveKey',id,name:'renamed',key:''});
+  assert.equal((await generationSettings(env)).key,secret);
+  const replaced=await call({action:'saveKey',id,name:'renamed',key:secret+'b'});
+  assert.equal(replaced.enabled,false);
+  await call({action:'policy',enabled:true,id,limit:4});
+  assert.equal((await generationSettings(env)).key,secret+'b');
+  const removed=await call({action:'remove',id});
+  assert.equal(removed.active,'');
+  assert.equal(removed.enabled,false);
+  assert.equal((await generationSettings(env)).key,'');
+  assert.equal(env.GEMINI_API_KEY,'system-key');
 });

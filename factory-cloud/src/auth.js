@@ -460,9 +460,9 @@ function withWorkJournalModule(value, role) {
   if (role !== "admin") return value;
   const modules = Array.isArray(value) ? [...value] : [];
   if (!modules.length) return value;
-  const withoutJournal = modules.filter((moduleId) => !["work-journal","factory-api"].includes(moduleId));
+  const withoutJournal = modules.filter((moduleId) => !["work-journal","image-settings","factory-api"].includes(moduleId));
   const accountsIndex = withoutJournal.indexOf("accounts");
-  withoutJournal.splice(accountsIndex >= 0 ? accountsIndex : withoutJournal.length, 0, "work-journal", "factory-api");
+  withoutJournal.splice(accountsIndex >= 0 ? accountsIndex : withoutJournal.length, 0, "work-journal", "image-settings", "factory-api");
   return withoutJournal;
 }
 

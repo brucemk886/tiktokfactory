@@ -1,0 +1,26 @@
+.image-settings { max-width:1180px; margin-inline:auto; }
+.image-settings section, .image-settings dialog { padding:24px; border:1px solid var(--line,#dce2e8); border-radius:14px; background:var(--panel,#fff); color:inherit; }
+.image-settings section { margin-top:18px; }
+.image-settings h2 { margin:0; font-size:18px; }
+.image-settings p { font-size:13px; line-height:1.7; margin:8px 0; color:var(--muted,#64748b); }
+.image-settings #notice { color:#078378; font-weight:600; }
+.image-settings #validation, .image-settings #notice.error, .image-settings .danger { color:#d04b46; }
+.image-settings .image-head, .image-settings .image-actions, .image-settings fieldset { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.image-settings fieldset { border:0; padding:0; margin:20px 0 16px; align-items:flex-end; flex-wrap:wrap; }
+.image-settings label { display:grid; gap:8px; font-size:13px; font-weight:600; }
+.image-settings .check { display:flex; align-items:center; min-height:38px; }
+.image-settings input[type=checkbox] { width:17px; height:17px; accent-color:#098578; }
+.image-settings select { width:260px; }
+.image-settings #limit { width:126px; }
+.image-settings button { cursor:pointer; min-height:34px; padding:6px 12px; border-radius:8px; }
+.image-settings button:disabled { opacity:.55; cursor:default; }
+.image-settings table { width:100%; margin-top:16px; border-collapse:collapse; }
+.image-settings th,.image-settings td { padding:12px 8px; text-align:left; font-size:13px; border-bottom:1px solid var(--line,#dce2e8); overflow-wrap:anywhere; }
+.image-settings td:first-child { max-width:240px; }
+.image-settings td:last-child, .image-settings th:last-child { text-align:right; white-space:nowrap; }
+.image-settings td button { margin-left:8px; }
+.image-settings dialog { width:460px; margin:auto; }
+.image-settings dialog::backdrop { background:#101d324d; }
+.image-settings dialog label { margin:18px 0; }
+.image-settings .image-actions { justify-content:flex-end; }
+.image-settings #usage { font-size:13px; }

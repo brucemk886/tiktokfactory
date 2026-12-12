@@ -2,46 +2,58 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
+import {fixture} from '../factory-cloud/src/psychology-cloud-test-fixture.js';
+import {imageSettings} from '../factory-cloud/src/image-settings.js';
 
-test('desktop image fallback loads off and requires confirmed save', async t => {
-  const browser = await puppeteer.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', async t=>{
+  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
   t.after(()=>browser.close());
   const page=await browser.newPage();
+  const {env}=await fixture(t);
+  env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
+  env.GEMINI_API_KEY='test';
   await page.setViewport({width:1440,height:900});
   const errors=[];
-  let settings={configured:true,enabled:false,limit:5,used:0}, writes=0;
   page.on('pageerror',error=>errors.push(error.message));
   await page.setRequestInterception(true);
   page.on('request',async req=>{
     const {pathname,origin}=new URL(req.url());
-    if (origin!=='https://factory.test') return req.abort();
-    if (pathname.startsWith('/api/')) {
-      const policy=pathname.endsWith('/image-policy');
-      if (policy && req.method()==='PATCH') {
-        writes++;
-        settings={...settings,...JSON.parse(req.postData())};
-      }
-      return req.respond({contentType:'application/json',body:JSON.stringify(policy?settings:{canManageImages:true})});
+    if(origin!=='https://factory.test')return req.abort();
+    if(pathname==='/api/image-settings'){
+      const request=new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()});
+      const result=await imageSettings(request,env,{role:'admin'});
+      return req.respond({contentType:'application/json',body:await result.text()});
     }
-    const file=pathname==='/'?'psychology-benchmarks.html':pathname.slice(1);
-    if (!/^[\w.-]+\.css$|^psychology-benchmarks\.(js|html)$/.test(file)) return req.respond({body:'',contentType:'text/javascript'});
+    const file=pathname==='/image-settings'?'image-settings.html':pathname.slice(1);
+    if(!/^[\w.-]+\.css$|^image-settings\.(js|html)$/.test(file))return req.respond({body:'',contentType:'text/javascript'});
     const body=await readFile(new URL('../public/'+file,import.meta.url));
     return req.respond({body,contentType:file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':'text/css'});
   });
-  await page.goto('https://factory.test/');
-  await page.waitForSelector('#bmImageLimit:enabled',{visible:true,timeout:5000});
-  assert.equal(await page.$eval('#bmImageEnabled',el=>el.checked),false);
-  assert.equal(await page.$eval('#bmImages',el=>el.scrollWidth<=el.clientWidth),true);
-  await page.click('#bmImageEnabled');
-  page.once('dialog',d=>d.dismiss());
-  await page.click('#bmImageForm button');
-  assert.equal(writes,0);
-  assert.equal(await page.$eval('#bmImageEnabled',el=>el.checked),false);
-  await page.click('#bmImageEnabled');
-  page.once('dialog',d=>d.accept());
-  await page.click('#bmImageForm button');
-  await page.waitForSelector('#bmImageForm[data-active="true"]',{timeout:4000});
-  assert.equal(writes,1);
-  assert.equal(settings.limit,5);
+  page.setDefaultTimeout(5000);
+  await page.goto('https://factory.test/image-settings');
+  await page.waitForSelector('#add:enabled',{visible:true});
+  assert.equal(await page.$eval('#enabled',el=>el.checked),false);
+  await page.click('#add');
+  await page.type('#label','Pro 01');
+  const key='mock-'+crypto.randomUUID();
+  await page.type('#secret',key);
+  await page.click('#credentials .primary-action');
+  await page.waitForSelector('#rows .danger');
+  assert.ok(!(await page.content()).includes(key));
+  assert.equal(await page.$eval('#secret',el=>el.value),'');
+  assert.equal(await page.$eval('main',el=>el.scrollWidth<=el.clientWidth),true);
+  const id=await page.$eval('#source option:nth-child(2)',el=>el.value);
+  for(const accept of [false,true]){
+    await page.select('#source',id);
+    await page.click('#enabled');
+    page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
+    await page.click('#policy button');
+    if(!accept)assert.equal(await page.$eval('#enabled',el=>el.checked),false);
+  }
+  await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('使用中'));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#rows .danger');
+  await page.waitForFunction(()=>!document.querySelector('#rows .danger'));
+  assert.equal(await page.$eval('#enabled',el=>el.checked),false);
   assert.deepEqual(errors,[]);
 });

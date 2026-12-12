@@ -293,7 +293,6 @@ async function load() {
     state.accounts = data.accounts || [];
     state.tasks = data.tasks || [];
     renderAutomation();
-    if (data.canManageImages && $('bmImages').hidden) syncImagePolicy();
     renderTracks();
     syncTrackSelects();
     renderSummary();
@@ -843,39 +842,6 @@ $('bmTasksRows').addEventListener('click', async (e) => {
       setStatus('bmTasksStatus', err.message, true);
     }
   }
-});
-
-async function syncImagePolicy(patch) {
-  const panel = $('bmImages');
-  const form = $('bmImageForm');
-  const enabled = $('bmImageEnabled');
-  const limit = $('bmImageLimit');
-  panel.hidden = false;
-  for (const input of form.elements) input.disabled = true;
-  try {
-    const p = await api('/image-policy', patch ? 'PATCH' : 'GET', patch);
-    enabled.checked = p.enabled;
-    limit.value = p.limit;
-    const key = !p.configured ? '未配置密钥' : p.dedicated ? '生图专用密钥' : '共用视频分析密钥';
-    setStatus('bmImageStatus', (patch ? '已保存 · ' : '') + (p.enabled ? '已开启' : '已关闭') +
-      ' · Nano Banana 3 · ' + key + ' · 今日已请求 ' + p.used + '/' + p.limit + ' 次（北京时间）');
-    for (const input of form.elements) input.disabled = false;
-    enabled.disabled = !p.configured && !p.enabled;
-    form.dataset.active = String(p.enabled);
-  } catch (error) {
-    setStatus('bmImageStatus', '设置未确认，请刷新重试。' + error.message, true);
-  }
-}
-$('bmImageForm').addEventListener('submit', event => {
-  event.preventDefault();
-  const enabled = $('bmImageEnabled').checked;
-  const limit = Number($('bmImageLimit').value);
-  if (enabled && event.currentTarget.dataset.active !== 'true' &&
-      !confirm('允许 Flow 未完成时使用 Gemini 付费补图？每天最多 ' + limit + ' 次。次数限制不等于费用上限，超出赠送额度可能产生账单。')) {
-    $('bmImageEnabled').checked = false;
-    return;
-  }
-  syncImagePolicy({enabled, limit});
 });
 
 setTab(state.tab);

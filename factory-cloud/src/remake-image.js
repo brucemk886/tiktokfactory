@@ -2,28 +2,9 @@ import { json, readJson, sha256Hex } from './http.js';
 import { kvGet, kvSet } from './kv.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
 
-const POLICY = 'remake-image-policy';
-const model = 'gemini-nano-banana-3';
-const prefix = () => 'remake-image:' + new Date(Date.now()+8*3600000).toISOString().slice(0,10) + ':';
-const keyFor = env => String(env.GEMINI_IMAGE_API_KEY || env.GEMINI_API_KEY || '').trim();
+import { generationSettings, model, prefix } from './image-settings.js';
 function check(ok, message, statusCode = 400) {
   if (!ok) throw Object.assign(new Error(message), { statusCode });
-}
-
-export async function imagePolicy(request, env) {
-  const db = env.DB;
-  const configured = Boolean(keyFor(env));
-  if (request.method === 'PATCH') {
-    check(request.headers.get('origin') === new URL(request.url).origin, '请求来源无效', 403);
-    const { enabled, limit } = await readJson(request);
-    check(typeof enabled === 'boolean' && Number.isInteger(limit) && limit >= 1 && limit <= 100, '每日上限应为 1–100 次');
-    check(!enabled || configured, '请先配置 Gemini 密钥');
-    await kvSet(db, POLICY, { enabled, limit });
-  } else check(request.method === 'GET', '请求方法无效', 405);
-  const policy = await kvGet(db, POLICY, { enabled:false, limit:5 });
-  const row = await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind(prefix()+'*').first();
-  return json({ enabled:policy.enabled, limit:policy.limit, used:row.used, configured,
-    dedicated:Boolean(env.GEMINI_IMAGE_API_KEY), model });
 }
 
 function imageResponse(data, type = 'image/png') {
@@ -49,8 +30,8 @@ export async function generateMissingImage(request, env, user) {
   const objectKey = 'remake-images/' + fingerprint;
   const existing = await env.ARCHIVE.get(objectKey);
   if (existing) return imageResponse(existing.body, existing.httpMetadata?.contentType);
-  const policy = await kvGet(db,POLICY,null);
-  check(policy?.enabled === true && keyFor(env), 'Gemini 付费补图未开启或未配置',403);
+  const policy = await generationSettings(env);
+  check(policy.key, 'Gemini 付费补图未开启或未配置',403);
   const automation = await kvGet(db,'psychology-benchmarks-automation',null);
   check(automation?.autoRemakeEnabled === true,'本地自动复刻已关闭',403);
   if (task.startsWith('rt-')) {
@@ -76,7 +57,7 @@ export async function generateMissingImage(request, env, user) {
   if (transparent) imageConfig.background = 'TRANSPARENT';
   try {
     const response = await (env.fetch || fetch)('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
-      method:'POST', headers:{'content-type':'application/json','x-goog-api-key':keyFor(env)},
+      method:'POST', headers:{'content-type':'application/json','x-goog-api-key':policy.key},
       body:JSON.stringify({contents:[{parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig}}),
       signal:AbortSignal.timeout(115000), redirect:'error'
     });

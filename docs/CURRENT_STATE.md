@@ -1,6 +1,6 @@
 # Current State
 
-- Remake images: /psychology-benchmarks admins can opt in to paid Gemini 1K fallback for missing images after free Flow fails. Default off. Local production hosts need scripts/install_remake_images.py. See docs/handoffs/2026-12-12-flow-gemini-fallback.md.
+- Remake images: /image-settings (AI 生图设置) lets admins manage three encrypted Gemini keys and opt in to paid Gemini 1K fallback for missing images after free Flow fails. Default off. Local production hosts need scripts/install_remake_images.py. See docs/handoffs/2026-12-12-image-settings.md and docs/handoffs/2026-12-12-flow-gemini-fallback.md.
 
 - Content Factory UX & workflow cleanup: Autopilot (`/psychology-autopilot`) promotes a multi-niche schedule creator (`video-hits` + `contentImportSource`) at the top and folds legacy imported-photo/independent-site controls; Manual Publish (`/psychology-publish`) defaults photo source to Video Hits when permitted; Scheduled Comments (`psychology-comments`) is archived under `旧版模板与互动工具`; Publish Records hides the retired manual tab by default and aligns Beijing timezone labels; Video Hits adds a 1-click MP4 quick-upload modal (`#quickUploadVideoBtn`), 100-per-page pagination, and allows deleting cleaned or stale terminal `reserved` (>7d, no active jobs) historical sources; standard Content Factory reports hide duplicate TikTok One tabs while preserving `/tiktok-one-report` and legacy query links.
 

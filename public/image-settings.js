@@ -1,0 +1,116 @@
+const $ = id => document.getElementById(id);
+let state, editing, busy=false;
+function notice(text,error=false) {
+  $('notice').textContent=text;
+  $('notice').classList.toggle('error',error);
+}
+async function api(body) {
+  const response=await fetch('/api/image-settings',{
+    cache:'no-store',redirect:'error',
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,revision:state.revision})}:{})
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error || '保存失败，请刷新后重试');
+  return data;
+}
+function lock(value) {
+  busy=value;
+  document.querySelectorAll('.image-settings button').forEach(b=>b.disabled=value);
+  $('policy').querySelector('fieldset').disabled=value;
+  if (!value) $('add').disabled=!state.canSave || state.keys.length>=3;
+}
+function render() {
+  $('source').replaceChildren(new Option('请选择密钥',''));
+  $('rows').replaceChildren();
+  const keys=state.system?[...state.keys,{id:'system',name:state.system}]:state.keys;
+  for (const item of keys) {
+    const system=item.id==='system';
+    const current=item.id===state.active;
+    $('source').add(new Option(item.name,item.id));
+    const row=$('rows').insertRow();
+    row.insertCell().textContent=item.name;
+    row.insertCell().textContent=system?'系统托管':'•••• '+item.suffix;
+    row.insertCell().textContent=current?(state.enabled?'使用中':'已选 · 补图关闭'):'未选用';
+    const actions=row.insertCell();
+    const button=(title,handler,danger=false)=>{
+      const btn=document.createElement('button');
+      btn.textContent=title;
+      btn.onclick=handler;
+      if(danger) btn.className='danger';
+      actions.append(btn);
+    };
+    button('测试连接',()=>save({action:'test',id:item.id},item.name+' 连接成功，未发起生图。'));
+    if(!system) {
+      button('编辑',()=>openEditor(item));
+      button('删除',()=>{
+        if(confirm('删除「'+item.name+'」？'+(current?'当前付费补图将关闭。':'')))
+          save({action:'remove',id:item.id},'已删除密钥。');
+      },true);
+    }
+  }
+  if(!keys.length) {
+    const cell=$('rows').insertRow().insertCell();
+    cell.colSpan=4;
+    cell.textContent='暂无密钥，请先添加。';
+  }
+  $('source').value=keys.some(k=>k.id===state.active)?state.active:'';
+  $('enabled').checked=state.enabled;
+  $('limit').value=state.limit;
+  $('usage').textContent='今日已请求 '+state.used+' / '+state.limit+' 次';
+}
+async function save(body,success) {
+  if(busy) return;
+  lock(true);
+  try {
+    const data=await api(body);
+    if(body.action!=='test'){
+      state=data;
+      render();
+    }
+    if($('editor').open) $('editor').close();
+    notice(success);
+  } catch(error) {
+    if($('editor').open) $('validation').textContent=error.message;
+    else notice(error.message,true);
+  } finally { lock(false); }
+}
+function openEditor(item) {
+  editing=item?.id || '';
+  $('title').textContent=item?'编辑密钥':'添加密钥';
+  $('label').value=item?.name || '';
+  $('secret').value='';
+  $('secret').required=!item;
+  $('secret').placeholder=item?'留空保持原密钥':'粘贴 Google AI Studio 的密钥';
+  $('validation').textContent='';
+  $('editor').showModal();
+}
+$('add').onclick=()=>openEditor();
+$('cancel').onclick=()=>$('editor').close();
+$('editor').oncancel=e=>{if(busy)e.preventDefault();};
+$('editor').onclose=()=>$('credentials').reset();
+$('credentials').onsubmit=e=>{
+  e.preventDefault();
+  const key=$('secret').value.trim();
+  if(key && editing===state.active && state.enabled && !confirm('替换当前密钥后，付费补图将关闭。确认替换？'))return;
+  $('secret').value='';
+  save({action:'saveKey',id:editing,name:$('label').value.trim(),key},'密钥已加密保存。请在下方选择补图密钥并保存设置。');
+};
+$('policy').onsubmit=e=>{
+  e.preventDefault();
+  const id=$('source').value;
+  const enabled=$('enabled').checked;
+  const limit=Number($('limit').value);
+  if(enabled && !id) return notice('请先选择补图密钥。',true);
+  if(enabled && (!state.enabled || state.active!==id || limit>state.limit) &&
+    !confirm('使用「'+$('source').selectedOptions[0].text+'」付费补图，每日最多 '+limit+' 次。超出赠送额度可能产生费用，确认保存？')){
+    render();
+    return;
+  }
+  save({action:'policy',id,enabled,limit},enabled?'设置已保存，付费补图已开启。':'设置已保存，付费补图已关闭。');
+};
+api().then(data=>{
+  state=data;
+  render();
+  lock(false);
+  notice(state.canSave?'':'密钥加密服务未配置。',!state.canSave);
+}).catch(error=>notice('无法读取设置。'+error.message,true));
