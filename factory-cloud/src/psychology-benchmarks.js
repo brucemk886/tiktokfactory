@@ -336,6 +336,10 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   const db = env.DB;
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
   const adminFlag = Number(isAdmin(user));
+  if (path === '/image-policy') {
+    if (!adminFlag) fail('仅管理员可管理生图。', 403);
+    return (await import('./remake-image.js')).imagePolicy(request, env);
+  }
 
   // GET /api/psychology-benchmarks — overview of accounts, facets, summary & remake queue
   if (path === '' && request.method === 'GET') {
@@ -428,6 +432,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         failed: Number(summaryRow?.failed || 0)
       },
       automation,
+      canManageImages: Boolean(adminFlag),
       tracks,
       stylePresets: STYLE_PRESET_CATALOG,
       retiredAccountIds: bindingStore.retiredAccountIds || [],

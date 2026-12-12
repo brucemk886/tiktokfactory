@@ -75,6 +75,11 @@ export default {
 
       if(url.pathname.startsWith('/api/integrations/psychology/video-hits/videos/')) return await handleVideoHitVideos(request,env,url,null);
       if(url.pathname.startsWith('/api/integrations/psychology/video-hits/assets/')) return await handleVideoHitAssets(request,env,url,null);
+      if (url.pathname === '/api/v1/factory/remake-image') {
+        const { authenticate } = await import('./factory-api.js');
+        const user = await authenticate(request, env.DB);
+        return await (await import('./remake-image.js')).generateMissingImage(request, env, user);
+      }
       if (url.pathname === FACTORY_API) return await handleFactoryApi(request,env,url,null);
       if (url.pathname === MANAGEMENT_API || url.pathname.startsWith(MANAGEMENT_API + '/')) return await handlePsychologyManagement(request,env,url,null);
       if (url.pathname === PHOTO_IMPORT) return await handlePhotoFactory(request,env,url,null);

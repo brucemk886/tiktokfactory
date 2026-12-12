@@ -1,0 +1,9 @@
+# Flow-first remake images
+
+Goal: keep free Flow generation first and fill missing files only after a reported failure.
+Decision: the existing Antigravity browser operator handles Flow and reports verification, unavailable free service, timeout or ordinary failure. Do not automate verification or retry refused content. The operator runs scripts/remake_images.py with an images.json manifest, then --flow-error with the observed reason. This depends on an active operator reporting the failure. A hung session cannot invoke the helper.
+Factory admins opt in on /psychology-benchmarks. Default off, 5 attempts per Beijing day when enabled, 1K standard Nano Banana 3. Uses GEMINI_IMAGE_API_KEY or the existing GEMINI_API_KEY. No keys on the client. Attempt count includes ambiguous failures. Exact successes are cached in private R2. Daily request fingerprints live in D1 factory_kv. No automatic expiry yet. Changing prompts is a new request.
+Files: factory-cloud/src/{index,psychology-benchmarks,remake-image,ui-asset-manifest}.js, factory-cloud/package.json, public/psychology-benchmarks.{html,css,js}, scripts/{install_remake_images,remake_images}.py and corresponding tests.
+Install: python scripts/install_remake_images.py H:\VideoFactory\scripts (backs up the two launcher scripts and installs the helper). Reinstall on any other production host. No publishing logic changed.
+Tests: 25 Node tests including desktop, API and benchmark scope plus one Python resume test passed. Full suite before final UI cancel tweak had 15 failures also present in the original 8548e28 export. No paid call or live Flow challenge exercised.
+Remaining: after admin opt-in, verify one real incomplete manifest and review actual provider billing. Existing Flow prompts already in flight are unchanged. No Batch, automatic key rotation or billing balance tracking.

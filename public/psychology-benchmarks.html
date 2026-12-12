@@ -45,6 +45,19 @@
       </div>
     </section>
 
+    <section class="bm-panel bm-images" id="bmImages" hidden aria-label="复刻生图">
+      <div>
+        <strong>复刻生图 · Flow 免费优先</strong>
+        <p class="bm-status">遇到验证、收费提示或生成失败时，仅补缺图。Gemini 标准 1K 按量计费，失败请求也计入次数。</p>
+        <p class="bm-status" id="bmImageStatus" role="status"></p>
+      </div>
+      <form id="bmImageForm">
+        <label class="bm-check"><input id="bmImageEnabled" type="checkbox"> Gemini 付费补图</label>
+        <label>每日上限 <input id="bmImageLimit" type="number" min="1" max="100" required> 次</label>
+        <button class="secondary-button" type="submit">保存设置</button>
+      </form>
+    </section>
+
     <section class="bm-panel bm-tracks-panel" id="bmTracksPanel" aria-label="内容赛道">
       <div class="bm-tracks-head">
         <div>
