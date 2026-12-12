@@ -102,3 +102,26 @@ test('admin keys are encrypted, masked and selected explicitly; deletion fails c
   assert.equal((await generationSettings(env)).key,'');
   assert.equal(env.GEMINI_API_KEY,'system-key');
 });
+
+test('upgrade saved admin menus once and show AI image settings before Unified API',async t=>{
+  const {sqlite}=await fixture(t);
+  const {readFileSync}=await import('node:fs');
+  const {toPublicUser}=await import('./auth.js');
+  const {visibleSidebarModules}=await import('./sidebar.js');
+  const migration=readFileSync(new URL('../migrations/0096_admin_image_settings.sql',import.meta.url),'utf8');
+  for(const version of ['@sidebar:v1','@sidebar:v2']){
+    for(const role of ['admin','operator']){
+      const original=[version,'hub','factory-api','accounts'];
+      sqlite.prepare("UPDATE factory_users SET role=?,sidebar_modules_json=? WHERE id='admin'").run(role,JSON.stringify(original));
+      sqlite.exec(migration);
+      sqlite.exec(migration);
+      const row=sqlite.prepare("SELECT * FROM factory_users WHERE id='admin'").get();
+      assert.deepEqual(JSON.parse(row.sidebar_modules_json),role==='admin'?[...original,'image-settings']:original);
+      const ids=visibleSidebarModules(toPublicUser(row)).map(item=>item.id);
+      if(role==='admin'){
+        assert.ok(ids.includes('image-settings'));
+        assert.equal(ids.indexOf('image-settings')+1,ids.indexOf('factory-api'));
+      }else assert.ok(!ids.includes('image-settings'));
+    }
+  }
+});
