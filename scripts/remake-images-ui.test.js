@@ -44,10 +44,12 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   assert.equal(await page.$eval('main',el=>el.scrollWidth<=el.clientWidth),true);
   const id=await page.$eval('#source option:nth-child(2)',el=>el.value);
   env.fetch=async()=>Response.json({data:{userId:'mock'}});
+  await page.click('#addStudio');
+  await page.type('#studioName','Studio 01');
   await page.type('#device','123456');
   await page.type('#cookie','sessionid=mock-login');
-  await page.click('#studio button');
-  await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText==='已配置');
+  await page.click('#studio .primary-action');
+  await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('1 / 1'));
   assert.equal(await page.$eval('#cookie',el=>el.value),'');
   for(const accept of [false,true]){
     await page.select('#source',id);
@@ -62,8 +64,21 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   await page.waitForFunction(()=>!document.querySelector('#rows .danger'));
   assert.equal(await page.$eval('#enabled',el=>el.checked),true);
   assert.equal(await page.$eval('#source',el=>el.value),'');
+  await page.click('#addStudio');
+  await page.type('#studioName','Studio 02');
+  await page.type('#device','234567');
+  await page.type('#cookie','sessionid=mock-two');
+  await page.click('#studio .primary-action');
+  await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('2 / 2'));
+  await page.click('#studioRows button:nth-child(3)');
+  await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('1 / 2'));
+  assert.equal(await page.$eval('#enabled',el=>el.checked),true);
   page.once('dialog',dialog=>dialog.accept());
-  await page.click('#removeStudio');
+  await page.click('#studioRows .danger');
+  await page.waitForFunction(()=>document.querySelector('#studioRows').rows.length===1);
+  assert.match(await page.$eval('#studioRows',el=>el.innerText),/Studio 02/);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#studioRows .danger');
   await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText==='未配置');
   assert.equal(await page.$eval('#enabled',el=>el.checked),false);
   assert.deepEqual(errors,[]);

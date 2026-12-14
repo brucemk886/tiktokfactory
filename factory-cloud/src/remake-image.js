@@ -71,11 +71,12 @@ export async function generateMissingImage(request, env, user) {
     } else {
       if (cached) return imageResponse(cached.body,cached.httpMetadata?.contentType);
       const {id,record,capped}=await reserve('studio-'+day,hash);
-      check(!record || (record.remote && record.version===policy.version),'请检查已有 Symphony 请求',409);
+      check(!record || (record.remote && record.version),'请检查已有 Symphony 请求',409);
+      const account=capped ? null : await policy.selectStudio(parseInt((await sha256Hex(task)).slice(0,8),16),record?.version);
       let image;
       try {
-        if (!capped) image=await symphonyClient(env,policy.symphony).generate(description,record?.remote,
-          taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:policy.version}));
+        if (!capped) image=await symphonyClient(env,account.profile).generate(description,record?.remote,
+          taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:account.version}));
       } catch (error) {
         if (!policy.key || !error.allowFallback)
           check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);

@@ -15,9 +15,10 @@ async function api(body) {
 }
 function lock(value) {
   busy=value;
-  $('studio').querySelector('fieldset').disabled=value;
+  $('studio').querySelectorAll('input').forEach(input=>input.disabled=value);
   document.querySelectorAll('.image-settings button').forEach(b=>b.disabled=value);
   $('policy').querySelector('fieldset').disabled=value;
+  if (!value) $('addStudio').disabled=!state.canSave;
   if (!value) $('add').disabled=!state.canSave || state.keys.length>=3;
 }
 function render() {
@@ -54,8 +55,31 @@ function render() {
     cell.colSpan=4;
     cell.textContent='暂无密钥，请先添加。';
   }
-  $('studioStatus').textContent=state.symphony?(state.active==='symphony' && state.enabled?'使用中':'已配置'):'未配置';
-  $('verifyStudio').hidden=$('removeStudio').hidden=!state.symphony;
+  const accounts=state.studios;
+  const rows=$('studioRows');
+  rows.replaceChildren();
+  $('studioStatus').textContent=accounts.length?'已启用 '+accounts.filter(item=>item.enabled).length+' / '+accounts.length+' 个账号':'未配置';
+  for (const item of accounts) {
+    const row=rows.insertRow();
+    row.insertCell().textContent=item.name;
+    row.insertCell().textContent=item.enabled?'已启用':'已停用';
+    const actions=row.insertCell();
+    const button=(label,onclick)=>{
+      const btn=document.createElement('button');
+      btn.textContent=label;
+      btn.onclick=onclick;
+      actions.append(btn);
+      return btn;
+    };
+    const id=item.id;
+    button('测试登录',()=>save({action:'testSymphony',id},item.name+' 登录有效。'));
+    button('更新登录',()=>openStudio(item));
+    button(item.enabled?'停用':'启用',()=>save({action:'toggleSymphony',id,enabled:!item.enabled},'账号状态已更新。'));
+    button('删除',()=>{
+      if(confirm('删除「'+item.name+'」的登录信息？该账号未完成的任务将无法继续查询。'))
+        save({action:'removeSymphony',id},'账号已删除。');
+    }).className='danger';
+  }
   $('source').value=state.fallback;
   if (!$('source').value) $('source').value='';
   $('enabled').checked=state.active==='symphony' && state.enabled;
@@ -72,9 +96,11 @@ async function save(body,success) {
       render();
     }
     if($('editor').open) $('editor').close();
+    if($('studioEditor').open) $('studioEditor').close();
     notice(success);
   } catch(error) {
     if($('editor').open) $('validation').textContent=error.message;
+    else if($('studioEditor').open) $('studioError').textContent=error.message;
     else notice(error.message,true);
   } finally { lock(false); }
 }
@@ -104,7 +130,7 @@ $('policy').onsubmit=e=>{
   const fallback=$('source').value;
   const enabled=$('enabled').checked;
   const limit=Number($('limit').value);
-  if(!state.symphony) return notice('请先验证并保存 Symphony 登录信息。',true);
+  if(!state.symphony) return notice('请先新增或启用至少一个 Symphony 账号。',true);
   const next=fallback?'失败后使用「'+$('source').selectedOptions[0].text+'」付费回退，可能产生费用。':'失败后暂停，不调用 Gemini。';
   if(enabled && (!state.enabled || state.active!=='symphony' || fallback!==state.fallback || limit>state.limit) &&
     !confirm('优先用 Symphony Nano Banana，每个渠道每日最多 '+limit+' 次。'+next+'确认保存？')){
@@ -113,17 +139,26 @@ $('policy').onsubmit=e=>{
   }
   save({action:'policy',id:'symphony',fallback,enabled,limit},enabled?'Symphony 优先生成已开启。'+next:'自动生成已关闭。');
 };
+let studioId;
+function openStudio(item) {
+  studioId=item?.id;
+  $('studio').reset();
+  $('studioName').value=item?.name || '';
+  $('studioTitle').textContent=item?'更新 Symphony 登录':'新增 Symphony 账号';
+  $('studioError').textContent='';
+  $('studioEditor').showModal();
+}
+$('addStudio').onclick=()=>openStudio();
+$('cancelStudio').onclick=()=>$('studioEditor').close();
+$('studioEditor').oncancel=e=>{if(busy)e.preventDefault();};
+$('studioEditor').onclose=()=>$('studio').reset();
 $('studio').onsubmit=e=>{
   e.preventDefault();
   const cookie=$('cookie').value.trim();
   const deviceId=$('device').value.trim();
-  $('studio').reset();
-  save({action:'saveSymphony',cookie,deviceId},'登录已验证。请在下方设置 Gemini 回退并启用 Symphony。');
-};
-$('verifyStudio').onclick=()=>save({action:'testSymphony'},'Symphony 登录有效，未提交生图。');
-$('removeStudio').onclick=()=>{
-  if(confirm('删除 Symphony 登录信息？使用此账号的补图策略将关闭。'))
-    save({action:'removeSymphony'},'Symphony 登录信息已删除。');
+  const name=$('studioName').value.trim();
+  $('cookie').value='';
+  save({action:'saveSymphony',id:studioId,name,cookie,deviceId},'账号已验证并保存。请确认下方生图策略。');
 };
 api().then(data=>{
   state=data;

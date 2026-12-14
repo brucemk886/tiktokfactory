@@ -28,7 +28,13 @@ async function crypt(env, slot, plaintext) {
 
 async function load(env) {
   const raw = await kvGet(env.DB,POLICY,null);
-  return {enabled:false,limit:5,active:'system',keys:[],revision:'',...raw};
+  const p={enabled:false,limit:5,active:'system',keys:[],revision:'',studios:[],...raw};
+  // Preserve the original slot ID because it is part of the AES-GCM authenticated data.
+  if (p.symphony) {
+    p.studios.push({...p.symphony,name:'Symphony 01',enabled:true});
+    delete p.symphony;
+  }
+  return p;
 }
 async function resolve(env,policy,id) {
   if (id==='system') return systemKey(env);
@@ -37,8 +43,14 @@ async function resolve(env,policy,id) {
 }
 export async function generationSettings(env) {
   const p = await load(env);
-  if (p.enabled && p.active==='symphony' && p.symphony) {
-    return {limit:p.limit,symphony:JSON.parse(await crypt(env,p.symphony)),version:p.symphony.iv,
+  const accounts=p.studios.filter(slot=>slot.enabled);
+  if (p.enabled && p.active==='symphony' && accounts.length) {
+    return {limit:p.limit,symphony:true,
+      async selectStudio(index,version) {
+        const slot=version ? accounts.find(item=>item.iv===version) : accounts[index % accounts.length];
+        check(slot,'原 Symphony 账号已停用或登录已更新，请检查已有任务',409);
+        return {profile:JSON.parse(await crypt(env,slot)),version:slot.iv};
+      },
       key:p.fallback ? await resolve(env,p,p.fallback) : ''};
   }
   return {limit:p.limit,key:p.enabled===true ? await resolve(env,p,p.active) : ''};
@@ -68,21 +80,36 @@ export async function imageSettings(request,env,user) {
       check(typeof deviceId==='string' && /^\d{5,30}$/.test(deviceId) &&
         typeof cookie==='string' && /^[ -~]{10,24000}$/.test(cookie) && cookie.includes('='),'请填写有效的 Symphony 登录信息');
       const profile={deviceId,cookie:cookie.replace(/^Cookie:\s*/i,'').trim()};
+      const existing=p.studios.find(item=>item.id===id);
+      check(id===undefined || existing,'找不到 Symphony 账号');
+      const name=typeof body.name==='string'?body.name.trim():existing?.name || 'Symphony 01';
+      check(name && name.length<=32 && !name.includes('=') && !name.includes(profile.cookie),'请填写 1–32 字的账号备注，勿输入登录信息');
+      check(!p.studios.some(item=>item!==existing && item.name===name),'Symphony 备注重复');
+      for (const item of p.studios) {
+        if (item!==existing) check(JSON.parse(await crypt(env,item)).cookie!==profile.cookie,'该登录信息已存在');
+      }
       await symphonyClient(env,profile).verify();
-      const slot={id:'symphony'};
-      p.symphony={...slot,...await crypt(env,slot,JSON.stringify(profile))};
+      const slot=existing || {id:crypto.randomUUID(),enabled:true};
+      Object.assign(slot,{name},await crypt(env,slot,JSON.stringify(profile)));
+      if (!existing) p.studios.push(slot);
       if (p.active!=='symphony') {
         p.fallback=p.enabled && await resolve(env,p,p.active) ? p.active : '';
         p.active='symphony';
+        p.enabled=false;
       }
-      p.enabled=false;
-    } else if (action==='removeSymphony') {
-      delete p.symphony;
-      if (p.active==='symphony') {p.enabled=false;p.active='';}
-    } else if (action==='testSymphony') {
-      check(p.symphony,'请先保存 Symphony 登录配置');
-      await symphonyClient(env,JSON.parse(await crypt(env,p.symphony))).verify();
-      return json({ok:true});
+    } else if (['removeSymphony','testSymphony','toggleSymphony'].includes(action)) {
+      const slot=p.studios.find(item=>item.id===id);
+      check(slot,'请选择已保存的 Symphony 账号');
+      if (action==='testSymphony') {
+        await symphonyClient(env,JSON.parse(await crypt(env,slot))).verify();
+        return json({ok:true});
+      }
+      if (action==='removeSymphony') p.studios=p.studios.filter(item=>item!==slot);
+      else {
+        check(typeof body.enabled==='boolean','无效的账号状态');
+        slot.enabled=body.enabled;
+      }
+      if (p.active==='symphony' && !p.studios.some(item=>item.enabled)) p.enabled=false;
     } else if (action==='saveKey') {
       const slot = id ? p.keys.find(item=>item.id===id) : {id:crypto.randomUUID()};
       check(slot && (id || p.keys.length<3),'最多保存三把生图密钥，请编辑已有配置');
@@ -104,7 +131,7 @@ export async function imageSettings(request,env,user) {
       if (p.active===id) {p.active='';p.enabled=false;}
     } else if (action==='policy') {
       check(typeof body.enabled==='boolean' && Number.isInteger(body.limit) && body.limit>=1 && body.limit<=100,'每日上限应为 1–100 次');
-      check(typeof id==='string' && (id==='' || (id==='symphony' && p.symphony) || id==='system' || p.keys.some(k=>k.id===id)),'请选择有效的密钥');
+      check(typeof id==='string' && (id==='' || (id==='symphony' && (!body.enabled || p.studios.some(item=>item.enabled))) || id==='system' || p.keys.some(k=>k.id===id)),'请选择有效的密钥');
       check(!body.enabled || id==='symphony' || await resolve(env,p,id),'请先选择可用的密钥');
       const fallback=body.fallback ?? '';
       check(typeof fallback==='string' && (!fallback || (id==='symphony' && await resolve(env,p,fallback))),
@@ -121,7 +148,8 @@ export async function imageSettings(request,env,user) {
   }
   const row=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind(prefix()+'*').first();
   const studio=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind('studio-'+prefix()+'*').first();
-  return json({studioUsed:studio.used,fallback:p.fallback||'',symphony:!!p.symphony,enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
+  return json({studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
+    studios:p.studios.map(({id,name,enabled})=>({id,name,enabled})),enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
     canSave:Boolean(env.IMAGE_KEY_MASTER),system:systemKey(env)?(env.GEMINI_IMAGE_API_KEY?'系统生图密钥':'共用视频分析密钥'):'',
     keys:p.keys.map(({id,name,suffix})=>({id,name,suffix}))});
 }

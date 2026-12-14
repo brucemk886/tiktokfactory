@@ -1,6 +1,6 @@
 # Current State
 
-- Remake images: /image-settings configures Symphony Nano Banana first and optional Gemini 1K fallback. Missing Symphony setup pauses new tasks. Both channels have separate counters. Install scripts/install_remake_images.py on local hosts. See docs/handoffs/2026-12-14-symphony-images.md.
+- Remake images: /image-settings configures multiple Symphony accounts for Nano Banana first and optional Gemini 1K fallback. Missing Symphony setup pauses new tasks. Both channels have separate counters. Install scripts/install_remake_images.py on local hosts. See docs/handoffs/2026-12-14-symphony-images.md.
 
 - Content Factory UX & workflow cleanup: Autopilot (`/psychology-autopilot`) promotes a multi-niche schedule creator (`video-hits` + `contentImportSource`) at the top and folds legacy imported-photo/independent-site controls; Manual Publish (`/psychology-publish`) defaults photo source to Video Hits when permitted; Scheduled Comments (`psychology-comments`) is archived under `旧版模板与互动工具`; Publish Records hides the retired manual tab by default and aligns Beijing timezone labels; Video Hits adds a 1-click MP4 quick-upload modal (`#quickUploadVideoBtn`), 100-per-page pagination, and allows deleting cleaned or stale terminal `reserved` (>7d, no active jobs) historical sources; standard Content Factory reports hide duplicate TikTok One tabs while preserving `/tiktok-one-report` and legacy query links.
 

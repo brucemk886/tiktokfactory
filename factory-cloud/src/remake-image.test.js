@@ -168,7 +168,7 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
   const policy=await save('saveSymphony',{deviceId:'123456',cookie});
   assert.equal(policy.enabled,false);
   assert.ok(!sqlite.prepare("SELECT value_json FROM factory_kv WHERE key='remake-image-policy'").get().value_json.includes(cookie));
-  await save('testSymphony');
+  await save('testSymphony',{id:policy.studios[0].id});
   await save('policy',{enabled:true,id:'symphony',limit:1});
   await assert.rejects(request({transparent:true}),{statusCode:422});
   await assert.rejects(request(),{statusCode:502});
@@ -209,6 +209,52 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
   assert.equal(calls.at(-1),'studio');
   await auto('studio quota reached');
   assert.equal(calls.at(-1),'gemini');
-  assert.equal((await save('removeSymphony')).enabled,false);
+  assert.equal((await save('removeSymphony',{id:policy.studios[0].id})).enabled,false);
   await assert.rejects(request({file:'c.png'}),{statusCode:403});
+});
+
+test('legacy Symphony migration, independent credentials, task assignment and resume safety',async t=>{
+  const {env}=await fixture(t);
+  env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
+  env.fetch=async()=>Response.json({data:{userId:'mock'}});
+  const {generationSettings}=await import('./image-settings.js');
+  const user={role:'admin'};
+  const first={deviceId:'123456',cookie:'sessionid=mock-one'};
+  const second={deviceId:'234567',cookie:'sessionid=mock-two'};
+  const legacy={id:'symphony'};
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('x'.repeat(32)),'AES-GCM',false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode('image-settings/v1/symphony')},key,new TextEncoder().encode(JSON.stringify(first)));
+  legacy.iv=Buffer.from(iv).toString('base64');
+  legacy.cipher=Buffer.from(cipher).toString('base64');
+  await kvSet(env.DB,'remake-image-policy',{active:'symphony',enabled:true,symphony:legacy});
+  let revision='';
+  async function save(action,body={}) {
+    const data=await (await imageSettings(new Request('https://factory.test/api/image-settings',{
+      method:'POST',headers:{origin:'https://factory.test'},body:JSON.stringify({action,revision,...body})
+    }),env,user)).json();
+    revision=data.revision;
+    assert.doesNotMatch(JSON.stringify(data),/sessionid|cipher|deviceId/);
+    return data;
+  }
+  const state=await save('saveSymphony',{...second,name:'Studio 02'});
+  assert.equal(state.enabled,true);
+  assert.equal(state.studios.length,2);
+  const id=state.studios[1].id;
+  await assert.rejects(save('saveSymphony',{...second,name:'copy'}),/已存在/);
+  await assert.rejects(save('removeSymphony'),/请选择/);
+  const pool=await generationSettings(env);
+  assert.deepEqual((await pool.selectStudio(0)).profile,first);
+  const chosen=await pool.selectStudio(3);
+  assert.deepEqual(chosen.profile,second);
+  assert.deepEqual((await pool.selectStudio(0,chosen.version)).profile,second);
+  await save('toggleSymphony',{id,enabled:false});
+  const reduced=await generationSettings(env);
+  assert.deepEqual((await reduced.selectStudio(3)).profile,first);
+  await assert.rejects(reduced.selectStudio(3,chosen.version),{statusCode:409});
+  await save('saveSymphony',{id,...second,name:'Updated',cookie:'sessionid=mock-three'});
+  await save('toggleSymphony',{id,enabled:true});
+  assert.equal((await (await generationSettings(env)).selectStudio(1)).profile.cookie,'sessionid=mock-three');
+  assert.equal((await save('removeSymphony',{id})).enabled,true);
+  assert.equal((await save('toggleSymphony',{id:'symphony',enabled:false})).enabled,false);
 });

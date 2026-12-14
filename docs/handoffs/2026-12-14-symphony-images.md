@@ -12,3 +12,10 @@ Decision: new auto requests pause without an enabled Symphony profile. Saving th
 Files: same services, UI and tests above, scripts/install_remake_images.py and scripts/test_remake_images.py.
 Tests: mocked service and desktop plus Python auto/resume and aspect mismatch. No live generation.
 Remaining: admin must configure Symphony in production, verify the fallback key and save. Use one real image to verify before raising caps. Restart long-lived launchers when idle if instructions were cached.
+
+## Multiple Symphony profiles
+Goal: allow adding multiple independent logins on /image-settings.
+Decision: preserve legacy encrypted slot on read and convert on next settings save. New accounts join the enabled pool. Assign by task hash, resume by the original encrypted profile version. A changed pool can affect new frames. Last profile disabled or deleted stops auto-generation. Preserve shared Symphony limits and existing Gemini fallback.
+Files: factory-cloud/src/{image-settings,remake-image,remake-image.test,ui-asset-manifest}.js, public/image-settings.{html,js}, scripts/remake-images-ui.test.js, docs/CURRENT_STATE.md.
+Tests: 6 Node service and desktop cases plus 2 Python cases passed with mock data.
+Remaining: no live login or generation performed. Next, verify authorized accounts in the admin list.
