@@ -1,8 +1,8 @@
 // Image-only Creative Studio adapter, following xmyctk/studio-service and symphony-core.
 const origin = 'https://ads.tiktok.com';
 const cue = '/creative_bff_i18n/api/cue/';
-function requireResult(ok, message) {
-  if (!ok) throw Object.assign(new Error(message), {statusCode:502});
+function requireResult(ok, message, allowFallback=true) {
+  if (!ok) throw Object.assign(new Error(message), {statusCode:502,allowFallback});
 }
 
 export function symphonyClient(env, {cookie, deviceId}) {
@@ -19,10 +19,15 @@ export function symphonyClient(env, {cookie, deviceId}) {
         'X-TT-Token':fields.msToken||'',...(body?{'Agw-Js-Conv':'str','x-creative-source':'cue/i2v'}:{})},
       body:body?JSON.stringify(body):undefined
     }).catch(()=>null);
-    requireResult(response?.ok,'Symphony 连接失败，请检查登录状态和权限');
+    requireResult(response?.ok,'Symphony 连接失败，请检查登录状态和权限',!response || [401,408,429].includes(response.status) || response.status>=500);
     const data = await response.json().catch(()=>null);
     const code = Number(data?.code ?? data?.status_code ?? data?.Code ?? data?.BaseResp?.StatusCode ?? data?.data?.BaseResp?.StatusCode ?? 0);
-    requireResult(data && [0,200].includes(code), code===10001114?'Symphony 今日额度已用完':'Symphony 请求失败，请检查授权和任务记录');
+    requireResult(data && [0,200].includes(code), code===10001114?'Symphony 今日额度已用完':'Symphony 请求失败，请检查授权和任务记录',[10001114,38002001].includes(code));
+    if (path.startsWith(cue) && !path.endsWith('history/tasks')) {
+      const item=data.data ?? data;
+      const reason=[item.error_message,item.fail_reason,item.failReason,item.status,item.message,data.message].join(' ');
+      requireResult(!/policy|safety|moderat|violation|reject|违规|审核/i.test(reason),'Symphony 内容审核未通过',false);
+    }
     return data.data ?? data;
   }
   return {
@@ -42,7 +47,7 @@ export function symphonyClient(env, {cookie, deviceId}) {
       for (let i=0; Date.now()<deadline; i++) {
         const result = await call(cue+'generate-task/check',null,{task_id:remote});
         const status = result.status ?? result.Status ?? result.task_status ?? result.taskStatus ?? result.draftTaskStatus;
-        requireResult(!['failed','error','-1','3'].includes(String(status)),'Symphony 生成失败，请检查平台任务');
+        requireResult(!['failed','error','-1','3'].includes(String(status)),'Symphony 生成失败，请检查平台任务',!/(policy|safety|moderat|violation|reject|违规|审核)/i.test(JSON.stringify(result)));
         const ready = ['completed','success','finished','done','2'].includes(String(status));
         const draft = (result.draft_infos || result.draftInfos || []).find(d=>
           Number(d.draftTaskStatus ?? d.draft_task_status)===0 && (!taskId(d) || taskId(d)===remote));
@@ -74,7 +79,8 @@ async function download(send, value) {
   requireResult(url?.protocol==='https:' && !url.port && !url.username && !url.password &&
     /\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|tiktok|byteoversea|ibytedtos|byteimg|bytedance|muscdn)\.com$/.test(url.hostname),
     'Symphony 未返回可信图片地址');
-  const response = await send(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
+  const response = await send(url,{redirect:'error',signal:AbortSignal.timeout(15000)}).catch(()=>null);
+  requireResult(response,'Symphony 图片下载失败');
   const type = response.headers.get('content-type')?.split(';')[0];
   const limit = 16*1024*1024;
   requireResult(response.ok && ['image/png','image/jpeg','image/webp'].includes(type) &&

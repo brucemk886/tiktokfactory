@@ -1,4 +1,4 @@
-"""Flow is run by the existing browser operator. Only send missing frames to Factory."""
+"""Send only missing frames to Factory for Symphony-first generation."""
 import argparse
 import base64
 import io
@@ -19,8 +19,7 @@ FAILURES = ("verification", "not_free", "timeout", "unavailable", "failed")
 INSTRUCTIONS = r"""
 缺图流程（取代旧版直接生图说明）：复用已有素材后，将待生图清单保存到本任务独立工作目录的 images.json。
 格式 {"task":"云端rt-任务ID或本地local-唯一编号","images":[{"file":"bg.png","ratio":"16:9","prompt":"英文画面描述"}]}，仅支持英文数字点下划线连字符文件名，画幅 16:9 / 9:16 / 1:1。可选 transparent:true、reference:"同目录参考图.png"。
-执行 python H:\VideoFactory\scripts\remake_images.py "<清单路径>"，只处理返回的 missing。先用现有浏览器 Google Flow，仅在界面确认本次 0 积分且免费时生成，不使用付费选项。按清单原名保存 PNG 到清单目录，成功的图片不重复生成。
-若 Flow 弹出验证，停止操作，不反复尝试；收费或无法确认免费也停止。已通过验证的 Flow 成图不得重新请求。仅出现这些情况或生成失败、超时、服务不可用时，运行相同命令追加 --flow-error verification / not_free / failed / timeout / unavailable（只填对应的一项），自动检查缺图并按工厂后台开关补图。内容被拒绝时禁止换通道重试。
+执行 python H:\VideoFactory\scripts\remake_images.py "<清单路径>"。由工厂自动使用 TikTok Symphony Nano Banana 生成缺图，失败后仅按后台授权调用 Gemini API。不要打开 Flow，不手工补发请求。内容被拒绝时停止。
 检查结果：missing 为空才继续渲染。若暂停，保留清单和已完成素材，报告原因，不自行调用付费 API，不上传未完成的视频。恢复时沿用同一清单和任务编号。
 """
 
@@ -38,7 +37,7 @@ def request_image(payload):
     req = urllib.request.Request(url + "/api/v1/factory/remake-image",
         data=json.dumps(payload).encode(), headers={"Authorization": "Bearer " + key,
         "Content-Type": "application/json", "Accept": "image/*"})
-    with urllib.request.build_opener(NoRedirect).open(req, timeout=140) as response:
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=280) as response:
         if response.headers.get_content_type() not in {"image/png","image/jpeg","image/webp"}:
             raise ValueError("Factory did not return an image")
         return response.read(16 * 1024 * 1024)
@@ -83,8 +82,8 @@ def run(manifest, reason=None, fetch=request_image):
             jobs.append((row,path))
     missing = [path.name for _,path in jobs]
     if reason is None:
-        return {"missing":missing, "stage":"flow" if missing else "ready"}
-    if reason not in FAILURES:
+        reason = "auto"
+    if reason not in (*FAILURES, "auto"):
         raise ValueError("Invalid reason")
     for row,path in jobs:
         payload = dict(task=task, file=path.name, prompt=row["prompt"], ratio=row["ratio"],
@@ -98,9 +97,15 @@ def run(manifest, reason=None, fetch=request_image):
             raise ValueError("Another worker wrote the image; recheck manifest")
         try:
             data = fetch(payload)
+            if reason == "auto":
+                try:
+                    with Image.open(io.BytesIO(data)) as preview:
+                        validate(preview,row)
+                except (ValueError,OSError):
+                    data = fetch(dict(payload,reason="invalid_image"))
         except urllib.error.HTTPError as error:
             return {"stage":"paused","status":error.code,"missing":missing,
-                    "error":{403:"检查补图开关和复刻权限",409:"请检查任务或已有请求",422:"Symphony 仅支持普通文生图，请检查提示词长度、参考图和透明背景",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
+                    "error":{403:"检查 Symphony 登录、启用状态和复刻权限",409:"请检查任务或已有请求",422:"请检查素材要求和 Gemini 回退设置",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
         with Image.open(io.BytesIO(data)) as img:
             validate(img,row)
             with tempfile.NamedTemporaryFile(dir=root,delete=False) as tmp:

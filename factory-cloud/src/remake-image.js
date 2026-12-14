@@ -22,21 +22,23 @@ export async function generateMissingImage(request, env, user) {
   const { task, file, reason, prompt, ratio, reference = '', transparent = false } = await readJson(request);
   check(typeof task === 'string' && /^(?:rt-[a-f0-9]{24}|local-[A-Za-z0-9_.-]{1,90})$/.test(task) &&
     typeof file === 'string' && /^[\w.-]{1,96}\.png$/.test(file), '任务或文件名无效');
-  check(['verification','failed','timeout','not_free','unavailable'].includes(reason),'需要 Flow 未完成原因');
+  check(['auto','invalid_image','verification','failed','timeout','not_free','unavailable'].includes(reason),'无效的生图请求');
   check(typeof prompt === 'string' && prompt.trim() && prompt.length <= 6000 &&
     ['16:9','9:16','1:1'].includes(ratio) && typeof transparent === 'boolean','提示词或画幅无效');
   check(typeof reference === 'string' && reference.length <= 4200000 &&
     (!reference || /^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(reference)), '参考图仅支持 3 MB 以内 PNG');
   const policy = await generationSettings(env);
-  const provider = policy.symphony ? 'symphony' : model;
-  const fingerprint = await sha256Hex(JSON.stringify([provider,task,file,prompt,ratio,transparent,reference]));
+  const automated = ['auto','invalid_image'].includes(reason);
+  check(!automated || policy.symphony,'请先配置并启用 Symphony',403);
+  const description = prompt.trim()+'\nAspect ratio: '+ratio+'.';
+  const supported = !reference && !transparent && description.length<=3000;
+  const fingerprintFor = provider=>sha256Hex(JSON.stringify([provider,task,file,prompt,ratio,transparent,reference]));
+  const fingerprint = await fingerprintFor(model);
   const objectKey = 'remake-images/' + fingerprint;
   const existing = await env.ARCHIVE.get(objectKey);
   if (existing) return imageResponse(existing.body, existing.httpMetadata?.contentType);
   check(policy.key || policy.symphony, '补图未开启或未配置',403);
-  const description = prompt.trim()+'\nAspect ratio: '+ratio+'.';
-  if (policy.symphony) check(!reference && !transparent && description.length<=3000,
-    'Symphony 仅支持 3000 字以内的普通文生图（含画幅说明）',422);
+  check(supported || policy.key,'当前图片需要 Gemini 回退',422);
   const automation = await kvGet(db,'psychology-benchmarks-automation',null);
   check(automation?.autoRemakeEnabled === true,'本地自动复刻已关闭',403);
   if (task.startsWith('rt-')) {
@@ -45,31 +47,49 @@ export async function generateMissingImage(request, env, user) {
     const tracks = await kvGet(db,'psychology-content-tracks',[]);
     check(!(Array.isArray(tracks) ? tracks : tracks.tracks || []).some(t=>t.id===job.import_source && t.enabled===false),'赛道已停用',403);
   }
-  // Reserve before billing. Parallel clients and ambiguous timeouts must not double-submit.
+  // Reserve each provider separately. A failed first attempt must not consume Gemini's budget.
   const day = prefix();
-  const id = day + fingerprint;
-  const reserved = await db.prepare(`INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at)
-    SELECT ?,?,? WHERE (SELECT count(*) FROM factory_kv WHERE key GLOB ?) < ?`)
-    .bind(id, JSON.stringify({ reason, state:'started' }), Date.now(), day+'*', policy.limit).run();
-  let remote;
-  if (!reserved.meta.changes) {
-    const record = await kvGet(db,id,null);
-    check(record,'已达到今日补图上限',429);
-    check(policy.symphony && record.remote && record.version===policy.version,'今日已请求此图，请检查执行结果，勿重复扣费',409);
-    remote=record.remote;
+  async function reserve(scope,hash) {
+    const id=scope+hash;
+    const reserved=await db.prepare(`INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at)
+      SELECT ?,?,? WHERE (SELECT count(*) FROM factory_kv WHERE key GLOB ?) < ?`)
+      .bind(id,JSON.stringify({reason,state:'started'}),Date.now(),scope+'*',policy.limit).run();
+    if (reserved.meta.changes) return {id};
+    const record=await kvGet(db,id,null);
+    if (!record && scope!==day && policy.key) return {id,capped:true};
+    check(record,'已达到今日生图上限',429);
+    return {id,record};
   }
-  if (policy.symphony) {
-    try {
-      const client=symphonyClient(env,policy.symphony);
-      const {bytes,type}=await client.generate(description,remote,
-        taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:policy.version}));
-      await env.ARCHIVE.put(objectKey,bytes,{httpMetadata:{contentType:type}});
-      await kvSet(db,id,{reason,state:'done'});
-      return imageResponse(bytes,type);
-    } catch (error) {
-      check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
+
+  if (policy.symphony && supported) {
+    const hash=await fingerprintFor('symphony');
+    const path='remake-images/'+hash;
+    const cached=await env.ARCHIVE.get(path);
+    if (reason==='invalid_image') {
+      check(cached && policy.key,'Symphony 图片无法通过校验，未启用 Gemini 回退',422);
+      await cached.body?.cancel?.();
+    } else {
+      if (cached) return imageResponse(cached.body,cached.httpMetadata?.contentType);
+      const {id,record,capped}=await reserve('studio-'+day,hash);
+      check(!record || (record.remote && record.version===policy.version),'请检查已有 Symphony 请求',409);
+      let image;
+      try {
+        if (!capped) image=await symphonyClient(env,policy.symphony).generate(description,record?.remote,
+          taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:policy.version}));
+      } catch (error) {
+        if (!policy.key || !error.allowFallback)
+          check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
+      }
+      if (image) {
+        await env.ARCHIVE.put(path,image.bytes,{httpMetadata:{contentType:image.type}});
+        await kvSet(db,id,{reason,state:'done'});
+        return imageResponse(image.bytes,image.type);
+      }
     }
   }
+  check(policy.key,'未开启 Gemini 回退',403);
+  const {id,record}=await reserve(day,fingerprint);
+  check(!record,'今日已请求此图，请检查执行结果，勿重复扣费',409);
   const parts = [{text:prompt}];
   if (reference) parts.push({inlineData:{mimeType:'image/png',data:reference}});
   const imageConfig = { aspectRatio:ratio, imageSize:'1K' };

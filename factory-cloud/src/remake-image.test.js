@@ -35,6 +35,7 @@ test('remake fallback is opt-in, same origin, scoped, capped and replay-safe',as
   await assert.rejects(config({enabled:true,limit:1},'https://elsewhere.test'),{statusCode:403});
   await assert.rejects(config({enabled:true,limit:0}),{statusCode:400});
   await config({enabled:true,limit:1});
+  await assert.rejects(request({reason:'auto'}),{statusCode:403});
   await assert.rejects(request(),{statusCode:403});
   await kvSet(env.DB,'psychology-benchmarks-automation',{autoRemakeEnabled:true});
   await assert.rejects(request({reason:'success'}),{statusCode:400});
@@ -126,7 +127,7 @@ test('upgrade saved admin menus once and show AI image settings before Unified A
   }
 });
 
-test('Symphony verifies and encrypts login, resumes one remote job, caches WebP and never delegates', async t=>{
+test('Symphony verifies and encrypts login, resumes and caches WebP, falls back only when authorized', async t=>{
   const {env,sqlite}=await fixture(t);
   env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
   const user={role:'admin',sidebarModules:['psychology-benchmarks']};
@@ -176,6 +177,38 @@ test('Symphony verifies and encrypts login, resumes one remote job, caches WebP 
   await assert.rejects(request({file:'b.png'}),{statusCode:429});
   assert.equal(creates,1);
   assert.equal(polls,2);
+  env.GEMINI_IMAGE_API_KEY='fake-only';
+  await save('policy',{enabled:true,id:'symphony',fallback:'system',limit:4});
+  const calls=[];
+  const studio=env.fetch;
+  env.fetch=async(url,opts)=>{
+    if(typeof url==='string'){
+      calls.push('gemini');
+      assert.equal(opts.headers['x-goog-api-key'],'fake-only');
+      return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgo='}}]}}]});
+    }
+    if(url.pathname.endsWith('gen_i2i_image')){
+      calls.push('studio');
+      const input=JSON.parse(opts.body);
+      assert.equal(input.model,'gemini');
+      if(input.prompt.startsWith('blocked')) return Response.json({data:{status:'rejected'}});
+      if(input.prompt.startsWith('offline')) return new Response(null,{status:503});
+    }
+    return studio(url,opts);
+  };
+  const auto=prompt=>request({reason:'auto',prompt});
+  await auto('new');
+  assert.deepEqual(calls,['studio']);
+  await request({reason:'invalid_image',prompt:'new'});
+  await auto('new');
+  assert.deepEqual(calls,['studio','gemini']);
+  await auto('offline');
+  await auto('offline');
+  assert.deepEqual(calls,['studio','gemini','studio','gemini']);
+  await assert.rejects(auto('blocked'),{statusCode:502});
+  assert.equal(calls.at(-1),'studio');
+  await auto('studio quota reached');
+  assert.equal(calls.at(-1),'gemini');
   assert.equal((await save('removeSymphony')).enabled,false);
   await assert.rejects(request({file:'c.png'}),{statusCode:403});
 });

@@ -21,12 +21,12 @@ function lock(value) {
   if (!value) $('add').disabled=!state.canSave || state.keys.length>=3;
 }
 function render() {
-  $('source').replaceChildren(new Option('请选择补图来源',''));
+  $('source').replaceChildren(new Option('不回退（仅 Symphony）',''));
   $('rows').replaceChildren();
   const keys=state.system?[...state.keys,{id:'system',name:state.system}]:state.keys;
   for (const item of keys) {
     const system=item.id==='system';
-    const current=item.id===state.active;
+    const current=item.id===state.fallback;
     $('source').add(new Option(item.name,item.id));
     const row=$('rows').insertRow();
     row.insertCell().textContent=item.name;
@@ -56,12 +56,11 @@ function render() {
   }
   $('studioStatus').textContent=state.symphony?(state.active==='symphony' && state.enabled?'使用中':'已配置'):'未配置';
   $('verifyStudio').hidden=$('removeStudio').hidden=!state.symphony;
-  if(state.symphony) $('source').add(new Option('TikTok Symphony','symphony'));
-  $('source').value=state.active;
+  $('source').value=state.fallback;
   if (!$('source').value) $('source').value='';
-  $('enabled').checked=state.enabled;
+  $('enabled').checked=state.active==='symphony' && state.enabled;
   $('limit').value=state.limit;
-  $('usage').textContent='今日已请求 '+state.used+' / '+state.limit+' 次';
+  $('usage').textContent='今日 Symphony '+state.studioUsed+' 次 · Gemini '+state.used+' 次';
 }
 async function save(body,success) {
   if(busy) return;
@@ -96,29 +95,30 @@ $('editor').onclose=()=>$('credentials').reset();
 $('credentials').onsubmit=e=>{
   e.preventDefault();
   const key=$('secret').value.trim();
-  if(key && editing===state.active && state.enabled && !confirm('替换当前密钥后，付费补图将关闭。确认替换？'))return;
+  if(key && editing===state.fallback && state.enabled && !confirm('替换当前密钥后，付费补图将关闭。确认替换？'))return;
   $('secret').value='';
   save({action:'saveKey',id:editing,name:$('label').value.trim(),key},'密钥已加密保存。请在下方选择补图密钥并保存设置。');
 };
 $('policy').onsubmit=e=>{
   e.preventDefault();
-  const id=$('source').value;
+  const fallback=$('source').value;
   const enabled=$('enabled').checked;
   const limit=Number($('limit').value);
-  if(enabled && !id) return notice('请先选择补图来源。',true);
-  if(enabled && (!state.enabled || state.active!==id || limit>state.limit) &&
-    !confirm('使用「'+$('source').selectedOptions[0].text+'」付费补图，每日最多 '+limit+' 次。可能消耗平台额度或产生费用，确认保存？')){
+  if(!state.symphony) return notice('请先验证并保存 Symphony 登录信息。',true);
+  const next=fallback?'失败后使用「'+$('source').selectedOptions[0].text+'」付费回退，可能产生费用。':'失败后暂停，不调用 Gemini。';
+  if(enabled && (!state.enabled || state.active!=='symphony' || fallback!==state.fallback || limit>state.limit) &&
+    !confirm('优先用 Symphony Nano Banana，每个渠道每日最多 '+limit+' 次。'+next+'确认保存？')){
     render();
     return;
   }
-  save({action:'policy',id,enabled,limit},enabled?'设置已保存，付费补图已开启。':'设置已保存，付费补图已关闭。');
+  save({action:'policy',id:'symphony',fallback,enabled,limit},enabled?'Symphony 优先生成已开启。'+next:'自动生成已关闭。');
 };
 $('studio').onsubmit=e=>{
   e.preventDefault();
   const cookie=$('cookie').value.trim();
   const deviceId=$('device').value.trim();
   $('studio').reset();
-  save({action:'saveSymphony',cookie,deviceId},'登录已验证。请在下方选择 TikTok Symphony 并保存设置。');
+  save({action:'saveSymphony',cookie,deviceId},'登录已验证。请在下方设置 Gemini 回退并启用 Symphony。');
 };
 $('verifyStudio').onclick=()=>save({action:'testSymphony'},'Symphony 登录有效，未提交生图。');
 $('removeStudio').onclick=()=>{

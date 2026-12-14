@@ -5,3 +5,10 @@ Decision: single admin-managed encrypted web profile, verified before storage. E
 Changed: factory-cloud/src/{symphony-image,image-settings,remake-image,remake-image.test,ui-asset-manifest}.js, public/image-settings.{html,js}, scripts/{remake_images.py,test_remake_images.py,remake-images-ui.test.js}.
 Tests: Node service, headless desktop and Python resume including WebP. Mock provider only.
 Remaining: no live session or generation tested. Text only, ratio via prompt and local validation, no transparent output or reference upload. Session expiration requires admin update. Verify a single image with authorized login before expanding the limit. Install scripts/install_remake_images.py on other local hosts for WebP.
+
+## Symphony first (supersedes the initial policy)
+Goal: skip Flow and send missing frames to Symphony, then use the selected Gemini key only if authorized.
+Decision: new auto requests pause without an enabled Symphony profile. Saving the profile preselects a previously enabled Gemini key but requires explicit policy activation. Separate daily counters with the same limit. Unsupported inputs, exhausted studio quota, operational failures or invalid images can fall back. Do not resubmit moderation rejections. A remote job can still complete after a timeout.
+Files: same services, UI and tests above, scripts/install_remake_images.py and scripts/test_remake_images.py.
+Tests: mocked service and desktop plus Python auto/resume and aspect mismatch. No live generation.
+Remaining: admin must configure Symphony in production, verify the fallback key and save. Use one real image to verify before raising caps. Restart long-lived launchers when idle if instructions were cached.

@@ -38,7 +38,8 @@ async function resolve(env,policy,id) {
 export async function generationSettings(env) {
   const p = await load(env);
   if (p.enabled && p.active==='symphony' && p.symphony) {
-    return {limit:p.limit,symphony:JSON.parse(await crypt(env,p.symphony)),version:p.symphony.iv};
+    return {limit:p.limit,symphony:JSON.parse(await crypt(env,p.symphony)),version:p.symphony.iv,
+      key:p.fallback ? await resolve(env,p,p.fallback) : ''};
   }
   return {limit:p.limit,key:p.enabled===true ? await resolve(env,p,p.active) : ''};
 }
@@ -70,7 +71,11 @@ export async function imageSettings(request,env,user) {
       await symphonyClient(env,profile).verify();
       const slot={id:'symphony'};
       p.symphony={...slot,...await crypt(env,slot,JSON.stringify(profile))};
-      if (p.active==='symphony') p.enabled=false;
+      if (p.active!=='symphony') {
+        p.fallback=p.enabled && await resolve(env,p,p.active) ? p.active : '';
+        p.active='symphony';
+      }
+      p.enabled=false;
     } else if (action==='removeSymphony') {
       delete p.symphony;
       if (p.active==='symphony') {p.enabled=false;p.active='';}
@@ -89,17 +94,22 @@ export async function imageSettings(request,env,user) {
         check(!slot.name.includes(body.key),'请勿将密钥填入备注');
         Object.assign(slot,await crypt(env,slot,body.key),{suffix:body.key.slice(-4)});
         if (p.active===slot.id) p.enabled=false;
+        if (p.fallback===slot.id) p.fallback='';
       }
       if (!id) p.keys.push(slot);
     } else if (action==='remove') {
       check(p.keys.some(item=>item.id===id),'密钥不存在');
       p.keys=p.keys.filter(item=>item.id!==id);
+      if (p.fallback===id) p.fallback='';
       if (p.active===id) {p.active='';p.enabled=false;}
     } else if (action==='policy') {
       check(typeof body.enabled==='boolean' && Number.isInteger(body.limit) && body.limit>=1 && body.limit<=100,'每日上限应为 1–100 次');
       check(typeof id==='string' && (id==='' || (id==='symphony' && p.symphony) || id==='system' || p.keys.some(k=>k.id===id)),'请选择有效的密钥');
       check(!body.enabled || id==='symphony' || await resolve(env,p,id),'请先选择可用的密钥');
-      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit});
+      const fallback=body.fallback ?? '';
+      check(typeof fallback==='string' && (!fallback || (id==='symphony' && await resolve(env,p,fallback))),
+        '请选择可用的 Gemini 回退密钥');
+      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit,fallback});
     } else check(false,'操作无效');
     const previous=p.revision;
     p.revision=crypto.randomUUID();
@@ -110,7 +120,8 @@ export async function imageSettings(request,env,user) {
     check(write.meta.changes,'设置已变更，请刷新后再试',409);
   }
   const row=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind(prefix()+'*').first();
-  return json({symphony:!!p.symphony,enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
+  const studio=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind('studio-'+prefix()+'*').first();
+  return json({studioUsed:studio.used,fallback:p.fallback||'',symphony:!!p.symphony,enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
     canSave:Boolean(env.IMAGE_KEY_MASTER),system:systemKey(env)?(env.GEMINI_IMAGE_API_KEY?'系统生图密钥':'共用视频分析密钥'):'',
     keys:p.keys.map(({id,name,suffix})=>({id,name,suffix}))});
 }

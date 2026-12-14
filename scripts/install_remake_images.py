@@ -1,4 +1,4 @@
-"""Install the Flow-first instructions on the existing Windows production host."""
+"""Install the Symphony-first instructions on the existing Windows production host."""
 import argparse
 import os
 from pathlib import Path
