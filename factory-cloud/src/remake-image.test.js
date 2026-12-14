@@ -125,3 +125,57 @@ test('upgrade saved admin menus once and show AI image settings before Unified A
     }
   }
 });
+
+test('Symphony verifies and encrypts login, resumes one remote job, caches WebP and never delegates', async t=>{
+  const {env,sqlite}=await fixture(t);
+  env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
+  const user={role:'admin',sidebarModules:['psychology-benchmarks']};
+  const url='https://factory.test/api/image-settings';
+  const cookie='sessionid=test-only-symphony';
+  let revision='', creates=0, polls=0;
+  async function save(action,body={}) {
+    const result=await imageSettings(new Request(url,{method:'POST',headers:{origin:'https://factory.test'},
+      body:JSON.stringify({action,revision,...body})}),env,user);
+    const data=await result.json();
+    assert.ok(!JSON.stringify(data).includes(cookie));
+    revision=data.revision??revision;
+    return data;
+  }
+  env.fetch=async (url,options)=>{
+    if(url.hostname==='test.tiktokcdn.com'){
+      assert.equal(options.headers,undefined);
+      return new Response('RIFF0000WEBP',{headers:{'content-type':'image/webp'}});
+    }
+    assert.equal(url.hostname,'ads.tiktok.com');
+    assert.equal(options.headers.Cookie,cookie);
+    if(url.pathname.endsWith('ClientGetUserInfo')) return Response.json({data:{userId:'1'}});
+    if(url.pathname.endsWith('gen_i2i_image')){
+      creates++;
+      assert.match(JSON.parse(options.body).prompt,/16:9/);
+      return Response.json({code:0,data:{task_id_str:'123'}});
+    }
+    assert.equal(url.searchParams.get('task_id'),'123');
+    if(++polls===1)return new Response(null,{status:503});
+    return Response.json({code:0,data:{status:2,draft_infos:[{imageSrcSet:{webp:'https://test.tiktokcdn.com/a'}}]}});
+  };
+  const objects=new Map();
+  env.ARCHIVE={get:async key=>objects.get(key),put:async(key,body,meta)=>objects.set(key,{body,...meta})};
+  await kvSet(env.DB,'psychology-benchmarks-automation',{autoRemakeEnabled:true});
+  const request=(extra={})=>generateMissingImage(new Request(url,{method:'POST',body:JSON.stringify({
+    task:'local-symphony',file:'x.png',prompt:'sky',ratio:'16:9',reason:'failed',...extra
+  })}),env,user);
+  const policy=await save('saveSymphony',{deviceId:'123456',cookie});
+  assert.equal(policy.enabled,false);
+  assert.ok(!sqlite.prepare("SELECT value_json FROM factory_kv WHERE key='remake-image-policy'").get().value_json.includes(cookie));
+  await save('testSymphony');
+  await save('policy',{enabled:true,id:'symphony',limit:1});
+  await assert.rejects(request({transparent:true}),{statusCode:422});
+  await assert.rejects(request(),{statusCode:502});
+  assert.equal((await request()).headers.get('content-type'),'image/webp');
+  await request();
+  await assert.rejects(request({file:'b.png'}),{statusCode:429});
+  assert.equal(creates,1);
+  assert.equal(polls,2);
+  assert.equal((await save('removeSymphony')).enabled,false);
+  await assert.rejects(request({file:'c.png'}),{statusCode:403});
+});

@@ -13,7 +13,7 @@
 <body class="work-page module-page lf-console">
 <nav class="side-tabs" aria-label="主导航"></nav>
 <main class="module-main image-settings">
-  <header><h1>AI 生图设置</h1><p>复刻任务优先复用素材，再尝试免费 Flow。遇到验证、收费提示或生成失败时，可由 Gemini 补齐缺图。</p></header>
+  <header><h1>AI 生图设置</h1><p>复刻任务优先复用素材，再尝试免费 Flow。遇到验证、收费提示或生成失败时，可选择 TikTok Symphony 或 Gemini 补齐缺图。</p></header>
   <p role="status" id="notice">正在读取设置…</p>
   <section>
     <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
@@ -21,17 +21,31 @@
     <table><thead><tr><th>账号备注</th><th>密钥</th><th>使用状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
   </section>
   <section>
+    <div class="image-head"><h2>TikTok Symphony</h2><strong id="studioStatus"></strong></div>
+    <p>仅支持普通文生图。使用有权管理的 Symphony 网页登录信息，工厂加密保存并向 TikTok 验证。请勿填写 Google 凭据。</p>
+    <form id="studio" autocomplete="off">
+      <fieldset disabled>
+        <label>设备 ID<input id="device" required pattern="[0-9]{5,30}" maxlength="30"></label>
+        <label>Symphony Cookie<input id="cookie" type="password" autocomplete="new-password" required maxlength="24000"></label>
+        <button class="primary-action">验证并保存</button>
+        <button type="button" id="verifyStudio">测试登录</button>
+        <button type="button" id="removeStudio" class="danger">删除登录</button>
+      </fieldset>
+    </form>
+    <p>验证不会生成图片。更新登录信息会暂停正在使用的 Symphony 补图策略。</p>
+  </section>
+  <section>
     <div class="image-head"><h2>Flow 失败后的处理</h2><strong id="usage"></strong></div>
     <form id="policy">
       <fieldset disabled>
-        <label>补图密钥<select id="source"></select></label>
+        <label>补图来源<select id="source"></select></label>
         <label>每日请求上限<input type="number" id="limit" min="1" max="100" required></label>
-        <label class="check"><input type="checkbox" id="enabled">开启 Gemini 付费补图</label>
+        <label class="check"><input type="checkbox" id="enabled">开启自动补图</label>
         <button class="primary-action">保存设置</button>
       </fieldset>
     </form>
-    <p>Nano Banana 3 · 标准 1K。所有密钥共享每日次数，按北京时间零点重置。失败请求也计次，实际费用以 Google 账单为准。</p>
-    <p>每次仅使用所选密钥，不自动切换。更换或删除当前密钥会暂停付费补图。视频分析设置不受影响。</p>
+    <p>Gemini 使用 Nano Banana 3 标准 1K。Symphony 使用 Nano Banana，画幅由提示词指定。两个渠道共享每日次数，按北京时间零点重置。失败请求也计次，实际费用以所选平台账单为准。</p>
+    <p>每次仅使用所选来源，不自动切换。更换或删除当前密钥会暂停付费补图。视频分析设置不受影响。</p>
   </section>
   <dialog id="editor">
     <form id="credentials" autocomplete="off">

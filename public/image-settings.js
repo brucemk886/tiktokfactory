@@ -15,12 +15,13 @@ async function api(body) {
 }
 function lock(value) {
   busy=value;
+  $('studio').querySelector('fieldset').disabled=value;
   document.querySelectorAll('.image-settings button').forEach(b=>b.disabled=value);
   $('policy').querySelector('fieldset').disabled=value;
   if (!value) $('add').disabled=!state.canSave || state.keys.length>=3;
 }
 function render() {
-  $('source').replaceChildren(new Option('请选择密钥',''));
+  $('source').replaceChildren(new Option('请选择补图来源',''));
   $('rows').replaceChildren();
   const keys=state.system?[...state.keys,{id:'system',name:state.system}]:state.keys;
   for (const item of keys) {
@@ -53,7 +54,11 @@ function render() {
     cell.colSpan=4;
     cell.textContent='暂无密钥，请先添加。';
   }
-  $('source').value=keys.some(k=>k.id===state.active)?state.active:'';
+  $('studioStatus').textContent=state.symphony?(state.active==='symphony' && state.enabled?'使用中':'已配置'):'未配置';
+  $('verifyStudio').hidden=$('removeStudio').hidden=!state.symphony;
+  if(state.symphony) $('source').add(new Option('TikTok Symphony','symphony'));
+  $('source').value=state.active;
+  if (!$('source').value) $('source').value='';
   $('enabled').checked=state.enabled;
   $('limit').value=state.limit;
   $('usage').textContent='今日已请求 '+state.used+' / '+state.limit+' 次';
@@ -63,7 +68,7 @@ async function save(body,success) {
   lock(true);
   try {
     const data=await api(body);
-    if(body.action!=='test'){
+    if(!body.action.startsWith('test')){
       state=data;
       render();
     }
@@ -100,13 +105,25 @@ $('policy').onsubmit=e=>{
   const id=$('source').value;
   const enabled=$('enabled').checked;
   const limit=Number($('limit').value);
-  if(enabled && !id) return notice('请先选择补图密钥。',true);
+  if(enabled && !id) return notice('请先选择补图来源。',true);
   if(enabled && (!state.enabled || state.active!==id || limit>state.limit) &&
-    !confirm('使用「'+$('source').selectedOptions[0].text+'」付费补图，每日最多 '+limit+' 次。超出赠送额度可能产生费用，确认保存？')){
+    !confirm('使用「'+$('source').selectedOptions[0].text+'」付费补图，每日最多 '+limit+' 次。可能消耗平台额度或产生费用，确认保存？')){
     render();
     return;
   }
   save({action:'policy',id,enabled,limit},enabled?'设置已保存，付费补图已开启。':'设置已保存，付费补图已关闭。');
+};
+$('studio').onsubmit=e=>{
+  e.preventDefault();
+  const cookie=$('cookie').value.trim();
+  const deviceId=$('device').value.trim();
+  $('studio').reset();
+  save({action:'saveSymphony',cookie,deviceId},'登录已验证。请在下方选择 TikTok Symphony 并保存设置。');
+};
+$('verifyStudio').onclick=()=>save({action:'testSymphony'},'Symphony 登录有效，未提交生图。');
+$('removeStudio').onclick=()=>{
+  if(confirm('删除 Symphony 登录信息？使用此账号的补图策略将关闭。'))
+    save({action:'removeSymphony'},'Symphony 登录信息已删除。');
 };
 api().then(data=>{
   state=data;

@@ -20,7 +20,7 @@ class Images(unittest.TestCase):
             def generate(payload):
                 calls.append(payload["file"])
                 buf = io.BytesIO()
-                Image.new("RGB",(160,90),"red").save(buf,"JPEG")
+                Image.new("RGB",(160,90),"red").save(buf,"WEBP" if len(calls)==1 else "JPEG")
                 return buf.getvalue()
             def off(payload):
                 raise HTTPError("test",403,"disabled",{},None)

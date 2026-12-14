@@ -39,7 +39,7 @@ def request_image(payload):
         data=json.dumps(payload).encode(), headers={"Authorization": "Bearer " + key,
         "Content-Type": "application/json", "Accept": "image/*"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=140) as response:
-        if response.headers.get_content_type() not in {"image/png","image/jpeg"}:
+        if response.headers.get_content_type() not in {"image/png","image/jpeg","image/webp"}:
             raise ValueError("Factory did not return an image")
         return response.read(16 * 1024 * 1024)
 
@@ -100,7 +100,7 @@ def run(manifest, reason=None, fetch=request_image):
             data = fetch(payload)
         except urllib.error.HTTPError as error:
             return {"stage":"paused","status":error.code,"missing":missing,
-                    "error":{403:"检查付费开关和复刻权限",409:"请检查任务或已有请求",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
+                    "error":{403:"检查补图开关和复刻权限",409:"请检查任务或已有请求",422:"Symphony 仅支持普通文生图，请检查提示词长度、参考图和透明背景",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
         with Image.open(io.BytesIO(data)) as img:
             validate(img,row)
             with tempfile.NamedTemporaryFile(dir=root,delete=False) as tmp:

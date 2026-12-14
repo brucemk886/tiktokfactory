@@ -1,3 +1,4 @@
+import { symphonyClient } from './symphony-image.js';
 import { json, readJson, sha256Hex } from './http.js';
 import { kvGet, kvSet } from './kv.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
@@ -26,12 +27,16 @@ export async function generateMissingImage(request, env, user) {
     ['16:9','9:16','1:1'].includes(ratio) && typeof transparent === 'boolean','提示词或画幅无效');
   check(typeof reference === 'string' && reference.length <= 4200000 &&
     (!reference || /^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(reference)), '参考图仅支持 3 MB 以内 PNG');
-  const fingerprint = await sha256Hex(JSON.stringify([model,task,file,prompt,ratio,transparent,reference]));
+  const policy = await generationSettings(env);
+  const provider = policy.symphony ? 'symphony' : model;
+  const fingerprint = await sha256Hex(JSON.stringify([provider,task,file,prompt,ratio,transparent,reference]));
   const objectKey = 'remake-images/' + fingerprint;
   const existing = await env.ARCHIVE.get(objectKey);
   if (existing) return imageResponse(existing.body, existing.httpMetadata?.contentType);
-  const policy = await generationSettings(env);
-  check(policy.key, 'Gemini 付费补图未开启或未配置',403);
+  check(policy.key || policy.symphony, '补图未开启或未配置',403);
+  const description = prompt.trim()+'\nAspect ratio: '+ratio+'.';
+  if (policy.symphony) check(!reference && !transparent && description.length<=3000,
+    'Symphony 仅支持 3000 字以内的普通文生图（含画幅说明）',422);
   const automation = await kvGet(db,'psychology-benchmarks-automation',null);
   check(automation?.autoRemakeEnabled === true,'本地自动复刻已关闭',403);
   if (task.startsWith('rt-')) {
@@ -46,10 +51,24 @@ export async function generateMissingImage(request, env, user) {
   const reserved = await db.prepare(`INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at)
     SELECT ?,?,? WHERE (SELECT count(*) FROM factory_kv WHERE key GLOB ?) < ?`)
     .bind(id, JSON.stringify({ reason, state:'started' }), Date.now(), day+'*', policy.limit).run();
+  let remote;
   if (!reserved.meta.changes) {
     const record = await kvGet(db,id,null);
-    check(!record,'今日已请求此图，请检查执行结果，勿重复扣费',409);
-    check(false,'已达到今日 Gemini 补图上限',429);
+    check(record,'已达到今日补图上限',429);
+    check(policy.symphony && record.remote && record.version===policy.version,'今日已请求此图，请检查执行结果，勿重复扣费',409);
+    remote=record.remote;
+  }
+  if (policy.symphony) {
+    try {
+      const client=symphonyClient(env,policy.symphony);
+      const {bytes,type}=await client.generate(description,remote,
+        taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:policy.version}));
+      await env.ARCHIVE.put(objectKey,bytes,{httpMetadata:{contentType:type}});
+      await kvSet(db,id,{reason,state:'done'});
+      return imageResponse(bytes,type);
+    } catch (error) {
+      check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
+    }
   }
   const parts = [{text:prompt}];
   if (reference) parts.push({inlineData:{mimeType:'image/png',data:reference}});

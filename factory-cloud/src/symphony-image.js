@@ -1,0 +1,94 @@
+// Image-only Creative Studio adapter, following xmyctk/studio-service and symphony-core.
+const origin = 'https://ads.tiktok.com';
+const cue = '/creative_bff_i18n/api/cue/';
+function requireResult(ok, message) {
+  if (!ok) throw Object.assign(new Error(message), {statusCode:502});
+}
+
+export function symphonyClient(env, {cookie, deviceId}) {
+  const send = env.fetch || fetch;
+  const fields = Object.fromEntries(cookie.split(';').map(s=>s.trim().split(/=(.*)/)));
+  async function call(path, body, params={}) {
+    const url = new URL(path, origin);
+    url.search = new URLSearchParams({aid:'585599',app_name:'creative_aio_client',
+      device_platform:'web',device_id:deviceId,did:deviceId,...params,_t:Date.now()});
+    const response = await send(url, {
+      method:body?'POST':'GET', redirect:'error', signal:AbortSignal.timeout(15000),
+      headers:{Origin:origin,Referer:origin+'/creative/creativestudio/create',
+        'Content-Type':'application/json',Cookie:cookie,'X-CSRFToken':fields.csrftoken||'',
+        'X-TT-Token':fields.msToken||'',...(body?{'Agw-Js-Conv':'str','x-creative-source':'cue/i2v'}:{})},
+      body:body?JSON.stringify(body):undefined
+    }).catch(()=>null);
+    requireResult(response?.ok,'Symphony 连接失败，请检查登录状态和权限');
+    const data = await response.json().catch(()=>null);
+    const code = Number(data?.code ?? data?.status_code ?? data?.Code ?? data?.BaseResp?.StatusCode ?? data?.data?.BaseResp?.StatusCode ?? 0);
+    requireResult(data && [0,200].includes(code), code===10001114?'Symphony 今日额度已用完':'Symphony 请求失败，请检查授权和任务记录');
+    return data.data ?? data;
+  }
+  return {
+    async verify() {
+      const r = await call('/CreativeOne/Client/ClientGetUserInfo');
+      requireResult(r.userInfo||r.UserInfo||r.user_info||r.userId||r.user_id,'无法确认 Symphony 登录身份');
+    },
+    async generate(prompt, remote, remember) {
+      if (!remote) {
+        const settings = {images:[],aiModel:'gemini',prompt};
+        const result = await call(cue+'i2v/gen_i2i_image',{images:[],prompt,model:'gemini',settings:JSON.stringify(settings)});
+        remote = taskId(result) || taskId(result.draft_infos?.[0]);
+        if (!remote) return download(send,imageUrl(result));
+        await remember(remote);
+      }
+      const deadline = Date.now()+80000;
+      for (let i=0; Date.now()<deadline; i++) {
+        const result = await call(cue+'generate-task/check',null,{task_id:remote});
+        const status = result.status ?? result.Status ?? result.task_status ?? result.taskStatus ?? result.draftTaskStatus;
+        requireResult(!['failed','error','-1','3'].includes(String(status)),'Symphony 生成失败，请检查平台任务');
+        const ready = ['completed','success','finished','done','2'].includes(String(status));
+        const draft = (result.draft_infos || result.draftInfos || []).find(d=>
+          Number(d.draftTaskStatus ?? d.draft_task_status)===0 && (!taskId(d) || taskId(d)===remote));
+        const url = imageUrl(draft) || (ready && imageUrl(result));
+        if (url) return download(send,url);
+        if (i%3===2) {
+          const history = await call(cue+'history/tasks',{pageOffset:0,pageLimit:100,edited:false,sorted:2});
+          const match = history.draft_infos?.find(d=>taskId(d)===remote && Number(d.draftType)===2 &&
+            (Number(d.draftTaskStatus)===0 || d.status==='created'));
+          if (imageUrl(match)) return download(send,imageUrl(match));
+        }
+        await new Promise(resolve=>setTimeout(resolve,4000));
+      }
+      requireResult(false,'Symphony 仍在生成，稍后重试同一任务以查询结果');
+    }
+  };
+}
+function taskId(row) {
+  return String(row?.task_id_str || row?.taskId || row?.task_id || row?.TaskId || '');
+}
+function imageUrl(row) {
+  const set = row?.imageSrcSet || row?.image_src_set;
+  return row?.imageUrl || row?.image_url || set?.origin || set?.webp || row?.previewLink ||
+    row?.preview_url || row?.coverImage || (row?.draft_infos || row?.draftInfos)?.map(imageUrl).find(Boolean) ||
+    row?.images?.map(v=>typeof v==='string'?v:imageUrl(v)).find(Boolean);
+}
+async function download(send, value) {
+  const url = URL.parse(value);
+  requireResult(url?.protocol==='https:' && !url.port && !url.username && !url.password &&
+    /\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|tiktok|byteoversea|ibytedtos|byteimg|bytedance|muscdn)\.com$/.test(url.hostname),
+    'Symphony 未返回可信图片地址');
+  const response = await send(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
+  const type = response.headers.get('content-type')?.split(';')[0];
+  const limit = 16*1024*1024;
+  requireResult(response.ok && ['image/png','image/jpeg','image/webp'].includes(type) &&
+    Number(response.headers.get('content-length')||0)<=limit,'Symphony 图片不可用');
+  const chunks = [];
+  let size=0;
+  for await (const chunk of response.body) {
+    size+=chunk.length;
+    requireResult(size<=limit,'Symphony 图片过大');
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+  const header = String.fromCharCode(...bytes.slice(0,12));
+  requireResult(type==='image/png'?header.startsWith('\x89PNG'):type==='image/jpeg'?header.startsWith('\xff\xd8\xff'):
+    header.startsWith('RIFF') && header.endsWith('WEBP'),'Symphony 图片格式无效');
+  return {bytes,type};
+}
