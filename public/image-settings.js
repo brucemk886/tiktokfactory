@@ -142,6 +142,18 @@ function render() {
   if (!$('source').value) $('source').value='';
   $('enabled').checked=state.active==='symphony' && state.enabled;
   $('limit').value=state.limit;
+  $('mode').value=state.batch?'batch':'standard';
+  const labels={queued:'待提交',sending:'提交中',running:'处理中',failed:'失败',done:'已完成',unknown:'待核对'};
+  $('recentBatch').replaceChildren();
+  for(const item of state.recent){
+    const row=$('recentBatch').insertRow();
+    for(const value of [item.task,item.file,labels[item.state],new Date(item.updated).toLocaleString('zh-CN')])
+      row.insertCell().textContent=value;
+  }
+  const counts=Object.fromEntries(state.batches.map(row=>[row.state,row.n]));
+  const waiting=counts.queued||0, running=(counts.running||0)+(counts.sending||0);
+  $('batchStats').textContent='待提交 '+waiting+' · 处理中 '+running+' · 已完成 '+(counts.done||0)+
+    ' · 失败 '+(counts.failed||0)+' · 待核对 '+(counts.unknown||0)+' · 待处理图片预计输出费 $'+((waiting+running)*0.0168).toFixed(2);
   $('usage').textContent='今日 Symphony '+state.studioUsed+' 次 · Gemini '+state.used+' 次';
 }
 async function save(body,success) {
@@ -204,16 +216,17 @@ $('credentials').onsubmit=e=>{
 $('policy').onsubmit=e=>{
   e.preventDefault();
   const fallback=$('source').value;
+  const batch=$('mode').value==='batch';
   const enabled=$('enabled').checked;
   const limit=Number($('limit').value);
   if(!state.symphony) return notice('请先新增或启用至少一个 Symphony 账号。',true);
   const next=fallback?'失败后使用「'+$('source').selectedOptions[0].text+'」付费回退，可能产生费用。':'失败后暂停，不调用 Gemini。';
-  if(enabled && (!state.enabled || state.active!=='symphony' || fallback!==state.fallback || limit>state.limit) &&
+  if(enabled && (!state.enabled || state.active!=='symphony' || batch!==state.batch || fallback!==state.fallback || limit>state.limit) &&
     !confirm('优先用 Symphony Nano Banana，每个渠道每日最多 '+limit+' 次。'+next+'确认保存？')){
     render();
     return;
   }
-  save({action:'policy',id:'symphony',fallback,enabled,limit},enabled?'Symphony 优先生成已开启。'+next:'自动生成已关闭。');
+  save({action:'policy',id:'symphony',fallback,enabled,limit,batch},enabled?'Symphony 优先生成已开启。'+next:'自动生成已关闭。');
 };
 let studioId;
 function openStudio(item) {

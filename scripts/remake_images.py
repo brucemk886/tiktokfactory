@@ -20,6 +20,7 @@ INSTRUCTIONS = r"""
 缺图流程（取代旧版直接生图说明）：复用已有素材后，将待生图清单保存到本任务独立工作目录的 images.json。
 格式 {"task":"云端rt-任务ID或本地local-唯一编号","images":[{"file":"bg.png","ratio":"16:9","prompt":"英文画面描述"}]}，仅支持英文数字点下划线连字符文件名，画幅 16:9 / 9:16 / 1:1。可选 transparent:true、reference:"同目录参考图.png"。
 执行 python H:\VideoFactory\scripts\remake_images.py "<清单路径>"。由工厂自动使用 TikTok Symphony Nano Banana 生成缺图，失败后仅按后台授权调用 Gemini API。不要打开 Flow，不手工补发请求。内容被拒绝时停止。
+若 stage=batch，保留原清单路径，立即继续其余视频，不等待、不结单、不报失败。每轮先查看 H:\VideoFactory\_batch_pending 目录下对应任务的 JSON，按其中的 manifest 路径恢复。下轮优先用原任务的 images.json 再执行同一命令领取结果，不重新写提示词。
 检查结果：missing 为空才继续渲染。若暂停，保留清单和已完成素材，报告原因，不自行调用付费 API，不上传未完成的视频。恢复时沿用同一清单和任务编号。
 """
 
@@ -38,6 +39,8 @@ def request_image(payload):
         data=json.dumps(payload).encode(), headers={"Authorization": "Bearer " + key,
         "Content-Type": "application/json", "Accept": "image/*"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=280) as response:
+        if response.status == 202:
+            return None
         if response.headers.get_content_type() not in {"image/png","image/jpeg","image/webp"}:
             raise ValueError("Factory did not return an image")
         return response.read(16 * 1024 * 1024)
@@ -97,12 +100,16 @@ def run(manifest, reason=None, fetch=request_image):
             raise ValueError("Another worker wrote the image; recheck manifest")
         try:
             data = fetch(payload)
+            if data is None:
+                continue
             if reason == "auto":
                 try:
                     with Image.open(io.BytesIO(data)) as preview:
                         validate(preview,row)
                 except (ValueError,OSError):
                     data = fetch(dict(payload,reason="invalid_image"))
+                    if data is None:
+                        continue
         except urllib.error.HTTPError as error:
             return {"stage":"paused","status":error.code,"missing":missing,
                     "error":{403:"检查 Symphony 登录、启用状态和复刻权限",409:"请检查任务或已有请求",422:"请检查素材要求和 Gemini 回退设置",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
@@ -119,7 +126,7 @@ def run(manifest, reason=None, fetch=request_image):
             finally:
                 temp.unlink(missing_ok=True)
         missing.remove(path.name)
-    return {"stage":"ready","missing":[]}
+    return {"stage":"batch" if missing else "ready","missing":missing}
 
 
 if __name__ == "__main__":
@@ -131,5 +138,15 @@ if __name__ == "__main__":
         result = run(args.manifest,args.flow_error)
     except Exception as exc:
         result = {"stage":"paused","error":type(exc).__name__,"detail":str(exc) if isinstance(exc, ValueError) else "Check manifest and image service"}
+    if result["stage"] in ("batch","ready"):
+        spec = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
+        import hashlib
+        source = str(args.manifest.resolve())
+        marker = ROOT / "_batch_pending" / (hashlib.sha256(source.encode()).hexdigest()+".json")
+        if result["stage"]=="batch":
+            marker.parent.mkdir(exist_ok=True)
+            marker.write_text(json.dumps(dict(task=spec["task"],manifest=source)),encoding="utf8")
+        else:
+            marker.unlink(missing_ok=True)
     print(json.dumps(result,ensure_ascii=True))
     sys.exit(2 if result["stage"]=="paused" else 0)

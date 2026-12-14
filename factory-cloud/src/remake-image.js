@@ -1,3 +1,4 @@
+import {batchStatus,enqueueBatch} from './remake-batch.js';
 import { symphonyClient } from './symphony-image.js';
 import { json, readJson, sha256Hex } from './http.js';
 import { kvGet, kvSet } from './kv.js';
@@ -37,6 +38,8 @@ export async function generateMissingImage(request, env, user) {
   const objectKey = 'remake-images/' + fingerprint;
   const existing = await env.ARCHIVE.get(objectKey);
   if (existing) return imageResponse(existing.body, existing.httpMetadata?.contentType);
+  const queued=await batchStatus(env,fingerprint);
+  if(queued) return queued;
   check(policy.key || policy.symphony, '补图未开启或未配置',403);
   check(supported || policy.key,'当前图片需要 Gemini 回退',422);
   const automation = await kvGet(db,'psychology-benchmarks-automation',null);
@@ -95,10 +98,12 @@ export async function generateMissingImage(request, env, user) {
   if (reference) parts.push({inlineData:{mimeType:'image/png',data:reference}});
   const imageConfig = { aspectRatio:ratio, imageSize:'1K' };
   if (transparent) imageConfig.background = 'TRANSPARENT';
+  const generation={contents:[{parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig}};
+  if(policy.batch) return enqueueBatch(env,{hash:fingerprint,task,file,key:policy.key,request:generation});
   try {
     const response = await (env.fetch || fetch)('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
       method:'POST', headers:{'content-type':'application/json','x-goog-api-key':policy.key},
-      body:JSON.stringify({contents:[{parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig}}),
+      body:JSON.stringify(generation),
       signal:AbortSignal.timeout(115000), redirect:'manual'
     });
     check(response.ok,'Gemini 生图服务返回 HTTP '+response.status,502);

@@ -22,6 +22,18 @@ class Images(unittest.TestCase):
             self.assertEqual(run(path,fetch=generate)["stage"],"ready")
             self.assertEqual(reasons,["auto","invalid_image"])
 
+    def test_batch_keeps_processing_and_resumes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"images.json"
+            path.write_text(json.dumps(dict(task="local-queue",images=[
+                dict(file=f,prompt="sky",ratio="16:9") for f in ["a.png","b.png"]])),encoding="utf8")
+            buf=io.BytesIO()
+            Image.new("RGB",(160,90)).save(buf,"PNG")
+            result=run(path,fetch=lambda data: None if data["file"]=="a.png" else buf.getvalue())
+            self.assertEqual(result,{"stage":"batch","missing":["a.png"]})
+            self.assertTrue((path.parent/"b.png").exists())
+            self.assertEqual(run(path,fetch=lambda data:buf.getvalue())["stage"],"ready")
+
     def test_resume(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"images.json"

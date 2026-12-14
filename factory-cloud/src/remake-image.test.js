@@ -179,7 +179,7 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
   assert.equal(creates,1);
   assert.equal(polls,2);
   env.GEMINI_IMAGE_API_KEY='fake-only';
-  await save('policy',{enabled:true,id:'symphony',fallback:'system',limit:4});
+  await save('policy',{enabled:true,id:'symphony',fallback:'system',batch:false,limit:4});
   const calls=[];
   const studio=env.fetch;
   env.fetch=async(url,opts)=>{
@@ -308,4 +308,54 @@ test('workerd accepts Symphony verification, generation and image download and b
     assert.deepEqual(result.requests,[true,true,false,true].map(auth=>['manual',auth]));
     assert.match(result.failure,/302.*重定向/);
   } finally { await mf.dispose(); }
+});
+
+test('Symphony to Gemini Batch: time gate, one submission, mixed results, resume without real-time billing',async t=>{
+  const {env,sqlite}=await fixture(t);
+  const {tickImageBatches}=await import('./remake-batch.js');
+  env.IMAGE_KEY_MASTER=btoa('x'.repeat(32));
+  env.GEMINI_IMAGE_API_KEY='batch-test';
+  const objects=new Map();
+  env.ARCHIVE={get:async key=>objects.get(key),put:async(key,body,meta)=>objects.set(key,{body,...meta,json:async()=>JSON.parse(body)}),delete:async key=>objects.delete(key)};
+  const user={role:'admin',sidebarModules:['psychology-benchmarks']};
+  const url='https://factory.test/api/image-settings';
+  let calls=0,entries,polls=0;
+  env.fetch=async(address,init)=>{
+    if(address.hostname==='ads.tiktok.com'){
+      if(address.pathname.endsWith('ClientGetUserInfo')) return Response.json({data:{userId:'mock'}});
+      return new Response(null,{status:503});
+    }
+    assert.equal(init.headers['x-goog-api-key'],'batch-test');
+    if(init.method==='POST'){
+      calls++;
+      assert.match(address,/gemini-nano-banana-3:batchGenerateContent$/);
+      entries=JSON.parse(init.body).batch.input_config.requests.requests;
+      return Response.json({name:'batches/job-1'});
+    }
+    assert.match(address,/batches\/job-1$/);
+    if(!polls++)return Response.json({metadata:{state:'BATCH_STATE_RUNNING'}});
+    return Response.json({done:true,response:{output:{inlinedResponses:{inlinedResponses:entries.map(({metadata,request})=>
+      request.contents[0].parts[0].text==='bad'?{metadata,error:{code:400}}:{metadata,response:{candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgo='}}]}}]}}
+    ).reverse()}}}});
+  };
+  const save=async body=>(await imageSettings(new Request(url,{method:'POST',headers:{origin:'https://factory.test'},body:JSON.stringify(body)}),env,user)).json();
+  const profile=await save({action:'saveSymphony',cookie:'sessionid=mock',deviceId:'123456',revision:''});
+  await save({action:'policy',enabled:true,batch:true,id:'symphony',fallback:'system',limit:100,revision:profile.revision});
+  await kvSet(env.DB,'psychology-benchmarks-automation',{autoRemakeEnabled:true});
+  const ask=prompt=>generateMissingImage(new Request(url,{method:'POST',body:JSON.stringify({
+    reason:'auto',task:'local-week',file:prompt+'.png',prompt,ratio:'16:9'
+  })}),env,user);
+  for(const name of ['sky','bad','sky'])assert.equal((await ask(name)).status,202);
+  await tickImageBatches(env);
+  assert.equal(calls,0);
+  sqlite.prepare("UPDATE remake_image_batches SET created=?").run(Date.now()-31*60000);
+  await Promise.all([tickImageBatches(env),tickImageBatches(env)]);
+  assert.equal(calls,1);
+  assert.equal(entries.length,2);
+  assert.equal(entries[0].request.generationConfig.imageConfig.imageSize,'1K');
+  await tickImageBatches(env);
+  await tickImageBatches(env);
+  assert.equal((await ask('sky')).headers.get('content-type'),'image/png');
+  assert.equal((await ask('bad')).status,409);
+  assert.equal(calls,1);
 });

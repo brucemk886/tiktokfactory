@@ -45,7 +45,7 @@ export async function generationSettings(env) {
   const p = await load(env);
   const accounts=p.studios.filter(slot=>slot.enabled);
   if (p.enabled && p.active==='symphony' && accounts.length) {
-    return {limit:p.limit,symphony:true,
+    return {limit:p.limit,symphony:true,batch:p.batch!==false,
       async selectStudio(index,version) {
         const slot=version ? accounts.find(item=>item.iv===version) : accounts[index % accounts.length];
         check(slot,'原 Symphony 账号已停用或登录已更新，请检查已有任务',409);
@@ -134,13 +134,14 @@ export async function imageSettings(request,env,user) {
       if (p.fallback===id) p.fallback='';
       if (p.active===id) {p.active='';p.enabled=false;}
     } else if (action==='policy') {
-      check(typeof body.enabled==='boolean' && Number.isInteger(body.limit) && body.limit>=1 && body.limit<=100,'每日上限应为 1–100 次');
+      check(typeof body.enabled==='boolean' && Number.isInteger(body.limit) && body.limit>=1 && body.limit<=1000,'每日上限应为 1–1000 次');
       check(typeof id==='string' && (id==='' || (id==='symphony' && (!body.enabled || p.studios.some(item=>item.enabled))) || id==='system' || p.keys.some(k=>k.id===id)),'请选择有效的密钥');
       check(!body.enabled || id==='symphony' || await resolve(env,p,id),'请先选择可用的密钥');
       const fallback=body.fallback ?? '';
       check(typeof fallback==='string' && (!fallback || (id==='symphony' && await resolve(env,p,fallback))),
         '请选择可用的 Gemini 回退密钥');
-      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit,fallback});
+      check(body.batch===undefined || typeof body.batch==='boolean','请选择补图模式');
+      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit,fallback,batch:body.batch??p.batch??true});
     } else check(false,'操作无效');
     const previous=p.revision;
     p.revision=crypto.randomUUID();
@@ -152,7 +153,9 @@ export async function imageSettings(request,env,user) {
   }
   const row=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind(prefix()+'*').first();
   const studio=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind('studio-'+prefix()+'*').first();
-  return json({studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
+  const batches=(await db.prepare('SELECT state,count(*) AS n FROM remake_image_batches GROUP BY state').all()).results;
+  const recent=(await db.prepare('SELECT task,file,state,updated FROM remake_image_batches ORDER BY updated DESC LIMIT 25').all()).results;
+  return json({recent,batch:p.batch!==false,batches,studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
     studios:p.studios.map(({id,name,enabled})=>({id,name,enabled})),enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
     canSave:Boolean(env.IMAGE_KEY_MASTER),system:systemKey(env)?(env.GEMINI_IMAGE_API_KEY?'系统生图密钥':'共用视频分析密钥'):'',
     keys:p.keys.map(({id,name,suffix})=>({id,name,suffix}))});
