@@ -25,12 +25,12 @@
     <p><strong id="studioStatus"></strong> · 按复刻任务分配已启用账号，共享 Symphony 每日上限。停用最后一个账号会关闭自动生图。</p>
     <table><thead><tr><th>账号备注</th><th>状态</th><th>操作</th></tr></thead><tbody id="studioRows"></tbody></table>
     <dialog id="studioEditor">
-      <form id="studio" autocomplete="off">
+      <form id="studio" autocomplete="off" novalidate>
         <h2 id="studioTitle">新增 Symphony 账号</h2>
         <p>仅填写有权管理的 TikTok Symphony 登录信息。验证不生成图片，保存后加密存储。新增账号默认参与任务分配。</p>
         <label>账号备注<input id="studioName" required maxlength="32" placeholder="例如 创作账号 01"></label>
-        <label>设备 ID<input id="device" required pattern="[0-9]{5,30}" maxlength="30"></label>
-        <label>Symphony Cookie<input id="cookie" type="password" autocomplete="new-password" required maxlength="24000"></label>
+        <label>设备 ID<input id="device" required inputmode="numeric" placeholder="5–30 位数字"></label>
+        <label>Symphony Cookie<input id="cookie" type="password" autocomplete="new-password" required></label>
         <p id="studioError" role="alert"></p>
         <div class="image-actions"><button type="button" id="cancelStudio">取消</button><button class="primary-action">验证并保存</button></div>
       </form>

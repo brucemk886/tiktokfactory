@@ -6,10 +6,11 @@ function notice(text,error=false) {
 }
 async function api(body) {
   const response=await fetch('/api/image-settings',{
-    cache:'no-store',redirect:'error',
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),
     ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,revision:state.revision})}:{})
   });
-  const data=await response.json();
+  const data=await response.json().catch(()=>null);
+  if(!data) throw new Error('工厂返回异常（HTTP '+response.status+'），请刷新核对账号列表。');
   if(!response.ok) throw new Error(data.error || '保存失败，请刷新后重试');
   return data;
 }
@@ -90,7 +91,15 @@ async function save(body,success) {
   if(busy) return;
   lock(true);
   try {
-    const data=await api(body);
+    let data=await api(body);
+    if(body.action==='saveSymphony'){
+      const slot=data.studios?.find(item=>item.name===body.name && (!body.id || body.id===item.id));
+      $('studioError').textContent='正在核对保存结果…';
+      const stored=await api().catch(()=>null);
+      if(!slot || !stored?.studios?.some(item=>item.id===slot.id && item.name===body.name) || data.revision!==stored.revision)
+        throw new Error('保存结果尚未确认，请刷新账号列表后再操作。');
+      data=stored;
+    }
     if(!body.action.startsWith('test')){
       state=data;
       render();
@@ -100,9 +109,15 @@ async function save(body,success) {
     notice(success);
   } catch(error) {
     if($('editor').open) $('validation').textContent=error.message;
-    else if($('studioEditor').open) $('studioError').textContent=error.message;
+    else if($('studioEditor').open) {
+      $('studioError').textContent=error.name==='TimeoutError' || error.name==='TypeError'
+        ? '连接超时或中断，无法确认保存结果。请刷新账号列表后再操作。' : error.message;
+    }
     else notice(error.message,true);
-  } finally { lock(false); }
+  } finally {
+    $('studio').removeAttribute('aria-busy');
+    lock(false);
+  }
 }
 function openEditor(item) {
   editing=item?.id || '';
@@ -157,7 +172,16 @@ $('studio').onsubmit=e=>{
   const cookie=$('cookie').value.trim();
   const deviceId=$('device').value.trim();
   const name=$('studioName').value.trim();
-  $('cookie').value='';
+  const warn=(id,message)=>{
+    $('studioError').textContent=message;
+    $(id).focus();
+  };
+  if(!name || name.includes('=')) return warn('studioName','请填写账号备注，不能包含等号。');
+  if(!/^\d{5,30}$/.test(deviceId)) return warn('device','设备 ID 必须是 5–30 位数字，请核对后再保存。');
+  if(!/^[ -~]{10,24000}$/.test(cookie) || !cookie.includes('='))
+    return warn('cookie','请检查 Symphony Cookie 格式，不能留空或超过 24000 个字符。');
+  $('studio').setAttribute('aria-busy','true');
+  $('studioError').textContent='正在向 TikTok 验证登录，通过后将加密保存…';
   save({action:'saveSymphony',id:studioId,name,cookie,deviceId},'账号已验证并保存。请确认下方生图策略。');
 };
 api().then(data=>{

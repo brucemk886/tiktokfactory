@@ -21,8 +21,9 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
     if(origin!=='https://factory.test')return req.abort();
     if(pathname==='/api/image-settings'){
       const request=new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()});
-      const result=await imageSettings(request,env,{role:'admin'});
-      return req.respond({contentType:'application/json',body:await result.text()});
+      const result=await imageSettings(request,env,{role:'admin'}).catch(error=>
+        Response.json({error:error.message},{status:error.statusCode||500}));
+      return req.respond({status:result.status,contentType:'application/json',body:await result.text()});
     }
     const file=pathname==='/image-settings'?'image-settings.html':pathname.slice(1);
     if(!/^[\w.-]+\.css$|^image-settings\.(js|html)$/.test(file))return req.respond({body:'',contentType:'text/javascript'});
@@ -46,8 +47,17 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   env.fetch=async()=>Response.json({data:{userId:'mock'}});
   await page.click('#addStudio');
   await page.type('#studioName','Studio 01');
+  await page.click('#studio .primary-action');
+  await page.waitForFunction(()=>document.querySelector('#studioError').innerText.includes('设备 ID'));
   await page.type('#device','123456');
   await page.type('#cookie','sessionid=mock-login');
+  env.fetch=async()=>new Response(null,{status:401});
+  await page.click('#studio .primary-action');
+  await page.waitForFunction(()=>document.querySelector('#studioError').innerText.includes('登录'));
+  await page.waitForSelector('#studio button:enabled');
+  assert.equal(await page.$eval('#cookie',el=>el.value),'sessionid=mock-login');
+  assert.equal(await page.$eval('#studioRows',el=>el.rows.length),0);
+  env.fetch=async()=>Response.json({data:{userId:'mock'}});
   await page.click('#studio .primary-action');
   await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('1 / 1'));
   assert.equal(await page.$eval('#cookie',el=>el.value),'');

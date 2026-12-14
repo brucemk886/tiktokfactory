@@ -19,3 +19,10 @@ Decision: preserve legacy encrypted slot on read and convert on next settings sa
 Files: factory-cloud/src/{image-settings,remake-image,remake-image.test,ui-asset-manifest}.js, public/image-settings.{html,js}, scripts/remake-images-ui.test.js, docs/CURRENT_STATE.md.
 Tests: 6 Node service and desktop cases plus 2 Python cases passed with mock data.
 Remaining: no live login or generation performed. Next, verify authorized accounts in the admin list.
+
+## Save feedback
+Goal: diagnose an unconfirmed add. No production profile was present when checked.
+Decision: keep masked input in the open dialog on failure, show explicit validation and request progress, confirm slot and revision with a fresh GET. Clear on close. No verification bypass.
+Files: public/image-settings.{html,js,css}, factory-cloud/src/ui-asset-manifest.js, scripts/remake-images-ui.test.js.
+Tests: six Node tests including desktop invalid ID, mocked 401, retry and successful readback.
+Remaining: actual original error unknown. Check the new dialog message if the issue recurs.

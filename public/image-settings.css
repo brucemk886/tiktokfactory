@@ -24,3 +24,6 @@
 .image-settings dialog label { margin:18px 0; }
 .image-settings .image-actions { justify-content:flex-end; }
 .image-settings #usage { font-size:13px; }
+
+.image-settings #studioError:not(:empty) { padding:10px 12px; border-radius:8px; font-weight:600; color:#a32323; background:#fff0ee; overflow-wrap:anywhere; }
+.image-settings #studio[aria-busy=true] #studioError { color:#036357; background:#e6f7f2; }
