@@ -14,11 +14,62 @@ async function api(body) {
   if(!response.ok) throw new Error(data.error || '保存失败，请刷新后重试');
   return data;
 }
+const credits=new Map();
+let refreshing=false;
+function paintCredits(id) {
+  const cell=$( 'credits-'+id );
+  if(!cell) return;
+  const entry=credits.get(id);
+  cell.replaceChildren();
+  const value=document.createElement('strong');
+  const note=document.createElement('small');
+  value.textContent=entry?.pending?'查询中…':entry?.error?'查询失败':
+    entry?entry.balance.toLocaleString('zh-CN',{maximumFractionDigits:10})+' 积分':'未查询';
+  note.textContent=entry?.error || (entry?.checkedAt?'更新于 '+new Date(entry.checkedAt).toLocaleTimeString('zh-CN'):'');
+  note.classList.toggle('danger',!!entry?.error);
+  cell.append(value,note);
+  $('refresh-'+id).disabled=busy || !!entry?.pending;
+}
+async function refreshCredit(id) {
+  if(credits.get(id)?.pending || !state.studios.some(item=>item.id===id)) return;
+  const entry={pending:true};
+  credits.set(id,entry);
+  paintCredits(id);
+  try {
+    const data=await api({action:'studioCredits',id});
+    if(data.id!==id || !Number.isFinite(data.balance)) throw new Error('未获取到该账号积分');
+    Object.assign(entry,data);
+  } catch(error) {
+    entry.error=error.name==='TimeoutError'?'查询超时，请重试':error.message;
+  } finally {
+    entry.pending=false;
+    paintCredits(id);
+  }
+}
+async function refreshAllCredits() {
+  if(refreshing) return;
+  refreshing=true;
+  $('refreshCredits').disabled=true;
+  const queue=state.studios.map(item=>item.id);
+  async function worker() {
+    while(queue.length) await refreshCredit(queue.shift());
+  }
+  try { await Promise.all([worker(),worker()]); }
+  finally {
+    refreshing=false;
+    $('refreshCredits').disabled=busy || !state.studios.length;
+  }
+}
+$('refreshCredits').onclick=refreshAllCredits;
 function lock(value) {
   busy=value;
   $('studio').querySelectorAll('input').forEach(input=>input.disabled=value);
   document.querySelectorAll('.image-settings button').forEach(b=>b.disabled=value);
   $('policy').querySelector('fieldset').disabled=value;
+  if (!value) {
+    $('refreshCredits').disabled=refreshing || !state.studios.length;
+    for(const item of state.studios) paintCredits(item.id);
+  }
   if (!value) $('addStudio').disabled=!state.canSave;
   if (!value) $('add').disabled=!state.canSave || state.keys.length>=3;
 }
@@ -64,6 +115,10 @@ function render() {
     const row=rows.insertRow();
     row.insertCell().textContent=item.name;
     row.insertCell().textContent=item.enabled?'已启用':'已停用';
+    const balance=row.insertCell();
+    balance.className='studio-balance';
+    balance.id='credits-'+item.id;
+    balance.setAttribute('aria-live','polite');
     const actions=row.insertCell();
     const button=(label,onclick)=>{
       const btn=document.createElement('button');
@@ -76,6 +131,8 @@ function render() {
     button('测试登录',()=>save({action:'testSymphony',id},item.name+' 登录有效。'));
     button('更新登录',()=>openStudio(item));
     button(item.enabled?'停用':'启用',()=>save({action:'toggleSymphony',id,enabled:!item.enabled},'账号状态已更新。'));
+    button('刷新余额',()=>refreshCredit(id)).id='refresh-'+id;
+    paintCredits(id);
     button('删除',()=>{
       if(confirm('删除「'+item.name+'」的登录信息？该账号未完成的任务将无法继续查询。'))
         save({action:'removeSymphony',id},'账号已删除。');
@@ -99,10 +156,14 @@ async function save(body,success) {
       if(!slot || !stored?.studios?.some(item=>item.id===slot.id && item.name===body.name) || data.revision!==stored.revision)
         throw new Error('保存结果尚未确认，请刷新账号列表后再操作。');
       data=stored;
+      credits.delete(slot.id);
+      data.savedStudioId=slot.id;
     }
     if(!body.action.startsWith('test')){
       state=data;
+      if(body.action==='removeSymphony') credits.delete(body.id);
       render();
+      if(data.savedStudioId) refreshCredit(data.savedStudioId);
     }
     if($('editor').open) $('editor').close();
     if($('studioEditor').open) $('studioEditor').close();
@@ -188,5 +249,6 @@ api().then(data=>{
   state=data;
   render();
   lock(false);
+  refreshAllCredits();
   notice(state.canSave?'':'密钥加密服务未配置。',!state.canSave);
 }).catch(error=>notice('无法读取设置。'+error.message,true));

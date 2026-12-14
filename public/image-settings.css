@@ -27,3 +27,6 @@
 
 .image-settings #studioError:not(:empty) { padding:10px 12px; border-radius:8px; font-weight:600; color:#a32323; background:#fff0ee; overflow-wrap:anywhere; }
 .image-settings #studio[aria-busy=true] #studioError { color:#036357; background:#e6f7f2; }
+
+.image-settings .studio-balance { min-width:125px; font-variant-numeric:tabular-nums; }
+.image-settings .studio-balance small { display:block; margin-top:4px; max-width:220px; white-space:normal; }

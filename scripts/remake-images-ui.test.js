@@ -80,6 +80,20 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   await page.type('#cookie','sessionid=mock-two');
   await page.click('#studio .primary-action');
   await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('2 / 2'));
+  let points=45;
+  env.fetch=async(url,opts)=>{
+    assert.equal(url.pathname,'/CreativeOne/SymphonyPlatform/QueryUserCreditAccount');
+    return Response.json({data:{user_credit_account:{credits:opts.headers.Cookie.endsWith('two')?'0':points}}});
+  };
+  await page.waitForFunction(()=>document.querySelectorAll('.studio-balance .danger').length===2);
+  await page.click('#refreshCredits');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.studio-balance strong'),el=>el.textContent).join(',')==='45 积分,0 积分');
+  points=37;
+  await page.click('#studioRows button[id^=refresh-]');
+  await page.waitForFunction(()=>document.querySelector('.studio-balance strong').textContent==='37 积分');
+  await page.reload();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.studio-balance strong'),el=>el.textContent).join(',')==='37 积分,0 积分');
+  assert.equal(await page.$eval('main',el=>el.scrollWidth<=el.clientWidth),true);
   await page.click('#studioRows button:nth-child(3)');
   await page.waitForFunction(()=>document.querySelector('#studioStatus').innerText.includes('1 / 2'));
   assert.equal(await page.$eval('#enabled',el=>el.checked),true);

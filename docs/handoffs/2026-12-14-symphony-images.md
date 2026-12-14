@@ -30,3 +30,8 @@ Remaining: actual original error unknown. Check the new dialog message if the is
 ## Worker connection failure
 Reproduced an invalid redirect mode in workerd before any upstream request. Use manual redirects and reject non-success statuses for Symphony and Gemini. Report safe status details on verification errors.
 Changed factory-cloud/src/{image-settings,remake-image,remake-image.test,symphony-image}.js and scripts/remake-images-ui.test.js. Seven Node/desktop/workerd and two Python cases passed. Workerd uses mocked upstream responses. Real session verification remains pending administrator retry.
+
+## Per-account credits
+Goal: show each Symphony account's current credits. Read only through the admin settings route. Query on load and profile save, individual refresh and two concurrent workers for refresh all. Zero is distinct from missing. No routing changes.
+Files: public/image-settings.{html,js,css}, factory-cloud/src/{image-settings,symphony-image,remake-image.test,ui-asset-manifest}.js and scripts/remake-images-ui.test.js.
+Tests: seven Node/desktop/Workers cases and two Python cases passed with mocks. Live balance not verified. Next: confirm values in the admin list with valid accounts.

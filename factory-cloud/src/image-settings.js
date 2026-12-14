@@ -97,9 +97,13 @@ export async function imageSettings(request,env,user) {
         p.active='symphony';
         p.enabled=false;
       }
-    } else if (['removeSymphony','testSymphony','toggleSymphony'].includes(action)) {
+    } else if (['removeSymphony','testSymphony','toggleSymphony','studioCredits'].includes(action)) {
       const slot=p.studios.find(item=>item.id===id);
       check(slot,'请选择已保存的 Symphony 账号');
+      if (action==='studioCredits') {
+        const client=symphonyClient(env,JSON.parse(await crypt(env,slot)));
+        return json({id,balance:await client.credits(),checkedAt:Date.now()});
+      }
       if (action==='testSymphony') {
         await symphonyClient(env,JSON.parse(await crypt(env,slot))).verify();
         return json({ok:true});

@@ -244,6 +244,22 @@ test('legacy Symphony migration, independent credentials, task assignment and re
   const id=state.studios[1].id;
   await assert.rejects(save('saveSymphony',{...second,name:'copy'}),/已存在/);
   await assert.rejects(save('removeSymphony'),/请选择/);
+  const originalFetch=env.fetch;
+  const creditRequest=slot=>imageSettings(new Request('https://factory.test/api/image-settings',{
+    method:'POST',headers:{origin:'https://factory.test'},body:JSON.stringify({action:'studioCredits',id:slot,revision})
+  }),env,user);
+  env.fetch=async(url,opts)=>{
+    assert.equal(opts.method,'GET');
+    assert.equal(opts.redirect,'manual');
+    assert.equal(url.pathname,'/CreativeOne/SymphonyPlatform/QueryUserCreditAccount');
+    return Response.json(opts.headers.Cookie===first.cookie?{credits:0}:{data:{user_credit_account:{credits:'123.5'}}});
+  };
+  assert.equal((await (await creditRequest('symphony')).json()).balance,0);
+  assert.equal((await (await creditRequest(id)).json()).balance,123.5);
+  await assert.rejects(creditRequest('unknown'),{statusCode:400});
+  env.fetch=async()=>Response.json({data:{credits:null}});
+  await assert.rejects(creditRequest(id),/未返回可用积分/);
+  env.fetch=originalFetch;
   const pool=await generationSettings(env);
   assert.deepEqual((await pool.selectStudio(0)).profile,first);
   const chosen=await pool.selectStudio(3);

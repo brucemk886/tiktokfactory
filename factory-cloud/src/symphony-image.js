@@ -44,6 +44,13 @@ export function symphonyClient(env, {cookie, deviceId}) {
     return data.data ?? data;
   }
   return {
+    async credits() {
+      const data=await call('/CreativeOne/SymphonyPlatform/QueryUserCreditAccount');
+      const value=(data.user_credit_account ?? data).credits;
+      requireResult((typeof value==='number' || (typeof value==='string' && value.trim())) &&
+        Number.isFinite(Number(value)),'Symphony 未返回可用积分',false);
+      return Number(value);
+    },
     async verify() {
       const r = await call('/CreativeOne/Client/ClientGetUserInfo');
       requireResult(r.userInfo||r.UserInfo||r.user_info||r.userId||r.user_id,'无法确认 Symphony 登录身份');
