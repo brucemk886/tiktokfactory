@@ -26,3 +26,7 @@ Decision: keep masked input in the open dialog on failure, show explicit validat
 Files: public/image-settings.{html,js,css}, factory-cloud/src/ui-asset-manifest.js, scripts/remake-images-ui.test.js.
 Tests: six Node tests including desktop invalid ID, mocked 401, retry and successful readback.
 Remaining: actual original error unknown. Check the new dialog message if the issue recurs.
+
+## Worker connection failure
+Reproduced an invalid redirect mode in workerd before any upstream request. Use manual redirects and reject non-success statuses for Symphony and Gemini. Report safe status details on verification errors.
+Changed factory-cloud/src/{image-settings,remake-image,remake-image.test,symphony-image}.js and scripts/remake-images-ui.test.js. Seven Node/desktop/workerd and two Python cases passed. Workerd uses mocked upstream responses. Real session verification remains pending administrator retry.

@@ -70,7 +70,7 @@ export async function imageSettings(request,env,user) {
       const key = await resolve(env,p,id);
       check(key,'未找到密钥');
       const response = await (env.fetch || fetch)('https://generativelanguage.googleapis.com/v1beta/models/'+model,{
-        headers:{'x-goog-api-key':key},redirect:'error',signal:AbortSignal.timeout(15000)
+        headers:{'x-goog-api-key':key},redirect:'manual',signal:AbortSignal.timeout(15000)
       }).catch(()=>null);
       check(response?.ok,'模型连接失败，请检查密钥、项目权限及网络'+(response?'（HTTP '+response.status+'）':''),502);
       return json({ok:true});

@@ -13,16 +13,29 @@ export function symphonyClient(env, {cookie, deviceId}) {
     url.search = new URLSearchParams({aid:'585599',app_name:'creative_aio_client',
       device_platform:'web',device_id:deviceId,did:deviceId,...params,_t:Date.now()});
     const response = await send(url, {
-      method:body?'POST':'GET', redirect:'error', signal:AbortSignal.timeout(15000),
+      method:body?'POST':'GET', redirect:'manual', signal:AbortSignal.timeout(15000),
       headers:{Origin:origin,Referer:origin+'/creative/creativestudio/create',
         'Content-Type':'application/json',Cookie:cookie,'X-CSRFToken':fields.csrftoken||'',
         'X-TT-Token':fields.msToken||'',...(body?{'Agw-Js-Conv':'str','x-creative-source':'cue/i2v'}:{})},
       body:body?JSON.stringify(body):undefined
-    }).catch(()=>null);
-    requireResult(response?.ok,'Symphony 连接失败，请检查登录状态和权限',!response || [401,408,429].includes(response.status) || response.status>=500);
+    }).catch(error=>{
+      requireResult(false,['TimeoutError','AbortError'].includes(error.name)
+        ? 'Symphony 连接超时，请稍后重试' : '工厂未能连接 Symphony，请稍后重试');
+    });
+    // Workers supports manual and follow only. Never forward session headers to a redirect.
+    if (!response.ok) {
+      const status=response.status;
+      await response.body?.cancel();
+      const detail=status>=300 && status<400 ? '重定向已停止，请核对登录状态'
+        : status===401 ? '登录未通过，请更新登录信息'
+        : status===403 ? '访问被拒绝，请确认账号有 Creative Studio 权限'
+        : status===429 ? '请求过于频繁，请稍后重试' : '上游请求失败';
+      requireResult(false,'Symphony HTTP '+status+'，'+detail,[401,408,429].includes(status) || status>=500);
+    }
     const data = await response.json().catch(()=>null);
+    requireResult(data && typeof data==='object','Symphony 未返回有效 JSON，请核对服务状态');
     const code = Number(data?.code ?? data?.status_code ?? data?.Code ?? data?.BaseResp?.StatusCode ?? data?.data?.BaseResp?.StatusCode ?? 0);
-    requireResult(data && [0,200].includes(code), code===10001114?'Symphony 今日额度已用完':'Symphony 请求失败，请检查授权和任务记录',[10001114,38002001].includes(code));
+    requireResult(data && [0,200].includes(code), code===10001114?'Symphony 今日额度已用完':code===38002001?'Symphony 未确认登录（38002001），请更新登录信息':'Symphony 请求失败，错误码 '+(Number.isSafeInteger(code)?code:'未知'),[10001114,38002001].includes(code));
     if (path.startsWith(cue) && !path.endsWith('history/tasks')) {
       const item=data.data ?? data;
       const reason=[item.error_message,item.fail_reason,item.failReason,item.status,item.message,data.message].join(' ');
@@ -75,11 +88,12 @@ function imageUrl(row) {
     row?.images?.map(v=>typeof v==='string'?v:imageUrl(v)).find(Boolean);
 }
 async function download(send, value) {
-  const url = URL.parse(value);
+  let url;
+  try { url=new URL(value); } catch { requireResult(false,'Symphony 未返回有效图片地址'); }
   requireResult(url?.protocol==='https:' && !url.port && !url.username && !url.password &&
     /\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|tiktok|byteoversea|ibytedtos|byteimg|bytedance|muscdn)\.com$/.test(url.hostname),
     'Symphony 未返回可信图片地址');
-  const response = await send(url,{redirect:'error',signal:AbortSignal.timeout(15000)}).catch(()=>null);
+  const response = await send(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}).catch(()=>null);
   requireResult(response,'Symphony 图片下载失败');
   const type = response.headers.get('content-type')?.split(';')[0];
   const limit = 16*1024*1024;

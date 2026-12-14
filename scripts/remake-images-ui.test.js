@@ -53,7 +53,7 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   await page.type('#cookie','sessionid=mock-login');
   env.fetch=async()=>new Response(null,{status:401});
   await page.click('#studio .primary-action');
-  await page.waitForFunction(()=>document.querySelector('#studioError').innerText.includes('登录'));
+  await page.waitForFunction(()=>document.querySelector('#studioError').innerText.includes('401'));
   await page.waitForSelector('#studio button:enabled');
   assert.equal(await page.$eval('#cookie',el=>el.value),'sessionid=mock-login');
   assert.equal(await page.$eval('#studioRows',el=>el.rows.length),0);

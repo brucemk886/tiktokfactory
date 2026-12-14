@@ -99,7 +99,7 @@ export async function generateMissingImage(request, env, user) {
     const response = await (env.fetch || fetch)('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
       method:'POST', headers:{'content-type':'application/json','x-goog-api-key':policy.key},
       body:JSON.stringify({contents:[{parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig}}),
-      signal:AbortSignal.timeout(115000), redirect:'error'
+      signal:AbortSignal.timeout(115000), redirect:'manual'
     });
     check(response.ok,'Gemini 生图服务返回 HTTP '+response.status,502);
     const result = await response.json();

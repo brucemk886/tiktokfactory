@@ -23,6 +23,7 @@ test('remake fallback is opt-in, same origin, scoped, capped and replay-safe',as
   env.GEMINI_API_KEY='test-only';
   env.fetch=async(address,init)=>{
     calls++;
+    assert.equal(init.redirect,'manual');
     assert.match(address,/gemini-nano-banana-3:generateContent$/);
     assert.equal(JSON.parse(init.body).generationConfig.imageConfig.imageSize,'1K');
     return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgo='}}]}}]});
@@ -257,4 +258,38 @@ test('legacy Symphony migration, independent credentials, task assignment and re
   assert.equal((await (await generationSettings(env)).selectStudio(1)).profile.cookie,'sessionid=mock-three');
   assert.equal((await save('removeSymphony',{id})).enabled,true);
   assert.equal((await save('toggleSymphony',{id:'symphony',enabled:false})).enabled,false);
+});
+
+test('workerd accepts Symphony verification, generation and image download and blocks redirects',async()=>{
+  const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
+  const {readFile}=await import('node:fs/promises');
+  const source=await readFile(new URL('./symphony-image.js',import.meta.url),'utf8');
+  const script=source+`
+    export default { async fetch() {
+      const requests=[];
+      const env={fetch:async(url,options)=>{
+        const req=new Request(url,options);
+        requests.push([req.redirect,req.headers.has('cookie')]);
+        switch(requests.length) {
+          case 1: return Response.json({data:{userId:'test'}});
+          case 2: return Response.json({data:{imageUrl:'https://test.tiktokcdn.com/a.webp'}});
+          case 3: return new Response('RIFF0000WEBP',{headers:{'content-type':'image/webp'}});
+          default: return new Response(null,{status:302,headers:{location:'https://untrusted.example/'}});
+        }
+      }};
+      const client=symphonyClient(env,{cookie:'sessionid=mock',deviceId:'123456'});
+      await client.verify();
+      const image=await client.generate('sky');
+      let failure='';
+      try {await client.verify()} catch(error){failure=error.message}
+      return Response.json({requests,failure,type:image.type});
+    }}`;
+  const options={modules:true,compatibilityDate:'2026-08-03',script};
+  const mf=new Miniflare(convertV4MiniflareOptions?convertV4MiniflareOptions(options):options);
+  try {
+    const result=await (await mf.dispatchFetch('http://localhost')).json();
+    assert.equal(result.type,'image/webp');
+    assert.deepEqual(result.requests,[true,true,false,true].map(auth=>['manual',auth]));
+    assert.match(result.failure,/302.*重定向/);
+  } finally { await mf.dispose(); }
 });
