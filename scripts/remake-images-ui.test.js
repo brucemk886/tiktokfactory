@@ -44,6 +44,7 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   assert.equal(await page.$eval('#secret',el=>el.value),'');
   assert.equal(await page.$eval('main',el=>el.scrollWidth<=el.clientWidth),true);
   assert.equal(await page.$eval('#mode',el=>el.value),'batch');
+  assert.equal(await page.$eval('#priority',el=>el.value),'gemini_web');
   assert.match(await page.$eval('#mode',el=>el.innerText),/16.80/);
   const id=await page.$eval('#source option:nth-child(2)',el=>el.value);
   env.fetch=async()=>Response.json({data:{userId:'mock'}});

@@ -140,6 +140,7 @@ function render() {
   }
   $('source').value=state.fallback;
   if (!$('source').value) $('source').value='';
+  $('priority').value=state.geminiWebFirst===false?'symphony':'gemini_web';
   $('enabled').checked=state.active==='symphony' && state.enabled;
   $('limit').value=state.limit;
   $('mode').value=state.batch?'batch':'standard';
@@ -217,16 +218,18 @@ $('policy').onsubmit=e=>{
   e.preventDefault();
   const fallback=$('source').value;
   const batch=$('mode').value==='batch';
+  const geminiWebFirst=$('priority').value!=='symphony';
   const enabled=$('enabled').checked;
   const limit=Number($('limit').value);
   if(!state.symphony) return notice('请先新增或启用至少一个 Symphony 账号。',true);
-  const next=fallback?'失败后使用「'+$('source').selectedOptions[0].text+'」付费回退，可能产生费用。':'失败后暂停，不调用 Gemini。';
-  if(enabled && (!state.enabled || state.active!=='symphony' || batch!==state.batch || fallback!==state.fallback || limit>state.limit) &&
-    !confirm('优先用 Symphony Nano Banana，每个渠道每日最多 '+limit+' 次。'+next+'确认保存？')){
+  const orderText=geminiWebFirst?'优先本地 Gemini 网页端（免费），其次 TikTok Symphony（免费）':'优先 TikTok Symphony（免费），其次本地 Gemini 网页端（免费）';
+  const next=fallback?'前两级失败后使用「'+$('source').selectedOptions[0].text+'」付费回退，可能产生费用。':'前两级失败后暂停，不调用付费 Gemini API。';
+  if(enabled && (!state.enabled || state.active!=='symphony' || batch!==state.batch || geminiWebFirst!==(state.geminiWebFirst!==false) || fallback!==state.fallback || limit>state.limit) &&
+    !confirm(orderText+'，云端每个渠道每日最多 '+limit+' 次。'+next+'确认保存？')){
     render();
     return;
   }
-  save({action:'policy',id:'symphony',fallback,enabled,limit,batch},enabled?'Symphony 优先生成已开启。'+next:'自动生成已关闭。');
+  save({action:'policy',id:'symphony',fallback,enabled,limit,batch,geminiWebFirst},enabled?'生图策略已开启：'+orderText+'。'+next:'云端自动兜底已关闭。');
 };
 let studioId;
 function openStudio(item) {

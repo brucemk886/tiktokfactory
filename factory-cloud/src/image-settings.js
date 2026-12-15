@@ -28,7 +28,7 @@ async function crypt(env, slot, plaintext) {
 
 async function load(env) {
   const raw = await kvGet(env.DB,POLICY,null);
-  const p={enabled:false,limit:5,active:'system',keys:[],revision:'',studios:[],...raw};
+  const p={enabled:false,limit:5,active:'system',keys:[],revision:'',studios:[],geminiWebFirst:true,...raw};
   // Preserve the original slot ID because it is part of the AES-GCM authenticated data.
   if (p.symphony) {
     p.studios.push({...p.symphony,name:'Symphony 01',enabled:true});
@@ -45,7 +45,7 @@ export async function generationSettings(env) {
   const p = await load(env);
   const accounts=p.studios.filter(slot=>slot.enabled);
   if (p.enabled && p.active==='symphony' && accounts.length) {
-    return {limit:p.limit,symphony:true,batch:p.batch!==false,
+    return {limit:p.limit,symphony:true,batch:p.batch!==false,geminiWebFirst:p.geminiWebFirst!==false,
       async selectStudio(index,version) {
         const slot=version ? accounts.find(item=>item.iv===version) : accounts[index % accounts.length];
         check(slot,'原 Symphony 账号已停用或登录已更新，请检查已有任务',409);
@@ -53,7 +53,7 @@ export async function generationSettings(env) {
       },
       key:p.fallback ? await resolve(env,p,p.fallback) : ''};
   }
-  return {limit:p.limit,key:p.enabled===true ? await resolve(env,p,p.active) : ''};
+  return {limit:p.limit,geminiWebFirst:p.geminiWebFirst!==false,key:p.enabled===true ? await resolve(env,p,p.active) : ''};
 }
 
 export async function imageSettings(request,env,user) {
@@ -141,7 +141,8 @@ export async function imageSettings(request,env,user) {
       check(typeof fallback==='string' && (!fallback || (id==='symphony' && await resolve(env,p,fallback))),
         '请选择可用的 Gemini 回退密钥');
       check(body.batch===undefined || typeof body.batch==='boolean','请选择补图模式');
-      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit,fallback,batch:body.batch??p.batch??true});
+      check(body.geminiWebFirst===undefined || typeof body.geminiWebFirst==='boolean','请选择免费优先顺序');
+      Object.assign(p,{active:id,enabled:body.enabled,limit:body.limit,fallback,batch:body.batch??p.batch??true,geminiWebFirst:body.geminiWebFirst??p.geminiWebFirst??true});
     } else check(false,'操作无效');
     const previous=p.revision;
     p.revision=crypto.randomUUID();
@@ -155,7 +156,7 @@ export async function imageSettings(request,env,user) {
   const studio=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind('studio-'+prefix()+'*').first();
   const batches=(await db.prepare('SELECT state,count(*) AS n FROM remake_image_batches GROUP BY state').all()).results;
   const recent=(await db.prepare('SELECT task,file,state,updated FROM remake_image_batches ORDER BY updated DESC LIMIT 25').all()).results;
-  return json({recent,batch:p.batch!==false,batches,studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
+  return json({recent,batch:p.batch!==false,geminiWebFirst:p.geminiWebFirst!==false,batches,studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
     studios:p.studios.map(({id,name,enabled})=>({id,name,enabled})),enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
     canSave:Boolean(env.IMAGE_KEY_MASTER),system:systemKey(env)?(env.GEMINI_IMAGE_API_KEY?'系统生图密钥':'共用视频分析密钥'):'',
     keys:p.keys.map(({id,name,suffix})=>({id,name,suffix}))});

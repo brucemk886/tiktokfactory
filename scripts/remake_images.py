@@ -17,11 +17,13 @@ ROOT = Path(r"H:\VideoFactory")
 RATIOS = {"16:9":16/9, "9:16":9/16, "1:1":1}
 FAILURES = ("verification", "not_free", "timeout", "unavailable", "failed")
 INSTRUCTIONS = r"""
-缺图流程（取代旧版直接生图说明）：复用已有素材后，将待生图清单保存到本任务独立工作目录的 images.json。
-格式 {"task":"云端rt-任务ID或本地local-唯一编号","images":[{"file":"bg.png","ratio":"16:9","prompt":"英文画面描述"}]}，仅支持英文数字点下划线连字符文件名，画幅 16:9 / 9:16 / 1:1。可选 transparent:true、reference:"同目录参考图.png"。
-执行 python H:\VideoFactory\scripts\remake_images.py "<清单路径>"。由工厂自动使用 TikTok Symphony Nano Banana 生成缺图，失败后仅按后台授权调用 Gemini API。不要打开 Flow，不手工补发请求。内容被拒绝时停止。
-若 stage=batch，保留原清单路径，立即继续其余视频，不等待、不结单、不报失败。每轮先查看 H:\VideoFactory\_batch_pending 目录下对应任务的 JSON，按其中的 manifest 路径恢复。下轮优先用原任务的 images.json 再执行同一命令领取结果，不重新写提示词。
-检查结果：missing 为空才继续渲染。若暂停，保留清单和已完成素材，报告原因，不自行调用付费 API，不上传未完成的视频。恢复时沿用同一清单和任务编号。
+缺图流程（三级免费优先瀑布流）：
+1. 复用已有素材后，默认优先使用本地已登录的 Gemini 网页端（skill `gemini-web-batch-image`：`https://gemini.google.com/app` -> Images / Nano Banana 3，角色道具用 2x2 绿幕拼图、16:9/9:16 场景用 2-3 标签页并发，0 费用、零 BOT_CHECK）。
+2. 将仍缺失的图片清单保存到本任务独立工作目录的 images.json：
+   格式 {"task":"云端rt-任务ID或本地local-唯一编号","images":[{"file":"bg.png","ratio":"16:9","prompt":"英文画面描述"}]}，仅支持英文数字点下划线连字符文件名，画幅 16:9 / 9:16 / 1:1。可选 transparent:true、reference:"同目录参考图.png"。
+3. 执行 python H:\VideoFactory\scripts\remake_images.py "<清单路径>"。由工厂云端先使用免费的 TikTok Symphony Nano Banana 补图，仍失败后才按后台授权调用付费 Gemini API（支持 Batch 半价异步）。不要打开 Flow，不手工补发请求。内容被拒绝时停止。
+4. 若 stage=batch，保留原清单路径，立即继续其余视频，不等待、不结单、不报失败。每轮先查看 H:\VideoFactory\_batch_pending 目录下对应任务的 JSON，按其中的 manifest 路径恢复。下轮优先用原任务的 images.json 再执行同一命令领取结果，不重新写提示词。
+5. 检查结果：missing 为空才继续渲染。若暂停，保留清单和已完成素材，报告原因，不自行调用付费 API，不上传未完成的视频。恢复时沿用同一清单和任务编号。
 """
 
 

@@ -13,7 +13,7 @@
 <body class="work-page module-page lf-console">
 <nav class="side-tabs" aria-label="主导航"></nav>
 <main class="module-main image-settings">
-  <header><h1>AI 生图设置</h1><p>复用已有素材 → TikTok Symphony（Nano Banana 画布单图）→ 失败后按设置调用 Gemini API。</p></header>
+  <header><h1>AI 生图设置</h1><p>复用已有素材 → 免费双引擎（默认优先本地 Gemini 网页端，其次 TikTok Symphony）→ 均不可用时按设置调用 Gemini 付费 API。</p></header>
   <p role="status" id="notice">正在读取设置…</p>
   <section>
     <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
@@ -37,13 +37,14 @@
     </dialog>
   </section>
   <section>
-    <div class="image-head"><h2>Symphony 优先生成</h2><strong id="usage"></strong></div>
+    <div class="image-head"><h2>免费优先与兜底策略</h2><strong id="usage"></strong></div>
     <form id="policy">
       <fieldset disabled>
-        <label>Symphony 失败后的 Gemini 密钥<select id="source"></select></label>
+        <label>免费生图优先顺序<select id="priority"><option value="gemini_web">优先 Gemini 网页端（免费）→ 其次 TikTok Symphony（免费）→ 最后付费 API</option><option value="symphony">优先 TikTok Symphony（免费）→ 其次 Gemini 网页端（免费）→ 最后付费 API</option></select></label>
+        <label>免费渠道失败后的 Gemini 付费密钥<select id="source"></select></label>
         <label>Gemini 计费模式<select id="mode"><option value="batch">Batch 批量 · $16.80 / 千张</option><option value="standard">标准实时 · $33.60 / 千张</option></select></label>
         <label>每个渠道每日上限<input type="number" id="limit" min="1" max="1000" required></label>
-        <label class="check"><input type="checkbox" id="enabled">启用 Symphony 优先生图</label>
+        <label class="check"><input type="checkbox" id="enabled">启用云端 Symphony / 付费 API 自动兜底</label>
         <button class="primary-action">保存设置</button>
       </fieldset>
     </form>
