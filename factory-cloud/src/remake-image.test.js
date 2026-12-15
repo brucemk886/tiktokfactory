@@ -143,7 +143,32 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
     revision=data.revision??revision;
     return data;
   }
+  const {canvasDocument}=await import('./symphony-canvas.js');
+  const enc=await import('lib0/encoding');
+  const dec=await import('lib0/decoding');
+  const projectID='7123456789123456789',room='project:'+projectID;
+  let server,nodeID,attempt='sky';
   env.fetch=async (url,options)=>{
+    if(typeof url==='string' && url.includes('collaboration?')){
+      assert.equal(options.headers.Cookie,undefined);
+      const ws=new EventTarget();
+      ws.accept=ws.close=()=>{};
+      ws.send=bytes=>{
+        const reader=dec.createDecoder(bytes);
+        assert.equal(dec.readVarString(reader),room);
+        const type=dec.readVarUint(reader);
+        let data;
+        if(type===2){
+          const reply=enc.createEncoder();
+          enc.writeVarString(reply,room);
+          enc.writeVarUint(reply,2);
+          enc.writeVarUint(reply,2);
+          data=enc.toUint8Array(reply);
+        }else data=server.receive(bytes).reply;
+        if(data) queueMicrotask(()=>ws.dispatchEvent(new MessageEvent('message',{data})));
+      };
+      return {webSocket:ws};
+    }
     if(url.hostname==='test.tiktokcdn.com'){
       assert.equal(options.headers,undefined);
       return new Response('RIFF0000WEBP',{headers:{'content-type':'image/webp'}});
@@ -151,14 +176,34 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
     assert.equal(url.hostname,'ads.tiktok.com');
     assert.equal(options.headers.Cookie,cookie);
     if(url.pathname.endsWith('ClientGetUserInfo')) return Response.json({data:{userId:'1'}});
-    if(url.pathname.endsWith('gen_i2i_image')){
-      creates++;
-      assert.match(JSON.parse(options.body).prompt,/16:9/);
-      return Response.json({code:0,data:{task_id_str:'123'}});
+    if(url.pathname.endsWith('QueryUserCreditAccount'))return Response.json({credits:5});
+    assert.equal(options.headers['Agw-Js-Conv'],'str');
+    if(url.pathname.endsWith('CreateProject')){
+      server=canvasDocument(room);
+      return new Response('{"data":{"projectID":'+projectID+'}}');
     }
-    assert.equal(url.searchParams.get('task_id'),'123');
-    if(++polls===1)return new Response(null,{status:503});
-    return Response.json({code:0,data:{status:2,draft_infos:[{imageSrcSet:{webp:'https://test.tiktokcdn.com/a'}}]}});
+    if(url.pathname.endsWith('CreateCollaborationTicket'))return Response.json({ticket:'mock'});
+    if(url.pathname.endsWith('SubmitExecution')){
+      creates++;
+      const body=JSON.parse(options.body);
+      assert.equal(body.projectID,projectID);
+      assert.equal(body.selectedNodeIDs.length,1);
+      nodeID=body.selectedNodeIDs[0];
+      const node=server.doc.getMap('canvas').get('nodes').get(nodeID);
+      assert.equal(node.get('prompt').get('prompt').toString(),attempt);
+      assert.deepEqual(JSON.parse(node.get('configJSON')),{aspectRatio:'16:9',capabilityType:1,generationMode:1,generationCount:1,model:'gemini'});
+      assert.ok(sqlite.prepare("SELECT 1 FROM factory_kv WHERE key GLOB 'canvas-run:*'").get());
+      return Response.json({accepted:true,executionRunID:'exec'});
+    }
+    if(url.pathname.endsWith('MGetProjectAssets')){
+      assert.equal(url.searchParams.get('projectID'),projectID);
+      if(++polls===1)return new Response(null,{status:503});
+      return Response.json({assets:[{nodeID,assetType:1,nodeRunID:'run',assetID:'asset'}],pagination:{hasMore:false}});
+    }
+    assert.ok(url.pathname.endsWith('MGetCanvasAssets'));
+    return Response.json({assets:[{asset:{assetID:'asset',sourceNodeRunID:'run',media:[
+      {previewImageSrcSet:{webp:'https://test.tiktokcdn.com/a'}}
+    ]}}]});
   };
   const objects=new Map();
   env.ARCHIVE={get:async key=>objects.get(key),put:async(key,body,meta)=>objects.set(key,{body,...meta})};
@@ -183,21 +228,19 @@ test('Symphony verifies and encrypts login, resumes and caches WebP, falls back 
   const calls=[];
   const studio=env.fetch;
   env.fetch=async(url,opts)=>{
-    if(typeof url==='string'){
+    if(typeof url==='string' && !url.includes('collaboration?')){
       calls.push('gemini');
       assert.equal(opts.headers['x-goog-api-key'],'fake-only');
       return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgo='}}]}}]});
     }
-    if(url.pathname.endsWith('gen_i2i_image')){
+    if(url.pathname?.endsWith('CreateProject')){
       calls.push('studio');
-      const input=JSON.parse(opts.body);
-      assert.equal(input.model,'gemini');
-      if(input.prompt.startsWith('blocked')) return Response.json({data:{status:'rejected'}});
-      if(input.prompt.startsWith('offline')) return new Response(null,{status:503});
+      if(attempt.startsWith('blocked')) return Response.json({data:{status:'rejected'}});
+      if(attempt.startsWith('offline')) return new Response(null,{status:503});
     }
     return studio(url,opts);
   };
-  const auto=prompt=>request({reason:'auto',prompt});
+  const auto=prompt=>{attempt=prompt;return request({reason:'auto',prompt});};
   await auto('new');
   assert.deepEqual(calls,['studio']);
   await request({reason:'invalid_image',prompt:'new'});
@@ -278,8 +321,10 @@ test('legacy Symphony migration, independent credentials, task assignment and re
 
 test('workerd accepts Symphony verification, generation and image download and blocks redirects',async()=>{
   const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
-  const {readFile}=await import('node:fs/promises');
-  const source=await readFile(new URL('./symphony-image.js',import.meta.url),'utf8');
+  const {build}=await import('esbuild');
+  const {fileURLToPath}=await import('node:url');
+  const source=(await build({entryPoints:[fileURLToPath(new URL('./symphony-image.js',import.meta.url))],
+    bundle:true,format:'esm',write:false})).outputFiles[0].text;
   const script=source+`
     export default { async fetch() {
       const requests=[];
@@ -288,14 +333,15 @@ test('workerd accepts Symphony verification, generation and image download and b
         requests.push([req.redirect,req.headers.has('cookie')]);
         switch(requests.length) {
           case 1: return Response.json({data:{userId:'test'}});
-          case 2: return Response.json({data:{imageUrl:'https://test.tiktokcdn.com/a.webp'}});
-          case 3: return new Response('RIFF0000WEBP',{headers:{'content-type':'image/webp'}});
+          case 2: return Response.json({assets:[{assetType:1,nodeID:'n',nodeRunID:'r',assetID:'a'}],pagination:{hasMore:false}});
+          case 3: return Response.json({assets:[{asset:{assetID:'a',sourceNodeRunID:'r',media:[{previewImageSrcSet:{webp:'https://test.tiktokcdn.com/a.webp'}}]}}]});
+          case 4: return new Response('RIFF0000WEBP',{headers:{'content-type':'image/webp'}});
           default: return new Response(null,{status:302,headers:{location:'https://untrusted.example/'}});
         }
       }};
       const client=symphonyClient(env,{cookie:'sessionid=mock',deviceId:'123456'});
       await client.verify();
-      const image=await client.generate('sky');
+      const image=await client.generate('sky',{projectID:'p',nodeID:'n'});
       let failure='';
       try {await client.verify()} catch(error){failure=error.message}
       return Response.json({requests,failure,type:image.type});
@@ -305,7 +351,7 @@ test('workerd accepts Symphony verification, generation and image download and b
   try {
     const result=await (await mf.dispatchFetch('http://localhost')).json();
     assert.equal(result.type,'image/webp');
-    assert.deepEqual(result.requests,[true,true,false,true].map(auth=>['manual',auth]));
+    assert.deepEqual(result.requests,[true,true,true,false,true].map(auth=>['manual',auth]));
     assert.match(result.failure,/302.*重定向/);
   } finally { await mf.dispose(); }
 });
@@ -358,4 +404,31 @@ test('Symphony to Gemini Batch: time gate, one submission, mixed results, resume
   assert.equal((await ask('sky')).headers.get('content-type'),'image/png');
   assert.equal((await ask('bad')).status,409);
   assert.equal(calls,1);
+});
+
+test('canvas snapshot enforces one Nano Banana output in each factory ratio and rejects unrelated assets',async()=>{
+  const {createSingleNode,readSingleNode,canvasDocument,singleOutput}=await import('./symphony-canvas.js');
+  const projectID='7123456789123456789',nodeID='123456789012345678';
+  for(const ratio of ['1:1','16:9','9:16']){
+    const writer=canvasDocument(projectID),reader=canvasDocument(projectID);
+    createSingleNode(writer.doc,projectID,nodeID,'sky',ratio);
+    reader.receive(writer.receive(reader.request()).reply);
+    const node=readSingleNode(reader.doc,projectID,nodeID);
+    assert.equal(node.count,1);
+    assert.equal(node.model,'gemini');
+    assert.equal(node.ratio,ratio);
+    const map=reader.doc.getMap('canvas').get('nodes').get(nodeID);
+    map.set('configJSON',JSON.stringify({model:'gemini',aspectRatio:ratio,generationCount:4}));
+    assert.throws(()=>readSingleNode(reader.doc,projectID,nodeID),/单图/);
+    reader.doc.destroy();
+    writer.doc.destroy();
+  }
+  const asset={nodeID,assetType:1,nodeRunID:'run',assetID:'a'};
+  const api={get:async()=>({pagination:{hasMore:false},assets:[asset,asset]})};
+  await assert.rejects(singleOutput(api,{projectID,nodeID}),/额外素材/);
+  api.get=async()=>({pagination:{hasMore:false},assets:[asset]});
+  api.post=async()=>({assets:[{asset:{assetID:'a',sourceNodeRunID:'other',media:[{}]}}]});
+  assert.deepEqual((await singleOutput(api,{projectID,nodeID})).urls,[]);
+  api.post=async()=>({assets:[{asset:{assetID:'a',sourceNodeRunID:'run',media:[{},{}]}}]});
+  await assert.rejects(singleOutput(api,{projectID,nodeID}),/多份素材/);
 });

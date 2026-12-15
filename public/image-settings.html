@@ -13,7 +13,7 @@
 <body class="work-page module-page lf-console">
 <nav class="side-tabs" aria-label="主导航"></nav>
 <main class="module-main image-settings">
-  <header><h1>AI 生图设置</h1><p>复用已有素材 → TikTok Symphony（Nano Banana）→ 失败后按设置调用 Gemini API。</p></header>
+  <header><h1>AI 生图设置</h1><p>复用已有素材 → TikTok Symphony（Nano Banana 画布单图）→ 失败后按设置调用 Gemini API。</p></header>
   <p role="status" id="notice">正在读取设置…</p>
   <section>
     <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
@@ -62,7 +62,7 @@
       </tbody></table>
       <p>仅供对比，输入及推理另计。<a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener">Google 官方定价</a></p>
     </details>
-    <p>Gemini 使用 Nano Banana 3 1K。Symphony 使用 Nano Banana，画幅由提示词指定。两个渠道分别计次，按北京时间零点重置。失败请求也计次，实际费用以所选平台账单为准。</p>
+    <p>Gemini 使用 Nano Banana 3 1K。Symphony 使用 Nano Banana 画布模式，每次只生成 1 张，按任务画幅创建节点。两个渠道分别计次，按北京时间零点重置。失败请求也计次，实际费用以所选平台账单为准。</p>
     <p>参考图、透明背景和超长提示词需要 Gemini。选择“不回退”时，Symphony 失败将暂停任务。更换或删除回退密钥会关闭付费回退。</p>
   </section>
   <dialog id="editor">

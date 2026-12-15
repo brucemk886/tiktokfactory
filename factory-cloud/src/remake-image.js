@@ -31,7 +31,7 @@ export async function generateMissingImage(request, env, user) {
   const policy = await generationSettings(env);
   const automated = ['auto','invalid_image'].includes(reason);
   check(!automated || policy.symphony,'请先配置并启用 Symphony',403);
-  const description = prompt.trim()+'\nAspect ratio: '+ratio+'.';
+  const description = prompt.trim();
   const supported = !reference && !transparent && description.length<=3000;
   const fingerprintFor = provider=>sha256Hex(JSON.stringify([provider,task,file,prompt,ratio,transparent,reference]));
   const fingerprint = await fingerprintFor(model);
@@ -73,13 +73,21 @@ export async function generateMissingImage(request, env, user) {
       await cached.body?.cancel?.();
     } else {
       if (cached) return imageResponse(cached.body,cached.httpMetadata?.contentType);
-      const {id,record,capped}=await reserve('studio-'+day,hash);
+      // Keep an account-bound, cross-day claim for unknown execution outcomes.
+      const claimKey='canvas-run:'+hash;
+      const previous=await kvGet(db,claimKey,null);
+      const {id,record,capped}=previous ? {id:previous.id,record:previous} : await reserve('studio-'+day,hash);
       check(!record || (record.remote && record.version),'请检查已有 Symphony 请求',409);
       const account=capped ? null : await policy.selectStudio(parseInt((await sha256Hex(task)).slice(0,8),16),record?.version);
       let image;
       try {
         if (!capped) image=await symphonyClient(env,account.profile).generate(description,record?.remote,
-          taskId=>kvSet(db,id,{reason,state:'pending',remote:taskId,version:account.version}));
+          async remote=>{
+            const claim={id,reason,state:'pending',remote,version:account.version};
+            const write=await db.prepare('INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)')
+              .bind(claimKey,JSON.stringify(claim),Date.now()).run();
+            check(write.meta.changes,'画布任务已提交',409);
+          },ratio);
       } catch (error) {
         if (!policy.key || !error.allowFallback)
           check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
