@@ -38,7 +38,7 @@ test('desktop console navigation, permitted shortcuts and keyboard switching', a
       const sidebar = document.querySelector('.side-tabs,.tasks-sidebar').getBoundingClientRect();
       return [rect.left + parseFloat(css.paddingLeft) - sidebar.right,
         document.documentElement.clientWidth - rect.right + parseFloat(css.paddingRight)];
-    }), [32,32], id);
+    }), ({1280:[32,32],1440:[32,32],1920:[48,128],2100:[48,144]})[page.viewport().width], id);
   }
   async function visit(id) {
     await page.goto('https://factory.test/'+id);
@@ -52,6 +52,9 @@ test('desktop console navigation, permitted shortcuts and keyboard switching', a
   await page.goto('https://factory.test/login');
   if (process.env.LF_DESKTOP_PREVIEW) await page.screenshot({path:process.env.LF_DESKTOP_PREVIEW+'/login.png'});
   assert.equal(await page.$eval('.auth-card button', el => getComputedStyle(el).backgroundColor),'rgb(92, 82, 237)');
+  await visit('image-settings');
+  await page.setViewport({width:1920,height:1080});
+  await checkGutters('image-settings at 1920');
   await page.setViewport({width:2100,height:1024});
   for (const id of ['tasks','operator','accounts','factory-api','psychology-benchmarks','image-settings','psychology-autopilot','psychology-video-hits','tiktok-connections','hub']) await visit(id);
   await page.click('.lf-nav-toggle');

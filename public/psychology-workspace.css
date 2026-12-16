@@ -11,7 +11,6 @@ body.psychology-workspace-page {
 }
 .psychology-workspace-page *, .psychology-workspace-page *::before, .psychology-workspace-page *::after { box-sizing: border-box; }
 .psychology-workspace-page [hidden] { display: none !important; }
-.psychology-workspace-page.lf-console > main { padding: 26px 32px 64px !important; }
 .psychology-workspace-page.lf-console :is(.page-head, .module-header, .artboard-header, .hub-hero, .psy-header) {
   align-items: center;
   flex-wrap: wrap;

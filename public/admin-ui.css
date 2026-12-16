@@ -26,6 +26,8 @@
   --lf-shadow-xs:0 1px 3px rgba(30,34,80,.04);
   --lf-shadow:0 3px 12px #1e225006;
   --lf-sidebar:218px;
+  --lf-gutter-left:clamp(32px, 5vw - 40px, 48px);
+  --lf-gutter-right:clamp(32px, 20vw - 256px, 144px);
   --lf-radius:15px;
   --lf-radius-sm:9px;
 }
@@ -42,16 +44,18 @@ body.lf-console{
 
 /* The body already reserves the sidebar, including on legacy workspaces. */
 .lf-console > :is(.operator-workspace,.tasks-workspace){margin-left:0}
-.lf-console .operator-workspace{padding-inline:32px}
+.lf-console .operator-workspace,
+.lf-console .tasks-workspace > :is(.task-layout,.tasks-toolbar){
+  padding-inline:var(--lf-gutter-left) var(--lf-gutter-right);
+}
 .lf-console .operator-workspace > :is(.operator-header,.operator-main){max-width:none}
-.lf-console .tasks-workspace > .task-layout{padding-inline:32px}
 .lf-console>main{
   width:100%!important;
   min-width:0!important;
   box-sizing:border-box;
   max-width:none!important;
   margin:0!important;
-  padding:26px 32px 64px!important;
+  padding:26px var(--lf-gutter-right) 64px var(--lf-gutter-left)!important;
   min-height:calc(100vh - 66px);
 }
 .lf-console main>*,.lf-console section,.lf-console form{min-width:0}
@@ -178,7 +182,7 @@ body.lf-console{
   gap:14px;
   background:#ffffff;
   border-bottom:1px solid var(--lf-line);
-  padding:0 32px;
+  padding:0 var(--lf-gutter-right) 0 var(--lf-gutter-left);
   z-index:55;
 }
 .lf-console .lf-nav-toggle{display:grid;place-items:center;min-width:32px;min-height:32px;padding:5px!important;border-color:transparent!important;background:transparent!important;box-shadow:none!important}
