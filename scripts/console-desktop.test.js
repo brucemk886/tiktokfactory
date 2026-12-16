@@ -15,8 +15,8 @@ test('desktop console navigation, permitted shortcuts and keyboard switching', a
     ['psychology-video-hits','爆款素材库','psychology','内容工厂'],
     ['tiktok-one','TikTok One','tiktok-one','TikTok One'],
     ['tiktok-connections','TikTok 账号','official-channel','官方渠道'],
-    ['psychology-autopilot','自动运营','psychology','内容工厂'],['accounts','账户管理'],['image-settings','生图设置']
-  ].map(([id,label,key,title]) => ({id,label,href:'/'+id,roles:['admin'],group:key && {id:key,label:title}}));
+    ['psychology-autopilot','自动运营','psychology','内容工厂'],['tasks','Reddit 自动发布'],['operator','小说 AI 自运营'],['factory-api','统一 API'],['accounts','账户管理'],['image-settings','生图设置']
+  ].map(([id,label,key,title]) => ({id,label,href:id === 'operator' ? '/operator/third-party' : '/'+id,roles:['admin'],group:key && {id:key,label:title}}));
   const user = {username:'Factory', role:'admin', sidebarModules:sidebarModules.map(m => m.id)};
   await page.setRequestInterception(true);
   page.on('request', async req => {
@@ -30,18 +30,33 @@ test('desktop console navigation, permitted shortcuts and keyboard switching', a
     const body = await readFile(new URL('../public/'+file,import.meta.url)).catch(() => null);
     return body ? req.respond({contentType,body}) : req.abort();
   });
+  async function checkGutters(id) {
+    assert.deepEqual(await page.evaluate(() => {
+      const main = document.querySelector('main');
+      const rect = main.getBoundingClientRect();
+      const css = getComputedStyle(main);
+      const sidebar = document.querySelector('.side-tabs,.tasks-sidebar').getBoundingClientRect();
+      return [rect.left + parseFloat(css.paddingLeft) - sidebar.right,
+        document.documentElement.clientWidth - rect.right + parseFloat(css.paddingRight)];
+    }), [32,32], id);
+  }
   async function visit(id) {
     await page.goto('https://factory.test/'+id);
     await page.waitForSelector('.lf-console-bar',{timeout:4000});
+    await checkGutters(id);
     if (process.env.LF_DESKTOP_PREVIEW) await page.screenshot({path:process.env.LF_DESKTOP_PREVIEW+'/'+id+'.png'});
     assert.equal(await page.$eval('.lf-mobile-backdrop', el => el.getClientRects().length),0,id);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,id);
-    assert.equal(await page.$eval('.side-tabs .is-active', a => getComputedStyle(a).color),'rgb(92, 82, 237)');
+    assert.equal(await page.$eval(':is(.side-tabs,.tasks-nav) .is-active', a => getComputedStyle(a).color),'rgb(92, 82, 237)');
   }
   await page.goto('https://factory.test/login');
   if (process.env.LF_DESKTOP_PREVIEW) await page.screenshot({path:process.env.LF_DESKTOP_PREVIEW+'/login.png'});
   assert.equal(await page.$eval('.auth-card button', el => getComputedStyle(el).backgroundColor),'rgb(92, 82, 237)');
-  for (const id of ['image-settings','psychology-autopilot','psychology-video-hits','tiktok-connections','hub']) await visit(id);
+  await page.setViewport({width:2100,height:1024});
+  for (const id of ['tasks','operator','accounts','factory-api','psychology-benchmarks','image-settings','psychology-autopilot','psychology-video-hits','tiktok-connections','hub']) await visit(id);
+  await page.click('.lf-nav-toggle');
+  await checkGutters('hub collapsed');
+  await page.click('.lf-nav-toggle');
   assert.equal(await page.$$eval('.hub-actions a', a => a.length),3);
   user.sidebarModules = user.sidebarModules.slice(0,3);
   await page.evaluate(() => window.dispatchEvent(new Event('lf:refresh-sidebar')));

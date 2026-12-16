@@ -40,11 +40,17 @@ body.lf-console{
   padding:66px 0 0 var(--lf-sidebar)!important;
 }
 
+/* The body already reserves the sidebar, including on legacy workspaces. */
+.lf-console > :is(.operator-workspace,.tasks-workspace){margin-left:0}
+.lf-console .operator-workspace{padding-inline:32px}
+.lf-console .operator-workspace > :is(.operator-header,.operator-main){max-width:none}
+.lf-console .tasks-workspace > .task-layout{padding-inline:32px}
 .lf-console>main{
   width:100%!important;
   min-width:0!important;
-  max-width:1380px!important;
-  margin:0 auto!important;
+  box-sizing:border-box;
+  max-width:none!important;
+  margin:0!important;
   padding:26px 32px 64px!important;
   min-height:calc(100vh - 66px);
 }
