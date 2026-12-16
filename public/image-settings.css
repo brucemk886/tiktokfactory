@@ -11,6 +11,9 @@
 .image-settings .check { display:flex; align-items:center; min-height:38px; }
 .image-settings input[type=checkbox] { width:17px; height:17px; accent-color:var(--lf-accent); }
 .image-settings select { width:260px; }
+.image-settings #priority { width:310px; }
+.image-settings #paidPolicy { justify-content:flex-start; border-top:1px solid var(--lf-line); padding-top:18px; }
+.image-settings #paidPolicy button { margin-left:auto; }
 .image-settings #limit { width:126px; }
 .image-settings button { cursor:pointer; min-height:34px; padding:6px 12px; border-radius:8px; }
 .image-settings button:disabled { opacity:.55; cursor:default; }

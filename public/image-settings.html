@@ -13,16 +13,23 @@
 <body class="work-page module-page lf-console">
 <nav class="side-tabs" aria-label="主导航"></nav>
 <main class="module-main image-settings">
-  <header><h1>AI 生图设置</h1><p>复用已有素材 → 免费双引擎（默认优先本地 Gemini 网页端，其次 TikTok Symphony）→ 均不可用时按设置调用 Gemini 付费 API。</p></header>
+  <header><h1>AI 生图设置</h1></header>
   <p role="status" id="notice">正在读取设置…</p>
   <section>
-    <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
-    <p>最多保存 3 把专用密钥。密钥加密保存，仅显示末四位。测试连接只查询模型信息，不生成图片。</p>
-    <table><thead><tr><th>账号备注</th><th>密钥</th><th>使用状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="image-head"><h2>生图优先顺序</h2><strong id="usage"></strong></div>
+    <form id="policy">
+      <fieldset disabled>
+        <label>免费渠道<select id="priority"><option value="gemini_web">Gemini 网页端 → TikTok Symphony</option><option value="symphony">TikTok Symphony → Gemini 网页端</option></select></label>
+        <label>每个渠道每日上限<input type="number" id="limit" min="1" max="1000" required></label>
+        <label class="check"><input type="checkbox" id="enabled">启用云端 Symphony / 付费 API 自动兜底</label>
+        <button class="primary-action">保存生图策略</button>
+      </fieldset>
+    </form>
+    <p>先复用已有素材，再按所选顺序尝试免费渠道。<strong id="paidStatus"></strong></p>
   </section>
   <section>
     <div class="image-head"><h2>TikTok Symphony</h2><div class="image-actions"><button id="refreshCredits" disabled>刷新全部余额</button><button id="addStudio" class="primary-action" disabled>＋ 新增账号</button></div></div>
-    <p><strong id="studioStatus"></strong> · 按复刻任务分配已启用账号，共享 Symphony 每日上限。停用最后一个账号会关闭自动生图。</p>
+    <p><strong id="studioStatus"></strong> · 按复刻任务分配已启用账号，共享 Symphony 每日上限。使用 Nano Banana 画布模式，每次生成 1 张。停用最后一个账号会关闭自动生图。</p>
     <table><thead><tr><th>账号备注</th><th>状态</th><th>积分余额</th><th>操作</th></tr></thead><tbody id="studioRows"></tbody></table>
     <dialog id="studioEditor">
       <form id="studio" autocomplete="off" novalidate>
@@ -37,17 +44,15 @@
     </dialog>
   </section>
   <section>
-    <div class="image-head"><h2>免费优先与兜底策略</h2><strong id="usage"></strong></div>
-    <form id="policy">
-      <fieldset disabled>
-        <label>免费生图优先顺序<select id="priority"><option value="gemini_web">优先 Gemini 网页端（免费）→ 其次 TikTok Symphony（免费）→ 最后付费 API</option><option value="symphony">优先 TikTok Symphony（免费）→ 其次 Gemini 网页端（免费）→ 最后付费 API</option></select></label>
-        <label>免费渠道失败后的 Gemini 付费密钥<select id="source"></select></label>
-        <label>Gemini 计费模式<select id="mode"><option value="batch">Batch 批量 · $16.80 / 千张</option><option value="standard">标准实时 · $33.60 / 千张</option></select></label>
-        <label>每个渠道每日上限<input type="number" id="limit" min="1" max="1000" required></label>
-        <label class="check"><input type="checkbox" id="enabled">启用云端 Symphony / 付费 API 自动兜底</label>
-        <button class="primary-action">保存设置</button>
-      </fieldset>
-    </form>
+    <div class="image-head"><h2>Gemini API 密钥</h2><button id="add" class="primary-action" disabled>＋ 添加密钥</button></div>
+    <p>最多保存 3 把专用密钥。密钥加密保存，仅显示末四位。测试连接只查询模型信息，不生成图片。</p>
+    <table><thead><tr><th>账号备注</th><th>密钥</th><th>使用状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+    <fieldset id="paidPolicy" disabled>
+        <label>免费渠道失败后的 Gemini 付费密钥<select form="policy" id="source"></select></label>
+        <label>Gemini 计费模式<select form="policy" id="mode"><option value="batch">Batch 批量 · $16.80 / 千张</option><option value="standard">标准实时 · $33.60 / 千张</option></select></label>
+        <button form="policy" class="primary-action">保存生图策略</button>
+    </fieldset>
+    <p>上方优先顺序、每日上限、自动兜底和此处的付费设置会一起保存。选择“不回退”可停用付费补图。</p>
     <h3>Gemini 批量补图</h3>
     <p id="batchStats"></p>
     <details><summary>最近更新的 25 张批量图片</summary>
@@ -63,7 +68,7 @@
       </tbody></table>
       <p>仅供对比，输入及推理另计。<a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener">Google 官方定价</a></p>
     </details>
-    <p>Gemini 使用 Nano Banana 3 1K。Symphony 使用 Nano Banana 画布模式，每次只生成 1 张，按任务画幅创建节点。两个渠道分别计次，按北京时间零点重置。失败请求也计次，实际费用以所选平台账单为准。</p>
+    <p>Gemini 使用 Nano Banana 3 1K。两个渠道分别计次，按北京时间零点重置。失败请求也计次，实际费用以所选平台账单为准。</p>
     <p>参考图、透明背景和超长提示词需要 Gemini。选择“不回退”时，Symphony 失败将暂停任务。更换或删除回退密钥会关闭付费回退。</p>
   </section>
   <dialog id="editor">

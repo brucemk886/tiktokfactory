@@ -66,6 +66,7 @@ function lock(value) {
   $('studio').querySelectorAll('input').forEach(input=>input.disabled=value);
   document.querySelectorAll('.image-settings button').forEach(b=>b.disabled=value);
   $('policy').querySelector('fieldset').disabled=value;
+  $('paidPolicy').disabled=value;
   if (!value) {
     $('refreshCredits').disabled=refreshing || !state.studios.length;
     for(const item of state.studios) paintCredits(item.id);
@@ -142,6 +143,9 @@ function render() {
   if (!$('source').value) $('source').value='';
   $('priority').value=state.geminiWebFirst===false?'symphony':'gemini_web';
   $('enabled').checked=state.active==='symphony' && state.enabled;
+  $('paidStatus').textContent=$('enabled').checked && $('source').value
+    ? '当前已开启付费回退。免费渠道均失败后使用「'+$('source').selectedOptions[0].text+'」，可能产生费用。'
+    : '当前未开启付费回退。';
   $('limit').value=state.limit;
   $('mode').value=state.batch?'batch':'standard';
   const labels={queued:'待提交',sending:'提交中',running:'处理中',failed:'失败',done:'已完成',unknown:'待核对'};
@@ -259,7 +263,7 @@ $('studio').onsubmit=e=>{
     return warn('cookie','请检查 Symphony Cookie 格式，不能留空或超过 24000 个字符。');
   $('studio').setAttribute('aria-busy','true');
   $('studioError').textContent='正在向 TikTok 验证登录，通过后将加密保存…';
-  save({action:'saveSymphony',id:studioId,name,cookie,deviceId},'账号已验证并保存。请确认下方生图策略。');
+  save({action:'saveSymphony',id:studioId,name,cookie,deviceId},'账号已验证并保存。请确认上方生图策略。');
 };
 api().then(data=>{
   state=data;

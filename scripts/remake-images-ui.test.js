@@ -33,6 +33,10 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
   page.setDefaultTimeout(5000);
   await page.goto('https://factory.test/image-settings');
   await page.waitForSelector('#add:enabled',{visible:true});
+  assert.deepEqual(await page.$$eval('main > section', sections => sections.map(s => s.querySelector('h2').textContent)),
+    ['生图优先顺序','TikTok Symphony','Gemini API 密钥']);
+  assert.ok(await page.$$eval('#paidPolicy select, #paidPolicy button', controls =>
+    controls.length === 3 && controls.every(el => el.form.id === 'policy' && !el.matches(':disabled'))));
   assert.equal(await page.$eval('#enabled',el=>el.checked),false);
   await page.click('#add');
   await page.type('#label','Pro 01');
@@ -68,15 +72,17 @@ test('desktop settings: key enrollment, cancel, explicit opt-in, deletion', asyn
     await page.select('#source',id);
     await page.click('#enabled');
     page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
-    await page.click('#policy button');
+    await page.click(accept ? '#paidPolicy button' : '#policy button');
     if(!accept)assert.equal(await page.$eval('#enabled',el=>el.checked),false);
   }
   await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('使用中'));
+  assert.match(await page.$eval('#paidStatus',el=>el.textContent),/可能产生费用/);
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#rows .danger');
   await page.waitForFunction(()=>!document.querySelector('#rows .danger'));
   assert.equal(await page.$eval('#enabled',el=>el.checked),true);
   assert.equal(await page.$eval('#source',el=>el.value),'');
+  assert.match(await page.$eval('#paidStatus',el=>el.textContent),/未开启付费回退/);
   await page.click('#addStudio');
   await page.type('#studioName','Studio 02');
   await page.type('#device','234567');
