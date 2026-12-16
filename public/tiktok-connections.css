@@ -1,4 +1,4 @@
-/* TikTok Accounts & Flat Groups — Theme C: Deep Teal & Fresh Mint */
+/* TikTok Accounts & Flat Groups */
 .connection-page { margin: 0; }
 .connection-shell { max-width: 1380px; }
 .connection-page .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -18,9 +18,9 @@
 /* Collapsible Bridge Settings */
 .bridge-collapse {
   margin-bottom: 16px;
-  border: 1px solid var(--lf-line, #dfe8e6);
+  border: 1px solid var(--lf-line, var(--lf-line));
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--lf-surface);
   box-shadow: var(--lf-shadow-xs);
 }
 .bridge-collapse > summary {
@@ -32,19 +32,19 @@
   cursor: pointer;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--lf-text, #102320);
+  color: var(--lf-text, var(--lf-text));
   list-style: none;
   user-select: none;
 }
 .bridge-collapse > summary::-webkit-details-marker { display: none; }
 .bridge-collapse > summary small {
   font-weight: 400;
-  color: var(--lf-muted, #6c837f);
+  color: var(--lf-muted, var(--lf-muted));
   font-size: 12.5px;
 }
 .bridge-body {
   padding: 14px 18px 18px;
-  border-top: 1px solid #ecf2f0;
+  border-top: 1px solid #edeff6;
 }
 .settings-grid {
   display: grid;
@@ -90,21 +90,21 @@
   padding: 5px 12px !important;
   min-height: 32px !important;
   border-radius: 999px !important;
-  border: 1px solid #dfe8e6 !important;
-  background: #ffffff !important;
-  color: #36524d !important;
+  border: 1px solid var(--lf-line) !important;
+  background: var(--lf-surface) !important;
+  color: var(--lf-text-2) !important;
   font-size: 12.5px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
 }
 .tc-group-pill:hover {
-  background: #f2f7f6 !important;
-  border-color: #9fb7b2 !important;
+  background: #f6f6fc !important;
+  border-color: var(--lf-accent) !important;
 }
 .tc-group-pill[aria-pressed="true"] {
-  background: #0d9488 !important;
-  border-color: #0d9488 !important;
-  color: #ffffff !important;
+  background: var(--lf-accent) !important;
+  border-color: var(--lf-accent) !important;
+  color: var(--lf-surface) !important;
 }
 .tc-group-pill span {
   opacity: .78;
@@ -118,15 +118,15 @@
   flex-wrap: wrap;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #ecf2f0;
+  border-top: 1px solid #edeff6;
   font-size: 12.5px;
-  color: var(--lf-muted, #6c837f);
+  color: var(--lf-muted, var(--lf-muted));
 }
-.tc-active-group-tools > span { margin-right: auto; font-weight: 500; color: #102320; }
+.tc-active-group-tools > span { margin-right: auto; font-weight: 500; color: var(--lf-text); }
 .tc-danger-btn {
   color: #b42318 !important;
   border-color: #fecaca !important;
-  background: #ffffff !important;
+  background: var(--lf-surface) !important;
 }
 .tc-danger-btn:hover:not(:disabled) {
   background: #fef2f2 !important;
@@ -153,7 +153,7 @@
 .tc-assign-bar button { white-space: nowrap; }
 .selected-count {
   font-size: 12.5px;
-  color: var(--lf-muted, #6c837f);
+  color: var(--lf-muted, var(--lf-muted));
   white-space: nowrap;
 }
 .status-message {
@@ -161,9 +161,9 @@
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 13px;
-  color: #0f766e;
-  background: #e6f7f5;
-  border: 1px solid #bce8e1;
+  color: var(--lf-accent-hover);
+  background: var(--lf-brand-soft);
+  border: 1px solid var(--lf-line-strong);
 }
 .status-message.is-error {
   color: #b42318;
@@ -181,8 +181,8 @@
   gap: 14px;
   align-items: center;
   padding: 13px 16px;
-  background: #ffffff;
-  border: 1px solid #dfe8e6;
+  background: var(--lf-surface);
+  border: 1px solid var(--lf-line);
   border-radius: 9px;
   transition: border-color .13s ease, background-color .13s ease;
 }
@@ -191,8 +191,8 @@
   grid-template-columns: minmax(190px, 1.3fr) minmax(88px, .5fr) minmax(130px, .7fr) minmax(72px, .4fr) minmax(120px, .65fr) minmax(76px, .45fr);
 }
 .account-row.is-checked {
-  border-color: #0d9488;
-  background: #f0fdfa;
+  border-color: var(--lf-accent);
+  background: var(--lf-accent-hover);
 }
 .account-row.is-risk { border-color: #fca5a5; }
 .account-row > div { display: grid; gap: 3px; min-width: 0; }
@@ -214,7 +214,7 @@
   flex: 0 0 38px;
   border-radius: 50%;
   overflow: hidden;
-  background: #e6f7f5;
+  background: var(--lf-brand-soft);
   border: 1px solid #cce6e1;
   display: inline-flex;
   align-items: center;
@@ -230,7 +230,7 @@
 .account-avatar-fallback {
   font-size: 14px !important;
   font-weight: 700;
-  color: #0f766e !important;
+  color: var(--lf-accent-hover) !important;
   line-height: 1;
 }
 .account-avatar-fallback[hidden] { display: none; }
@@ -240,34 +240,34 @@
   gap: 6px;
   flex-wrap: wrap;
   font-size: 13.5px;
-  color: #102320;
+  color: var(--lf-text);
 }
 .account-row b {
   font-size: 13px;
   font-weight: 600;
-  color: #102320;
+  color: var(--lf-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .account-row span, .account-row small {
-  color: #6c837f;
+  color: var(--lf-muted);
   font-size: 11.5px;
 }
 .group-chip {
   width: fit-content;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #e6f7f5;
-  color: #0f766e !important;
-  border: 1px solid #bce8e1;
+  background: var(--lf-brand-soft);
+  color: var(--lf-accent-hover) !important;
+  border: 1px solid var(--lf-line-strong);
   font-size: 11.5px !important;
   font-weight: 550 !important;
 }
 .group-chip.is-empty {
-  background: #edf2f1;
-  color: #6c837f !important;
-  border-color: #d7e2e0;
+  background: #f2f3f9;
+  color: var(--lf-muted) !important;
+  border-color: #e3e6f0;
 }
 .ready-pill {
   width: fit-content;
@@ -297,22 +297,22 @@
   justify-content: flex-end;
   gap: 6px;
   margin-top: 16px;
-  color: #6c837f;
+  color: var(--lf-muted);
   font-size: 12.5px;
 }
 .account-pager button { min-height: 32px; padding: 0 11px; }
 .account-pager button.is-active {
-  background: #0d9488 !important;
-  border-color: #0d9488 !important;
-  color: #ffffff !important;
+  background: var(--lf-accent) !important;
+  border-color: var(--lf-accent) !important;
+  color: var(--lf-surface) !important;
 }
 .empty-state {
   padding: 40px 20px;
   text-align: center;
-  color: #6c837f;
-  border: 1px dashed #cddad7;
+  color: var(--lf-muted);
+  border: 1px dashed var(--lf-line-strong);
   border-radius: 10px;
-  background: #f7faf9;
+  background: var(--lf-surface-2);
   font-size: 13px;
 }
 
@@ -324,7 +324,7 @@
 .rename-dialog h2 { margin: 0 0 6px; font-size: 16px; }
 .rename-dialog label { display: block; margin-top: 12px; font-size: 12.5px; }
 .rename-dialog input { width: 100%; margin: 6px 0; }
-.rename-dialog small { display: block; color: #6c837f; font-size: 12px; }
+.rename-dialog small { display: block; color: var(--lf-muted); font-size: 12px; }
 .rename-dialog .button-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .rename-error { color: #b42318; font-size: 12.5px; min-height: 18px; margin: 6px 0 0; }
 

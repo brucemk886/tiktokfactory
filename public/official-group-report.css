@@ -32,7 +32,7 @@
 /* Psychology data overview follows the project dashboard hierarchy. */
 .effects-only{display:none}
 .psychology-effects-page .effects-only{display:flex}
-.lf-console.psychology-effects-page{--effects-blue:#1767ff;--effects-line:#dce6f3;--effects-muted:#627898;color:#173253}
+.lf-console.psychology-effects-page{--effects-blue:var(--lf-accent);--effects-line:#dce6f3;--effects-muted:#627898;color:#173253}
 .lf-console.psychology-effects-page .official-data-header{margin-bottom:14px;padding-bottom:16px;align-items:center;flex-wrap:wrap;gap:12px}
 .lf-console.psychology-effects-page .official-data-header p{font-size:13px;line-height:1.55;color:var(--effects-muted)}
 .lf-console.psychology-effects-page .official-data-header .page-links{margin-left:auto}
@@ -56,14 +56,14 @@
 .lf-console.psychology-effects-page #groupPanel{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:0 1px;margin:0 0 13px;border:0!important;background:transparent!important}
 .lf-console.psychology-effects-page .effects-scope-heading{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;line-height:1.5;min-width:0}
 .lf-console.psychology-effects-page .effects-scope-heading strong{font-weight:650;color:#27466e}
-.lf-console.psychology-effects-page .effects-scope-tag{padding:3px 7px;background:#edf5ff;border:1px solid #e0ecfa;border-radius:4px;color:var(--effects-blue);font-size:11px}
+.lf-console.psychology-effects-page .effects-scope-tag{padding:3px 7px;background:var(--lf-brand-soft);border:1px solid #e0ecfa;border-radius:4px;color:var(--effects-blue);font-size:11px}
 .lf-console.psychology-effects-page .effects-scope-note{color:var(--effects-muted);font-size:11px;line-height:1.6}
 .lf-console.psychology-effects-page .effects-groups{max-width:100%;color:var(--effects-muted);font-size:11px;line-height:1.6}
 .lf-console.psychology-effects-page .effects-groups summary{cursor:pointer;color:var(--effects-blue)}
 .lf-console.psychology-effects-page .effects-groups p{max-width:600px;margin:5px 0 0;overflow-wrap:anywhere}
 .lf-console.psychology-effects-page #summaryGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 15px}
 .lf-console.psychology-effects-page #summaryGrid .metric{display:flex;align-items:flex-start;gap:12px;min-width:0;min-height:112px;padding:14px;border-color:var(--effects-line)!important;border-radius:8px;background:#fff!important}
-.lf-console.psychology-effects-page .effects-metric-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;background:#edf5ff;border-radius:9px;color:var(--effects-blue)}
+.lf-console.psychology-effects-page .effects-metric-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;background:var(--lf-brand-soft);border-radius:9px;color:var(--effects-blue)}
 .lf-console.psychology-effects-page .effects-metric-icon svg{width:23px;height:23px}
 .lf-console.psychology-effects-page .effects-metric-copy{min-width:0}
 .lf-console.psychology-effects-page #summaryGrid .effects-metric-copy>span{font-size:12px;color:#59708f;font-weight:600;line-height:1.45}

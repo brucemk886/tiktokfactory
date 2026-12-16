@@ -1,17 +1,18 @@
 /* Light studio overrides for operational pages that still hardcode dark surfaces. */
 :root {
+  --lf-logo: linear-gradient(140deg, #8776ff, #4231e1);
   color-scheme: light;
-  --lf-bg: #f3eee4;
-  --lf-sidebar-bg: #fffaf2;
-  --lf-surface: #fffdf8;
-  --lf-surface-2: #f6f0e4;
-  --lf-line: rgba(45, 38, 24, 0.10);
-  --lf-line-strong: rgba(45, 38, 24, 0.16);
-  --lf-text: #1d1a14;
-  --lf-muted: #6d6758;
-  --lf-accent: #5c6a14;
-  --lf-accent-fill: #c8dc5a;
-  --lf-accent-ink: #1d1a14;
+  --lf-bg: #f5f6fb;
+  --lf-sidebar-bg: #ffffff;
+  --lf-surface: #ffffff;
+  --lf-surface-2: #f8f9fd;
+  --lf-line: rgba(30, 34, 80, 0.10);
+  --lf-line-strong: rgba(30, 34, 80, 0.16);
+  --lf-text: #1e2439;
+  --lf-muted: #6b748c;
+  --lf-accent: #5c52ed;
+  --lf-accent-fill: #5c52ed;
+  --lf-accent-ink: #ffffff;
   --task-bg: var(--lf-bg);
   --task-surface: var(--lf-surface);
   --task-surface-2: var(--lf-surface-2);
@@ -68,14 +69,14 @@ body.work-journal-page {
 .tasks-nav a,
 .work-page .side-tabs > a:not(.app-brand),
 .sidebar-group-toggle {
-  color: #5f5a4e !important;
+  color: #545d74 !important;
 }
 
 .tasks-nav a.is-active,
 .work-page .side-tabs > a.is-active,
 .sidebar-group-items > a.is-active {
   color: var(--lf-text) !important;
-  background: rgba(200, 220, 90, 0.32) !important;
+  background: #efedff !important;
 }
 
 .tasks-toolbar,
@@ -196,8 +197,8 @@ textarea {
 }
 
 .account-row.is-checked {
-  background: #f4f7e6 !important;
-  border-color: #c5d48a !important;
+  background: #efedff !important;
+  border-color: #d4d0ff !important;
 }
 
 .quiet-button,
@@ -238,8 +239,8 @@ textarea {
 .ai-model-picker label.selected,
 .period-overview article.is-selected,
 .version-row.active {
-  background: rgba(200, 220, 90, 0.28) !important;
-  border-color: #8a9a32 !important;
+  background: #efedff !important;
+  border-color: #5c52ed !important;
   color: var(--lf-text) !important;
 }
 
@@ -342,7 +343,7 @@ tbody tr:hover,
 .tasks-sidebar .nav-logout,
 .work-page .side-tabs .nav-logout {
   background: #fff !important;
-  color: #5f5a4e !important;
+  color: #545d74 !important;
   border-color: var(--lf-line-strong) !important;
 }
 
@@ -369,13 +370,13 @@ tbody tr:hover,
 }
 
 .strategy-notice {
-  background: #f4f7e4 !important;
-  border-color: #b7c46a !important;
-  color: #3d4418 !important;
+  background: #efedff !important;
+  border-color: #cdc9ff !important;
+  color: #493ed3 !important;
 }
 
 .strategy-notice span {
-  color: #4a5130 !important;
+  color: #545d74 !important;
 }
 
 dialog {
@@ -417,8 +418,8 @@ dialog {
 .compact-phone-list .geelark-phone-item:has(input:checked),
 .geelark-phone-item:has(input:checked),
 .strategy-source-card.is-selected {
-  background: #f4f7e4 !important;
-  border-color: #8a9a32 !important;
+  background: #efedff !important;
+  border-color: #5c52ed !important;
 }
 
 .caption-editor-toolbar strong,
@@ -446,14 +447,14 @@ dialog {
 .sidebar-group-items > a,
 .tasks-nav a {
   background: transparent !important;
-  color: #5f5a4e !important;
+  color: #545d74 !important;
   border-color: transparent !important;
 }
 
 .side-tabs a:not(.app-brand).is-active,
 .sidebar-group-items > a.is-active,
 .tasks-nav a.is-active {
-  background: rgba(200, 220, 90, 0.32) !important;
+  background: #efedff !important;
   color: var(--lf-text) !important;
 }
 
@@ -473,9 +474,9 @@ dialog {
 .stage-badge[data-stage="qualified"],
 .auto-task-item[data-status="done"] .task-status-badge,
 .task-groups b {
-  background: #f4f7e4 !important;
-  border-color: #c5d08a !important;
-  color: #3d5a28 !important;
+  background: #efedff !important;
+  border-color: #d4d0ff !important;
+  color: #493ed3 !important;
 }
 
 .north-star-note,
@@ -494,9 +495,9 @@ dialog {
 }
 
 .ai-decision {
-  background: #f4f7e4 !important;
+  background: #efedff !important;
   color: var(--lf-text) !important;
-  border-color: #c5d08a !important;
+  border-color: #d4d0ff !important;
 }
 
 .manual-video-source,

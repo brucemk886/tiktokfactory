@@ -5,8 +5,8 @@
   color: var(--lf-text, #f3f0e8);
   background-color: var(--lf-bg, #f3eee4);
   background-image:
-    radial-gradient(720px 380px at 18% -10%, rgba(200, 220, 90, 0.28), transparent 55%),
-    radial-gradient(640px 320px at 90% 110%, rgba(232, 184, 109, 0.14), transparent 50%);
+    radial-gradient(720px 380px at 18% -10%, rgba(92, 82, 237, 0.12), transparent 55%),
+    radial-gradient(640px 320px at 90% 110%, rgba(156, 174, 255, 0.2), transparent 50%);
 }
 .auth-card {
   width: min(440px, calc(100% - 32px));
@@ -14,7 +14,7 @@
   border: 1px solid var(--lf-line, rgba(243, 240, 232, 0.08));
   border-radius: 22px;
   background: color-mix(in srgb, var(--lf-surface, #14181d) 92%, transparent);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 16px 52px #1e225012;
   backdrop-filter: blur(16px);
 }
 .auth-mark {
@@ -23,7 +23,9 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--lf-accent, #d6e86a);
+  background: var(--lf-logo);
+  font: italic 800 20px Arial;
+  box-shadow: 0 5px 12px #635ae538;
   color: var(--lf-accent-ink, #14160f);
   font-weight: 800;
 }
@@ -47,7 +49,7 @@
   background: rgba(0, 0, 0, 0.28);
   font: inherit;
 }
-.auth-card input:focus { outline: none; border-color: rgba(214, 232, 106, 0.45); }
+.auth-card input:focus { outline: none; border-color: var(--lf-accent); }
 .auth-card button {
   height: 46px;
   border: 0;
