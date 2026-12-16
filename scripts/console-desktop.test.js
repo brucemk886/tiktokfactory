@@ -57,6 +57,11 @@ test('desktop console navigation, permitted shortcuts and keyboard switching', a
   assert.equal(await page.evaluate(() => document.activeElement.className),'lf-search');
   await page.setViewport({width:1280,height:800});
   await visit('psychology-benchmarks');
+  assert.deepEqual(await page.evaluate(() => {
+    const nav = document.querySelector('.side-tabs');
+    const size = selector => getComputedStyle(nav.querySelector(selector)).fontSize;
+    return [nav.offsetWidth, size('.sidebar-group-toggle'), size('.sidebar-group-items a'), nav.scrollWidth <= nav.clientWidth];
+  }), [256,'17px','16px',true]);
   await page.click('.lf-nav-toggle');
   assert.equal(await page.$eval('.side-tabs', el => el.inert),true);
   await page.click('.lf-nav-toggle');

@@ -487,3 +487,25 @@ html:has(dialog[open]){overflow:hidden}
   .lf-console .lf-toasts{bottom:16px;right:16px}
 }
 @media(prefers-reduced-motion:reduce){.lf-console *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Desktop navigation stays readable without changing dense data tables. */
+@media (min-width:761px){
+  :root{--lf-sidebar:256px}
+  .lf-console :is(.side-tabs,.tasks-nav) a:not(.app-brand),
+  .lf-console :is(.side-tabs,.tasks-nav) .sidebar-group-toggle{
+    font-size:17px!important;
+    line-height:1.5;
+    min-height:48px;
+    overflow-wrap:anywhere;
+  }
+  .lf-console :is(.side-tabs,.tasks-nav) .sidebar-group-items>a:not(.app-brand){
+    font-size:16px!important;
+    min-height:44px!important;
+  }
+  .lf-console :is(.side-tabs,.tasks-nav) .lf-icon{width:19px;height:19px}
+  .lf-console .app-brand b,.lf-console .tasks-brand strong{font-size:20px!important}
+  .lf-console .app-brand small,.lf-console .tasks-brand small,
+  .lf-console .sidebar-user small{font-size:14px!important}
+  .lf-console .sidebar-user b,.lf-console .sidebar-archived-toggle,
+  .lf-console :is(.side-tabs,.tasks-sidebar) .nav-logout{font-size:15px!important}
+}
