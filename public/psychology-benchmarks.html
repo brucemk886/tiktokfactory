@@ -142,88 +142,134 @@
   <dialog id="accountDialog" class="bm-dialog" aria-labelledby="accountDialogTitle">
     <div class="bm-dialog-head">
       <h2 id="accountDialogTitle">添加对标账号</h2>
-      <button type="button" data-close>关闭</button>
+      <button type="button" data-close aria-label="关闭">✕</button>
     </div>
     <form id="accountForm" class="bm-form">
       <input type="hidden" id="accId">
-      <div class="bm-grid-2">
-        <label>平台
-          <select id="accPlatform">
-            <option value="tiktok">TikTok</option>
-            <option value="youtube">YouTube</option>
-          </select>
-        </label>
-        <label>对标账号 @handle（或主页链接）
-          <input id="accHandle" required maxlength="120" placeholder="例如：@psychfacts 或主页 URL">
-        </label>
-      </div>
-      <div class="bm-grid-2">
-        <label>备注名称（可选）
-          <input id="accDisplayName" maxlength="80" placeholder="例如：心理科普头部对标 A">
-        </label>
-        <label>所属赛道
-          <select id="accTrackSelect"></select>
-        </label>
-      </div>
       <input type="hidden" id="accProfileUrl" value="">
       <input type="hidden" id="accImportSource" value="warm-chibi-1">
       <input type="hidden" id="accAspectRatio" value="9:16">
-      <div class="bm-grid-2">
-        <div class="bm-field">
-          <span class="bm-field-label">供稿目标 TK 号（支持多对一）</span>
-          <input type="hidden" id="accTargetAccount" value="">
-          <div class="bm-combo" id="accTargetCombo">
-            <button type="button" class="bm-combo-trigger" id="accTargetTrigger" aria-expanded="false">
-              <span id="accTargetDisplay">暂未绑定（先仅抓取入库）</span>
-              <span class="bm-combo-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div class="bm-combo-menu" id="accTargetMenu" hidden>
-              <div class="bm-combo-search-wrap">
-                <input id="accTargetSearch" type="search" placeholder="输入 @用户名或昵称搜索…" autocomplete="off">
-              </div>
-              <div class="bm-combo-list" id="accTargetList" role="listbox"></div>
-            </div>
-          </div>
-          <small id="accTargetHint" class="bm-status"></small>
+
+      <div class="bm-section">
+        <div class="bm-section-title">01 · 对标来源</div>
+        <div class="bm-grid-2">
+          <label>平台
+            <select id="accPlatform">
+              <option value="tiktok">TikTok</option>
+              <option value="youtube">YouTube</option>
+            </select>
+          </label>
+          <label>对标账号 @handle（或主页链接）
+            <input id="accHandle" required maxlength="120" placeholder="例如：@psychfacts 或主页 URL">
+          </label>
         </div>
-        <label>固定角色 IP / 画风预设
-          <select id="accStylePresetSelect"></select>
-          <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="follow-source" placeholder="输入自定义新角色编号，如 warm-chibi-4" style="margin-top:6px" hidden>
-          <small id="accStyleHint" class="bm-status"></small>
-        </label>
+        <div class="bm-grid-2">
+          <label>所属赛道
+            <select id="accTrackSelect"></select>
+          </label>
+          <label>备注名称（可选）
+            <input id="accDisplayName" maxlength="80" placeholder="例如：心理科普头部对标 A">
+          </label>
+        </div>
       </div>
-      <label class="bm-check" id="accRetireWrap" hidden><input id="accRetirePrev" type="checkbox" checked> 换绑时将原旧号标记为「已弃用 / 限流」（防止以后误选；已发过的内容永久锁死不复用）</label>
-      <div class="bm-grid-2">
-        <label>抓取模式
-          <select id="accFetchMode">
-            <option value="once">一次性抓取（拉历史爆款，不参与每日自动扫）</option>
-            <option value="daily">每日抓取（每次拉最新 1 页 / 最多 35 条）</option>
-          </select>
-        </label>
-        <label>音频模式
-          <select id="accAudioMode">
-            <option value="keep_original">复用原片音频（0 配音费，英文对标默认）</option>
-            <option value="elevenlabs_en">ElevenLabs 英文重配（中文转英文 / 换声线）</option>
-          </select>
-        </label>
+
+      <div class="bm-section">
+        <div class="bm-section-title">02 · 供稿目标与固定角色（支持多对一）</div>
+        <div class="bm-grid-2">
+          <div class="bm-field">
+            <span class="bm-field-label">供稿目标 TK 号</span>
+            <input type="hidden" id="accTargetAccount" value="">
+            <div class="bm-combo" id="accTargetCombo">
+              <button type="button" class="bm-combo-trigger" id="accTargetTrigger" aria-expanded="false">
+                <span id="accTargetDisplay">暂未绑定（先仅抓取入库）</span>
+                <span class="bm-combo-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div class="bm-combo-menu" id="accTargetMenu" hidden>
+                <div class="bm-combo-search-wrap">
+                  <input id="accTargetSearch" type="search" placeholder="输入 @用户名或昵称搜索…" autocomplete="off">
+                </div>
+                <div class="bm-combo-list" id="accTargetList" role="listbox"></div>
+              </div>
+            </div>
+            <small id="accTargetHint" class="bm-status" hidden></small>
+          </div>
+          <label>固定角色 IP / 画风预设
+            <select id="accStylePresetSelect"></select>
+            <input id="accStylePreset" list="bmStylePresets" required maxlength="64" value="follow-source" placeholder="输入自定义新角色编号，如 warm-chibi-4" style="margin-top:6px" hidden>
+            <small id="accStyleHint" class="bm-status" hidden></small>
+          </label>
+        </div>
+        <label class="bm-check" id="accRetireWrap" hidden><input id="accRetirePrev" type="checkbox" checked> 换绑时将原旧号标记为「已弃用 / 限流」（已发过的内容永久锁死不复用）</label>
       </div>
-      <label id="accMaxPagesWrap" hidden>历史抓取页数（每页最多 35 条，1–20 页）
-        <input id="accMaxPages" type="number" min="1" max="20" value="5">
-        <small id="accMaxPagesHint" class="bm-status">预计最多扫描 175 条，再按播放量与时长筛选</small>
-      </label>
-      <div class="bm-grid-3">
-        <label>最低播放量门槛（只抓真爆款）
-          <input id="accMinViews" type="number" min="0" max="1000000000" value="100000">
-        </label>
-        <label>最小时长（秒，0 不限）
-          <input id="accMinDuration" type="number" min="0" max="7200" value="60">
-        </label>
-        <label><span id="accMaxItemsLabel">每日最多入队条数</span>
-          <input id="accMaxDaily" type="number" min="1" max="100" value="5">
-        </label>
+
+      <div class="bm-section">
+        <div class="bm-section-title">03 · 抓取与音频策略</div>
+        <input type="hidden" id="accFetchMode" value="once">
+        <div class="bm-field">
+          <span class="bm-field-label">抓取模式</span>
+          <div class="bm-seg-grid" id="accFetchModeCards">
+            <button type="button" class="bm-seg-card is-active" data-fetch-mode="once">
+              <strong>⚡ 一次性挖历史爆款</strong>
+              <small>按页数拉历史老爆款，不参与每日自动扫</small>
+            </button>
+            <button type="button" class="bm-seg-card" data-fetch-mode="daily">
+              <strong>🔄 每日自动追新</strong>
+              <small>每天拉最新 1 页（最多 35 条，约 $0.001/天）</small>
+            </button>
+          </div>
+        </div>
+        <div class="bm-pages-row" id="accMaxPagesWrap">
+          <div class="bm-pages-left">
+            <b>历史抓取页数（每页最多 35 条）</b>
+            <small id="accMaxPagesHint">预计最多扫描 175 条，再按播放量与时长筛选</small>
+          </div>
+          <div class="bm-pages-ctrl">
+            <button type="button" data-pages-quick="3">3页</button>
+            <button type="button" data-pages-quick="5" class="is-active">5页</button>
+            <button type="button" data-pages-quick="10">10页</button>
+            <input id="accMaxPages" type="number" min="1" max="20" value="5" aria-label="请求页数">
+          </div>
+        </div>
+
+        <input type="hidden" id="accAudioMode" value="keep_original">
+        <div class="bm-field">
+          <span class="bm-field-label">音频模式</span>
+          <div class="bm-seg-grid" id="accAudioModeCards">
+            <button type="button" class="bm-seg-card is-active" data-audio-mode="keep_original">
+              <strong>🔊 复用原片音频（0 配音费）</strong>
+              <small>英文对标默认，直接无损保留原音轨</small>
+            </button>
+            <button type="button" class="bm-seg-card" data-audio-mode="elevenlabs_en">
+              <strong>🎙️ ElevenLabs 英文重配</strong>
+              <small>中文/抖音转英文，或需要更换声线时使用</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="bm-grid-3">
+          <label>最低播放量门槛
+            <input id="accMinViews" type="number" min="0" max="1000000000" value="100000">
+          </label>
+          <label>最小时长（秒，0不限）
+            <input id="accMinDuration" type="number" min="0" max="7200" value="60">
+          </label>
+          <label><span id="accMaxItemsLabel">本次最多入队条数</span>
+            <input id="accMaxDaily" type="number" min="1" max="100" value="15">
+          </label>
+        </div>
+
+        <div class="bm-toggle-row">
+          <label class="bm-toggle-box">
+            <span><b>启用该对标账号</b><small>关闭后暂停抓取与入队</small></span>
+            <span class="bm-switch"><input id="accEnabled" type="checkbox" checked><span class="bm-slider"></span></span>
+          </label>
+          <label class="bm-toggle-box">
+            <span><b>回传后自动进待发池</b><small>关闭则先在素材库人工确认</small></span>
+            <span class="bm-switch"><input id="accAutoEnable" type="checkbox"><span class="bm-slider"></span></span>
+          </label>
+        </div>
       </div>
-      <label class="bm-check"><input id="accAutoEnable" type="checkbox"> 复刻回传后直接启用进入待发布池（取消勾选则需人工在爆款素材库确认）</label>
-      <label class="bm-check"><input id="accEnabled" type="checkbox" checked> 启用该对标账号</label>
+
       <label>备注说明（可选）
         <textarea id="accNotes" rows="2" maxlength="300" placeholder="例如：只复刻心理对比类选题，剔除纯广告视频"></textarea>
       </label>

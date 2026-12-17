@@ -423,12 +423,25 @@ function syncAccountBindingSelects(currentAcc = null) {
 }
 
 function updateFetchModeUI() {
-  const mode = $('accFetchMode')?.value || 'daily';
+  const mode = $('accFetchMode')?.value || 'once';
   const isOnce = mode === 'once';
+  document.querySelectorAll('#accFetchModeCards [data-fetch-mode]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.fetchMode === mode);
+  });
   if ($('accMaxPagesWrap')) $('accMaxPagesWrap').hidden = !isOnce;
   const pages = Math.max(1, Math.min(20, Number($('accMaxPages')?.value || 5)));
+  document.querySelectorAll('#accMaxPagesWrap [data-pages-quick]').forEach((btn) => {
+    btn.classList.toggle('is-active', Number(btn.dataset.pagesQuick) === pages);
+  });
   if ($('accMaxPagesHint')) $('accMaxPagesHint').textContent = `预计最多扫描 ${pages * 35} 条，再按播放量与时长筛选`;
-  if ($('accMaxItemsLabel')) $('accMaxItemsLabel').textContent = isOnce ? '本次最多筛选入队条数' : '每日最多入队条数';
+  if ($('accMaxItemsLabel')) $('accMaxItemsLabel').textContent = isOnce ? '本次最多入队条数' : '每日最多入队条数';
+}
+
+function updateAudioModeUI() {
+  const audioMode = $('accAudioMode')?.value === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
+  document.querySelectorAll('#accAudioModeCards [data-audio-mode]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.audioMode === audioMode);
+  });
 }
 
 function updateAccountBindingHints() {
@@ -436,9 +449,11 @@ function updateAccountBindingHints() {
   const targetId = $('accTargetAccount')?.value || '';
   const styleId = $('accStylePreset')?.value.trim() || '';
   const peersOnSameTarget = targetId ? state.accounts.filter((a) => a.id !== editingId && a.targetAccountId === targetId) : [];
+  const targetHintEl = $('accTargetHint');
   if (peersOnSameTarget.length) {
     const names = peersOnSameTarget.slice(0, 3).map((a) => a.handle).join('、');
     setStatus('accTargetHint', `✅ 多对一合流供稿：将与 ${names}${peersOnSameTarget.length > 3 ? ` 等 ${peersOnSameTarget.length} 个对标号` : ''} 共同供稿给该 TK 号`, false);
+    if (targetHintEl) { targetHintEl.hidden = false; targetHintEl.className = 'bm-status bm-hint-ok'; }
     if (!editingId && styleId === 'follow-source' && peersOnSameTarget[0]?.stylePreset && peersOnSameTarget[0].stylePreset !== 'follow-source') {
       const inherited = peersOnSameTarget[0].stylePreset;
       $('accStylePreset').value = inherited;
@@ -451,6 +466,7 @@ function updateAccountBindingHints() {
     }
   } else {
     setStatus('accTargetHint', '', false);
+    if (targetHintEl) { targetHintEl.hidden = true; targetHintEl.className = 'bm-status'; }
   }
 
   const retireWrap = $('accRetireWrap');
@@ -464,7 +480,12 @@ function updateAccountBindingHints() {
   const crossAccountConflict = (presetMeta?.fixedCharacter && currentStyleId)
     ? state.accounts.find((a) => a.id !== editingId && a.stylePreset === currentStyleId && (!targetId || a.targetAccountId !== targetId))
     : null;
+  const styleHintEl = $('accStyleHint');
   setStatus('accStyleHint', crossAccountConflict ? `⚠️ 跨号撞脸提醒：${stylePresetLabel(currentStyleId)} 已被其他 TK 号的对标 ${crossAccountConflict.handle} 使用。` : '', Boolean(crossAccountConflict));
+  if (styleHintEl) {
+    styleHintEl.hidden = !crossAccountConflict;
+    styleHintEl.className = crossAccountConflict ? 'bm-status bm-hint-warn' : 'bm-status';
+  }
 }
 
 async function openAccountDialog(account = null) {
@@ -496,13 +517,14 @@ async function openAccountDialog(account = null) {
   if ($('accAudioMode')) $('accAudioMode').value = account?.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
   $('accMinViews').value = account ? String(account.minViews) : '100000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
-  $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
+  $('accMaxDaily').value = account ? String(account.maxDailyItems) : '15';
   $('accAutoEnable').checked = Boolean(account?.autoEnableReady);
   $('accEnabled').checked = account ? Boolean(account.enabled) : true;
   if ($('accRetirePrev')) $('accRetirePrev').checked = true;
   $('accNotes').value = account?.notes || '';
   setStatus('accountFormStatus', '');
   updateFetchModeUI();
+  updateAudioModeUI();
   updateAccountBindingHints();
   $('accountDialog').showModal();
 }
@@ -698,10 +720,26 @@ $('accStylePresetSelect')?.addEventListener('change', () => {
   updateAccountBindingHints();
 });
 $('accStylePreset')?.addEventListener('input', updateAccountBindingHints);
-$('accFetchMode')?.addEventListener('change', () => {
-  if ($('accFetchMode').value === 'once' && Number($('accMaxDaily').value) <= 5) {
-    $('accMaxDaily').value = '20';
+$('accFetchModeCards')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-fetch-mode]');
+  if (!btn) return;
+  const mode = btn.dataset.fetchMode === 'once' ? 'once' : 'daily';
+  if ($('accFetchMode')) $('accFetchMode').value = mode;
+  if (mode === 'once' && Number($('accMaxDaily').value) <= 5) {
+    $('accMaxDaily').value = '15';
   }
+  updateFetchModeUI();
+});
+$('accAudioModeCards')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-audio-mode]');
+  if (!btn) return;
+  if ($('accAudioMode')) $('accAudioMode').value = btn.dataset.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
+  updateAudioModeUI();
+});
+$('accMaxPagesWrap')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-pages-quick]');
+  if (!btn || !$('accMaxPages')) return;
+  $('accMaxPages').value = String(btn.dataset.pagesQuick);
   updateFetchModeUI();
 });
 $('accMaxPages')?.addEventListener('input', updateFetchModeUI);

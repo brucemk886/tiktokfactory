@@ -38,18 +38,47 @@
 .benchmarks-page .bm-api-collapse summary{cursor:pointer;font-weight:500;color:var(--lf-muted);padding:4px 0}
 .benchmarks-page .bm-api-hint{margin-top:8px;background:var(--lf-surface-2);border:1px solid var(--lf-line);border-radius:9px;padding:12px 16px;font-size:12.5px;color:var(--lf-text-2);line-height:1.7}
 .benchmarks-page .bm-api-hint code{background:var(--lf-brand-soft);padding:2px 6px;border-radius:5px;font-size:12px;color:var(--lf-accent-hover)}
-.benchmarks-page .bm-dialog{width:min(660px,calc(100vw - 32px));border:1px solid var(--lf-line);border-radius:12px;padding:22px;background:var(--lf-surface);color:var(--lf-text)}
-.benchmarks-page .bm-dialog::backdrop{background:rgba(30,34,80,.45)}
-.benchmarks-page .bm-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--lf-line)}
-.benchmarks-page .bm-dialog-head h2{margin:0;font-size:16px;font-weight:650}
-.benchmarks-page .bm-form{display:grid;gap:14px}
-.benchmarks-page .bm-form label{display:grid;gap:5px;font-size:12.5px;color:var(--lf-text-2)}
-.benchmarks-page .bm-form :is(input:not([type=checkbox]),select,textarea){width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--lf-line-strong);border-radius:8px;font:inherit;color:var(--lf-text);background:var(--lf-surface)}
+.benchmarks-page .bm-dialog{width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 36px);border:1px solid #e5e7f2;border-radius:16px;padding:0;background:var(--lf-surface);color:var(--lf-text);box-shadow:0 24px 64px rgba(15,23,42,.2),0 4px 16px rgba(15,23,42,.06);overflow:hidden}
+.benchmarks-page .bm-dialog[open]{display:flex;flex-direction:column}
+.benchmarks-page .bm-dialog::backdrop{background:rgba(15,23,42,.42);backdrop-filter:blur(4px)}
+.benchmarks-page .bm-dialog-head{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;border-bottom:1px solid #eceef6;background:#fff;flex:none}
+.benchmarks-page .bm-dialog-head h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em;color:#0f172a}
+.benchmarks-page .bm-dialog-head button[data-close]{width:32px;height:32px;padding:0;border-radius:8px;border:1px solid transparent;background:#f4f5fa;color:#64748b;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+.benchmarks-page .bm-dialog-head button[data-close]:hover{background:#e9ebf4;color:#0f172a}
+.benchmarks-page .bm-form{display:grid;gap:14px;padding:18px 22px 20px;overflow-y:auto;flex:1}
+.benchmarks-page .bm-form label{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:#334155}
+.benchmarks-page .bm-form :is(input:not([type=checkbox]),select,textarea){width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #d5dae8;border-radius:10px;font-size:13px;font-weight:400;color:#0f172a;background:#fff;transition:border-color .15s,box-shadow .15s}
+.benchmarks-page .bm-form :is(input:not([type=checkbox]),select,textarea):focus{outline:none;border-color:var(--lf-accent);box-shadow:0 0 0 3px rgba(92,82,237,.12)}
+.benchmarks-page .bm-section{display:grid;gap:12px;padding:14px 16px;background:#f8f9fd;border:1px solid #eaecf5;border-radius:12px}
+.benchmarks-page .bm-section-title{font-size:11.5px;font-weight:700;color:#64748b;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.benchmarks-page .bm-seg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.benchmarks-page .bm-seg-card{display:grid;gap:3px;padding:10px 12px;border:1.5px solid #dde1ee;border-radius:10px;background:#fff;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s;position:relative}
+.benchmarks-page .bm-seg-card:hover{border-color:#b4b0f5;background:#fafaff}
+.benchmarks-page .bm-seg-card.is-active{border-color:var(--lf-accent);background:#f3f2ff;box-shadow:0 0 0 2px rgba(92,82,237,.12)}
+.benchmarks-page .bm-seg-card strong{font-size:13px;font-weight:650;color:#0f172a;display:flex;align-items:center;gap:5px}
+.benchmarks-page .bm-seg-card.is-active strong{color:var(--lf-accent-hover)}
+.benchmarks-page .bm-seg-card small{font-size:11.5px;color:#64748b;font-weight:400;line-height:1.35}
+.benchmarks-page .bm-pages-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e2e6f2;border-radius:10px;flex-wrap:wrap}
+.benchmarks-page .bm-pages-row .bm-pages-left{display:grid;gap:2px}
+.benchmarks-page .bm-pages-row .bm-pages-left b{font-size:12.5px;color:#1e293b}
+.benchmarks-page .bm-pages-row .bm-pages-left small{margin:0;font-size:11.5px;color:#64748b}
+.benchmarks-page .bm-pages-ctrl{display:flex;align-items:center;gap:6px}
+.benchmarks-page .bm-pages-ctrl button{padding:5px 10px;border-radius:8px;border:1px solid #d5dae8;background:#f8f9fd;color:#334155;font-size:12px;font-weight:600;cursor:pointer}
+.benchmarks-page .bm-pages-ctrl button:hover,.benchmarks-page .bm-pages-ctrl button.is-active{border-color:var(--lf-accent);background:#f3f2ff;color:var(--lf-accent-hover)}
+.benchmarks-page .bm-pages-ctrl input{width:68px!important;text-align:center;padding:5px 8px!important;font-weight:600}
+.benchmarks-page .bm-toggle-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.benchmarks-page .bm-toggle-box{display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e2e6f2;border-radius:10px;cursor:pointer}
+.benchmarks-page .bm-toggle-box span{display:grid;gap:1px}
+.benchmarks-page .bm-toggle-box b{font-size:12.5px;font-weight:600;color:#0f172a}
+.benchmarks-page .bm-toggle-box small{font-size:11px;font-weight:400;color:#64748b}
 .benchmarks-page .bm-check{display:flex!important;align-items:center;gap:8px;font-weight:500;color:var(--lf-text)!important}
 .benchmarks-page .bm-check input{width:15px;height:15px;margin:0;accent-color:var(--lf-accent)}
-.benchmarks-page .bm-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.benchmarks-page .bm-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.benchmarks-page .bm-dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid #edeff6}
+.benchmarks-page .bm-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.benchmarks-page .bm-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.benchmarks-page .bm-dialog-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:4px;padding-top:14px;border-top:1px solid #eceef6}
+.benchmarks-page .bm-dialog-foot button{padding:9px 18px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
+.benchmarks-page .bm-hint-ok{color:#0d7a4c!important;background:#ecfdf5;border:1px solid #a7f3d0;padding:5px 9px;border-radius:8px;font-weight:500;margin:2px 0 0}
+.benchmarks-page .bm-hint-warn{color:#b45309!important;background:#fffbeb;border:1px solid #fde68a;padding:5px 9px;border-radius:8px;font-weight:500;margin:2px 0 0}
 .benchmarks-page [hidden]{display:none!important}
 .benchmarks-page .bm-automation-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:14px 18px;margin-bottom:16px;background:#f8fbfa}
 .benchmarks-page .bm-auto-item{display:flex;justify-content:space-between;align-items:center;gap:14px}
