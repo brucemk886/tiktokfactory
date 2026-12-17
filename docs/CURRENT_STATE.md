@@ -1,5 +1,7 @@
 # Current State
 
+- AI 创作中心 is a separate admin navigation group with six tools. Existing video and image assets feed the official API and video-only TikTok One forms. See docs/handoffs/2026-12-17-ai-studio.md.
+
 - /ai-video adds independent Muse devices and Seedance accounts for admins with material-library access. Jobs create enabled video versions under ai-muse or ai-seedance. See docs/handoffs/2026-12-17-ai-video.md.
 
 - Desktop UI shares the xmyctk light theme via theme-ops.css and admin-ui.css. Ctrl+K searches the signed-in sidebar. The overview uses the same allowed business list for shortcuts and cards.

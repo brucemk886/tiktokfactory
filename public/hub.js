@@ -31,7 +31,8 @@ const CORE_BUSINESSES = [
     title: "TikTok账号",
     body: "集中管理已授权 TikTok 账号、项目分组、粉丝同步与官方发布记录。",
     action: "管理 TikTok 账号"
-  }
+  },
+  {id:"ai-studio",groupId:"ai-studio",href:"/ai-center",index:"04",mark:"collection-play",tone:"tool",title:"AI 创作中心",body:"策划图文与视频、批量生成素材，选择官方 API 或 TikTok One 发布。",action:"开始创作"}
 ];
 
 function renderHub(navState) {

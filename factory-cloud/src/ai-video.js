@@ -23,11 +23,12 @@ export async function manage(req,env,user,ctx){
  const db=env.DB,owner=user.id;
  if(req.method==='GET'){
   const accounts=await many(db,'SELECT id,name,model,enabled,blocked,seen FROM ai_video_accounts WHERE owner=? ORDER BY name',owner);
-  const jobs=await many(db,"SELECT j.id,j.title,j.model,j.state,j.duration,j.updated,j.created,CASE WHEN j.stage IS NOT NULL AND j.state='processing' THEN '已上传，可重试入库' ELSE j.note END AS note,a.name FROM ai_video_jobs j LEFT JOIN ai_video_accounts a ON j.account=a.id WHERE j.owner=? ORDER BY j.state IN "+busy+" DESC,j.created DESC,j.pos LIMIT 100",owner);
+  const jobs=await many(db,"SELECT j.id,j.title,j.caption,j.prompt,j.batch,j.pos,j.model,j.state,j.duration,j.updated,j.created,CASE WHEN v.cleaned_at=0 AND v.enabled=1 THEN v.revision END revision,CASE WHEN j.stage IS NOT NULL AND j.state='processing' THEN '已上传，可重试入库' ELSE j.note END AS note,a.name FROM ai_video_jobs j LEFT JOIN ai_video_accounts a ON j.account=a.id LEFT JOIN psychology_video_hit_versions v ON v.video_asset_id=j.id AND v.version=1 AND v.source_id='vh-'||replace(j.id,'-','') WHERE j.owner=? ORDER BY j.created DESC,j.pos LIMIT 200",owner);
   return json({accounts,jobs});
  }
  check(req.method==='POST'&&req.headers.get('content-type')?.startsWith('application/json')&&(!req.headers.get('origin')||req.headers.get('origin')===new URL(req.url).origin)&&req.headers.get('sec-fetch-site')!=='cross-site','请求来源无效',403);
  const b=await readJson(req),{action,id,model}=b,now=Date.now();
+ if(['toggle','add'].includes(action))check(user.sidebarModules.includes('ai-accounts'),'没有生成账号管理权限',403);
  if(action==='toggle'){
   const a=await one(db,'UPDATE ai_video_accounts SET enabled=?,blocked=0 WHERE id=? AND owner=? RETURNING id',b.enabled===true?1:0,id,owner);
   check(a);
@@ -61,6 +62,7 @@ export async function manage(req,env,user,ctx){
  }
  check(action==='create'&&/^[0-9a-f-]{36}$/.test(b.batch));
  const {count,duration,ratio,batch}=b;
+ check(!b.prompts||(Array.isArray(b.prompts)&&b.prompts.length===count&&b.prompts.every(v=>typeof v==='string'&&v.trim()&&v.length<=3000)),'分镜与数量不一致');
  check(Number.isInteger(count)&&count>=1&&count<=10&&Number.isInteger(duration)&&duration>=4&&duration<=(model==='muse'?30:15),'数量或时长无效');
  check(['9:16','16:9','1:1'].includes(ratio));
  for(const [k,n] of [['title',120],['caption',2200],['prompt',3000]])check(typeof b[k]==='string'&&b[k].length<=n&&(k==='caption'||b[k].trim()),'标题或提示词缺失，或内容超长');
@@ -78,7 +80,7 @@ export async function manage(req,env,user,ctx){
   await env.ARCHIVE.put('ai-video/ref/'+key,bytes,{httpMetadata:{contentType:type}});
   refs.push(key);
  }
- await db.batch(Array.from({length:count},(_,pos)=>sql(db,'INSERT INTO ai_video_jobs(id,owner,batch,pos,model,title,prompt,caption,duration,ratio,refs,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,batch,pos) DO NOTHING',uuid(),owner,batch,pos,model,b.title.trim(),b.prompt.trim(),b.caption,duration,ratio,JSON.stringify(refs),now,now)));
+ await db.batch(Array.from({length:count},(_,pos)=>sql(db,'INSERT INTO ai_video_jobs(id,owner,batch,pos,model,title,prompt,caption,duration,ratio,refs,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,batch,pos) DO NOTHING',uuid(),owner,batch,pos,model,b.title.trim(),(b.prompts?.[pos]||b.prompt).trim(),b.caption,duration,ratio,JSON.stringify(refs),now,now)));
  if(model==='seedance')ctx.waitUntil(tick(env));
  return json({ok:true});
 }

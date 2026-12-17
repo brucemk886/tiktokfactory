@@ -1,3 +1,4 @@
+import {start} from './ai-studio.js';
 const el=id=>document.getElementById(id);
 const labels={seedance:'Seedance',muse:'Muse',queued:'排队中',processing:'生成中',saving:'入库中',review:'待核对',submitting:'提交中',cancelled:'已关闭',completed:'已入库',failed:'生成失败'};
 let accounts=[],batch=crypto.randomUUID(),images=[],loading=false;
@@ -22,7 +23,7 @@ function update(){
  if(+el('duration').value>max)el('duration').value=max;
  const ready=accounts.filter(a=>a.model===model&&a.enabled&&a.blocked<=Date.now()&&(model!=='muse'||a.seen));
  el('info').textContent=ready.length?ready.length+' 个可用账号 · 4–'+max+' 秒 · '+(model==='muse'?'请确保设备已启用接单':'画幅将写入提示词，以平台实际结果为准'):'请在「生成账号」中添加、验证并启用 '+labels[model];
- el('submit').disabled=loading||!ready.length;
+ el('submit').disabled=loading||!!window.referenceLoading||!ready.length;
 }
 function accountRow(a){
  const row=node('div','','av-item'),info=node('div',a.name);
@@ -41,13 +42,14 @@ function jobRow(j){
  if(j.state==='completed'){
   const a=node('a','预览 ↗');a.href='/api/psychology-video-hits/videos/'+j.id+'/file';a.target='_blank';a.rel='noopener';row.append(a);
  }
- if(j.state==='queued')row.append(button('取消',()=>api({action:'cancel',id:j.id})));
+ if(j.state==='queued'&&j.model!=='image')row.append(button('取消',()=>api({action:'cancel',id:j.id})));
  if(j.state==='review')row.append(button('关闭',()=>confirm('请先核对平台记录。关闭仅释放账号，不会取消平台任务或自动重发。')&&api({action:'close',id:j.id})));
  if(j.note.includes('重试入库'))row.append(button('重试入库',()=>api({action:'archive',id:j.id})));
  return row;
 }
 let seq=0;
 async function refresh(){
+ if(!el("jobs")){await window.aiReload?.();return;}
  const ticket=++seq;
  try{
   const data=await api();if(ticket!==seq)return;
@@ -76,6 +78,11 @@ el('add').onsubmit=async e=>{
 };
 el('model').onchange=update;
 el('create').oninput=()=>{batch=crypto.randomUUID();el('feedback').textContent='';};
+window.useVideoImage=async id=>{
+ const r=await fetch('/api/psychology-video-hits/assets/'+id+'/file');if(!r.ok)throw Error('图片读取失败，请重新选择');
+ const f=await r.blob();if(f.size>4194304)throw Error('图片超过 4 MB，请压缩后重新选择');
+ const dt=new DataTransfer();dt.items.add(new File([f],'reference.'+f.type.split('/')[1],{type:f.type}));el('images').files=dt.files;await el('images').onchange({target:el('images')});
+};
 el('images').onchange=async e=>{
  const files=[...e.target.files];images=[];el('thumbs').replaceChildren();
  if(files.length>4||files.some(f=>f.size>4194304)){e.target.value='';el('feedback').textContent='最多 4 张，每张不超过 4 MB';return;}
@@ -86,13 +93,14 @@ el('images').onchange=async e=>{
  }catch{el('feedback').textContent='图片读取失败';}finally{loading=false;update();}
 };
 el('create').onsubmit=async e=>{
- e.preventDefault();if(loading)return;
+ e.preventDefault();if(loading||window.referenceLoading)return;
  const count=+el('count').value;
  if(!confirm('确认生成 '+count+' 条视频并消耗相应额度？成片会进入素材库，可供已有自动运营计划选用。'))return;
  loading=true;update();
  try{
-  await api({action:'create',model:el('model').value,title:el('title').value,caption:el('caption').value,prompt:el('prompt').value,duration:+el('duration').value,ratio:el('ratio').value,images,count,batch});
-  batch=crypto.randomUUID();el('feedback').textContent='已提交 '+count+' 条任务';await refresh();
+  await api({action:'create',model:el('model').value,title:el('title').value,caption:el('caption').value,prompt:el('prompt').value,duration:+el('duration').value,ratio:el('ratio').value,images,count,batch,prompts:window.aiPrompts?.()});
+  batch=crypto.randomUUID();location.assign('/ai-queue');
  }catch(err){el('feedback').textContent=err.message;}finally{loading=false;update();}
 };
-update();refresh();setInterval(refresh,15000);
+start({el,node,button,api,jobRow,labels,refresh,update});
+if(['/ai-video','/ai-video.html','/ai-accounts'].includes(location.pathname)){update();refresh();setInterval(refresh,15000);}

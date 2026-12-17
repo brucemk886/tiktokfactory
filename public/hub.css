@@ -114,3 +114,5 @@
   .hub-secondary { grid-template-columns: 1fr; }
   .hub-card { min-height: 220px; }
 }
+
+.hub-grid:has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}

@@ -21,3 +21,29 @@
 .av #secret{background:#f1f6ff;padding:14px;border-radius:12px;overflow-wrap:anywhere}
 .av #jobs:empty:before{content:'还没有任务，提交后可在这里查看进度。';display:block;padding:100px 0;text-align:center;color:#77869d}
 .av [hidden]{display:none!important}
+.av.studio,.av{display:block}
+.av>header>div{flex:1}
+.av a{color:#315ed4;text-decoration:none;font-weight:600;font-size:14px}
+.av a:hover{text-decoration:underline}
+.av .studio-view.solo{display:block;max-width:920px;margin:auto}
+.av .studio-view.full{display:block}
+.av .av-box+.av-box:not(.studio-view *){margin-top:18px}
+.av .studio-view header select{max-width:175px}
+.av .studio-view header span{flex:1}
+.av .av-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:18px;margin-top:16px;align-items:start}
+.av .av-card{padding:10px;border:1px solid #e1e6f1;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.av .av-card img,.av .av-card video{width:100%;aspect-ratio:9/14;object-fit:contain;background:#121927;border-radius:9px}
+.av .av-card img{cursor:zoom-in}
+.av .av-card b{display:block;margin:8px 0}
+.av .av-card a{display:inline-block;font-size:13px;margin:8px 10px 8px 0}
+.av .av-card label{display:flex;align-items:center;cursor:pointer;margin:8px 0}
+.av .av-card input[type=checkbox]{width:16px;height:16px;accent-color:#315ed4}
+.av .av-card summary{color:#77869d;cursor:pointer;font-size:13px}
+.av #items{margin-top:16px}
+.av #items video:not(.av-card video){max-width:100%}
+.av #plannedCaption,.av .studio-view textarea{font-size:14px}
+.av .studio-view section>button{margin-top:16px}
+.av #studioAccounts{margin-top:16px}
+.av .av-box>header{flex-wrap:wrap}
+
+.av .result-actions{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.av .result-actions button{font-size:12px;padding:5px 7px}

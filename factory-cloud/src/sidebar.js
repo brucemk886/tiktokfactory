@@ -20,13 +20,18 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("operator-official", "/operator/official", "小说自运营", ALL, novelPromotionGroup()),
   moduleItem("tasks", "/tasks", "Reddit 自动发布", ALL, novelPromotionGroup()),
   moduleItem("novel-exceptions", "/novel-exceptions", "异常处理", ["admin"], novelPromotionGroup()),
+  moduleItem("ai-accounts", "/ai-accounts", "生成账号管理", ["admin"], aiStudioGroup()),
+  moduleItem("ai-center", "/ai-center", "创作中心", ["admin"], aiStudioGroup()),
+  moduleItem("ai-queue", "/ai-queue", "生成队列", ["admin"], aiStudioGroup()),
+  moduleItem("ai-image", "/ai-image", "图片生成", ["admin"], aiStudioGroup()),
+  moduleItem("ai-video", "/ai-video", "视频生成", ["admin"], aiStudioGroup()),
+  moduleItem("ai-results", "/ai-results", "生成结果", ["admin"], aiStudioGroup()),
   moduleItem("photo-factory", "/photo-factory", "内容方向", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-library", "/photo-factory/library", "文案库", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-templates", "/photo-factory/templates", "模板工作台", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], photoFactoryGroup()),
   moduleItem("psychology-benchmarks", "/psychology-benchmarks", "赛道与对标", ALL, psychologyGroup()),
-  moduleItem("ai-video", "/ai-video", "AI 视频创作", ["admin"], psychologyGroup()),
   moduleItem("psychology-video-hits", "/psychology-video-hits", "素材库", ALL, psychologyGroup()),
   moduleItem("psychology", "/psychology-templates", "模板中心", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
@@ -133,7 +138,7 @@ const ACCOUNT_DATA_DETAIL_PATHS = Object.freeze(["/official-account-detail", "/o
 
 export function canAccessPath(user, pathname) {
   if (!user) return false;
-  if(["/ai-video","/ai-video.html"].includes(pathname))return user.role==="admin"&&hasPsychologyModule(user,"ai-video")&&hasPsychologyModule(user,"psychology-video-hits");
+  if(["ai-accounts","ai-center","ai-queue","ai-image","ai-video","ai-results"].includes(pathname.slice(1).replace(/\.html$/, "")))return user.role==="admin"&&hasPsychologyModule(user,pathname.slice(1).replace(/\.html$/, ""));
   if(["/image-settings","/image-settings.html","/factory-api","/factory-api.html"].includes(pathname))return user.role==="admin";
   if(pathname.startsWith("/photo-factory"))return user.role==="admin"&&(user.sidebarModules||[]).includes("photo-factory");
   const clean = String(pathname || "").replace(/\/$/, "") || "/";
@@ -177,6 +182,8 @@ function novelPromotionGroup() {
 function photoFactoryGroup() {
   return Object.freeze({ id: "photo-factory", label: "图文工厂", archived: true });
 }
+
+function aiStudioGroup() { return Object.freeze({ id: "ai-studio", label: "AI 创作中心" }); }
 
 function psychologyGroup() {
   return Object.freeze({ id: "psychology", label: "内容工厂" });

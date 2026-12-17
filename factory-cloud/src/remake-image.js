@@ -15,7 +15,7 @@ function imageResponse(data, type = 'image/png') {
 
 // The project key is verified at the router. Never accept a client-selected
 // provider URL, model, price, API credential or arbitrary storage path.
-export async function generateMissingImage(request, env, user) {
+export async function generateMissingImage(request, env, user, studio = false) {
   check(user?.role === 'admin' && hasPsychologyModule(user,'psychology-benchmarks','psychology-video-hits'), '无复刻权限',403);
   check(request.method === 'POST', '请求方法无效',405);
   const db = env.DB;
@@ -43,7 +43,7 @@ export async function generateMissingImage(request, env, user) {
   check(policy.key || policy.symphony, '补图未开启或未配置',403);
   check(supported || policy.key,'当前图片需要 Gemini 回退',422);
   const automation = await kvGet(db,'psychology-benchmarks-automation',null);
-  check(automation?.autoRemakeEnabled === true,'本地自动复刻已关闭',403);
+  check(studio || automation?.autoRemakeEnabled === true,'本地自动复刻已关闭',403);
   if (task.startsWith('rt-')) {
     const job = await db.prepare('SELECT status,import_source FROM psychology_remake_tasks WHERE id=?').bind(task).first();
     check(['pending','claimed'].includes(job?.status),'任务已结束或不存在',409);

@@ -4,7 +4,7 @@ import {fixture} from './psychology-cloud-test-fixture.js';
 import {manage,connector,tick} from './ai-video.js';
 import {canAccessPath} from './sidebar.js';
 
-const base='https://factory.test',admin={id:'admin',role:'admin',sidebarModules:['ai-video','psychology-video-hits']};
+const base='https://factory.test',admin={id:'admin',role:'admin',sidebarModules:['ai-video','ai-accounts','psychology-video-hits']};
 async function init(t){
  const f=await fixture(t),{env,sqlite}=f,files=new Map(),pending=[];
  sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=?").run(JSON.stringify(admin.sidebarModules));
