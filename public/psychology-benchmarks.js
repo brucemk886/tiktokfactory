@@ -200,7 +200,7 @@ function renderAccounts() {
       <td>${targetBadge}</td>
       <td>
         <span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span>
-        <small>🎭 ${esc(stylePresetLabel(a.stylePreset))}</small>
+        <small>🎭 ${esc(stylePresetLabel(a.stylePreset))} · ${a.audioMode === 'elevenlabs_en' ? '🎙️ EL重配' : '🔊 复用原音'}</small>
       </td>
       <td>
         <strong>${a.fetchMode === 'once' ? `一次性 · ${a.maxPages || 5}页（最多${(a.maxPages || 5) * 35}条）` : '每日抓取（最新35条）'}</strong>
@@ -477,6 +477,7 @@ async function openAccountDialog(account = null) {
   $('accAspectRatio').value = account?.aspectRatio || ($('accPlatform').value === 'youtube' ? '16:9' : '9:16');
   if ($('accFetchMode')) $('accFetchMode').value = account?.fetchMode === 'once' ? 'once' : 'daily';
   if ($('accMaxPages')) $('accMaxPages').value = String(account?.maxPages || 5);
+  if ($('accAudioMode')) $('accAudioMode').value = account?.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
   $('accMinViews').value = account ? String(account.minViews) : '100000';
   $('accMinDuration').value = account ? String(account.minDurationSec) : '60';
   $('accMaxDaily').value = account ? String(account.maxDailyItems) : '5';
@@ -718,6 +719,7 @@ $('accountForm').addEventListener('submit', async (e) => {
     retirePreviousAccount: Boolean($('accRetirePrev')?.checked && state.editingPrevTargetId && ($('accTargetAccount')?.value || '') !== state.editingPrevTargetId),
     fetchMode: $('accFetchMode')?.value === 'once' ? 'once' : 'daily',
     maxPages: Number($('accMaxPages')?.value || 5),
+    audioMode: $('accAudioMode')?.value === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original',
     aspectRatio: $('accPlatform').value === 'youtube' ? '16:9' : '9:16',
     minViews: Number($('accMinViews').value || 0),
     minDurationSec: Number($('accMinDuration').value || 0),

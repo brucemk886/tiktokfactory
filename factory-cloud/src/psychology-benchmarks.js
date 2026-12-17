@@ -64,7 +64,8 @@ function normalizeBindingStore(raw = {}) {
       if (!bid || !v || typeof v !== 'object') continue;
       const fetchMode = v.fetchMode === 'once' ? 'once' : 'daily';
       const maxPages = Math.max(1, Math.min(20, Number(v.maxPages) || (fetchMode === 'once' ? 5 : 1)));
-      fetchConfigs[bid] = { fetchMode, maxPages };
+      const audioMode = v.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
+      fetchConfigs[bid] = { fetchMode, maxPages, audioMode };
     }
   }
   const retiredAccountIds = [...new Set((Array.isArray(raw?.retiredAccountIds) ? raw.retiredAccountIds : []).map(normalizeAccountId).filter(Boolean))];
@@ -251,6 +252,7 @@ function publicAccount(row, bindingMap = {}, fetchConfigMap = {}) {
   const fc = fetchConfigMap[row.id] || {};
   const fetchMode = fc.fetchMode === 'once' ? 'once' : 'daily';
   const maxPages = Math.max(1, Math.min(20, Number(fc.maxPages) || (fetchMode === 'once' ? 5 : 1)));
+  const audioMode = fc.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -264,6 +266,7 @@ function publicAccount(row, bindingMap = {}, fetchConfigMap = {}) {
     targetAccountId: bindingMap[row.id] || '',
     fetchMode,
     maxPages,
+    audioMode,
     aspectRatio: row.aspect_ratio,
     minViews: Number(row.min_views || 0),
     minDurationSec: Number(row.min_duration_sec || 0),
@@ -281,7 +284,9 @@ function publicAccount(row, bindingMap = {}, fetchConfigMap = {}) {
   };
 }
 
-function publicTask(row, bindingMap = {}) {
+function publicTask(row, bindingMap = {}, fetchConfigMap = {}) {
+  const fc = row.benchmark_account_id ? (fetchConfigMap[row.benchmark_account_id] || {}) : {};
+  const audioMode = fc.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -289,6 +294,7 @@ function publicTask(row, bindingMap = {}) {
     benchmarkAccountId: row.benchmark_account_id || '',
     benchmarkHandle: row.benchmark_handle || '',
     targetAccountId: row.benchmark_account_id ? (bindingMap[row.benchmark_account_id] || '') : '',
+    audioMode,
     platform: row.platform,
     externalId: row.external_id,
     videoUrl: row.video_url,
@@ -406,7 +412,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
     const fetchConfigMap = bindingStore.fetchConfigs || {};
     const retiredSet = new Set(bindingStore.retiredAccountIds || []);
     const publicAccounts = (accountsRes.results || []).map((r) => publicAccount(r, bindingMap, fetchConfigMap));
-    const publicTasks = (tasksRes.results || []).map((r) => publicTask(r, bindingMap));
+    const publicTasks = (tasksRes.results || []).map((r) => publicTask(r, bindingMap, bindingStore.fetchConfigs));
     const sourceRouting = {};
     for (const t of publicTasks) {
       if (t.videoHitSourceId && !sourceRouting[t.videoHitSourceId]) {
@@ -646,7 +652,8 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
     }
     const fetchMode = body.fetchMode === 'once' ? 'once' : 'daily';
     const maxPages = cleanInt(body.maxPages, fetchMode === 'once' ? 5 : 1, 1, 20, '请求页数');
-    bindingStore.fetchConfigs[id] = { fetchMode, maxPages };
+    const audioMode = body.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
+    bindingStore.fetchConfigs[id] = { fetchMode, maxPages, audioMode };
     bindingDirty = true;
     if (bindingDirty) await saveBindings(db, bindingStore);
     const created = await db.prepare('SELECT * FROM psychology_benchmark_accounts WHERE id=?').bind(id).first();
@@ -707,13 +714,16 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
         }
         bindingDirty = true;
       }
-      if (body.fetchMode !== undefined || body.maxPages !== undefined) {
-        const prevFc = bindingStore.fetchConfigs[existing.id] || { fetchMode: 'daily', maxPages: 1 };
+      if (body.fetchMode !== undefined || body.maxPages !== undefined || body.audioMode !== undefined) {
+        const prevFc = bindingStore.fetchConfigs[existing.id] || { fetchMode: 'daily', maxPages: 1, audioMode: 'keep_original' };
         const nextMode = body.fetchMode !== undefined ? (body.fetchMode === 'once' ? 'once' : 'daily') : prevFc.fetchMode;
         const nextPages = body.maxPages !== undefined
           ? cleanInt(body.maxPages, nextMode === 'once' ? 5 : 1, 1, 20, '请求页数')
           : prevFc.maxPages;
-        bindingStore.fetchConfigs[existing.id] = { fetchMode: nextMode, maxPages: nextPages };
+        const nextAudioMode = body.audioMode !== undefined
+          ? (body.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original')
+          : (prevFc.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original');
+        bindingStore.fetchConfigs[existing.id] = { fetchMode: nextMode, maxPages: nextPages, audioMode: nextAudioMode };
         bindingDirty = true;
       }
       if (bindingDirty) await saveBindings(db, bindingStore);
@@ -837,7 +847,8 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
       SELECT t.*, (SELECT handle FROM psychology_benchmark_accounts a WHERE a.id=t.benchmark_account_id) benchmark_handle
       FROM psychology_remake_tasks t WHERE t.id=?
     `).bind(candidate.id).first();
-    return json({ ok: true, task: publicTask(row) });
+    const bindingStore = await loadBindings(db);
+    return json({ ok: true, task: publicTask(row, bindingStore.bindings, bindingStore.fetchConfigs) });
   }
 
   // POST /api/psychology-benchmarks/tasks/:id/complete — worker marks task done or failed

@@ -205,6 +205,12 @@
           <small id="accMaxPagesHint" class="bm-status">预计最多扫描 175 条，再按播放量与时长筛选</small>
         </label>
       </div>
+      <label>音频模式
+        <select id="accAudioMode">
+          <option value="keep_original">复用原片音频（0 配音费，英文对标默认，直接无损保留原音轨）</option>
+          <option value="elevenlabs_en">ElevenLabs 英文重配（仅用于中文/抖音转英文，或需要换声线时）</option>
+        </select>
+      </label>
       <div class="bm-grid-3">
         <label>最低播放量门槛（只抓真爆款）
           <input id="accMinViews" type="number" min="0" max="1000000000" value="100000">
