@@ -435,8 +435,23 @@ function updateAccountBindingHints() {
   const editingId = $('accId').value;
   const targetId = $('accTargetAccount')?.value || '';
   const styleId = $('accStylePreset')?.value.trim() || '';
-  const usedTarget = targetId ? state.accounts.find((a) => a.id !== editingId && a.targetAccountId === targetId) : null;
-  setStatus('accTargetHint', usedTarget ? `⚠️ 注意：该 TK 号已被对标号 ${usedTarget.handle} 绑定，建议保持 1 对 1 防重复。` : '', Boolean(usedTarget));
+  const peersOnSameTarget = targetId ? state.accounts.filter((a) => a.id !== editingId && a.targetAccountId === targetId) : [];
+  if (peersOnSameTarget.length) {
+    const names = peersOnSameTarget.slice(0, 3).map((a) => a.handle).join('、');
+    setStatus('accTargetHint', `✅ 多对一合流供稿：将与 ${names}${peersOnSameTarget.length > 3 ? ` 等 ${peersOnSameTarget.length} 个对标号` : ''} 共同供稿给该 TK 号`, false);
+    if (!editingId && styleId === 'follow-source' && peersOnSameTarget[0]?.stylePreset && peersOnSameTarget[0].stylePreset !== 'follow-source') {
+      const inherited = peersOnSameTarget[0].stylePreset;
+      $('accStylePreset').value = inherited;
+      const presetSel = $('accStylePresetSelect');
+      if (presetSel) {
+        const isKnown = [...presetSel.options].some((o) => o.value === inherited);
+        presetSel.value = isKnown ? inherited : '__custom__';
+        $('accStylePreset').hidden = isKnown;
+      }
+    }
+  } else {
+    setStatus('accTargetHint', '', false);
+  }
 
   const retireWrap = $('accRetireWrap');
   if (retireWrap) {
@@ -444,11 +459,12 @@ function updateAccountBindingHints() {
     retireWrap.hidden = !changed;
   }
 
-  const presetMeta = state.stylePresets.find((p) => p.id === styleId);
-  const usedStyle = (presetMeta?.fixedCharacter && styleId)
-    ? state.accounts.find((a) => a.id !== editingId && a.stylePreset === styleId)
+  const currentStyleId = $('accStylePreset')?.value.trim() || '';
+  const presetMeta = state.stylePresets.find((p) => p.id === currentStyleId);
+  const crossAccountConflict = (presetMeta?.fixedCharacter && currentStyleId)
+    ? state.accounts.find((a) => a.id !== editingId && a.stylePreset === currentStyleId && (!targetId || a.targetAccountId !== targetId))
     : null;
-  setStatus('accStyleHint', usedStyle ? `⚠️ 固定角色 IP 冲突：${stylePresetLabel(styleId)} 已被 ${usedStyle.handle} 使用，避免跨号撞脸。` : '', Boolean(usedStyle));
+  setStatus('accStyleHint', crossAccountConflict ? `⚠️ 跨号撞脸提醒：${stylePresetLabel(currentStyleId)} 已被其他 TK 号的对标 ${crossAccountConflict.handle} 使用。` : '', Boolean(crossAccountConflict));
 }
 
 async function openAccountDialog(account = null) {
@@ -459,7 +475,7 @@ async function openAccountDialog(account = null) {
   const tr = trackById(defaultSource);
   const presetVal = account?.stylePreset || (defaultSource.startsWith('warm-chibi') ? defaultSource : 'follow-source');
   state.editingPrevTargetId = account?.targetAccountId || '';
-  $('accountDialogTitle').textContent = account ? `换绑 / 编辑对标账号 · ${account.handle}` : '添加 1 对 1 对标账号';
+  $('accountDialogTitle').textContent = account ? `编辑对标账号 · ${account.handle}` : '添加对标账号（支持多对一供稿）';
   $('accId').value = account?.id || '';
   $('accPlatform').value = account?.platform || 'tiktok';
   $('accHandle').value = account?.handle || '';
@@ -475,7 +491,7 @@ async function openAccountDialog(account = null) {
     $('accStylePreset').hidden = isKnown;
   }
   $('accAspectRatio').value = account?.aspectRatio || ($('accPlatform').value === 'youtube' ? '16:9' : '9:16');
-  if ($('accFetchMode')) $('accFetchMode').value = account?.fetchMode === 'once' ? 'once' : 'daily';
+  if ($('accFetchMode')) $('accFetchMode').value = account ? (account.fetchMode === 'once' ? 'once' : 'daily') : 'once';
   if ($('accMaxPages')) $('accMaxPages').value = String(account?.maxPages || 5);
   if ($('accAudioMode')) $('accAudioMode').value = account?.audioMode === 'elevenlabs_en' ? 'elevenlabs_en' : 'keep_original';
   $('accMinViews').value = account ? String(account.minViews) : '100000';

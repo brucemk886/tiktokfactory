@@ -170,7 +170,7 @@
       <input type="hidden" id="accAspectRatio" value="9:16">
       <div class="bm-grid-2">
         <div class="bm-field">
-          <span class="bm-field-label">1 对 1 专属发布账号（自有 TikTok 号，随时 5 秒换绑）</span>
+          <span class="bm-field-label">供稿目标 TK 号（支持多对一）</span>
           <input type="hidden" id="accTargetAccount" value="">
           <div class="bm-combo" id="accTargetCombo">
             <button type="button" class="bm-combo-trigger" id="accTargetTrigger" aria-expanded="false">
@@ -196,20 +196,20 @@
       <div class="bm-grid-2">
         <label>抓取模式
           <select id="accFetchMode">
+            <option value="once">一次性抓取（拉历史爆款，不参与每日自动扫）</option>
             <option value="daily">每日抓取（每次拉最新 1 页 / 最多 35 条）</option>
-            <option value="once">一次性抓取（按页数拉历史，不参与每日自动扫）</option>
           </select>
         </label>
-        <label id="accMaxPagesWrap" hidden>请求页数（每页最多 35 条，1–20 页）
-          <input id="accMaxPages" type="number" min="1" max="20" value="5">
-          <small id="accMaxPagesHint" class="bm-status">预计最多扫描 175 条，再按播放量与时长筛选</small>
+        <label>音频模式
+          <select id="accAudioMode">
+            <option value="keep_original">复用原片音频（0 配音费，英文对标默认）</option>
+            <option value="elevenlabs_en">ElevenLabs 英文重配（中文转英文 / 换声线）</option>
+          </select>
         </label>
       </div>
-      <label>音频模式
-        <select id="accAudioMode">
-          <option value="keep_original">复用原片音频（0 配音费，英文对标默认，直接无损保留原音轨）</option>
-          <option value="elevenlabs_en">ElevenLabs 英文重配（仅用于中文/抖音转英文，或需要换声线时）</option>
-        </select>
+      <label id="accMaxPagesWrap" hidden>历史抓取页数（每页最多 35 条，1–20 页）
+        <input id="accMaxPages" type="number" min="1" max="20" value="5">
+        <small id="accMaxPagesHint" class="bm-status">预计最多扫描 175 条，再按播放量与时长筛选</small>
       </label>
       <div class="bm-grid-3">
         <label>最低播放量门槛（只抓真爆款）
