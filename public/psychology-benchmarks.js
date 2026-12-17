@@ -387,7 +387,7 @@ function renderTargetAccountOptions(editingId = '', selectedId = '', prevTargetI
   const rowHtml = (a) => {
     const busy = usedBy.get(a.id);
     const fans = a.followers === null || a.followers === undefined ? '' : `${fmt(a.followers)}粉`;
-    const tag = busy ? `已被 ${busy} 占用` : (a.retired ? '已弃用/限流' : fans);
+    const tag = busy ? `多对一（已有 ${busy}）` : (a.retired ? '已弃用/限流' : fans);
     const cls = a.id === selectedId ? 'bm-combo-opt is-selected' : 'bm-combo-opt';
     return `<button type="button" class="${cls}" data-pick-target="${esc(a.id)}"><span>${esc(a.label)}</span>${tag ? `<small>${esc(tag)}</small>` : ''}</button>`;
   };
@@ -785,9 +785,13 @@ $('accountForm').addEventListener('submit', async (e) => {
   $('accountSaveBtn').disabled = true;
   setStatus('accountFormStatus', '正在保存…');
   try {
-    await api(id ? `/accounts/${id}` : '/accounts', id ? 'PATCH' : 'POST', payload);
+    const res = await api(id ? `/accounts/${id}` : '/accounts', id ? 'PATCH' : 'POST', payload);
     $('accountDialog').close();
     await load();
+    if (!id && payload.platform === 'tiktok' && payload.enabled && res?.account?.id) {
+      const btn = document.querySelector(`[data-sync-account="${res.account.id}"]`);
+      runSync(`/accounts/${res.account.id}/sync`, btn, res.account.handle, payload.fetchMode === 'once' ? 'history' : 'recent');
+    }
   } catch (err) {
     setStatus('accountFormStatus', err.message, true);
   } finally {
