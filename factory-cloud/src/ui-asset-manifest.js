@@ -6,6 +6,8 @@ export const UI_ASSETS = {
   "/accounts.js": "b22dd5ccf77c9d2ef95e",
   "/admin-ui.css": "a339278cc654b714dae5",
   "/admin-ui.js": "7ff60a0df4ccae604eb1",
+  "/ai-video.css": "33c8c21461eeb961990b",
+  "/ai-video.js": "8dc2bc55937e0317ef7c",
   "/ai.js": "c5dfff0dcbfc91f8c1c5",
   "/analytics-settings.js": "f1cf9bd10b2afb284640",
   "/analytics.css": "9958717556a02b2ccfe8",

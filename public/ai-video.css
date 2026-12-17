@@ -1,0 +1,23 @@
+.av{color:#172640;max-width:1460px;margin:auto}
+.av .av-grid{display:grid;grid-template-columns:minmax(390px,.9fr) minmax(470px,1.3fr);gap:20px;align-items:start}
+.av .av-box,.av dialog{background:white;border:1px solid #dee5ef;border-radius:16px;padding:24px}
+.av header,.av .av-item{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.av>header{margin:4px 0 20px}
+.av h1,.av h2{margin:0}.av h2{font-size:18px}
+.av p,.av small{color:#65738b;font-size:13px;line-height:1.6;margin:6px 0;display:block}
+.av label{display:grid;gap:7px;font-size:14px;font-weight:600;margin-top:16px}
+.av input:not([hidden]),.av select,.av textarea{width:100%;box-sizing:border-box;padding:10px 12px;background:#fff;border:1px solid #d7deea;border-radius:9px;font:inherit;font-weight:400;color:inherit}
+.av textarea{resize:vertical;line-height:1.55}
+.av .av-row{display:flex;gap:12px;align-items:end}.av .av-row>*{flex:1;min-width:0}
+.av button{border:1px solid #d6deed;border-radius:9px;color:#3358a5;padding:10px 16px;background:white;cursor:pointer;white-space:nowrap}
+.av button:hover{border-color:#4267d0}.av button.av-primary{background:#315ed4;color:white;border:none;padding:13px 16px;margin-top:16px}
+.av button:disabled{opacity:.5;cursor:default}
+.av .av-files{display:block;cursor:pointer;border:1px dashed #a9bde2;text-align:center;border-radius:10px;padding:13px;background:#f7faff;color:#315ed4}
+.av .av-files small{margin:2px 0 0}.av #thumbs img{width:58px;height:58px;object-fit:cover;margin:8px 8px 0 0;border-radius:8px}
+.av dialog{width:600px;max-height:85vh}.av dialog::backdrop{background:#17264a66}
+.av .av-item{border-top:1px solid #e8edf5;padding:15px 0;font-size:14px;overflow-wrap:anywhere}
+.av .av-item div{flex:1}.av .av-item strong{font-size:13px;color:#4267bf;white-space:nowrap}
+.av strong.completed{color:#168067}.av strong.review,.av strong.failed,.av [role=alert]{color:#bd4d2e}
+.av #secret{background:#f1f6ff;padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.av #jobs:empty:before{content:'还没有任务，提交后可在这里查看进度。';display:block;padding:100px 0;text-align:center;color:#77869d}
+.av [hidden]{display:none!important}

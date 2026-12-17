@@ -26,6 +26,7 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("photo-factory-autopilot", "/photo-factory/autopilot", "自动运营", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-reports", "/photo-factory/reports", "运营报表", ["admin"], photoFactoryGroup()),
   moduleItem("psychology-benchmarks", "/psychology-benchmarks", "赛道与对标", ALL, psychologyGroup()),
+  moduleItem("ai-video", "/ai-video", "AI 视频创作", ["admin"], psychologyGroup()),
   moduleItem("psychology-video-hits", "/psychology-video-hits", "素材库", ALL, psychologyGroup()),
   moduleItem("psychology", "/psychology-templates", "模板中心", ALL, legacyPsychologyToolsGroup()),
   moduleItem("psychology-collage", "/psychology-collage", "纸张拼贴模板", ALL, legacyPsychologyToolsGroup(), "psychology"),
@@ -132,6 +133,7 @@ const ACCOUNT_DATA_DETAIL_PATHS = Object.freeze(["/official-account-detail", "/o
 
 export function canAccessPath(user, pathname) {
   if (!user) return false;
+  if(["/ai-video","/ai-video.html"].includes(pathname))return user.role==="admin"&&hasPsychologyModule(user,"ai-video")&&hasPsychologyModule(user,"psychology-video-hits");
   if(["/image-settings","/image-settings.html","/factory-api","/factory-api.html"].includes(pathname))return user.role==="admin";
   if(pathname.startsWith("/photo-factory"))return user.role==="admin"&&(user.sidebarModules||[]).includes("photo-factory");
   const clean = String(pathname || "").replace(/\/$/, "") || "/";

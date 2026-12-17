@@ -1,5 +1,7 @@
 # Current State
 
+- /ai-video adds independent Muse devices and Seedance accounts for admins with material-library access. Jobs create enabled video versions under ai-muse or ai-seedance. See docs/handoffs/2026-12-17-ai-video.md.
+
 - Desktop UI shares the xmyctk light theme via theme-ops.css and admin-ui.css. Ctrl+K searches the signed-in sidebar. The overview uses the same allowed business list for shortcuts and cards.
 
 - Remake images: /image-settings configures multiple Symphony accounts for Nano Banana single-image canvas generation first and optional Gemini 1K fallback (Batch default, standard optional). See docs/handoffs/2026-12-14-gemini-image-batch.md. Missing Symphony setup pauses new tasks. Both channels have separate counters. Install scripts/install_remake_images.py on local hosts. See docs/handoffs/2026-12-14-symphony-images.md.

@@ -13,7 +13,7 @@ const utf8 = new TextEncoder();
 function check(ok, message, statusCode=400) {
   if (!ok) throw Object.assign(new Error(message), {statusCode});
 }
-async function crypt(env, slot, plaintext) {
+export async function crypt(env, slot, plaintext) {
   check(env.IMAGE_KEY_MASTER, '密钥加密服务尚未配置', 503);
   try {
     const key = await crypto.subtle.importKey('raw',decode(env.IMAGE_KEY_MASTER),'AES-GCM',false,['encrypt','decrypt']);

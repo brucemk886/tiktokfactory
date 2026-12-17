@@ -5,6 +5,7 @@ const PAGE_FILES = {
   "/psychology-video-hits/recreations": "psychology-video-hits.html",
   "/psychology-video-hits/detail": "psychology-video-hits.html",
   "/psychology-website": "psychology-website.html",
+  "/ai-video": "ai-video.html",
   "/image-settings": "image-settings.html",
   "/factory-api": "factory-api.html",
   "/photo-factory": "photo-factory.html",
