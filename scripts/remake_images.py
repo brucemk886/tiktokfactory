@@ -39,7 +39,7 @@ def request_image(payload):
         raise ValueError("Unexpected Factory URL")
     req = urllib.request.Request(url + "/api/v1/factory/remake-image",
         data=json.dumps(payload).encode(), headers={"Authorization": "Bearer " + key,
-        "Content-Type": "application/json", "Accept": "image/*"})
+        "Content-Type": "application/json", "Accept": "image/*", "User-Agent": "h-video-factory-sync/1.1"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=280) as response:
         if response.status == 202:
             return None
