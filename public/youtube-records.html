@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>YouTube 发布记录 · 内容工厂</title>
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/module-pages.css" />
+    <link rel="stylesheet" href="/ai-video.css" />
+    <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light" />
+    <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true" />
+    <script src="/admin-ui.js" defer></script>
+    <link rel="stylesheet" href="/youtube.css" />
+  </head>
+  <body class="work-page module-page lf-console">
+    <nav class="side-tabs" aria-label="主导航"></nav>
+    <main class="module-main yt">
+      <header>
+        <h1>YouTube 发布记录</h1>
+        <div class="line">
+          <a href="https://studio.youtube.com/" target="_blank" rel="noopener"
+            >YouTube Studio ↗</a
+          ><a class="navlink" href="/youtube">＋ 发布视频</a>
+        </div>
+      </header>
+      <div id="msg" role="status"></div>
+      <section>
+        <div class="line">
+          <strong id="summary">正在读取发布记录…</strong>
+          <select id="filter" aria-label="筛选发布状态">
+            <option value="">全部状态</option>
+            <option value="queued">排队中</option>
+            <option value="sending">上传中</option>
+            <option value="uploaded">已上传</option>
+            <option value="scheduled">已排期</option>
+            <option value="failed">失败</option>
+            <option value="review">待核对</option>
+          </select>
+          <button id="refresh">刷新</button>
+        </div>
+        <small id="stamp">每 20 秒自动刷新 · 最多显示最近 100 条</small>
+        <div id="jobs"></div>
+      </section>
+      <small
+        >已上传表示 YouTube 已收到视频。转码进度及实际公开状态请到 YouTube
+        Studio 查看。</small
+      >
+      <p>
+        授权和上传须遵守
+        <a href="https://www.youtube.com/t/terms" target="_blank"
+          >YouTube 服务条款</a
+        >
+        和
+        <a href="https://policies.google.com/privacy" target="_blank"
+          >Google 隐私政策</a
+        >。可在
+        <a href="https://myaccount.google.com/connections" target="_blank"
+          >Google 账号</a
+        >撤销授权。
+      </p>
+    </main>
+    <script src="/access.js"></script>
+    <script type="module" src="/youtube.js"></script>
+  </body>
+</html>

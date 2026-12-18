@@ -1,5 +1,6 @@
 const PAGE_FILES = {
   "/youtube": "youtube.html",
+  "/youtube-records": "youtube-records.html",
   "/psychology-benchmarks": "psychology-benchmarks.html",
   "/psychology-video-hits": "psychology-video-hits.html",
   "/psychology-video-hits/import": "psychology-video-hit-import.html",

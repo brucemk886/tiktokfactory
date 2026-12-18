@@ -173,11 +173,11 @@ export async function youtube(req, env, u, ctx) {
       "SELECT channel,title FROM yt_channels WHERE owner=? ORDER BY title",
       owner,
     );
-    const jobs = await all(
+    const jobs = !url.searchParams.has('picker') ? await all(
       db,
       "SELECT id,asset,channel,title,privacy,publish_at,state,note,video,created FROM yt_uploads WHERE owner=? ORDER BY created DESC LIMIT 100",
       owner,
-    );
+    ) : [];
     const videos = url.searchParams.has("jobs")
       ? []
       : await all(

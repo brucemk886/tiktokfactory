@@ -98,6 +98,8 @@ export function homePathForUser(user) {
 export function moduleIdForPath(pathname) {
   const clean = String(pathname || "").replace(/\/$/, "").replace(/^(\/psychology[^.]*)\.html$/, "$1") || "/";
   const aliases = {
+    "/youtube-records": "youtube",
+    "/youtube-records.html": "youtube",
     "/psychology-website": "psychology-website",
     "/psychology-website.html": "psychology-website",
     "/psychology-benchmarks": "psychology-benchmarks",
@@ -138,7 +140,7 @@ const ACCOUNT_DATA_MODULES = Object.freeze(["official-analytics", "mid-video-eff
 const ACCOUNT_DATA_DETAIL_PATHS = Object.freeze(["/official-account-detail", "/official-account-videos", "/official-video-detail"]);
 
 export function canAccessPath(user, pathname) {
-  if (["/youtube","/youtube.html"].includes(pathname)) return user?.role==="admin" && ["youtube","psychology-video-hits"].every(k=>user.sidebarModules?.includes(k));
+  if (["/youtube","/youtube.html","/youtube-records","/youtube-records.html"].includes(pathname.replace(/\/+$/, ""))) return user?.role==="admin" && ["youtube","psychology-video-hits"].every(k=>user.sidebarModules?.includes(k));
   if (!user) return false;
   if(["ai-accounts","ai-center","ai-queue","ai-image","ai-video","ai-results"].includes(pathname.slice(1).replace(/\.html$/, "")))return user.role==="admin"&&hasPsychologyModule(user,pathname.slice(1).replace(/\.html$/, ""));
   if(["/image-settings","/image-settings.html","/factory-api","/factory-api.html"].includes(pathname))return user.role==="admin";

@@ -36,6 +36,11 @@ test("explicit visibility and per-item timing", () => {
     plan({ ...batch, items: [batch.items[0], batch.items[0]] }),
   );
   assert.ok(canAccessPath(admin, "/youtube"));
+  for (const path of ["/youtube-records", "/youtube-records.html", "/youtube-records/"]) {
+    assert.ok(canAccessPath(admin, path));
+    assert.ok(!canAccessPath({...admin,role:"operator"},path));
+    assert.ok(!canAccessPath({...admin,sidebarModules:["youtube"]},path));
+  }
   assert.ok(!canAccessPath({ ...admin, role: "operator" }, "/youtube"));
 });
 test("OAuth state bound to admin and used once, batch dedupe and recovery", async (t) => {
@@ -134,6 +139,12 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
     ["scheduled", "scheduled"],
     JSON.stringify(jobs),
   );
+  const records = await (await run(null,"?jobs=1")).json();
+  const picker = await (await run(null,"?picker=1")).json();
+  assert.deepEqual(records.jobs, jobs);
+  assert.deepEqual(records.videos, []);
+  assert.deepEqual(picker.jobs, []);
+  assert.equal(picker.videos.length, 2);
   assert.equal(sessions.length, 2);
   assert.equal(sessions[0].status.containsSyntheticMedia, true);
 });

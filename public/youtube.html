@@ -9,155 +9,17 @@
     <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light" />
     <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true" />
     <script src="/admin-ui.js" defer></script>
-    <style>
-      .yt {
-        max-width: 1300px;
-        margin: auto;
-        color: #1e3154;
-      }
-      .yt section {
-        padding: 18px 20px;
-        background: white;
-        border: 1px solid #e0e6f4;
-        border-radius: 14px;
-        margin: 14px 0;
-      }
-      .yt h2 {
-        font-size: 16px;
-        margin: 0 0 14px;
-      }
-      .yt header,
-      .yt .line {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .yt header {
-        justify-content: space-between;
-      }
-      .yt input:not([type="checkbox"]),
-      .yt select,
-      .yt textarea {
-        width: 100%;
-        border: 1px solid #d7dff2;
-        padding: 9px;
-        border-radius: 8px;
-        background: white;
-        color: inherit;
-        font: inherit;
-      }
-      .yt label {
-        display: grid;
-        gap: 6px;
-        flex: 1;
-      }
-      .yt button {
-        border: 1px solid #dfe3f4;
-        border-radius: 8px;
-        background: white;
-        color: #5948cf;
-        padding: 9px 14px;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .yt .go {
-        background: #594bef;
-        color: white;
-      }
-      .yt button:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-      .yt .layout {
-        display: grid;
-        grid-template-columns: minmax(310px, 34%) 1fr;
-        gap: 16px;
-      }
-      .yt small,
-      .yt p {
-        color: #6a7b99;
-      }
-      .yt .choice {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px 0;
-        border-bottom: 1px solid #edf0fa;
-        cursor: pointer;
-        overflow-wrap: anywhere;
-      }
-      .yt #uploadStatus {
-        display: block;
-        margin: 10px 0;
-        white-space: pre-line;
-        overflow-wrap: anywhere;
-      }
-      .yt section header h2 {
-        margin: 0;
-      }
-      .yt .preview {
-        position: relative;
-        flex: none;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        border-radius: 8px;
-        background: #eef1fb;
-        color: #536187;
-        font-size: 12px;
-        width: 108px;
-        height: 100px;
-      }
-      .yt .preview span {
-        position: absolute;
-        pointer-events: none;
-        background: #142039b0;
-        color: white;
-        border-radius: 12px;
-        padding: 4px 9px;
-      }
-      .yt .preview video {
-        object-fit: contain;
-        cursor: pointer;
-        width: 108px;
-        height: 100px;
-        background: #151628;
-        border-radius: 8px;
-      }
-      .yt article {
-        padding: 14px 0;
-        border-bottom: 1px solid #edf0fa;
-        overflow-wrap: anywhere;
-      }
-      .yt .choice span,
-      .yt article span {
-        flex: 1;
-      }
-      .yt .line {
-        margin: 10px 0;
-      }
-      .yt #list {
-        max-height: 570px;
-        overflow: auto;
-      }
-      .yt #msg {
-        white-space: pre-line;
-        color: #87451d;
-      }
-      .yt #list label:has(:checked) {
-        background: #f2f1ff;
-      }
-      .yt a {
-        color: #5048bc;
-      }
-    </style>
+    <link rel="stylesheet" href="/youtube.css" />
   </head>
   <body class="work-page module-page lf-console">
     <nav class="side-tabs" aria-label="主导航"></nav>
     <main class="module-main yt">
       <header>
-        <h1>YouTube 发布</h1>
-        <button id="connect">＋ 连接 Google 频道</button>
+        <h1>YouTube 发布视频</h1>
+        <div class="line">
+          <a class="navlink" href="/youtube-records">发布记录 →</a>
+          <button id="connect">＋ 连接 Google 频道</button>
+        </div>
       </header>
       <div role="status" id="msg"></div>
       <section>
@@ -248,20 +110,6 @@
           </div>
         </section>
       </div>
-      <section>
-        <div class="line">
-          <h2>最近发布记录</h2>
-          <button id="refresh">刷新</button
-          ><a href="https://studio.youtube.com/" target="_blank" rel="noopener"
-            >YouTube Studio ↗</a
-          >
-        </div>
-        <small
-          >上传成功后可设置普通视频封面。解绑不会删除频道视频或撤销已提交的
-          YouTube 排期。</small
-        >
-        <div id="jobs"></div>
-      </section>
       <p>
         授权和上传须遵守
         <a href="https://www.youtube.com/t/terms" target="_blank"

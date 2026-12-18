@@ -107,7 +107,15 @@ function renderCanonicalSidebars(user, sidebarModules) {
     const available = sidebarModules.filter((item) => {
       if (item.navigationParent && (!visibleModules || visibleModules.has(item.navigationParent))) return false;
       if (!Array.isArray(item.roles) || !item.roles.includes(user.role)) return false;
+      if (item.id === "youtube" && !visibleModules?.has("psychology-video-hits")) return false;
       return !visibleModules || visibleModules.has(item.id);
+    }).flatMap((item) => {
+      if (item.id !== "youtube") return [item];
+      const group = { id: "youtube", label: "YouTube" };
+      return [
+        { ...item, group, label: "发布视频" },
+        { ...item, group, id: "youtube-records", href: "/youtube-records", label: "发布记录" },
+      ];
     });
     const topNodes = [], coreNodes = [], archivedNodes = [], systemNodes = [];
     const emittedGroups = new Set();
