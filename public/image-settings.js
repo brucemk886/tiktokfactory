@@ -115,6 +115,7 @@ function render() {
   for (const item of accounts) {
     const row=rows.insertRow();
     row.insertCell().textContent=item.name;
+    row.insertCell().textContent=item.deviceId||'—';
     row.insertCell().textContent=item.enabled?'已启用':'已停用';
     const balance=row.insertCell();
     balance.className='studio-balance';
@@ -240,6 +241,7 @@ function openStudio(item) {
   studioId=item?.id;
   $('studio').reset();
   $('studioName').value=item?.name || '';
+  $('device').value=item?.deviceId || '';
   $('studioTitle').textContent=item?'更新 Symphony 登录':'新增 Symphony 账号';
   $('studioError').textContent='';
   $('studioEditor').showModal();

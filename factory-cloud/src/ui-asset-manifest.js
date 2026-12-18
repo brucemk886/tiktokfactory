@@ -25,7 +25,7 @@ export const UI_ASSETS = {
   "/hub.css": "9a3a84aac6fc70ff1ecb",
   "/hub.js": "31c794ece15567af6f1b",
   "/image-settings.css": "6f5ba1da9ceff4393e38",
-  "/image-settings.js": "c14e07bb04cc34565e50",
+  "/image-settings.js": "3b2d27695108150e3255",
   "/local-queue.css": "751ce2163a2a979ed1ae",
   "/local-queue.js": "f4cc309a963613ab28c5",
   "/login.js": "5af4f9fd9c5b6a1c9a38",

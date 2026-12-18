@@ -278,7 +278,7 @@ test('legacy Symphony migration, independent credentials, task assignment and re
       method:'POST',headers:{origin:'https://factory.test'},body:JSON.stringify({action,revision,...body})
     }),env,user)).json();
     revision=data.revision;
-    assert.doesNotMatch(JSON.stringify(data),/sessionid|cipher|deviceId/);
+    assert.doesNotMatch(JSON.stringify(data),/sessionid|cipher/);
     return data;
   }
   const state=await save('saveSymphony',{...second,name:'Studio 02'});

@@ -86,11 +86,15 @@ export async function imageSettings(request,env,user) {
       check(name && name.length<=32 && !name.includes('=') && !name.includes(profile.cookie),'请填写 1–32 字的账号备注，勿输入登录信息');
       check(!p.studios.some(item=>item!==existing && item.name===name),'Symphony 备注重复');
       for (const item of p.studios) {
-        if (item!==existing) check(JSON.parse(await crypt(env,item)).cookie!==profile.cookie,'该登录信息已存在');
+        if (item!==existing) {
+          const prev=JSON.parse(await crypt(env,item));
+          check(prev.cookie!==profile.cookie,'该登录信息已存在');
+          check(prev.deviceId!==profile.deviceId,'该设备 ID 已保存，请勿重复添加');
+        }
       }
       await symphonyClient(env,profile).verify();
       const slot=existing || {id:crypto.randomUUID(),enabled:true};
-      Object.assign(slot,{name},await crypt(env,slot,JSON.stringify(profile)));
+      Object.assign(slot,{name,deviceId:profile.deviceId},await crypt(env,slot,JSON.stringify(profile)));
       if (!existing) p.studios.push(slot);
       if (p.active!=='symphony') {
         p.fallback=p.enabled && await resolve(env,p,p.active) ? p.active : '';
@@ -156,8 +160,15 @@ export async function imageSettings(request,env,user) {
   const studio=await db.prepare('SELECT count(*) AS used FROM factory_kv WHERE key GLOB ?').bind('studio-'+prefix()+'*').first();
   const batches=(await db.prepare('SELECT state,count(*) AS n FROM remake_image_batches GROUP BY state').all()).results;
   const recent=(await db.prepare('SELECT task,file,state,updated FROM remake_image_batches ORDER BY updated DESC LIMIT 25').all()).results;
+  const studios=await Promise.all(p.studios.map(async ({id,name,enabled,deviceId,iv,cipher})=>{
+    let dev=deviceId||'';
+    if(!dev && env.IMAGE_KEY_MASTER && iv && cipher) {
+      try { dev=String(JSON.parse(await crypt(env,{id,iv,cipher})).deviceId||''); } catch {}
+    }
+    return {id,name,enabled,deviceId:dev};
+  }));
   return json({recent,batch:p.batch!==false,geminiWebFirst:p.geminiWebFirst!==false,batches,studioUsed:studio.used,fallback:p.fallback||'',symphony:p.studios.some(item=>item.enabled),
-    studios:p.studios.map(({id,name,enabled})=>({id,name,enabled})),enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
+    studios,enabled:p.enabled,limit:p.limit,used:row.used,revision:p.revision,active:p.active,
     canSave:Boolean(env.IMAGE_KEY_MASTER),system:systemKey(env)?(env.GEMINI_IMAGE_API_KEY?'系统生图密钥':'共用视频分析密钥'):'',
     keys:p.keys.map(({id,name,suffix})=>({id,name,suffix}))});
 }
