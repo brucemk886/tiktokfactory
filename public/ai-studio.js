@@ -149,7 +149,7 @@ export function start({el,node,button,api,jobRow,labels,refresh,update}){
    wrap.append(label);
   }else if(j.revision){
    const id='vh-'+j.id.replaceAll('-','');
-   wrap.append(link('官方 API 发布',publish(id,j.revision)),link('TikTok One 发布',publish(id,j.revision,true)));
+   wrap.append(link('官方 API 发布',publish(id,j.revision)),link('TikTok One 发布',publish(id,j.revision,true)),link('YouTube 发布','/youtube?asset='+encodeURIComponent(j.id)));
   }
   const reuse=(video,ref=false)=>{
    sessionStorage.setItem('ai-plan',JSON.stringify({title:j.title,caption:j.caption,prompts:[j.prompt],imageId:ref?j.id:null}));

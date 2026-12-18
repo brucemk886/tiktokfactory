@@ -25,6 +25,7 @@ export const SIDEBAR_MODULES = Object.freeze([
   moduleItem("ai-queue", "/ai-queue", "生成队列", ["admin"], aiStudioGroup()),
   moduleItem("ai-image", "/ai-image", "图片生成", ["admin"], aiStudioGroup()),
   moduleItem("ai-video", "/ai-video", "视频生成", ["admin"], aiStudioGroup()),
+  moduleItem("youtube", "/youtube", "YouTube 发布", ["admin"]),
   moduleItem("ai-results", "/ai-results", "生成结果", ["admin"], aiStudioGroup()),
   moduleItem("photo-factory", "/photo-factory", "内容方向", ["admin"], photoFactoryGroup()),
   moduleItem("photo-factory-library", "/photo-factory/library", "文案库", ["admin"], photoFactoryGroup()),
@@ -137,6 +138,7 @@ const ACCOUNT_DATA_MODULES = Object.freeze(["official-analytics", "mid-video-eff
 const ACCOUNT_DATA_DETAIL_PATHS = Object.freeze(["/official-account-detail", "/official-account-videos", "/official-video-detail"]);
 
 export function canAccessPath(user, pathname) {
+  if (["/youtube","/youtube.html"].includes(pathname)) return user?.role==="admin" && ["youtube","psychology-video-hits"].every(k=>user.sidebarModules?.includes(k));
   if (!user) return false;
   if(["ai-accounts","ai-center","ai-queue","ai-image","ai-video","ai-results"].includes(pathname.slice(1).replace(/\.html$/, "")))return user.role==="admin"&&hasPsychologyModule(user,pathname.slice(1).replace(/\.html$/, ""));
   if(["/image-settings","/image-settings.html","/factory-api","/factory-api.html"].includes(pathname))return user.role==="admin";

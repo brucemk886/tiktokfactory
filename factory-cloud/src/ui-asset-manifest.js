@@ -6,7 +6,7 @@ export const UI_ASSETS = {
   "/accounts.js": "b22dd5ccf77c9d2ef95e",
   "/admin-ui.css": "a339278cc654b714dae5",
   "/admin-ui.js": "7ff60a0df4ccae604eb1",
-  "/ai-studio.js": "f7a288ddab201738935f",
+  "/ai-studio.js": "e340405cc76ef01bd07e",
   "/ai-video.css": "fe4c9c8434c388b557d9",
   "/ai-video.js": "4688cfdf7544e16623d0",
   "/ai.js": "c5dfff0dcbfc91f8c1c5",
@@ -177,5 +177,6 @@ export const UI_ASSETS = {
   "/work-journal-mindmap.css": "aa9ccf2a5be1a0976c1c",
   "/work-journal-mindmap.js": "0f30c1073c49bad53d10",
   "/work-journal.css": "395ea5b2765d3d3de5a9",
-  "/work-journal.js": "8a668b8367497e5a499b"
+  "/work-journal.js": "8a668b8367497e5a499b",
+  "/youtube.js": "c0671f04b0f8b6bed0b9"
 };

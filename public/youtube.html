@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>YouTube 发布 · 内容工厂</title>
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/module-pages.css" />
+    <link rel="stylesheet" href="/ai-video.css" />
+    <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light" />
+    <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true" />
+    <script src="/admin-ui.js" defer></script>
+    <style>
+      .yt {
+        max-width: 1300px;
+        margin: auto;
+        color: #1e3154;
+      }
+      .yt section {
+        padding: 18px 20px;
+        background: white;
+        border: 1px solid #e0e6f4;
+        border-radius: 14px;
+        margin: 14px 0;
+      }
+      .yt h2 {
+        font-size: 16px;
+        margin: 0 0 14px;
+      }
+      .yt header,
+      .yt .line {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .yt header {
+        justify-content: space-between;
+      }
+      .yt input:not([type="checkbox"]),
+      .yt select,
+      .yt textarea {
+        width: 100%;
+        border: 1px solid #d7dff2;
+        padding: 9px;
+        border-radius: 8px;
+        background: white;
+        color: inherit;
+        font: inherit;
+      }
+      .yt label {
+        display: grid;
+        gap: 6px;
+        flex: 1;
+      }
+      .yt button {
+        border: 1px solid #dfe3f4;
+        border-radius: 8px;
+        background: white;
+        color: #5948cf;
+        padding: 9px 14px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .yt .go {
+        background: #594bef;
+        color: white;
+      }
+      .yt button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .yt .layout {
+        display: grid;
+        grid-template-columns: minmax(310px, 34%) 1fr;
+        gap: 16px;
+      }
+      .yt small,
+      .yt p {
+        color: #6a7b99;
+      }
+      .yt .choice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 0;
+        border-bottom: 1px solid #edf0fa;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .yt video {
+        width: 108px;
+        height: 80px;
+        background: #151628;
+        border-radius: 8px;
+      }
+      .yt article {
+        padding: 14px 0;
+        border-bottom: 1px solid #edf0fa;
+        overflow-wrap: anywhere;
+      }
+      .yt .choice span,
+      .yt article span {
+        flex: 1;
+      }
+      .yt .line {
+        margin: 10px 0;
+      }
+      .yt #list {
+        max-height: 570px;
+        overflow: auto;
+      }
+      .yt #msg {
+        white-space: pre-line;
+        color: #87451d;
+      }
+      .yt #list label:has(:checked) {
+        background: #f2f1ff;
+      }
+      .yt a {
+        color: #5048bc;
+      }
+    </style>
+  </head>
+  <body class="work-page module-page lf-console">
+    <nav class="side-tabs" aria-label="主导航"></nav>
+    <main class="module-main yt">
+      <header>
+        <h1>YouTube 发布</h1>
+        <button id="connect">＋ 连接 Google 频道</button>
+      </header>
+      <div role="status" id="msg"></div>
+      <section>
+        <div class="line">
+          <label>发布频道<select id="channel"></select></label
+          ><button id="disconnect">从工厂解绑</button
+          ><label
+            >可见性<select id="privacy">
+              <option value="private">私享</option>
+              <option value="unlisted">不公开</option>
+              <option value="public">立即公开</option>
+              <option value="scheduled">定时公开</option>
+            </select></label
+          >
+        </div>
+        <div id="timing" hidden>
+          <div class="line">
+            <label>起始时间<input type="datetime-local" id="start" /></label
+            ><label
+              >间隔（分钟）<input
+                type="number"
+                min="1"
+                max="10080"
+                value="60"
+                id="interval"
+            /></label>
+          </div>
+          <small id="zone"></small>
+        </div>
+        <div class="line">
+          <label
+            >受众<select id="kids">
+              <option value="">请选择</option>
+              <option value="1">面向儿童</option>
+              <option value="0">不面向儿童</option>
+            </select></label
+          ><label
+            >逼真的改动或合成内容<select id="synthetic">
+              <option value="">请选择</option>
+              <option value="1">包含</option>
+              <option value="0">不包含</option>
+            </select></label
+          ><label
+            >描述首行链接（可选）<input
+              id="url"
+              type="url"
+              placeholder="https://…"
+          /></label>
+        </div>
+        <small
+          >YouTube 自动识别 Shorts，Shorts
+          描述中的网址不可点击。定时任务提交后立即上传，由 YouTube
+          按排期公开。</small
+        >
+      </section>
+      <div class="layout">
+        <section>
+          <h2>成片库</h2>
+          <div class="line">
+            <input id="search" placeholder="搜索文件名或标题" /><button
+              id="find"
+            >
+              查找
+            </button>
+          </div>
+          <small>最近 100 条 · 按勾选顺序排期</small>
+          <div id="list"></div>
+        </section>
+        <section>
+          <h2 id="count">本批视频</h2>
+          <div id="edit"></div>
+          <div class="line">
+            <button id="submit" class="go" disabled>确认上传</button
+            ><small>整批共用频道和声明，每条标题、描述独立。</small>
+          </div>
+        </section>
+      </div>
+      <section>
+        <div class="line">
+          <h2>最近发布记录</h2>
+          <button id="refresh">刷新</button
+          ><a href="https://studio.youtube.com/" target="_blank" rel="noopener"
+            >YouTube Studio ↗</a
+          >
+        </div>
+        <small
+          >上传成功后可设置普通视频封面。解绑不会删除频道视频或撤销已提交的
+          YouTube 排期。</small
+        >
+        <div id="jobs"></div>
+      </section>
+      <p>
+        授权和上传须遵守
+        <a href="https://www.youtube.com/t/terms" target="_blank"
+          >YouTube 服务条款</a
+        >
+        和
+        <a href="https://policies.google.com/privacy" target="_blank"
+          >Google 隐私政策</a
+        >。可在
+        <a href="https://myaccount.google.com/connections" target="_blank"
+          >Google 账号</a
+        >撤销授权。
+      </p>
+    </main>
+    <script src="/access.js"></script>
+    <script type="module" src="/youtube.js"></script>
+  </body>
+</html>
