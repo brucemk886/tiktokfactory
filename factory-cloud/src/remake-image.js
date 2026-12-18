@@ -78,19 +78,33 @@ export async function generateMissingImage(request, env, user, studio = false) {
       const previous=await kvGet(db,claimKey,null);
       const {id,record,capped}=previous ? {id:previous.id,record:previous} : await reserve('studio-'+day,hash);
       check(!record || (record.remote && record.version),'请检查已有 Symphony 请求',409);
-      const account=capped ? null : await policy.selectStudio(parseInt((await sha256Hex(task)).slice(0,8),16),record?.version);
+      const baseIndex=parseInt((await sha256Hex(task)).slice(0,8),16);
+      const maxAttempts=capped ? 0 : (record?.version ? 1 : Math.max(1, Number(policy.studioCount) || 1));
       let image;
-      try {
-        if (!capped) image=await symphonyClient(env,account.profile).generate(description,record?.remote,
-          async remote=>{
-            const claim={id,reason,state:'pending',remote,version:account.version};
-            const write=await db.prepare('INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)')
-              .bind(claimKey,JSON.stringify(claim),Date.now()).run();
-            check(write.meta.changes,'画布任务已提交',409);
-          },ratio);
-      } catch (error) {
-        if (!policy.key || !error.allowFallback)
-          check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
+      let lastError;
+      for (let attempt=0; attempt<maxAttempts; attempt++) {
+        const account=await policy.selectStudio(baseIndex + attempt, record?.version);
+        let submitted=Boolean(record?.remote);
+        try {
+          image=await symphonyClient(env,account.profile).generate(description,record?.remote,
+            async remote=>{
+              const claim={id,reason,state:'pending',remote,version:account.version};
+              const write=await db.prepare('INSERT OR IGNORE INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)')
+                .bind(claimKey,JSON.stringify(claim),Date.now()).run();
+              check(write.meta.changes,'画布任务已提交',409);
+              submitted=true;
+            },ratio);
+          if (image) break;
+        } catch (error) {
+          lastError=error;
+          if (!submitted && error?.allowFallback && attempt + 1 < maxAttempts) continue;
+          if (!policy.key || !error.allowFallback)
+            check(false,error.statusCode===502 ? error.message : 'Symphony 结果未确认，请检查平台记录',502);
+          break;
+        }
+      }
+      if (!image && lastError && (!policy.key || !lastError.allowFallback)) {
+        check(false,lastError.statusCode===502 ? lastError.message : 'Symphony 结果未确认，请检查平台记录',502);
       }
       if (image) {
         await env.ARCHIVE.put(path,image.bytes,{httpMetadata:{contentType:image.type}});

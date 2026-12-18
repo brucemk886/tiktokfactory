@@ -45,7 +45,7 @@ export async function generationSettings(env) {
   const p = await load(env);
   const accounts=p.studios.filter(slot=>slot.enabled);
   if (p.enabled && p.active==='symphony' && accounts.length) {
-    return {limit:p.limit,symphony:true,batch:p.batch!==false,geminiWebFirst:p.geminiWebFirst!==false,
+    return {limit:p.limit,symphony:true,studioCount:accounts.length,batch:p.batch!==false,geminiWebFirst:p.geminiWebFirst!==false,
       async selectStudio(index,version) {
         const slot=version ? accounts.find(item=>item.iv===version) : accounts[index % accounts.length];
         check(slot,'原 Symphony 账号已停用或登录已更新，请检查已有任务',409);
