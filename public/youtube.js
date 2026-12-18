@@ -34,18 +34,65 @@ const run = (fun) => async () => {
     $("msg").scrollIntoView({ block: "center" });
   }
 };
+const previews = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      const v = entry.target;
+      if (!entry.isIntersecting || !v.isConnected) continue;
+      previews.unobserve(v);
+      v.src = v.dataset.src;
+    }
+  },
+  { root: $("list"), rootMargin: "140px" },
+);
 function renderList(videos) {
+  previews.disconnect();
+  for (const v of $("list").querySelectorAll("video")) v.pause();
   $("list").replaceChildren();
   for (const v of videos) {
     const n = node("label", "", "choice"),
       c = node("input"),
       video = node("video");
-    video.src =
+    video.dataset.src =
       "/api/psychology-video-hits/ready/media/" +
       encodeURIComponent(v.id) +
-      "/file";
-    video.preload = "none";
-    video.controls = true;
+      "/file#t=0.5";
+    video.preload = "metadata";
+    const preview = node("div", "", "preview"),
+      badge = node("span", "加载中");
+    preview.append(video, badge);
+    video.onloadedmetadata = () => {
+      if (!video.controls)
+        video.currentTime = Math.min(0.5, video.duration / 2 || 0);
+    };
+    video.onloadeddata = () => {
+      if (!video.controls) badge.textContent = "▶";
+    };
+    video.onerror = () => {
+      badge.hidden = false;
+      badge.textContent = "无法预览";
+    };
+    video.tabIndex = 0;
+    video.setAttribute("aria-label", "预览 " + v.title);
+    video.onclick = (event) => {
+      event.stopPropagation();
+      if (video.controls) return;
+      event.preventDefault();
+      video.controls = true;
+      badge.hidden = true;
+      video.play().catch(() => {
+        video.controls = false;
+        badge.hidden = false;
+        badge.textContent = "点击重试";
+      });
+    };
+    video.onkeydown = (e) => {
+      if (!video.controls && ["Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        video.click();
+      }
+    };
+    previews.observe(video);
     c.type = "checkbox";
     c.checked = selected.has(v.id);
     c.onchange = () => {
@@ -63,7 +110,7 @@ function renderList(videos) {
       else selected.delete(v.id);
       edit();
     };
-    n.append(c, video, node("span", v.title));
+    n.append(c, preview, node("span", v.title));
     $("list").append(n);
   }
   if (!videos.length) $("list").textContent = "未找到可用成片";
@@ -115,7 +162,11 @@ function times() {
             : $("privacy").selectedOptions[0].textContent)),
     );
   $("submit").disabled =
-    locked || !data?.configured || !selected.size || !$("channel").value;
+    uploading ||
+    locked ||
+    !data?.configured ||
+    !selected.size ||
+    !$("channel").value;
 }
 function jobs(list) {
   $("jobs").replaceChildren();
@@ -222,6 +273,102 @@ async function load() {
   edit();
   jobs(data.jobs);
 }
+let uploading = false;
+$("localUpload").onclick = () => $("localFiles").click();
+$("localFiles").onchange = run(async () => {
+  const files = Array.from($("localFiles").files);
+  $("localFiles").value = "";
+  if (!files.length || locked || uploading || !data) return;
+  const status = $("uploadStatus");
+  if (files.length + selected.size > 20) {
+    status.textContent =
+      "本批最多 20 条，还可添加 " + (20 - selected.size) + " 条。";
+    return;
+  }
+  uploading = true;
+  const buttons = ["localUpload", "find", "connect", "disconnect"];
+  const previous = buttons.map((k) => $(k).disabled);
+  buttons.forEach((k) => ($(k).disabled = true));
+  $("list").inert = true;
+  times();
+  const added = [],
+    errors = [];
+  try {
+    for (const file of files) {
+      try {
+        const type = {
+          mp4: "video/mp4",
+          mov: "video/quicktime",
+          webm: "video/webm",
+        }[file.name.split(".").pop().toLowerCase()];
+        if (
+          !type ||
+          file.size < 12 ||
+          file.size > 95 * 1024 * 1024 ||
+          file.name.length > 180
+        )
+          throw Error("仅支持 95 MB 内 MP4、MOV、WebM，文件名最多 180 字符");
+        status.textContent =
+          "上传到成片库 " +
+          (added.length + errors.length + 1) +
+          "/" +
+          files.length +
+          " · " +
+          file.name;
+        const hash = Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
+          ),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        const res = await fetch(
+          "/api/psychology-video-hits/videos/" + crypto.randomUUID(),
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": type,
+              "X-File-Name": encodeURIComponent(file.name),
+              "X-File-Size": String(file.size),
+              "X-Content-SHA256": hash,
+            },
+            body: file,
+          },
+        );
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok || !r.videoAssetId)
+          throw Error(r.error || "上传未确认，请先核对成片库");
+        const v = {
+          id: r.videoAssetId,
+          title: file.name.replace(/\.[^.]+$/, "") || file.name,
+          description: "",
+        };
+        added.push(v);
+        selected.set(v.id, {
+          asset: v.id,
+          title: v.title.slice(0, 100),
+          description: "",
+        });
+      } catch (e) {
+        errors.push(file.name + " · " + e.message);
+      }
+    }
+    if (added.length) {
+      data.videos = [...added, ...data.videos].slice(0, 100);
+      renderList(data.videos);
+      $("list").scrollTop = 0;
+      edit();
+    }
+    status.textContent = [
+      "已加入本批 " + added.length + " 条，尚未发布。",
+      ...errors,
+    ].join("\n");
+  } finally {
+    uploading = false;
+    buttons.forEach((k, i) => ($(k).disabled = previous[i]));
+    $("list").inert = false;
+    times();
+  }
+});
 $("connect").onclick = run(async () =>
   location.assign((await request({ action: "connect" })).url),
 );
@@ -243,7 +390,7 @@ for (const id of ["channel", "privacy", "interval", "start"])
   $(id).oninput = times;
 $("refresh").onclick = run(refresh);
 $("submit").onclick = run(async () => {
-  if (locked) return;
+  if (locked || uploading) return;
   const link = $("url").value.trim();
   if (link && (!/^https?:\/\//i.test(link) || !$("url").checkValidity()))
     throw Error("请填写完整网址");

@@ -86,9 +86,41 @@
         cursor: pointer;
         overflow-wrap: anywhere;
       }
-      .yt video {
+      .yt #uploadStatus {
+        display: block;
+        margin: 10px 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+      .yt section header h2 {
+        margin: 0;
+      }
+      .yt .preview {
+        position: relative;
+        flex: none;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #eef1fb;
+        color: #536187;
+        font-size: 12px;
         width: 108px;
-        height: 80px;
+        height: 100px;
+      }
+      .yt .preview span {
+        position: absolute;
+        pointer-events: none;
+        background: #142039b0;
+        color: white;
+        border-radius: 12px;
+        padding: 4px 9px;
+      }
+      .yt .preview video {
+        object-fit: contain;
+        cursor: pointer;
+        width: 108px;
+        height: 100px;
         background: #151628;
         border-radius: 8px;
       }
@@ -183,7 +215,20 @@
       </section>
       <div class="layout">
         <section>
-          <h2>成片库</h2>
+          <header>
+            <h2>成片库</h2>
+            <button id="localUpload">＋ 本地上传</button>
+          </header>
+          <input
+            hidden
+            type="file"
+            id="localFiles"
+            accept=".mp4,.mov,.webm"
+            multiple
+          />
+          <small id="uploadStatus" role="status"
+            >MP4、MOV、WebM · 每条最多 95 MB，上传到成片库后自动勾选</small
+          >
           <div class="line">
             <input id="search" placeholder="搜索文件名或标题" /><button
               id="find"
