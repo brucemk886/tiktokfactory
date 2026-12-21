@@ -14,23 +14,27 @@ export const STUDIO_CATEGORIES = Object.freeze([
 ]);
 
 export const STUDIO_GAMEPLAYS = Object.freeze([
-  { id: 'elimination', label: '连续淘汰', minOptions: 4, hint: '每轮砍掉一项，制造损失厌恶与评论站队' },
-  { id: 'versus', label: '极限二选一', minOptions: 2, hint: '两个极端诱惑正面撞击，短平快强争议' },
-  { id: 'pick_one', label: '四图第一眼直觉', minOptions: 4, hint: '3秒凭直觉选图，快节奏揭晓迫使暂停重看' },
-  { id: 'scene_quiz', label: '横版多题连测', minOptions: 4, hint: 'YouTube 16:9 暖纸连测，适合 4–8 分钟中长视频' },
+  { id: 'score_quiz', label: 'YT 3图积分连测', minOptions: 3, hint: 'YouTube 8分钟百万爆款：每题3张无字竖图 + 翻1/2/3分 + 末尾总分揭晓' },
+  { id: 'this_or_that', label: '横版审美二选一', minOptions: 2, hint: 'YouTube This or That：左右双图轻松连刷，0算分最解压' },
+  { id: 'scene_quiz', label: '横版多图直觉解读', minOptions: 4, hint: 'YouTube 16:9 同屏 4–6 格氛围卡 + 逐项心理揭晓' },
+  { id: 'elimination', label: '竖版四宫格淘汰', minOptions: 4, hint: 'TikTok 9:16：每轮砍掉一项，制造损失厌恶与评论站队' },
+  { id: 'versus', label: '竖版上下极限二选一', minOptions: 2, hint: 'TikTok / Shorts 9:16：两个极端诱惑对撞，短平快强争议' },
+  { id: 'pick_one', label: '竖版四图潜意识', minOptions: 4, hint: 'TikTok / Shorts 9:16：3秒直觉选图 + 快节奏逐张放大揭晓' },
 ]);
 
 export const STUDIO_PLATFORMS = Object.freeze([
+  { id: 'youtube_long', label: 'YouTube 16:9' },
   { id: 'tiktok', label: 'TikTok 9:16' },
   { id: 'youtube_shorts', label: 'YT Shorts' },
-  { id: 'youtube_long', label: 'YouTube 16:9' },
 ]);
 
 export const STUDIO_LAYOUTS = Object.freeze([
-  { id: 'grid_elimination', label: '四宫格连续淘汰', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '2×2 满屏氛围卡片 + 3秒倒计时 + CUT 敲章淘汰 + 新卡入场' },
-  { id: 'versus_duel', label: '上下极限二选一', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 2, summary: '上下双图全屏对撞 + 居中 VS 徽章 + 反转代价揭晓' },
-  { id: 'yt_linen_quiz', label: '横版暖纸多题连测', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 4, summary: 'YouTube 16:9 暖米白亚麻底 + 4~6 卡横向排布 + 逐项心理揭晓' },
-  { id: 'pick_card_reveal', label: '四图第一眼潜意识', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '编号 01–04 四图速选 + 倒计时 + 逐张放大毒舌/扎心解读' },
+  { id: 'yt_score_quiz', label: 'H01 · YT 3图隐藏积分连测', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 3, summary: '对标 50万–110万播真爆款：3张无字竖图 + 倒计时 + 翻1/2/3分 + 末尾总分结果页 + 6图封面预览' },
+  { id: 'yt_this_or_that', label: 'H02 · YT 横版 This or That', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 2, summary: '对标 Aarisu shi 18万播新爆款：左右超大高清双图 + 居中 OR 徽章 + 0算分轻松连刷' },
+  { id: 'yt_linen_quiz', label: 'H03 · YT 4~6格多图直觉解读', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 4, summary: '16:9 暖纸/黑金同屏展示 4~6 张带复古标签卡片 + 聚光灯逐项心理揭晓' },
+  { id: 'grid_elimination', label: 'V01 · 竖版四宫格连续淘汰', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '2×2 满屏氛围卡片 + 3秒倒计时 + 红色 CUT 敲章淘汰 + 新卡入场' },
+  { id: 'versus_duel', label: 'V02 · 竖版上下极限二选一', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 2, summary: '上下双图满屏对撞 + 居中脉冲 VS 徽章 + 扎心反转代价揭晓' },
+  { id: 'pick_card_reveal', label: 'V03 · 竖版四图第一眼潜意识', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '01–04 编号四图速选 + 倒计时 + 逐张放大毒舌/扎心解读（强拉重播）' },
 ]);
 
 export const STUDIO_THEMES = Object.freeze([
@@ -66,9 +70,75 @@ export const STUDIO_CARD_LIBRARY = Object.freeze([
 
 export const DEFAULT_TEMPLATES = Object.freeze([
   {
-    builtinKey: 't01-grid-elimination',
-    name: 'T01 · 四宫格连续淘汰（TikTok 9:16）',
-    description: '2×2 氛围写真卡片 + 3 秒倒计时 + 红色 CUT 敲章淘汰 + 新卡进场，专拉 TikTok / Shorts 完播与评论站队。',
+    builtinKey: 'h01-yt-score-quiz',
+    name: 'H01 · YT 3图隐藏积分连测（16:9 横版）',
+    description: '对标 Inside the mirror / Quizetta / Aarisu shi 50万–110万播主力模板：规则开场 → 3 张无字竖图 + 倒计时 → 底部弹出 1/2/3 分数牌 → 末尾总分区间结果页（支持一键切看 6 图高点击封面）。',
+    platform: 'youtube_long',
+    ratio: '16:9',
+    layout: 'yt_score_quiz',
+    theme: 'warm_linen',
+    config: {
+      badgeText: 'PERSONALITY QUIZ',
+      hookSec: 2.5,
+      countdownSec: 6.0,
+      revealSec: 2.8,
+      ctaSec: 4.2,
+      cardRadius: 18,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'POINTS',
+      fontStyle: 'serif',
+      ctaOverride: 'Comment your total score & result below ✨',
+    },
+  },
+  {
+    builtinKey: 'h02-yt-this-or-that',
+    name: 'H02 · YT This or That 审美二选一（16:9 横版）',
+    description: '对标 Aarisu shi 18万播新晋解压模板：左右两张超大高清美学图 + 居中 OR 徽章 + 倒计时连刷，不用算分、零门槛高完播、最快批产。',
+    platform: 'youtube_long',
+    ratio: '16:9',
+    layout: 'yt_this_or_that',
+    theme: 'cream_editorial',
+    config: {
+      badgeText: 'THIS OR THAT',
+      hookSec: 2.2,
+      countdownSec: 5.0,
+      revealSec: 2.6,
+      ctaSec: 3.0,
+      cardRadius: 20,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'OR',
+      fontStyle: 'editorial',
+      ctaOverride: 'Left or Right? Drop your picks in the comments ✨',
+    },
+  },
+  {
+    builtinKey: 'h03-yt-linen-quiz',
+    name: 'H03 · YT 4~6格多图直觉解读（16:9 横版）',
+    description: '16:9 暖亚麻同屏展示 4~6 张带复古胶囊标签的氛围卡片 + 倒计时选择 + 聚光灯逐项心理点评，适合单题深讲与多题合集。',
+    platform: 'youtube_long',
+    ratio: '16:9',
+    layout: 'yt_linen_quiz',
+    theme: 'warm_linen',
+    config: {
+      badgeText: 'PERSONALITY QUIZ',
+      hookSec: 2.4,
+      countdownSec: 5.0,
+      revealSec: 3.2,
+      ctaSec: 3.0,
+      cardRadius: 16,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'YOUR PICK',
+      fontStyle: 'serif',
+      ctaOverride: 'Comment your pick below — next question coming up',
+    },
+  },
+  {
+    builtinKey: 'v01-grid-elimination',
+    name: 'V01 · 竖版四宫格连续淘汰（TikTok 9:16）',
+    description: '2×2 氛围写真卡片 + 3 秒倒计时 + 红色 CUT 敲章淘汰 + 新卡进场，专拉 TikTok / Shorts 完播与评论站队，后续无缝承接网站挂锚点。',
     platform: 'tiktok',
     ratio: '9:16',
     layout: 'grid_elimination',
@@ -88,9 +158,9 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     },
   },
   {
-    builtinKey: 't02-versus-duel',
-    name: 'T02 · 上下极限二选一（TikTok / Shorts 9:16）',
-    description: '上下双图满屏对撞 + 居中脉冲 VS 徽章 + 3 秒倒计时 + 扎心反转字幕，15 秒强冲突高互动。',
+    builtinKey: 'v02-versus-duel',
+    name: 'V02 · 竖版上下极限二选一（TikTok / Shorts 9:16）',
+    description: '上下双图满屏对撞 + 居中脉冲 VS 徽章 + 3 秒倒计时 + 扎心反转字幕，15 秒强冲突高评论争议。',
     platform: 'tiktok',
     ratio: '9:16',
     layout: 'versus_duel',
@@ -110,31 +180,9 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     },
   },
   {
-    builtinKey: 't03-yt-linen-quiz',
-    name: 'T03 · 暖纸多题连测（YouTube 16:9 横版）',
-    description: '对标 YouTube 40万+ 爆款暖亚麻拼贴测试风格：横版 4~6 张氛围卡片 + 复古胶囊标签 + 倒计时 + 逐项心理揭晓，支持多题串联预览。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_linen_quiz',
-    theme: 'warm_linen',
-    config: {
-      badgeText: 'PERSONALITY QUIZ',
-      hookSec: 2.5,
-      countdownSec: 5.0,
-      revealSec: 3.4,
-      ctaSec: 3.0,
-      cardRadius: 18,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'YOUR PICK',
-      fontStyle: 'serif',
-      ctaOverride: 'Comment your pick below — next question coming up',
-    },
-  },
-  {
-    builtinKey: 't04-pick-card-reveal',
-    name: 'T04 · 四图第一眼潜意识（TikTok / Shorts 9:16）',
-    description: '01–04 四张氛围图凭直觉秒选 + 3 秒倒计时 + 逐张放大扎心解读（强迫观众暂停/重播找自己那条，拉爆完播率）。',
+    builtinKey: 'v03-pick-card-reveal',
+    name: 'V03 · 竖版四图第一眼潜意识（TikTok / Shorts 9:16）',
+    description: '01–04 编号四图凭直觉秒选 + 3 秒心跳倒计时 + 逐张放大扎心解读（强迫观众暂停/重播找自己那条，拉爆完播率）。',
     platform: 'youtube_shorts',
     ratio: '9:16',
     layout: 'pick_card_reveal',
@@ -155,7 +203,94 @@ export const DEFAULT_TEMPLATES = Object.freeze([
   },
 ]);
 
+export const YT_VIRAL_TOPICS = Object.freeze([
+  {
+    title: '你到底是红旗还是绿旗？（YT 84万播母题）',
+    hookEn: 'Are You a Red Flag or a Green Flag?',
+    category: 'attachment',
+    gameplay: 'score_quiz',
+    platforms: ['youtube_long', 'tiktok', 'youtube_shorts'],
+    conflictNote: 'YouTube 实测 84万/80万双爆款 · 3图积分连测，后续最易导流依恋/情感测试',
+    ctaEn: 'Comment your score: Red Flag, Beige Flag, or Green Flag? 👇',
+    options: [
+      { label: 'GREEN FLAG', sub: 'Safe & Steady', zh: '顶级绿旗', imageUrl: `${CARD_HOST}love-loyalty.webp`, reveal: 'You communicate clearly, protect peace, and make people feel grounded without playing games.' },
+      { label: 'BEIGE FLAG', sub: 'Guarded Charm', zh: '克制米旗', imageUrl: `${CARD_HOST}love-freedom.webp`, reveal: 'You mean well, but you pull back the second feelings get too intense—mystery is your armor.' },
+      { label: 'RED FLAG', sub: 'Magnetic Chaos', zh: '危险红旗', imageUrl: `${CARD_HOST}love-spark.webp`, reveal: 'You bring unforgettable chemistry, yet your mixed signals keep everyone guessing.' },
+      { label: 'SOFT GUARDED', sub: 'Slow to Trust', zh: '慢热防御', imageUrl: `${CARD_HOST}love-depth.webp`, reveal: 'Once someone earns your trust you are fiercely loyal—getting past your wall is the real test.' },
+      { label: 'QUIET HEALER', sub: 'Calm Presence', zh: '治愈系恋人', imageUrl: `${CARD_HOST}love-calm.webp`, reveal: 'People vent to you effortlessly because you listen without judgment or drama.' },
+      { label: 'BOLD LOVER', sub: 'All In Energy', zh: '直球偏爱', imageUrl: `${CARD_HOST}love-public.webp`, reveal: 'You never hide how you feel—half-effort bores you instantly.' },
+    ],
+  },
+  {
+    title: '别人是喜欢你、讨厌你，还是暗中羡慕你？（YT 110万播母题）',
+    hookEn: 'Are You Loved, Hated, or Secretly Admired?',
+    category: 'personality',
+    gameplay: 'score_quiz',
+    platforms: ['youtube_long', 'tiktok'],
+    conflictNote: 'YouTube 实测 110万播爆款母题 · 极强社交好奇心与评论报结果欲',
+    ctaEn: 'What score bracket did you land in? Comment below ✨',
+    options: [
+      { label: 'SECRETLY ADMIRED', sub: 'Quiet Magnetism', zh: '被暗中羡慕', imageUrl: `${CARD_HOST}love-calm.webp`, reveal: 'People rarely say it to your face, but they watch how effortlessly you hold your boundaries.' },
+      { label: 'DEEPLY LOVED', sub: 'Warm Comfort', zh: '人人偏爱', imageUrl: `${CARD_HOST}life-friends.webp`, reveal: 'Your warmth disarms rooms instantly—people feel safer simply sitting next to you.' },
+      { label: 'INTIMIDATING', sub: 'High Standards', zh: '气场压人', imageUrl: `${CARD_HOST}life-freedom.webp`, reveal: 'Insecure people misread your calm independence as coldness, even when you are simply focused.' },
+      { label: 'MISUNDERSTOOD', sub: 'Rare Depth', zh: '不被看懂', imageUrl: `${CARD_HOST}life-truth.webp`, reveal: 'You hate small talk and surface crowds—only the sharpest few ever see your real heart.' },
+      { label: 'EFFORTLESS CHARM', sub: 'Natural Wit', zh: '松弛魅力', imageUrl: `${CARD_HOST}love-humor.webp`, reveal: 'You make hard things look light—people wish they had half of your easy confidence.' },
+      { label: 'UNFORGETTABLE', sub: 'Rare Aura', zh: '难以忘怀', imageUrl: `${CARD_HOST}love-spark.webp`, reveal: 'Even after one conversation, people replay what you said days later.' },
+    ],
+  },
+  {
+    title: '哪种职业天生适合你的性格？（YT 65万/49万播母题）',
+    hookEn: 'Which Career Actually Suits Your Personality?',
+    category: 'life',
+    gameplay: 'score_quiz',
+    platforms: ['youtube_long', 'tiktok'],
+    conflictNote: 'YouTube 常青搜索大词（2.8K小号也能跑28万播，高RPM）',
+    ctaEn: 'Which career did your score match? Let us know below ✨',
+    options: [
+      { label: 'FOUNDER / CEO', sub: 'Systems & Leverage', zh: '创业操盘手', imageUrl: `${CARD_HOST}life-freedom.webp`, reveal: 'You hate rigid ceilings—you thrive when building your own vision and calling the shots.' },
+      { label: 'WRITER', sub: 'Deep Observer', zh: '独立作家', imageUrl: `${CARD_HOST}life-truth.webp`, reveal: 'You notice subtle emotions everyone else misses and turn solitude into clarity.' },
+      { label: 'CREATIVE DIRECTOR', sub: 'Taste & Vision', zh: '创意总监', imageUrl: `${CARD_HOST}life-mastery.webp`, reveal: 'Aesthetics matter deeply to you—ordinary work bores you faster than hard work.' },
+      { label: 'PSYCHOLOGIST', sub: 'Human Insight', zh: '心理洞察师', imageUrl: `${CARD_HOST}love-depth.webp`, reveal: 'People open up to you within minutes because you see the motive behind every action.' },
+      { label: 'GLOBAL NOMAD', sub: 'Freedom First', zh: '自由数字游民', imageUrl: `${CARD_HOST}life-roam.webp`, reveal: 'A 9-to-5 cubicle drains your spark—variety and new horizons keep you sharp.' },
+      { label: 'STRATEGIST', sub: 'Calm Under Fire', zh: '冷静策略家', imageUrl: `${CARD_HOST}life-calm.webp`, reveal: 'When everyone panics, your mind gets quieter and sharper.' },
+    ],
+  },
+  {
+    title: '你是内向、外向还是双面性格？（YT 110万播母题）',
+    hookEn: 'Are You an Introvert, Extrovert, or Ambivert?',
+    category: 'personality',
+    gameplay: 'score_quiz',
+    platforms: ['youtube_long', 'tiktok', 'youtube_shorts'],
+    conflictNote: 'YouTube 实测 110万播常青大爆款 · 全年龄零门槛互动',
+    ctaEn: 'Did your final score match what you expected? Comment below 👇',
+    options: [
+      { label: 'TRUE INTROVERT', sub: 'Solitude Recharges', zh: '深度内向者', imageUrl: `${CARD_HOST}life-calm.webp`, reveal: 'Quiet mornings and deep 1-on-1 talks restore you faster than any loud room ever could.' },
+      { label: 'AMBIVERT', sub: 'Selective Energy', zh: '高能双面型', imageUrl: `${CARD_HOST}love-humor.webp`, reveal: 'You can light up a room when inspired—then disappear for 48 hours to recharge in peace.' },
+      { label: 'SOCIAL EXTROVERT', sub: 'Room Lifter', zh: '热烈外向者', imageUrl: `${CARD_HOST}life-friends.webp`, reveal: 'Connection fuels your momentum—you think out loud and turn strangers into friends fast.' },
+      { label: 'EXTROVERTED INTROVERT', sub: 'Warm Yet Private', zh: '外热内冷型', imageUrl: `${CARD_HOST}love-freedom.webp`, reveal: 'Everyone thinks you are outgoing, yet very few people actually know your inner world.' },
+    ],
+  },
+  {
+    title: '你的真实个人气场属于哪种风格？（YT 105万播母题）',
+    hookEn: "What's Your True Aesthetic & Aura Style?",
+    category: 'personality',
+    gameplay: 'score_quiz',
+    platforms: ['youtube_long', 'tiktok'],
+    conflictNote: 'Quizetta 105万播头号爆款母题 · 视觉最吸睛、封面点击率极高',
+    ctaEn: 'Which aesthetic matched your total score? Drop it in the comments ✨',
+    options: [
+      { label: 'OLD MONEY', sub: 'Timeless Quiet Luxury', zh: '老钱松弛风', imageUrl: `${CARD_HOST}love-wealth.webp`, reveal: 'Understated quality beats loud trends—you value poise, privacy, and lasting craft.' },
+      { label: 'CLEAN MINIMAL', sub: 'Calm & Intentional', zh: '极简清爽风', imageUrl: `${CARD_HOST}love-calm.webp`, reveal: 'Clutter stresses your mind—simplicity, light, and routine make you feel unstoppable.' },
+      { label: 'ROMANTIC COQUETTE', sub: 'Soft & Dreamy', zh: '温柔浪漫风', imageUrl: `${CARD_HOST}love-public.webp`, reveal: 'You notice beauty in small rituals and carry a warm, nostalgic charm people adore.' },
+      { label: 'DARK EDITORIAL', sub: 'Sharp & Mysterious', zh: '冷感杂志风', imageUrl: `${CARD_HOST}life-mastery.webp`, reveal: 'You prefer depth over noise—quiet confidence makes people curious the moment you arrive.' },
+      { label: 'FREE BOHEMIAN', sub: 'Wild & Curious', zh: '自由漫游风', imageUrl: `${CARD_HOST}life-roam.webp`, reveal: 'You chase experiences over rules and bring fresh air everywhere you go.' },
+      { label: 'GOLDEN HOUR', sub: 'Warm Sunlit Glow', zh: '暖阳治愈风', imageUrl: `${CARD_HOST}life-youth.webp`, reveal: 'Your optimism feels effortless—people leave your company lighter than they arrived.' },
+    ],
+  },
+]);
+
 export const DEFAULT_TOPICS = Object.freeze([
+  ...YT_VIRAL_TOPICS,
   {
     title: '爱情里只能保留一项，你先删掉哪张？',
     hookEn: 'You can only keep ONE in love. Cut the rest.',
@@ -406,16 +541,19 @@ export function normalizeTemplateConfig(raw = {}, layout = 'grid_elimination') {
     if (!Number.isFinite(n)) return fallback;
     return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
   };
+  const isYt = ['yt_score_quiz', 'yt_this_or_that', 'yt_linen_quiz'].includes(layoutMeta.id);
+  const defaultBadge = layoutMeta.id === 'yt_this_or_that' ? 'THIS OR THAT' : isYt ? 'PERSONALITY QUIZ' : 'ONE HAS TO GO';
+  const defaultStamp = layoutMeta.id === 'versus_duel' ? 'VS' : layoutMeta.id === 'yt_this_or_that' ? 'OR' : layoutMeta.id === 'yt_score_quiz' ? 'POINTS' : 'CUT';
   return {
-    badgeText: String(raw?.badgeText || (layoutMeta.id === 'yt_linen_quiz' ? 'PERSONALITY QUIZ' : 'ONE HAS TO GO')).trim().slice(0, 40),
+    badgeText: String(raw?.badgeText || defaultBadge).trim().slice(0, 40),
     hookSec: clampNum(raw?.hookSec, 1.0, 6.0, 2.2),
-    countdownSec: clampNum(raw?.countdownSec, 1.5, 10.0, layoutMeta.id === 'yt_linen_quiz' ? 5.0 : 3.5),
-    revealSec: clampNum(raw?.revealSec, 1.5, 8.0, 3.2),
-    ctaSec: clampNum(raw?.ctaSec, 1.5, 6.0, 2.8),
+    countdownSec: clampNum(raw?.countdownSec, 1.5, 10.0, isYt ? 5.5 : 3.5),
+    revealSec: clampNum(raw?.revealSec, 1.5, 8.0, 3.0),
+    ctaSec: clampNum(raw?.ctaSec, 1.5, 6.0, 3.0),
     cardRadius: Math.round(clampNum(raw?.cardRadius, 0, 28, 16)),
     showProgressBar: raw?.showProgressBar !== false,
     showTickSound: raw?.showTickSound !== false,
-    stampText: String(raw?.stampText || (layoutMeta.id === 'versus_duel' ? 'VS' : 'CUT')).trim().slice(0, 20),
+    stampText: String(raw?.stampText || defaultStamp).trim().slice(0, 20),
     fontStyle: VALID_FONTS.has(String(raw?.fontStyle || '')) ? String(raw.fontStyle) : 'editorial',
     ctaOverride: String(raw?.ctaOverride || '').trim().slice(0, 120),
   };
@@ -467,23 +605,48 @@ function formatTemplateRow(row) {
 }
 
 export async function ensureStudioSeeded(db, ownerId) {
-  const seedKey = `psychology-studio-seeded:v1:${ownerId}`;
-  const seeded = await kvGet(db, seedKey, null);
-  if (seeded?.done) return;
-
-  const existingTemplates = await db
-    .prepare('SELECT COUNT(*) AS n FROM psychology_studio_templates WHERE owner_id = ? AND deleted_at = 0')
-    .bind(ownerId)
-    .first();
-  const existingTopics = await db
-    .prepare('SELECT COUNT(*) AS n FROM psychology_studio_topics WHERE owner_id = ? AND deleted_at = 0')
-    .bind(ownerId)
-    .first();
+  const seedKeyV2 = `psychology-studio-seeded:v2:${ownerId}`;
+  const seededV2 = await kvGet(db, seedKeyV2, null);
+  if (seededV2?.done) return;
 
   const stamp = now();
   const stmts = [];
-  if (!Number(existingTemplates?.n)) {
-    DEFAULT_TEMPLATES.forEach((tpl, idx) => {
+  const existingTemplates = await db
+    .prepare('SELECT id, builtin_key, is_builtin FROM psychology_studio_templates WHERE owner_id = ? AND deleted_at = 0')
+    .bind(ownerId)
+    .all();
+  const existingRows = existingTemplates.results || [];
+  const existingTopics = await db
+    .prepare('SELECT title FROM psychology_studio_topics WHERE owner_id = ? AND deleted_at = 0')
+    .bind(ownerId)
+    .all();
+  const existingTopicTitles = new Set((existingTopics.results || []).map((r) => r.title));
+
+  // Sync the 3 horizontal (H01–H03) + 3 vertical (V01–V03) built-in templates cleanly while preserving custom templates
+  const legacyBuiltinMap = {
+    't01-grid-elimination': 'v01-grid-elimination',
+    't02-versus-duel': 'v02-versus-duel',
+    't03-yt-linen-quiz': 'h03-yt-linen-quiz',
+    't04-pick-card-reveal': 'v03-pick-card-reveal',
+  };
+  const builtinByKey = new Map();
+  for (const row of existingRows) {
+    if (!row.is_builtin) continue;
+    const normalizedKey = legacyBuiltinMap[row.builtin_key] || row.builtin_key;
+    builtinByKey.set(normalizedKey, row.id);
+  }
+  DEFAULT_TEMPLATES.forEach((tpl, idx) => {
+    const ts = stamp - idx * 1000;
+    const matchId = builtinByKey.get(tpl.builtinKey);
+    if (matchId) {
+      stmts.push(
+        db.prepare(`
+          UPDATE psychology_studio_templates
+          SET name = ?, description = ?, platform = ?, ratio = ?, layout = ?, theme = ?, config_json = ?, builtin_key = ?, updated_at = ?
+          WHERE id = ? AND owner_id = ?
+        `).bind(tpl.name, tpl.description, tpl.platform, tpl.ratio, tpl.layout, tpl.theme, JSON.stringify(tpl.config), tpl.builtinKey, ts, matchId, ownerId)
+      );
+    } else {
       stmts.push(
         db.prepare(`
           INSERT INTO psychology_studio_templates
@@ -500,38 +663,44 @@ export async function ensureStudioSeeded(db, ownerId) {
           tpl.theme,
           JSON.stringify(tpl.config),
           tpl.builtinKey,
-          stamp - (DEFAULT_TEMPLATES.length - idx) * 1000,
-          stamp - (DEFAULT_TEMPLATES.length - idx) * 1000,
+          ts,
+          ts,
         )
       );
-    });
-  }
-  if (!Number(existingTopics?.n)) {
-    DEFAULT_TOPICS.forEach((topic, idx) => {
-      stmts.push(
-        db.prepare(`
-          INSERT INTO psychology_studio_topics
-            (id, owner_id, title, hook_en, category, gameplay, platforms_json, conflict_note, options_json, cta_en, source, status, used_count, created_at, updated_at, deleted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', 'ready', 0, ?, ?, 0)
-        `).bind(
-          `top-${crypto.randomUUID().slice(0, 12)}`,
-          ownerId,
-          topic.title,
-          topic.hookEn,
-          topic.category,
-          topic.gameplay,
-          JSON.stringify(topic.platforms),
-          topic.conflictNote,
-          JSON.stringify(topic.options),
-          topic.ctaEn,
-          stamp - (DEFAULT_TOPICS.length - idx) * 1000,
-          stamp - (DEFAULT_TOPICS.length - idx) * 1000,
-        )
-      );
-    });
-  }
+    }
+  });
+
+  // Seed topics for fresh accounts, or append the 5 newly verified YouTube viral topics on v1 -> v2 upgrade
+  const topicsToInsert = existingTopicTitles.size === 0
+    ? DEFAULT_TOPICS
+    : YT_VIRAL_TOPICS.filter((t) => !existingTopicTitles.has(t.title));
+
+  topicsToInsert.forEach((topic, idx) => {
+    const ts = stamp - idx * 1000;
+    stmts.push(
+      db.prepare(`
+        INSERT INTO psychology_studio_topics
+          (id, owner_id, title, hook_en, category, gameplay, platforms_json, conflict_note, options_json, cta_en, source, status, used_count, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', 'ready', 0, ?, ?, 0)
+      `).bind(
+        `top-${crypto.randomUUID().slice(0, 12)}`,
+        ownerId,
+        topic.title,
+        topic.hookEn,
+        topic.category,
+        topic.gameplay,
+        JSON.stringify(topic.platforms),
+        topic.conflictNote,
+        JSON.stringify(topic.options),
+        topic.ctaEn,
+        ts,
+        ts,
+      )
+    );
+  });
+
   if (stmts.length) await db.batch(stmts);
-  await kvSet(db, seedKey, { done: true, seededAt: stamp });
+  await kvSet(db, seedKeyV2, { done: true, seededAt: stamp });
 }
 
 async function listTopics(db, ownerId) {
@@ -558,7 +727,7 @@ async function generateAiTopics(env, ownerId, body = {}) {
   const count = Math.max(1, Math.min(5, Number.parseInt(body.count, 10) || 3));
   const direction = String(body.direction || '').trim().slice(0, 240);
   const platforms = normalizePlatforms(body.platforms);
-  const optionTarget = gameplay === 'versus' ? 2 : gameplay === 'scene_quiz' ? 6 : 4;
+  const optionTarget = ['versus', 'this_or_that'].includes(gameplay) ? 2 : ['scene_quiz', 'score_quiz'].includes(gameplay) ? 6 : 4;
   const catLabel = STUDIO_CATEGORIES.find((c) => c.id === category)?.label || category;
   const gpLabel = STUDIO_GAMEPLAYS.find((g) => g.id === gameplay)?.label || gameplay;
 

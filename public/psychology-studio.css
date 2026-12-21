@@ -76,9 +76,11 @@
 .psychology-studio-page .ps-row-actions button.is-play { background: var(--lf-accent); border-color: var(--lf-accent); color: #fff; font-weight: 600; }
 .psychology-studio-page .ps-row-actions button.is-danger { color: #b42318; border-color: #fecaca; }
 
-/* Template Strip in Side Preview */
-.psychology-studio-page .ps-tpl-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.psychology-studio-page .ps-tpl-strip button { padding: 5px 10px !important; min-height: 28px; border-radius: 8px; border: 1px solid var(--lf-line); background: #f8f9fd; color: #334155; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+/* Template Strip in Side Preview (Grouped 16:9 + 9:16) */
+.psychology-studio-page .ps-tpl-strip { display: grid; gap: 6px; margin-bottom: 12px; }
+.psychology-studio-page .ps-tpl-group-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.psychology-studio-page .ps-tpl-group-tag { font-size: 10.5px; font-weight: 700; color: var(--lf-muted); min-width: 54px; flex-shrink: 0; }
+.psychology-studio-page .ps-tpl-strip button { padding: 4px 9px !important; min-height: 27px; border-radius: 8px; border: 1px solid var(--lf-line); background: #f8f9fd; color: #334155; font-size: 11.5px; font-weight: 600; cursor: pointer; }
 .psychology-studio-page .ps-tpl-strip button[aria-pressed="true"] { background: #1e1b4b !important; border-color: #1e1b4b !important; color: #fff !important; }
 
 /* ==================== LIVE ANIMATED VIDEO PLAYER STAGE ==================== */
@@ -219,6 +221,46 @@
 .ps-v-spot-card strong { display: block; font-size: 14px; font-weight: 800; color: var(--v-text); margin-bottom: 4px; }
 .ps-v-spot-card p { margin: 0; font-size: 11.5px; line-height: 1.42; color: var(--v-muted); }
 
+/* Layout 5: YouTube H01 3-Photo Hidden Score Quiz (500K-1.1M views formula) */
+.ps-v-score-head { display: flex; align-items: center; justify-content: space-between; gap: 1.8cqw; margin-bottom: 1.8cqw; z-index: 4; flex-shrink: 0; }
+.ps-v-qnum { width: clamp(22px, 5.2cqw, 40px); height: clamp(22px, 5.2cqw, 40px); border-radius: 999px; background: var(--v-pill-bg); color: var(--v-pill-text); font-size: clamp(9.5px, 2.2cqw, 16px); font-weight: 800; display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 3px 8px rgba(0, 0, 0, .16); }
+.ps-v-score-prompt { flex: 1; text-align: center; font-family: var(--v-font-head); font-size: clamp(10.5px, 2.8cqw, 24px); font-weight: 800; color: var(--v-text); line-height: 1.18; text-wrap: balance; }
+.ps-v-circle-timer { width: clamp(22px, 5.2cqw, 40px); height: clamp(22px, 5.2cqw, 40px); border-radius: 999px; background: #18181b; color: #fff; font-size: clamp(9.5px, 2.1cqw, 16px); font-weight: 800; font-variant-numeric: tabular-nums; display: grid; place-items: center; flex-shrink: 0; }
+.ps-v-circle-timer.is-urgent { background: #dc2626; animation: psPulse .55s ease infinite alternate; }
+
+.ps-v-score-grid3 { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2cqw; min-height: 0; z-index: 3; padding: 0 1cqw; }
+.ps-v-score-photo { position: relative; height: 100%; min-height: 0; border-radius: min(var(--v-radius, 18px), 2.8cqw); overflow: hidden; border: 2px solid var(--v-border); box-shadow: 0 8px 18px rgba(28, 20, 14, .16); background: #dfd3c3; }
+.ps-v-score-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 3.5s ease; }
+.ps-v-score-photo.is-breathing img { transform: scale(1.05); }
+.ps-v-pt-badge { position: absolute; left: 50%; bottom: 2.2cqw; transform: translateX(-50%); min-width: clamp(22px, 5.4cqw, 44px); height: clamp(22px, 5.4cqw, 44px); padding: 0 1.2cqw; border-radius: 1.6cqw; background: #fff; color: #1f1712; border: 2px solid var(--v-accent); font-size: clamp(11px, 2.7cqw, 22px); font-weight: 900; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); animation: psPtPop .3s cubic-bezier(.18, 1.25, .3, 1) both; }
+.ps-v-score-foot { margin-top: 1.4cqw; text-align: center; font-size: clamp(8px, 1.65cqw, 13px); font-weight: 600; color: var(--v-muted); flex-shrink: 0; z-index: 4; }
+
+.ps-v-rules-list { display: flex; gap: 1.8cqw; flex-wrap: wrap; justify-content: center; margin-top: 1cqw; }
+.ps-v-rules-chip { padding: 0.7cqw 1.6cqw; border-radius: 999px; background: var(--v-surface); border: 1px solid var(--v-border); color: var(--v-text); font-size: clamp(8px, 1.6cqw, 13px); font-weight: 700; }
+
+.ps-v-score-result { flex: 1; display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 3cqw; align-items: center; min-height: 0; padding: 0.5cqw 1.5cqw; z-index: 4; animation: psFadeUp .28s ease both; }
+.ps-v-score-res-photo { width: 100%; height: 100%; max-height: 100%; border-radius: min(var(--v-radius, 18px), 2.8cqw); overflow: hidden; border: 2.5px solid var(--v-accent); box-shadow: 0 12px 26px rgba(0, 0, 0, .22); }
+.ps-v-score-res-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-v-score-res-copy { display: grid; gap: 1.2cqw; text-align: left; align-content: center; }
+.ps-v-score-range { display: inline-flex; width: fit-content; padding: 0.5cqw 1.6cqw; border-radius: 999px; background: var(--v-pill-bg); color: var(--v-pill-text); font-size: clamp(8px, 1.6cqw, 12.5px); font-weight: 800; letter-spacing: .06em; }
+.ps-v-score-res-copy h4 { margin: 0; font-family: var(--v-font-head); font-size: clamp(13px, 3.6cqw, 30px); font-weight: 900; color: var(--v-accent); line-height: 1.1; }
+.ps-v-score-res-copy p { margin: 0; font-style: italic; font-size: clamp(8.5px, 1.85cqw, 15px); line-height: 1.42; color: var(--v-text); }
+
+/* Layout 6: YouTube H02 Horizontal This or That (Split Left vs Right) */
+.ps-v-tot-wrap { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 2.2cqw; position: relative; min-height: 0; z-index: 3; }
+.ps-v-tot-card { position: relative; height: 100%; min-height: 0; border-radius: min(var(--v-radius, 20px), 2.8cqw); overflow: hidden; border: 2px solid var(--v-border); box-shadow: 0 10px 22px rgba(0, 0, 0, .18); background: #1e293b; }
+.ps-v-tot-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 3.5s ease; }
+.ps-v-tot-card.is-breathing img { transform: scale(1.05); }
+.ps-v-tot-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .04) 45%, rgba(0, 0, 0, .72) 100%); pointer-events: none; }
+.ps-v-tot-label { position: absolute; left: 2cqw; right: 2cqw; bottom: 2cqw; z-index: 3; color: #fff; text-align: center; }
+.ps-v-tot-label strong { display: block; font-size: clamp(10.5px, 2.5cqw, 21px); font-weight: 900; text-shadow: 0 2px 8px rgba(0, 0, 0, .65); }
+.ps-v-tot-label small { display: block; font-size: clamp(8px, 1.55cqw, 13px); color: rgba(255, 255, 255, .88); margin-top: 0.4cqw; }
+.ps-v-or-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 6; width: clamp(28px, 6.8cqw, 56px); height: clamp(28px, 6.8cqw, 56px); border-radius: 999px; background: var(--v-accent); color: var(--v-accent-text); font-size: clamp(10px, 2.3cqw, 19px); font-weight: 950; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 0 0 4px var(--v-bg); }
+
+/* YouTube Thumbnail Cover Mode */
+.ps-v-cover-dur { position: absolute; right: 2cqw; bottom: 1.6cqw; z-index: 8; padding: 0.4cqw 1.1cqw; border-radius: 0.8cqw; background: rgba(15, 15, 15, .86); color: #fff; font-size: clamp(8px, 1.6cqw, 13px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ps-v-cover-tag { position: absolute; left: 2cqw; bottom: 1.6cqw; z-index: 8; padding: 0.35cqw 1.1cqw; border-radius: 999px; background: var(--v-surface); border: 1px solid var(--v-border); color: var(--v-muted); font-size: clamp(7.5px, 1.4cqw, 11px); font-weight: 700; }
+
 /* Hook Interstitial & Bottom CTA */
 .ps-v-hook-overlay { position: absolute; inset: 0; z-index: 7; background: var(--v-bg); background-image: var(--v-bg-pattern); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6cqw; text-align: center; gap: 2.5cqw; animation: psFadeIn .22s ease both; }
 .ps-v-hook-overlay h3 { margin: 0; font-family: var(--v-font-head); font-size: clamp(16px, 7.2cqw, 26px); line-height: 1.2; color: var(--v-text); text-wrap: balance; }
@@ -245,11 +287,11 @@
 .psychology-studio-page .ps-beats-horizontal { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .psychology-studio-page .ps-beat-btn { text-align: left !important; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; white-space: normal !important; padding: 7px 10px !important; border-radius: 9px; border: 1px solid var(--lf-line); background: #fafbfe; cursor: pointer; display: grid !important; gap: 2px; transition: border-color .15s, background .15s; }
 .psychology-studio-page .ps-beat-btn:hover { border-color: #b4b0f5; }
-.psychology-studio-page .ps-beat-btn.is-active { border-color: var(--lf-accent) !important; background: #f3f2ff !important; color: var(--lf-text) !important; box-shadow: 0 0 0 2px rgba(92, 82, 237, .12) !important; }
-.psychology-studio-page .ps-beat-btn.is-active b,
-.psychology-studio-page .ps-beat-btn.is-active span { color: var(--lf-text) !important; }
-.psychology-studio-page .ps-beat-btn.is-active em { color: var(--lf-accent-hover) !important; }
-.psychology-studio-page .ps-beat-btn.is-active small { color: var(--lf-muted) !important; }
+.psychology-studio-page .ps-beat-btn.is-current { border-color: var(--lf-accent) !important; background: #f3f2ff !important; color: var(--lf-text) !important; box-shadow: 0 0 0 2px rgba(92, 82, 237, .12) !important; }
+.psychology-studio-page .ps-beat-btn.is-current b,
+.psychology-studio-page .ps-beat-btn.is-current span { color: var(--lf-text) !important; }
+.psychology-studio-page .ps-beat-btn.is-current em { color: var(--lf-accent-hover) !important; }
+.psychology-studio-page .ps-beat-btn.is-current small { color: var(--lf-muted) !important; }
 .psychology-studio-page .ps-beat-btn b { font-size: 11.5px; color: var(--lf-text); display: flex; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; width: 100%; }
 .psychology-studio-page .ps-beat-btn b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .psychology-studio-page .ps-beat-btn b em { font-style: normal; font-size: 10.5px; color: var(--lf-accent-hover); font-variant-numeric: tabular-nums; flex-shrink: 0; }
@@ -342,5 +384,6 @@
 @keyframes psPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 @keyframes psStampSlam { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scale(2.1); } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(-14deg) scale(1); } }
 @keyframes psCardPop { 0% { opacity: 0; transform: translateY(14px) scale(.92); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes psPtPop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) translateY(8px); } 100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); } }
 @keyframes psFadeUp { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes psFadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }

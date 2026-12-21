@@ -67,8 +67,14 @@ test('bootstrap seeds curated topics and templates once and respects deletions',
   const data1 = await res1.json();
   assert.equal(data1.topics.length, DEFAULT_TOPICS.length);
   assert.equal(data1.templates.length, DEFAULT_TEMPLATES.length);
-  assert.ok(data1.templates.some((tpl) => tpl.ratio === '16:9' && tpl.layout === 'yt_linen_quiz'));
-  assert.ok(data1.templates.some((tpl) => tpl.ratio === '9:16' && tpl.layout === 'grid_elimination'));
+  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '16:9').length, 3);
+  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '9:16').length, 3);
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_score_quiz'));
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_this_or_that'));
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_linen_quiz'));
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'grid_elimination'));
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'versus_duel'));
+  assert.ok(data1.templates.some((tpl) => tpl.layout === 'pick_card_reveal'));
   assert.ok(data1.cardLibrary.length >= 20);
 
   // Deleting a seeded topic must not re-seed on next bootstrap
@@ -192,6 +198,31 @@ test('AI topic generation parses structured JSON and auto-attaches card images',
   assert.equal(data.topics[0].source, 'ai');
   assert.equal(data.topics[0].options.length, 2);
   assert.ok(data.topics[0].options[0].imageUrl.startsWith('https://'));
+});
+
+test('v1 accounts seamlessly upgrade to 3 vertical + 3 horizontal builtins while preserving custom templates', async (t) => {
+  const { env, sqlite } = await fixture(t);
+  const nowMs = Date.now();
+  sqlite.prepare(`
+    INSERT INTO psychology_studio_templates
+      (id, owner_id, name, description, platform, ratio, layout, theme, config_json, is_builtin, builtin_key, enabled, created_at, updated_at, deleted_at)
+    VALUES
+      ('old-b1', 'admin', 'Old T01', '', 'tiktok', '9:16', 'grid_elimination', 'dark_gold', '{}', 1, 't01-grid-elimination', 1, ?, ?, 0),
+      ('old-b3', 'admin', 'Old T03', '', 'youtube_long', '16:9', 'yt_linen_quiz', 'warm_linen', '{}', 1, 't03-yt-linen-quiz', 1, ?, ?, 0),
+      ('user-c1', 'admin', 'My Custom', '', 'tiktok', '9:16', 'versus_duel', 'midnight_mood', '{}', 0, '', 1, ?, ?, 0)
+  `).run(nowMs, nowMs, nowMs, nowMs, nowMs, nowMs);
+
+  const call = makeCall(env);
+  const res = await call('/bootstrap');
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  const builtins = data.templates.filter((tpl) => tpl.isBuiltin);
+  const customs = data.templates.filter((tpl) => !tpl.isBuiltin);
+  assert.equal(builtins.length, 6);
+  assert.equal(builtins.filter((tpl) => tpl.ratio === '16:9').length, 3);
+  assert.equal(builtins.filter((tpl) => tpl.ratio === '9:16').length, 3);
+  assert.equal(customs.length, 1);
+  assert.equal(customs[0].id, 'user-c1');
 });
 
 test('psychology-studio frontend HTML includes required console stylesheets and scripts', () => {

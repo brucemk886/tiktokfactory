@@ -32,6 +32,7 @@
     // Player playback state
     playing: false,
     soundOn: true,
+    coverMode: false,
     currentTime: 0,
     activePlayerMountId: "psSidePlayerMount",
     rafId: 0,
@@ -89,8 +90,8 @@
   function getPreviewTopics(tpl) {
     const primary = getSelectedTopic();
     if (!primary) return [];
-    if (tpl?.layout === "yt_linen_quiz" && state.tab === "templates" && state.multiTopicCount > 1) {
-      const others = state.topics.filter((t) => t.id !== primary.id && (t.options?.length || 0) >= 4);
+    if (["yt_linen_quiz", "yt_score_quiz", "yt_this_or_that"].includes(tpl?.layout) && state.tab === "templates" && state.multiTopicCount > 1) {
+      const others = state.topics.filter((t) => t.id !== primary.id && (t.options?.length || 0) >= 2);
       return [primary, ...others.slice(0, state.multiTopicCount - 1)];
     }
     return [primary];
@@ -179,7 +180,126 @@
     const topic = topicsList[0];
     const ctaText = (cfg.ctaOverride || "").trim() || topic.ctaEn || "Comment your pick below 👇";
 
-    if (tpl.layout === "versus_duel") {
+    if (tpl.layout === "yt_score_quiz") {
+      // Real YouTube 500K-1.1M views formula: Rules -> 3 unlabeled vertical photos + timer -> 1/2/3 hidden point pop -> Score Bracket Archetype Result
+      const archetypes = padOptions(topic.options, 4);
+      const roundPrompts = [
+        "Choose your ideal morning aesthetic:",
+        "Pick a weekend escape that feels like home:",
+        "Which vibe pulls your eyes first?",
+      ];
+      const pointSets = [[3, 1, 2], [2, 3, 1], [1, 2, 3]];
+      const roundCount = state.tab === "templates" && state.multiTopicCount > 1 ? 3 : 2;
+      pushBeat({
+        key: "score-rules",
+        label: "01 规则开场（Rules）",
+        summary: `${topic.hookEn} · 25题 · 选图累计1–3分`,
+        dur: hookSec,
+        type: "score_rules",
+        topic,
+        archetypes,
+      });
+      for (let r = 0; r < roundCount; r += 1) {
+        const photos = [0, 1, 2].map((k) => {
+          const src = archetypes[(r * 2 + k) % archetypes.length];
+          return src || state.cardLibrary[(r * 3 + k) % Math.max(1, state.cardLibrary.length)];
+        });
+        const promptText = roundPrompts[r % roundPrompts.length];
+        const pts = pointSets[r % pointSets.length];
+        pushBeat({
+          key: `score-q-${r}`,
+          label: `0${r * 2 + 2} 第 ${r + 1} 题 · 3图无字倒计时`,
+          summary: `${promptText}（${countdownSec}s）`,
+          dur: countdownSec,
+          type: "score_countdown",
+          topic,
+          qNum: r + 1,
+          promptText,
+          photos,
+          points: pts,
+        });
+        pushBeat({
+          key: `score-pts-${r}`,
+          label: `0${r * 2 + 3} 翻出隐藏积分 1/2/3`,
+          summary: `底部弹出分数牌：${pts.join(" / ")} 分`,
+          dur: Math.max(2.0, revealSec),
+          type: "score_points",
+          topic,
+          qNum: r + 1,
+          promptText,
+          photos,
+          points: pts,
+        });
+      }
+      const resCount = Math.min(2, archetypes.length);
+      const ranges = ["56 – 75", "38 – 55", "25 – 37"];
+      for (let i = 0; i < resCount; i += 1) {
+        pushBeat({
+          key: `score-res-${i}`,
+          label: `末尾结果揭晓 · ${ranges[i]} 分`,
+          summary: `${archetypes[i].label}: ${archetypes[i].reveal || ""}`,
+          dur: Math.max(2.8, ctaSec),
+          type: "score_result",
+          topic,
+          archetype: archetypes[i],
+          scoreRange: ranges[i],
+          ctaText,
+        });
+      }
+    } else if (tpl.layout === "yt_this_or_that") {
+      // Real YouTube 180K views aesthetic This or That split-screen rounds
+      const allOpts = padOptions(topic.options, 4);
+      const roundCount = state.tab === "templates" && state.multiTopicCount > 1 ? 3 : 2;
+      pushBeat({
+        key: "tot-hook",
+        label: "01 开场主题卡",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+      });
+      for (let r = 0; r < roundCount; r += 1) {
+        const left = allOpts[(r * 2) % allOpts.length];
+        const right = allOpts[(r * 2 + 1) % allOpts.length];
+        pushBeat({
+          key: `tot-cd-${r}`,
+          label: `Round 0${r + 1} · 左右双图选择`,
+          summary: `${left.label} OR ${right.label}`,
+          dur: countdownSec,
+          type: "tot_countdown",
+          topic,
+          roundNum: r + 1,
+          roundTotal: roundCount,
+          left,
+          right,
+        });
+        pushBeat({
+          key: `tot-rev-${r}`,
+          label: `Round 0${r + 1} · 心理反差标签`,
+          summary: left.reveal || `${left.label} vs ${right.label}`,
+          dur: Math.max(2.0, revealSec),
+          type: "tot_reveal",
+          topic,
+          roundNum: r + 1,
+          roundTotal: roundCount,
+          left,
+          right,
+        });
+      }
+      pushBeat({
+        key: "tot-cta",
+        label: "结尾评论区站队",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "tot_cta",
+        topic,
+        roundNum: roundCount,
+        roundTotal: roundCount,
+        left: allOpts[0],
+        right: allOpts[1],
+        ctaText,
+      });
+    } else if (tpl.layout === "versus_duel") {
       const opts = padOptions(topic.options, 2).slice(0, 2);
       pushBeat({
         key: "vs-hook",
@@ -401,9 +521,133 @@
     const progressPct = beat && beat.dur > 0
       ? Math.max(0, Math.min(100, ((timeSec - beat.start) / beat.dur) * 100))
       : 0;
-    const isCountdownBeat = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown"].includes(beat.type);
+    const isCountdownBeat = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown"].includes(beat.type);
     const remainingInt = isCountdownBeat ? Math.max(1, Math.ceil(beat.end - timeSec)) : 0;
     const qLabel = beat.qTotal > 1 ? `Q${beat.qIdx + 1}/${beat.qTotal} · ` : "";
+
+    // 1-Click YouTube High-CTR Thumbnail Cover Preview (16:9 templates)
+    if (state.coverMode && tpl.ratio === "16:9") {
+      const topic = beat.topic || getSelectedTopic();
+      const opts = padOptions(topic?.options || [], 6);
+      const count = (topic?.options?.length || 0) >= 5 ? 6 : 4;
+      const cards = opts.slice(0, count);
+      const colsClass = count >= 5 ? "cols-6" : "cols-4";
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-headline" style="margin-bottom:1.6cqw">${esc(topic?.hookEn || "PERSONALITY QUIZ")}</div>
+          <div class="ps-v-yt-grid ${colsClass}">
+            ${cards.map((c) => `
+              <div class="ps-v-yt-card">
+                <div class="ps-v-yt-photo"><img src="${esc(c.imageUrl)}" alt="${esc(c.label)}"></div>
+                <span class="ps-v-yt-pill">${esc(c.label)}</span>
+              </div>
+            `).join("")}
+          </div>
+          <span class="ps-v-cover-tag">YouTube 高点击封面预览</span>
+          <span class="ps-v-cover-dur">8:12</span>
+        </div>
+      `;
+    }
+
+    // Layout 5: H01 YouTube 3-Photo Hidden Score Quiz
+    if (tpl.layout === "yt_score_quiz") {
+      if (beat.type === "score_rules") {
+        return `
+          <div class="ps-video-canvas" style="--v-radius:${radius}px">
+            <div class="ps-v-hook-overlay">
+              <span class="ps-v-kicker">RULES TO PLAY · ${esc(badgeText)}</span>
+              <h3>${esc(beat.topic.hookEn)}</h3>
+              <div class="ps-v-rules-list">
+                <span class="ps-v-rules-chip">① 25 Quick Photo Questions</span>
+                <span class="ps-v-rules-chip">② Hidden 1–3 Points Per Photo</span>
+                <span class="ps-v-rules-chip">③ Add Points For Final Result</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      if (beat.type === "score_result") {
+        const arch = beat.archetype || {};
+        return `
+          <div class="ps-video-canvas" style="--v-radius:${radius}px">
+            <div class="ps-v-score-result">
+              <div class="ps-v-score-res-photo">
+                <img src="${esc(arch.imageUrl || "")}" alt="${esc(arch.label || "")}">
+              </div>
+              <div class="ps-v-score-res-copy">
+                <span class="ps-v-score-range">IF YOUR SCORE IS BETWEEN ${esc(beat.scoreRange || "56 – 75")}</span>
+                <h4>${esc(arch.label || "YOUR RESULT")}</h4>
+                <p>${esc(arch.reveal || arch.sub || "")}</p>
+                <div class="ps-v-cta-bar" style="margin-top:0.8cqw">${esc(beat.ctaText || "")}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      const showPts = beat.type === "score_points";
+      const photos = beat.photos || [];
+      const pts = beat.points || [3, 1, 2];
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-score-head">
+            <span class="ps-v-qnum">0${beat.qNum || 1}</span>
+            <div class="ps-v-score-prompt">${esc(beat.promptText || beat.topic.hookEn)}</div>
+            ${showPts
+              ? `<span class="ps-v-circle-timer" data-ps-timer>✓</span>`
+              : `<span class="ps-v-circle-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>${remainingInt}</span>`}
+          </div>
+          ${cfg.showProgressBar !== false ? `<div class="ps-v-progress"><i data-ps-pbar style="width:${progressPct.toFixed(1)}%"></i></div>` : ""}
+          <div class="ps-v-score-grid3">
+            ${photos.map((p, i) => `
+              <div class="ps-v-score-photo${!showPts ? " is-breathing" : ""}">
+                <img src="${esc(p.imageUrl || p.url || "")}" alt="">
+                ${showPts ? `<span class="ps-v-pt-badge">${pts[i]}</span>` : ""}
+              </div>
+            `).join("")}
+          </div>
+          <div class="ps-v-score-foot">${showPts ? "Add your hidden points — next question coming up ✨" : "Don't overthink — go with your first instinct"}</div>
+        </div>
+      `;
+    }
+
+    // Layout 6: H02 YouTube Horizontal This or That
+    if (tpl.layout === "yt_this_or_that" && beat.type !== "hook") {
+      const showNote = beat.type === "tot_reveal" || beat.type === "tot_cta";
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-score-head">
+            <span class="ps-v-qnum">0${beat.roundNum || 1}</span>
+            <div class="ps-v-score-prompt">${esc(beat.topic.hookEn)}</div>
+            ${beat.type === "tot_countdown"
+              ? `<span class="ps-v-circle-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>${remainingInt}</span>`
+              : `<span class="ps-v-circle-timer" data-ps-timer>${esc(tpl.ratio)}</span>`}
+          </div>
+          ${cfg.showProgressBar !== false ? `<div class="ps-v-progress"><i data-ps-pbar style="width:${progressPct.toFixed(1)}%"></i></div>` : ""}
+          <div class="ps-v-tot-wrap">
+            <div class="ps-v-tot-card${beat.type === "tot_countdown" ? " is-breathing" : ""}">
+              <img src="${esc(beat.left?.imageUrl || "")}" alt="${esc(beat.left?.label || "")}">
+              <div class="ps-v-tot-label">
+                <strong>${esc(beat.left?.label || "THIS")}</strong>
+                ${beat.left?.sub ? `<small>${esc(beat.left.sub)}</small>` : ""}
+              </div>
+            </div>
+            <div class="ps-v-or-badge">${esc(stampText || "OR")}</div>
+            <div class="ps-v-tot-card${beat.type === "tot_countdown" ? " is-breathing" : ""}">
+              <img src="${esc(beat.right?.imageUrl || "")}" alt="${esc(beat.right?.label || "")}">
+              <div class="ps-v-tot-label">
+                <strong>${esc(beat.right?.label || "THAT")}</strong>
+                ${beat.right?.sub ? `<small>${esc(beat.right.sub)}</small>` : ""}
+              </div>
+            </div>
+          </div>
+          ${beat.type === "tot_cta"
+            ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
+            : showNote && beat.left?.reveal
+              ? `<div class="ps-v-yt-reading"><b>${esc(beat.left.label)}</b><span>${esc(beat.left.reveal)}</span></div>`
+              : ""}
+        </div>
+      `;
+    }
 
     if (beat.type === "hook") {
       return `
@@ -579,6 +823,7 @@
           <button type="button" data-ps-next title="下一分镜">⏭</button>
           <input type="range" class="ps-scrubber" data-ps-scrub min="0" max="100" step="0.05" value="0">
           <span class="ps-timecode" data-ps-time>00:00.0 / 00:00.0</span>
+          <button type="button" data-ps-cover hidden title="切换 YouTube 高点击封面预览">🖼 封面</button>
           <button type="button" data-ps-mute title="切换预览音效">🔊 音效</button>
         </div>
       `;
@@ -605,12 +850,33 @@
         state.currentTime = Number(e.target.value) || 0;
         syncPlayerFrame(true);
       });
+      $("[data-ps-cover]", mount).addEventListener("click", () => {
+        state.coverMode = !state.coverMode;
+        if (state.coverMode) {
+          state.playing = false;
+          stopRaf();
+          syncPlayButtons();
+        }
+        syncCoverButtons();
+        syncPlayerFrame(true);
+      });
       $("[data-ps-mute]", mount).addEventListener("click", () => {
         state.soundOn = !state.soundOn;
         syncMuteButtons();
       });
     }
     return mount;
+  }
+
+  function syncCoverButtons() {
+    const tpl = getSelectedTemplate();
+    const allowCover = tpl?.ratio === "16:9";
+    if (!allowCover) state.coverMode = false;
+    $$("[data-ps-cover]").forEach((btn) => {
+      btn.hidden = !allowCover;
+      btn.classList.toggle("is-primary", state.coverMode);
+      btn.textContent = state.coverMode ? "🎬 看正片" : "🖼 封面预览";
+    });
   }
 
   function syncMuteButtons() {
@@ -636,6 +902,10 @@
   function togglePlay() {
     const { sb } = currentStoryboard();
     if (!sb.totalSec) return;
+    if (state.coverMode) {
+      state.coverMode = false;
+      syncCoverButtons();
+    }
     if (state.playing) {
       state.playing = false;
       stopRaf();
@@ -655,6 +925,10 @@
 
   function seekTo(sec, autoplay = false) {
     const { sb } = currentStoryboard();
+    if (state.coverMode) {
+      state.coverMode = false;
+      syncCoverButtons();
+    }
     state.currentTime = Math.max(0, Math.min(sb.totalSec, Number(sec) || 0));
     state.lastBeatKey = "";
     state.lastCountdownInt = -1;
@@ -717,30 +991,31 @@
     frame.dataset.font = tpl.config?.fontStyle || "editorial";
 
     const beat = findBeatAt(sb, state.currentTime);
-    const beatSig = `${tpl.id}:${tpl.layout}:${tpl.theme}:${tpl.ratio}:${beat.key}`;
+    const beatSig = `${tpl.id}:${tpl.layout}:${tpl.theme}:${tpl.ratio}:${state.coverMode ? "cover" : beat.key}`;
+    syncCoverButtons();
 
     if (forceBeatDom || state.lastBeatKey !== beatSig) {
       state.lastBeatKey = beatSig;
       frame.innerHTML = renderCanvasHtml(tpl, beat, state.currentTime);
-      if (state.playing && tpl.config?.showTickSound !== false) {
+      if (state.playing && !state.coverMode && tpl.config?.showTickSound !== false) {
         if (beat.type === "elim_cut") playStampSfx();
-        else if (["versus_reveal", "yt_reveal", "pick_spotlight", "elim_final"].includes(beat.type)) playChimeSfx();
+        else if (["versus_reveal", "yt_reveal", "pick_spotlight", "elim_final", "score_points", "score_result", "tot_reveal"].includes(beat.type)) playChimeSfx();
       }
-    } else {
+    } else if (!state.coverMode) {
       // Smooth incremental updates without restarting animations
       const pbar = $("[data-ps-pbar]", frame);
       if (pbar && beat.dur > 0) {
         const pct = Math.max(0, Math.min(100, ((state.currentTime - beat.start) / beat.dur) * 100));
         pbar.style.width = `${pct.toFixed(1)}%`;
       }
-      const isCountdown = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown"].includes(beat.type);
+      const isCountdown = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown"].includes(beat.type);
       if (isCountdown) {
         const rem = Math.max(1, Math.ceil(beat.end - state.currentTime));
         if (rem !== state.lastCountdownInt) {
           state.lastCountdownInt = rem;
           const timerEl = $("[data-ps-timer]", frame);
           if (timerEl) {
-            timerEl.textContent = `⏱ 0${rem}`;
+            timerEl.textContent = ["score_countdown", "tot_countdown"].includes(beat.type) ? String(rem) : `⏱ 0${rem}`;
             timerEl.classList.toggle("is-urgent", rem <= 2);
           }
           if (state.playing && tpl.config?.showTickSound !== false) {
@@ -764,7 +1039,7 @@
 
   function syncBeatHighlight(activeIndex) {
     $$(".ps-beat-btn").forEach((btn) => {
-      btn.classList.toggle("is-active", Number(btn.dataset.beatIndex) === activeIndex);
+      btn.classList.toggle("is-current", Number(btn.dataset.beatIndex) === activeIndex);
     });
   }
 
@@ -926,16 +1201,21 @@
   function renderSideTemplateStrip() {
     const strip = $("#psSideTplStrip");
     if (!strip) return;
-    strip.innerHTML = state.templates.map((tpl) => {
-      const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 18);
-      return `
-        <button type="button" data-side-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">
-          ${esc(shortName)} · ${esc(tpl.ratio)}
-        </button>
-      `;
-    }).join("");
+    const hList = state.templates.filter((t) => t.ratio === "16:9");
+    const vList = state.templates.filter((t) => t.ratio !== "16:9");
+    const renderRow = (tag, list) => list.length ? `
+      <div class="ps-tpl-group-row">
+        <span class="ps-tpl-group-tag">${esc(tag)}</span>
+        ${list.map((tpl) => {
+          const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 16);
+          return `<button type="button" data-side-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">${esc(shortName)}</button>`;
+        }).join("")}
+      </div>
+    ` : "";
+    strip.innerHTML = renderRow("横版 16:9", hList) + renderRow("竖版 9:16", vList);
     $$("button[data-side-tpl]", strip).forEach((btn) => {
       btn.addEventListener("click", () => {
+        state.coverMode = false;
         selectTemplate(btn.dataset.sideTpl, true);
       });
     });
@@ -1031,7 +1311,7 @@
     $("#psCfgCtaOverride").value = cfg.ctaOverride || "";
 
     renderThemeSwatches(tpl.theme);
-    $("#psMultiTopicWrap").hidden = tpl.layout !== "yt_linen_quiz";
+    $("#psMultiTopicWrap").hidden = !["yt_linen_quiz", "yt_score_quiz", "yt_this_or_that"].includes(tpl.layout);
     $("#psTunerStatus").textContent = "";
   }
 
@@ -1074,7 +1354,7 @@
       ctaOverride: $("#psCfgCtaOverride").value.trim(),
     };
     $("#psCfgRadiusVal").textContent = String(d.config.cardRadius);
-    $("#psMultiTopicWrap").hidden = d.layout !== "yt_linen_quiz";
+    $("#psMultiTopicWrap").hidden = !["yt_linen_quiz", "yt_score_quiz", "yt_this_or_that"].includes(d.layout);
     return d;
   }
 

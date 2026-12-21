@@ -6,13 +6,17 @@ Build a decoupled, desktop-first **心理学中心** (`选题库` + `视频模�
 ## Decisions
 - **Decoupled Schema (`0103_psychology_studio.sql`)**: Introduced `psychology_studio_topics` (topics independent of visual templates) and `psychology_studio_templates` (reusable video templates with customizable theme, timing, layout, ratio, and CTA overrides). Auto-grants `psychology-studio` to existing `admin` users while keeping member/operator grants and the 18 existing content-factory checkboxes untouched.
 - **Navigation**: Added top-level admin sidebar group **心理学中心** (`psychology-center`) with two routes served by `public/psychology-studio.html`: `/psychology-studio` (`选题库`) and `/psychology-studio-templates` (`视频模板`), plus Hub shortcut card #05.
-- **4 Curated Viral Video Templates + Live Browser Previewer**:
-  - `T01` 四宫格连续淘汰 (`9:16`, `grid_elimination`)
-  - `T02` 上下极限二选一 (`9:16`, `versus_duel`)
-  - `T03` 暖纸多题连测 (`16:9` YouTube, `yt_linen_quiz`, supports 1–3 topic compilation preview)
-  - `T04` 四图第一眼潜意识 (`9:16`, `pick_card_reveal`)
+- **3 Horizontal + 3 Vertical Viral Video Templates + Live Browser Previewer**:
+  - **YouTube `16:9` (3)**:
+    - `H01` YT 3图隐藏积分连测 (`yt_score_quiz`: Rules → 3 unlabeled portrait photos + circular badge/timer → hidden `1/2/3` score pop → final score-bracket archetype reveal + 1-click 6-card YouTube thumbnail cover preview)
+    - `H02` YT This or That 审美二选一 (`yt_this_or_that`: Left vs Right split-screen + centered `OR` badge)
+    - `H03` YT 4~6格多图直觉解读 (`yt_linen_quiz`: warm-linen multi-card spotlight)
+  - **TikTok / Shorts `9:16` (3)**:
+    - `V01` 竖版四宫格连续淘汰 (`grid_elimination`)
+    - `V02` 竖版上下极限二选一 (`versus_duel`)
+    - `V03` 竖版四图第一眼潜意识 (`pick_card_reveal`)
   - Uses CSS container queries (`cqw`), real-time `requestAnimationFrame` timeline playback, Web Audio synthesized countdown/stamp/chime SFX, clickable storyboard beats, fullscreen theater preview, and Render JSON export.
-- **12 Pre-seeded Curated Topics + AI Batch Generation**: First load seeds 12 English/Chinese viral psychology topics backed by 20 live 35mm cards from `https://deeppersonaai.com/cards/*.webp` (idempotent KV guard so deletions persist), plus `POST /api/psychology-studio/topics/generate` using `KIE_API_KEY` Gemini Flash.
+- **17 Pre-seeded Curated Topics + AI Batch Generation**: Includes 5 YouTube 200K–1.1M view verified hit themes (Red/Green Flag, Loved/Hated/Secretly Admired, Which Career Suits You, Introvert/Extrovert/Ambivert, True Aesthetic Style) plus 12 relationship/life/attachment topics backed by 20 live 35mm cards from `https://deeppersonaai.com/cards/*.webp`, with idempotent `v2` seed upgrade that preserves custom templates and user deletions.
 
 ## Files Changed
 - `factory-cloud/migrations/0103_psychology_studio.sql`
