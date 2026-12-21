@@ -8,6 +8,7 @@ const api = "https://www.googleapis.com/youtube/v3/";
 const scopes = ["youtube.readonly", "youtube.upload"].map(
   (s) => "https://www.googleapis.com/auth/" + s,
 );
+const emailScope = "https://www.googleapis.com/auth/userinfo.email";
 const q = (db, s, ...v) => db.prepare(s).bind(...v);
 const one = (...args) => q(...args).first();
 const all = async (...args) => (await q(...args).all()).results;
@@ -87,6 +88,20 @@ async function authResult(env, u, url) {
     });
     const { items } = await response.json();
     if (!response.ok || items?.length !== 1) return back("channel");
+    let email = "";
+    if (data.scope.split(" ").some(s => s === emailScope || s === "email")) {
+      try {
+        const info = await google("https://openidconnect.googleapis.com/v1/userinfo", {
+          headers: { Authorization: "Bearer " + data.access_token },
+          signal: AbortSignal.timeout(5000),
+        });
+        const profile = info.ok && await info.json();
+        if (profile?.email_verified === true && typeof profile.email === "string")
+          email = profile.email.trim();
+      } catch {
+        // Missing optional profile data must not block a valid channel grant.
+      }
+    }
     const c = items[0],
       secret = await crypt(
         env,
@@ -95,10 +110,11 @@ async function authResult(env, u, url) {
       );
     await q(
       env.DB,
-      "INSERT INTO yt_channels(owner,channel,title,iv,cipher,verified_at) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,channel) DO UPDATE SET title=excluded.title,iv=excluded.iv,cipher=excluded.cipher,verified_at=excluded.verified_at,next_check=0",
+      "INSERT INTO yt_channels(owner,channel,title,email,iv,cipher,verified_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner,channel) DO UPDATE SET title=excluded.title,email=excluded.email,iv=excluded.iv,cipher=excluded.cipher,verified_at=excluded.verified_at,next_check=0",
       u.id,
       c.id,
       c.snippet.title,
+      email,
       secret.iv,
       secret.cipher,
       Date.now(),
@@ -173,7 +189,7 @@ export async function youtube(req, env, u, ctx) {
   if (req.method === "GET") {
     const channels = await all(
       db,
-      "SELECT channel,title FROM yt_channels WHERE owner=? ORDER BY title",
+      "SELECT channel,title,email FROM yt_channels WHERE owner=? ORDER BY title,email,channel",
       owner,
     );
     const jobs = !url.searchParams.has('picker') ? await all(
@@ -232,7 +248,7 @@ export async function youtube(req, env, u, ctx) {
           client_id: env.YOUTUBE_CLIENT_ID,
           redirect_uri: callback,
           response_type: "code",
-          scope: scopes.join(" "),
+          scope: [...scopes, "openid", emailScope].join(" "),
           access_type: "offline",
           prompt: "select_account consent",
         }),

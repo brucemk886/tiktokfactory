@@ -1,0 +1,1 @@
+ALTER TABLE yt_channels ADD COLUMN email TEXT NOT NULL DEFAULT '';

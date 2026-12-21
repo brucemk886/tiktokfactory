@@ -179,5 +179,5 @@ export const UI_ASSETS = {
   "/work-journal.css": "395ea5b2765d3d3de5a9",
   "/work-journal.js": "8a668b8367497e5a499b",
   "/youtube.css": "f4eb75c7c5e49be4663a",
-  "/youtube.js": "5cdbef04c810b8c9dbd2"
+  "/youtube.js": "d317a62a80448dd6aadf"
 };

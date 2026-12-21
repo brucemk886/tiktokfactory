@@ -178,7 +178,11 @@ function initPublisher() {
     $("channel").replaceChildren(
       new Option("请选择已授权频道", ""),
       ...data.channels.map(
-        (c) => new Option(c.title + " · " + c.channel, c.channel),
+        (c, i, list) => {
+          const label = c.title + " · " + (c.email || "重新连接以显示邮箱");
+          const same = list.filter(x => x.title === c.title && x.email === c.email);
+          return new Option(same.length > 1 ? label + "（" + (same.indexOf(c) + 1) + "）" : label, c.channel);
+        },
       ),
     );
     $("connect").disabled = !data.configured;

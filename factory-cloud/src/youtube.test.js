@@ -78,6 +78,7 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   const redirect = new URL(
     (await (await run({ action: "connect" })).json()).url,
   );
+  assert.match(redirect.searchParams.get("scope"), /userinfo\.email/);
   const cb =
     "/oauth/callback?code=mock&state=" + redirect.searchParams.get("state");
   await assert.rejects(run(null, cb, { ...admin, id: "other" }), /过期/);
@@ -92,6 +93,8 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
         refresh_token: "private-token",
         scope: redirect.searchParams.get("scope"),
       });
+    if (url === "https://openidconnect.googleapis.com/v1/userinfo")
+      return Response.json({email:"demo@example.com",email_verified:true});
     if (url.includes("/channels?"))
       return Response.json({
         items: [{ id: "abc", snippet: { title: "Demo" } }],
@@ -148,6 +151,7 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   assert.deepEqual(records.jobs, jobs);
   assert.deepEqual(records.videos, []);
   assert.deepEqual(picker.jobs, []);
+  assert.deepEqual(picker.channels, [{channel:"abc",title:"Demo",email:"demo@example.com"}]);
   assert.equal(picker.videos.length, 2);
   assert.equal(sessions.length, 2);
   assert.equal(sessions[0].status.containsSyntheticMedia, true);
@@ -157,6 +161,7 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   await run({action:"disconnect",channel:"abc"});
   sqlite.prepare("INSERT INTO yt_channels(owner,channel,title,cipher,iv,verified_at) VALUES(?,?,?,?,?,?)")
     .run(original.owner,original.channel,original.title,original.cipher,original.iv,Date.now());
+  assert.equal((await (await run()).json()).channels[0].email, "");
   grantStatus=503;
   await checkYoutubeGrants(env);
   assert.equal((await (await run()).json()).channels.length,1);
