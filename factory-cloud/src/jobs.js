@@ -213,17 +213,23 @@ export function isJobInModule(type, moduleKey = "") {
   return !requested || moduleForJobType(type) === requested;
 }
 
-export async function enqueueJob(db, { type, title, payload, createdBy }) {
+export async function enqueueJob(db, params) {
+  const {statement, ...job} = prepareQueuedJob(db, params);
+  await statement.run();
+  return job;
+}
+
+export function prepareQueuedJob(db, { type, title, payload, createdBy }) {
   payload = psychologyPublishPayload(type, psychologyImagePayload(type, payload));
   const id = safeId(`${type}-${Date.now()}-${randomToken(4)}`);
   const stamp = now();
-  await db.prepare(`
+  const statement = db.prepare(`
     INSERT INTO factory_jobs (
       id, type, status, title, percent, message, payload_json, result_json, error,
       created_by, worker_id, claimed_at, completed_at, created_at, updated_at
     ) VALUES (?, ?, 'queued', ?, 1, ?, ?, '{}', '', ?, '', 0, 0, ?, ?)
-  `).bind(id, type, title || type, "已加入工人队列，等待本机或其他服务器拉取。", JSON.stringify(payload || {}), createdBy || "", stamp, stamp).run();
-  return { id, type, status: "queued" };
+  `).bind(id, type, title || type, "已加入工人队列，等待本机或其他服务器拉取。", JSON.stringify(payload || {}), createdBy || "", stamp, stamp);
+  return { id, type, status: "queued", statement };
 }
 
 async function jobProgress(db, jobId) {
@@ -523,6 +529,19 @@ async function handleWorkerApi(request, env, url, ctx) {
       if(changed.meta?.changes)await storePsychologyFailures(env.DB,await failureItems(env.DB,job),diagnostic,retry?count+1:count,nextAt);
       return json({ job: null });
     }
+    const workerCopy = workerJob({ ...job, status: 'running' });
+    if (job.type === 'psychology-studio-render' && workerCopy.payload.spec?.versionId) {
+      const render = await env.DB.prepare('SELECT owner_id FROM psychology_studio_renders WHERE job_id=?').bind(job.id).first();
+      try {
+        const {prepareStudioPayload} = await import('./studio-variant-images.js');
+        workerCopy.payload = await prepareStudioPayload(env,render.owner_id,workerCopy.payload);
+      } catch (error) {
+        if (![400,409].includes(error.statusCode)) throw error;
+        const fail = await env.DB.prepare("UPDATE factory_jobs SET status='failed',error=?,updated_at=? WHERE id=? AND status='queued'").bind(error.message,now(),job.id).run();
+        if(fail.meta.changes) await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB,{...job,status:'failed',error:error.message});
+        return json({job:null});
+      }
+    }
     const stamp = now();
     const changed = await env.DB.prepare(`
       UPDATE factory_jobs
@@ -534,7 +553,7 @@ async function handleWorkerApi(request, env, url, ctx) {
     if (job.type === "psychology-studio-render") {
       await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, { ...job, status: "running", message: "工人机已接单", percent: 2 });
     }
-    return json({ job: workerJob({ ...job, status: "running" }) });
+    return json({ job: workerCopy });
   }
 
   const jobMatch = pathname.match(/^\/api\/worker\/jobs\/([^/]+)$/);

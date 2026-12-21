@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true">
   <link rel="stylesheet" href="/psychology-workspace.css">
   <link rel="stylesheet" href="/psychology-studio.css">
+  <link rel="stylesheet" href="/studio-workflow.css">
+  <link rel="stylesheet" href="/studio-benchmarks.css">
+  <link rel="stylesheet" href="/studio-variant-images.css">
   <script src="/admin-ui.js" defer></script>
 </head>
 <body class="work-page module-page psychology-module lf-console psychology-workspace-page psychology-studio-page">
@@ -19,11 +22,12 @@
     <header class="page-head">
       <div>
         <h1 id="psPageTitle">心理学选题库</h1>
-        <p id="psPageLead" class="page-lead">纯内容资产管理：统一沉淀中英文爆款选题、核心冲突与卡片配图，不绑定任何固定视频模板；点击任意题目的「试播预览」可按需弹窗看效果。</p>
+        <p id="psPageLead" class="page-lead">保留原题，为 TikTok 和 YouTube 分别创作、换图和出片。</p>
       </div>
       <div id="psTopicsActions" class="ps-head-actions">
         <button type="button" id="psOpenQueueBtn">🎬 渲染队列 <span id="psRenderQueueBadge" class="ps-count-pill">0</span></button>
-        <button type="button" id="psOpenAiBtn">✨ AI 批量出题</button>
+        <button type="button" id="psBench">从对标出题</button>
+        <button type="button" id="psOpenAiBtn">AI 批量出题</button>
         <button type="button" id="psOpenNewTopicBtn" class="primary-action">＋ 新增选题</button>
       </div>
       <div id="psTemplatesActions" class="ps-head-actions" hidden>
@@ -32,6 +36,8 @@
       </div>
     </header>
 
+    <div id="wfActions" class="wf-tools" hidden></div>
+    <section id="wfPanel" hidden></section>
     <section id="psTopicsKpis" class="ps-kpis" aria-label="选题库概览">
       <article>
         <span>选题总数</span>
@@ -41,7 +47,7 @@
       <article>
         <span>可生产</span>
         <strong id="psKpiReady">—</strong>
-        <small>已就绪，可直接套任意模板</small>
+        <small>可按渠道生成版本</small>
       </article>
       <article>
         <span>待审核</span>
@@ -49,7 +55,7 @@
         <small>待人工核对文案与配图</small>
       </article>
       <article>
-        <span>来源构成</span>
+        <span>创作版本</span>
         <strong id="psKpiSources">—</strong>
         <small id="psKpiSourcesSub">精选母题 / AI 生成 / 手动录入</small>
       </article>
@@ -83,9 +89,9 @@
     <!-- VIEW 1: PURE FULL-WIDTH TOPIC BANK (NO PERMANENT PREVIEW COLUMN) -->
     <section id="psTopicsPanel" class="ps-topics-full">
       <div class="ps-panel">
-        <div id="psCategoryPills" class="ps-pills" role="group" aria-label="按分类筛选"></div>
+        <div class="wf-line"><div id="psCategoryPills" class="ps-pills" role="group" aria-label="内容主线"></div><button id="wfMulti" disabled>批量创作</button></div>
         <div class="ps-filter-bar">
-          <label>玩法方向
+          <label>细分主题<select id="wfCategory"></select></label><label>玩法方向
             <select id="psFilterGameplay">
               <option value="all">全部玩法</option>
             </select>
@@ -385,7 +391,7 @@
       <label>补充创意方向（可选）
         <textarea id="psAiDirection" rows="3" maxlength="240" placeholder="例如：针对美国 20-35 岁女生，聚焦回避型依恋和感情安全感，强评论争议感…"></textarea>
       </label>
-      <p id="psAiHint" class="ps-subtle-line">生成后会自动匹配氛围图并直接入库，马上就能在模板里播放预览。</p>
+      <p id="refHint" hidden></p><p id="psAiHint" class="ps-subtle-line">生成后会自动匹配氛围图并直接入库，马上就能在模板里播放预览。</p>
       <p id="psAiError" class="ps-error-line" hidden></p>
       <div class="ps-dialog-foot">
         <button type="button" data-close>取消</button>
@@ -520,6 +526,9 @@
   </dialog>
 
   <script src="/access.js"></script>
+  <script src="/studio-benchmarks.js" defer></script>
+  <script src="/studio-variant-images.js" defer></script>
+  <script src="/studio-workflow.js" defer></script>
   <script src="/psychology-studio.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+.svi-dialog {
+  width: min(790px, 90vw); max-width: none; max-height: 92vh;
+  margin: auto; padding: 0; border: 1px solid var(--lf-line); border-radius: 18px;
+  color: var(--lf-text); background: var(--lf-surface); box-shadow: 0 24px 80px #0f214435;
+}
+.svi-dialog::backdrop { background: #11244966; }
+.svi-dialog header, .svi-dialog footer, .svi-dialog .svi-row {
+  display: flex; align-items: center; gap: 12px;
+}
+.svi-dialog header, .svi-dialog footer {
+  justify-content: space-between; padding: 14px 21px;
+}
+.svi-dialog header { border-bottom: 1px solid var(--lf-line); font-size: 16px; }
+.svi-dialog footer { border-top: 1px solid var(--lf-line); }
+.svi-dialog small, .svi-dialog [role=status] { color: var(--lf-muted); font-size: 12px; }
+.svi-dialog main { display: grid; gap: 10px; padding: 16px 21px; margin: 0; min-width: 0; }
+.svi-dialog main > * { min-width: 0; }
+.svi-dialog .svi-row b { font-size: 14px; overflow-wrap: anywhere; }
+.svi-dialog .svi-row > :last-child { margin-left: auto; }
+.svi-dialog .svi-row select { width: auto; }
+.svi-dialog .svi-work { display: grid; grid-template-columns: 228px 1fr; gap: 17px; align-items: center; }
+.svi-dialog .svi-preview { width: 228px; height: 228px; border-radius: 13px; background:#f1f4f9; object-fit: contain; }
+.svi-dialog textarea { width: 100%; display: block; padding: 10px; margin: 7px 0; min-height: 132px; resize: vertical; font-size: 13px; line-height: 1.5; }
+.svi-dialog .svi-gallery, .svi-dialog .svi-strip {
+  display: flex; flex-wrap: nowrap; overflow: auto; gap: 7px; padding-bottom: 5px;
+  font-size: 13px; color: var(--lf-muted); align-items: center;
+}
+.svi-dialog .svi-strip:has(button:only-child) { display: none; }
+.svi-dialog .svi-gallery button, .svi-dialog .svi-strip button {
+  flex: none; display: block; width: 66px; height: auto; padding: 3px !important;
+  background: white; border: 2px solid transparent; border-radius: 10px; text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px;
+}
+.svi-dialog .svi-strip button[aria-pressed=true], .svi-dialog .svi-gallery button:hover {
+  border-color: var(--lf-accent); color: var(--lf-accent-hover);
+}
+.svi-dialog button img { display: block; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
+.svi-dialog [role=alert] { color: #b42318; font-size: 13px; }
+.svi-dialog [role=alert]:empty { display: none; }
+.svi-dialog button[data-id=generate] { color: var(--lf-accent-hover); background: #efefff; border-color: #d9dcff; }

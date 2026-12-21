@@ -159,7 +159,12 @@ export default {
       ctx.waitUntil(runScheduledSteps(controller.cron,[['ai-video',async()=> (await import('./ai-video.js')).tick(env)],['ai-images',async()=> (await import('./ai-studio.js')).tickImages(env)]]));
       await runScheduledSteps(controller.cron,[['imported-photos',async()=> (await import('./psychology-imported-photos.js')).dispatchImportedPhotos(env)],['psychology-operating-check',async()=> (await import('./psychology-production-checks.js')).runProductionCheck(env)],['adaptive-generation',async()=> (await import('./psychology-adaptive-production.js')).dispatchAdaptiveProduction(env)],['cloud-photos',async()=> (await import('./psychology-cloud-queue.js')).dispatchCloudPhotos(env)],['psychology-comments',()=>runScheduledComments(env)],['psychology-auto-replies',()=>dispatchAutoReplies(env)],['psychology-copy-library',()=>dispatchCopyExtractions(env)],['ops-report-facts',async()=> (await import('./psychology-report-facts.js')).backfillReportFacts(env)],['photo-factory',async()=> (await import('./photo-factory-execution.js')).tickPhotoFactory(env)]]);await runPendingAutopilotFill(env);return;}
     if(controller.cron==='*/5 * * * *'){
-      ctx.waitUntil(import('./youtube.js').then(m=>m.checkYoutubeGrants(env)));
+      const background=Promise.all([
+        runScheduledSteps(controller.cron,[['youtube-grants',async()=> (await import('./youtube.js')).checkYoutubeGrants(env)]]),
+        runScheduledSteps(controller.cron,[['studio-plans',async()=> (await import('./psychology-studio.js')).tickStudioPlans(env)]]),
+      ]);
+      if(ctx?.waitUntil) ctx.waitUntil(background);
+      else await background;
       await runScheduledSteps(controller.cron,[['psychology-schedule-watchdog',async()=> (await import('./psychology-schedule-health.js')).watchScheduling(env)],['psychology-publish-recovery',()=>reconcilePsychologyGroups(env)],['remake-batch',async()=>(await import('./remake-batch.js')).tickImageBatches(env)]]);return;}
     if(controller.cron==='0 * * * *'){await runScheduledSteps(controller.cron,[['psychology-video-hit-cleanup',()=>collectVideoHitAssets(env)]]);return;}
     const results = await runScheduledSteps(controller.cron, [

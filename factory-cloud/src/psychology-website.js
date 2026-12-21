@@ -2,7 +2,35 @@ import {readWebsiteFunnel} from './psychology-website-funnel.js';
 import {createWebsiteLinks,readWebsiteLinks,readWebsiteLinkAccounts} from './psychology-website-links.js';
 import { json, errorJson, readJson } from './http.js';
 import { handleConversionCampaign } from './psychology-conversion.js';
-import { websiteWindow, websitePage, readWebsiteAnalytics } from './psychology-website-data.js';
+import { PRODUCTION_SESSION, websiteWindow, websitePage, readWebsiteAnalytics } from './psychology-website-data.js';
+
+
+// Access is guarded by the website campaign owner check and studio grant.
+// Match all four attribution fields. Return only counts for this creator's versions.
+async function studioOutcomes(env,user,url,now){
+ const member=await env.DB.prepare("SELECT sidebar_modules_json AS modules FROM factory_users WHERE id=? AND username=? AND active=1 AND role='admin'").bind(user.id,user.username).first();
+ if(!member||!JSON.parse(member.modules).includes('psychology-studio')) return errorJson('需要心理学创作权限。',403);
+ const ids=[...new Set(url.searchParams.get('studioVersions').split(','))];
+ if(!ids.length||ids.length>24||ids.some(id=>!/^v-[a-f0-9-]{36}$/.test(id)))return errorJson('版本参数无效。',400);
+ const {results:versions}=await env.DB.prepare(`SELECT id,topic_id,platform FROM psychology_studio_versions
+  WHERE owner_id=? AND deleted_at=0 AND id IN (SELECT value FROM json_each(?)) AND json_extract(draft_json,'$.goal')='site_traffic'`).bind(user.id,JSON.stringify(ids)).all();
+ if(versions.length!==ids.length)return errorJson('请刷新当前版本列表。',403);
+ if(!env.DEEP_PERSONA_DB)return errorJson('独立站数据尚未连接。',503);
+ const {start,end}=websiteWindow(new URLSearchParams({period:'30d'}),now);
+ const q=env.DEEP_PERSONA_DB.prepare(`WITH requested AS (
+  SELECT json_extract(value,'$.id') id,json_extract(value,'$.topic_id') topic,json_extract(value,'$.platform') platform FROM json_each(?)
+ )
+ SELECT v.id,COUNT(*) started,
+  SUM(s.completed_at IS NOT NULL OR EXISTS(SELECT 1 FROM quiz_events e WHERE e.session_id=s.id AND e.event_name='email_gate_viewed')) finished,
+  SUM(EXISTS(SELECT 1 FROM quiz_reports r JOIN payment_orders o ON o.report_id=r.id WHERE r.session_id=s.id AND o.livemode=1
+    AND o.amount_cents>0 AND o.paid_at IS NOT NULL AND o.status IN ('paid','refunded'))) paid
+ FROM requested v JOIN quiz_attribution a ON a.content=v.id AND a.campaign=v.topic AND a.medium=v.platform
+ AND a.source=CASE WHEN v.platform='tiktok' THEN 'tiktok' ELSE 'youtube' END
+ JOIN quiz_sessions s ON s.id=a.session_id WHERE ${PRODUCTION_SESSION} AND datetime(s.started_at)>=datetime(?) AND datetime(s.started_at)<datetime(?)
+ GROUP BY v.id`).bind(JSON.stringify(versions),start,end);
+ const [result]=await env.DEEP_PERSONA_DB.batch([q]);
+ return json({counts:result.results},200,{'Cache-Control':'private, no-store'});
+}
 
 export const WEBSITE_ANALYTICS_PATH='/api/psychology-website';
 export async function handlePsychologyWebsite(request,env,url,session,{now=Date.now()}={}){
@@ -20,6 +48,7 @@ export async function handlePsychologyWebsite(request,env,url,session,{now=Date.
   const context=await response.json();
   const campaign=await env.DB.prepare('SELECT owner FROM psychology_conversion_campaigns WHERE project_key=?').bind(context.projectId).first();
   if(!campaign||campaign.owner!==session.user.username)return errorJson(linkRequest?'仅心理学转化项目负责人可管理主页链接。':'仅心理学转化项目负责人可查看全站订单与流量。',403);
+  if(!linkRequest&&url.searchParams.has('studioVersions'))return await studioOutcomes(env,session.user,url,now);
   if(linkRequest){
    let result={};if(creating){const body=await readJson(request);if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>key!=='connectionIds'))return errorJson('仅支持选择生成短链接的账号。',400);result=await createWebsiteLinks(env.DB,context,now,body.connectionIds);}
    return json({...result,accounts:await readWebsiteLinkAccounts(env.DB,context)},200,{'Cache-Control':'private, no-store'});

@@ -1,0 +1,64 @@
+.psychology-studio-page .wf-line,.wf-tools,.wf-dialog header,.wf-dialog footer {
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.wf-line,.wf-dialog header{justify-content:space-between}
+.psychology-studio-page .wf-line .ps-pills{flex:1;margin:0}
+.psychology-studio-page #wfMulti:not(:disabled){background:var(--lf-accent);color:#fff}
+.psychology-studio-page .wf-line:has(.ps-pills){margin-bottom:12px}
+.psychology-studio-page :is(.wf-dialog,#wfPanel,#wfActions,.wf-meta) a{color:var(--lf-accent);font-size:13px;text-decoration:none;font-weight:600}
+.psychology-studio-page .wf-meta a{margin-left:10px}
+.wf-meta,.wf-dialog small,#wfPanel small{font-size:12px;color:var(--lf-muted);line-height:1.65;overflow-wrap:anywhere}
+.wf-meta{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.psychology-studio-page [data-choose],.wf-dialog input[type=checkbox]{appearance:auto;width:16px!important;height:16px!important;min-height:0!important;flex:none;accent-color:var(--lf-accent);margin:2px 0}
+.psychology-studio-page .ps-topic-card:has([data-choose]:checked){border-color:var(--lf-accent);background:#f6f6ff}
+.psychology-studio-page .ps-topic-card.is-selected:not(:has([data-choose]:checked)){border-color:var(--lf-line);box-shadow:none;background:white}
+.psychology-studio-page dialog.wf-dialog{background:#fff;color:var(--lf-text);width:min(1060px,94vw);max-width:94vw;border:none;box-shadow:0 18px 55px #17265833;max-height:91vh;border-radius:16px;padding:0;margin:auto;font-size:14px;overflow:hidden}
+.wf-dialog::backdrop{background:rgb(16 24 50 / 46%)}
+.wf-dialog[open]{display:flex;flex-direction:column}
+.wf-dialog header,.wf-dialog footer{padding:15px 22px;flex:none}
+.wf-dialog header{border-bottom:1px solid var(--lf-line)}
+.wf-dialog h2{font-size:17px;margin:0;max-width:85%;line-height:1.4}
+.wf-dialog footer{border-top:1px solid var(--lf-line);justify-content:flex-end}
+.wf-dialog .wf-note{margin-right:auto;flex:1}
+.wf-dialog .wf-body{overflow:auto;display:grid;gap:16px;padding:20px 22px;overscroll-behavior:contain;overflow-wrap:anywhere}
+.psychology-studio-page .wf-dialog label{display:grid;gap:5px;font-size:12px;font-weight:600;min-width:0;color:var(--lf-text-2)}
+.psychology-studio-page .wf-dialog label.wf-check{display:flex;align-items:center;gap:7px;font-size:13px}
+.psychology-studio-page .wf-dialog :is(select,input:not([type=checkbox]),textarea){width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;min-height:36px;border:1px solid var(--lf-line-strong);font-size:13px;line-height:1.5;border-radius:8px;font-weight:400}
+.psychology-studio-page .wf-dialog textarea{resize:vertical}
+.psychology-studio-page .wf-dialog :disabled{opacity:.7}
+.wf-channel,.wf-grid{display:grid;grid-template-columns:215px 1fr minmax(0,2.1fr) 1.1fr;gap:14px;align-items:center}
+.wf-channel{border-bottom:1px solid var(--lf-line);padding:12px 0}
+.wf-grid{grid-template-columns:1.5fr 1.5fr 1fr 1fr}
+.wf-dialog .wf-tools{align-items:end}
+.wf-dialog .wf-tools label:first-child{flex:1}
+.wf-dialog .wf-tools label.wf-check{padding-bottom:7px}
+.wf-summary{font-size:13px;line-height:1.9;color:#434574;border-radius:10px;background:#f1f3ff;padding:14px 18px}
+.wf-note{font-size:13px;color:#ae4916;overflow-wrap:anywhere}
+.wf-dialog fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;min-width:0}
+.wf-wide{grid-column:1/-1}
+.wf-card{display:grid;grid-template-columns:124px minmax(0,1fr);padding:12px;gap:14px;border:1px solid var(--lf-line);border-radius:12px;background:#fafbff}
+.wf-card img{width:124px;height:164px;border-radius:8px;object-fit:cover;margin-bottom:8px}
+.wf-card button{width:100%}
+.wf-card label+label,.wf-card details{margin-top:6px}
+.wf-card summary{font-size:12px;color:var(--lf-accent);cursor:pointer}
+#wfTrial:empty{display:none}
+#wfTrial p{font-size:13px;line-height:1.7;margin:0;padding:8px;border-bottom:1px solid var(--lf-line)}
+#wfActions{margin-bottom:16px;padding:14px 16px;background:#fff;border:1px solid var(--lf-line);border-radius:12px}
+#wfActions select{width:auto;max-width:350px}
+#wfPanel{color:var(--lf-text);font-size:14px}
+.wf-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(356px,1fr));gap:16px;margin:14px 0}
+.wf-item{display:flex;flex-direction:column;overflow-wrap:anywhere;min-width:0;border:1px solid var(--lf-line);background:#fff;padding:16px;gap:10px;border-radius:14px}
+.wf-item .wf-tools{margin-top:auto;padding-top:12px;border-top:1px solid var(--lf-line);gap:8px}
+.wf-item .wf-tools button{font-size:12px;padding:6px 10px}
+.wf-strip{display:flex;gap:4px;overflow:hidden;border-radius:9px;height:130px;background:#f3f5fa}
+.wf-strip img{min-width:0;flex:1;object-fit:cover}
+.wf-stage{background:#fdf3d8;color:#935307;font-weight:600;font-size:12px;padding:4px 8px;border-radius:20px}
+.wf-stage[data-status=done]{background:#e6f8ef;color:#107050}
+.wf-stage[data-status=failed]{background:#fff0f0;color:#b42318}
+.wf-hook{line-height:1.5;font-size:14px;color:#434574}
+.wf-empty{padding:60px 20px;text-align:center;border-radius:12px;border:1px dashed #cdd4e5;background:white;color:var(--lf-muted)}
+.wf-pager{justify-content:center}
+
+.psychology-studio-page :is(#wfActions,.wf-dialog,.ps-filter-bar) select{appearance:auto!important;background-image:none!important;cursor:pointer}
+.wf-channel .wf-check{line-height:1.6}
+.wf-dialog select[name=repeat]{min-width:104px}

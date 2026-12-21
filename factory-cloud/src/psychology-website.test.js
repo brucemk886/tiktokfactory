@@ -128,6 +128,27 @@ async function endpointFixture(t){
   return {status:response.status,data:await response.json(),headers:response.headers};
  }return {...f,site:s,user,call};
 }
+
+test('studio feedback only aggregates owned campaigns and matches channel, topic and version',async t=>{
+ const f=await endpointFixture(t);
+ const id='v-'+crypto.randomUUID();
+ const query='studioVersions='+id;
+ assert.equal((await f.call(query)).status,403);
+ f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='admin'").run(JSON.stringify(['psychology-studio','psychology-website']));
+ f.sqlite.prepare("INSERT INTO psychology_studio_versions (id,owner_id,topic_id,platform,ordinal,template_id,draft_json,created_at,updated_at) VALUES (?,'admin','topic','youtube_long',1,'tpl',?,0,0)").run(id,JSON.stringify({goal:'site_traffic'}));
+ const attrs={source:'youtube',campaign:'topic',medium:'youtube_long',content:id};
+ f.site.session('new',attrs);f.site.order('new-paid','new');
+ f.site.session('incomplete',{...attrs,finished:false});
+ f.site.session('wrong',{...attrs,campaign:'other'});
+ f.site.session('wrongSite',{...attrs,source:'tiktok'});
+ f.site.session('test',attrs);f.site.order('test-paid','test',{live:0});
+ const result=await f.call(query);
+ assert.equal(result.status,200);
+ assert.deepEqual(result.data,{counts:[{id,started:2,finished:1,paid:1}]});
+ f.sqlite.exec("UPDATE psychology_studio_versions SET owner_id='other'");
+ assert.equal((await f.call(query)).status,403);
+});
+
 test('fresh role, module, owner and login checks; GET never modifies either database',async t=>{
  const f=await endpointFixture(t),before=f.sqlite.prepare('SELECT total_changes() n').get().n;
  const first=await f.call();assert.equal(first.status,200,JSON.stringify(first));assert.match(first.headers.get('cache-control'),/no-store/);

@@ -121,6 +121,8 @@ function renderCanonicalSidebars(user, sidebarModules) {
         const group = { id: "psychology-center", label: "心理学中心" };
         return [
           { ...item, group, label: "选题库", href: "/psychology-studio" },
+          { ...item, group, id: "psychology-studio-versions", href: "/psychology-studio-versions", label: "创作版本" },
+          { ...item, group, id: "psychology-studio-plans", href: "/psychology-studio-plans", label: "运营计划" },
           { ...item, group, id: "psychology-studio-templates", href: "/psychology-studio-templates", label: "视频模板" },
         ];
       }

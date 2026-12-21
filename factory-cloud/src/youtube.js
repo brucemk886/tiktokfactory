@@ -210,6 +210,23 @@ export async function youtube(req, env, u, ctx) {
           "%" + (url.searchParams.get("q") || "") + "%",
           url.searchParams.get("asset") || "",
         );
+    // Deep links select an existing ready asset. Copy only the corresponding
+    // owner's completed Studio metadata into its editable upload draft.
+    const pickedId = url.searchParams.get("asset");
+    if (pickedId && url.searchParams.has("picker") && u.sidebarModules.includes("psychology-studio")) {
+      const picked = videos.find((v) => v.id === pickedId);
+      if (picked) {
+        const render = await one(
+          db,
+          "SELECT title,caption FROM psychology_studio_renders WHERE owner_id=? AND video_asset_id=? AND status='done' ORDER BY created_at DESC LIMIT 1",
+          owner, pickedId,
+        );
+        if (render) {
+          picked.title = render.title || picked.title;
+          picked.description = render.caption;
+        }
+      }
+    }
     return json({ channels, jobs, videos, configured: configured(env) });
   }
   check(

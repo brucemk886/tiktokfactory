@@ -2,6 +2,8 @@ const PAGE_FILES = {
   "/youtube": "youtube.html",
   "/youtube-records": "youtube-records.html",
   "/psychology-studio": "psychology-studio.html",
+  "/psychology-studio-versions": "psychology-studio.html",
+  "/psychology-studio-plans": "psychology-studio.html",
   "/psychology-studio-templates": "psychology-studio.html",
   "/psychology-benchmarks": "psychology-benchmarks.html",
   "/psychology-video-hits": "psychology-video-hits.html",

@@ -49,6 +49,14 @@
     audioCtx: null,
   };
 
+  const workflow=window.studioWorkflow({state,esc,apiFetch,showGlobalStatus,renderTopicsList,openQueueDialog,openAiDialog,
+    preview(story) {
+      state.versionStory=story;
+      state.coverMode=false;
+      state.lastBeatKey="";
+      openTheaterModal();
+    }
+  });
   function esc(value) {
     return String(value ?? "")
       .replace(/&/g, "&amp;")
@@ -1290,7 +1298,7 @@
 
   function syncCoverButtons() {
     const tpl = getSelectedTemplate();
-    const allowCover = tpl?.ratio === "16:9";
+    const allowCover = (state.versionStory?.tpl||tpl)?.ratio === "16:9";
     if (!allowCover) state.coverMode = false;
     $$("[data-ps-cover]").forEach((btn) => {
       btn.hidden = !allowCover;
@@ -1306,6 +1314,7 @@
   }
 
   function currentStoryboard() {
+    if(state.versionStory) return state.versionStory;
     const tpl = getSelectedTemplate();
     const topics = getPreviewTopics(tpl);
     return { tpl, topics, sb: buildStoryboard(tpl, topics) };
@@ -1490,7 +1499,7 @@
       });
     });
 
-    const topic = getSelectedTopic();
+    const topic = state.versionStory?.topics[0] || getSelectedTopic();
     const comboEl = $("#psKpiCombo");
     const comboSub = $("#psKpiComboSub");
     if (comboEl) comboEl.textContent = tpl ? tpl.name : "—";
@@ -1505,17 +1514,15 @@
   function renderKpis() {
     const readyCount = state.topics.filter((t) => t.status === "ready").length;
     const draftCount = state.topics.filter((t) => t.status === "draft").length;
-    const aiCount = state.topics.filter((t) => t.source === "ai").length;
-    const manualCount = state.topics.filter((t) => t.source === "manual").length;
-    const seedCount = state.topics.filter((t) => t.source === "seed").length;
+    const stats=workflow.stats();
     const catCount = new Set(state.topics.map((t) => t.category)).size;
 
     if ($("#psKpiTopics")) $("#psKpiTopics").textContent = String(state.topics.length);
     if ($("#psKpiTopicsSub")) $("#psKpiTopicsSub").textContent = `覆盖 ${catCount} 个心理学细分方向`;
     if ($("#psKpiReady")) $("#psKpiReady").textContent = String(readyCount);
     if ($("#psKpiDraft")) $("#psKpiDraft").textContent = String(draftCount);
-    if ($("#psKpiSources")) $("#psKpiSources").textContent = `${aiCount} AI / ${manualCount + seedCount} 库`;
-    if ($("#psKpiSourcesSub")) $("#psKpiSourcesSub").textContent = `精选母题 ${seedCount} · 手动 ${manualCount} · AI ${aiCount}`;
+    if ($("#psKpiSources")) $("#psKpiSources").textContent = stats.total;
+    if ($("#psKpiSourcesSub")) $("#psKpiSourcesSub").textContent = `待审版本 ${stats.drafts} · 已提交 ${stats.total-stats.drafts}`;
 
     const vCount = state.templates.filter((t) => t.ratio === "9:16").length;
     const hCount = state.templates.filter((t) => t.ratio === "16:9").length;
@@ -1528,8 +1535,8 @@
 
   function renderCategoryPills() {
     const counts = { all: state.topics.length };
-    state.topics.forEach((t) => { counts[t.category] = (counts[t.category] || 0) + 1; });
-    const items = [{ id: "all", label: "全部分类" }, ...state.categories];
+    state.topics.forEach(t=>{const k=workflow.line(t); counts[k]=(counts[k]||0)+1;});
+    const items=[{id:"all",label:"全部主线"}, ...workflow.lines];
     $("#psCategoryPills").innerHTML = items.map((cat) => `
       <button type="button" data-cat="${esc(cat.id)}" aria-pressed="${state.filterCat === cat.id}">
         ${esc(cat.label)} <span>${counts[cat.id] || 0}</span>
@@ -1538,6 +1545,7 @@
     $$("#psCategoryPills button").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.filterCat = btn.dataset.cat;
+        workflow.syncCategory();
         renderCategoryPills();
         renderTopicsList();
       });
@@ -1547,7 +1555,8 @@
   function filteredTopics() {
     const q = state.filterSearch.trim().toLowerCase();
     return state.topics.filter((t) => {
-      if (state.filterCat !== "all" && t.category !== state.filterCat) return false;
+      if (state.filterCat !== "all" && workflow.line(t) !== state.filterCat) return false;
+      if ($("#wfCategory").value && $("#wfCategory").value !== t.category) return false;
       if (state.filterGameplay !== "all" && t.gameplay !== state.filterGameplay) return false;
       if (state.filterPlatform !== "all" && !(t.platforms || []).includes(state.filterPlatform)) return false;
       if (state.filterStatus !== "all" && t.status !== state.filterStatus) return false;
@@ -1577,7 +1586,7 @@
 
   function renderTopicsList() {
     const list = filteredTopics();
-    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题（全宽审题视图；需要看视频效果时点卡片上的「▶ 试播预览」）`;
+    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题 · 勾选后可跨渠道批量创作`;
     const container = $("#psTopicsList");
     if (!list.length) {
       container.innerHTML = `<div class="ps-subtle-line" style="padding:28px;text-align:center;grid-column:1/-1">暂无匹配选题，可切换筛选条件或点击右上角「✨ AI 批量出题」/「＋ 新增选题」。</div>`;
@@ -1600,6 +1609,7 @@
       return `
         <article class="ps-topic-card${selected ? " is-selected" : ""}" data-topic-id="${esc(topic.id)}">
           <div class="ps-topic-top">
+            ${workflow.checkbox(topic)}
             <div class="ps-topic-titles">
               <strong>${esc(topic.title)}</strong>
               <span class="ps-topic-hook">“${esc(topic.hookEn)}”</span>
@@ -1612,6 +1622,7 @@
             </div>
           </div>
           <div class="ps-topic-thumbs">${thumbs}</div>
+          ${workflow.identity(topic)}
           <div class="ps-topic-foot">
             <div class="ps-topic-badges">
               ${platformBadges}
@@ -1619,8 +1630,9 @@
               <span class="ps-badge">${(topic.options || []).length} 张卡片</span>
             </div>
             <div class="ps-row-actions">
-              <button type="button" class="is-play" data-act="preview" data-id="${esc(topic.id)}">▶ 试播预览</button>
-              <button type="button" class="is-render" data-act="render" data-id="${esc(topic.id)}">🎬 渲染 MP4</button>
+              <button type="button" class="is-play" data-act="create" data-id="${esc(topic.id)}" ${topic.status==="ready"?"":"disabled"}>生成版本</button>
+              <button type="button" data-act="preview" data-id="${esc(topic.id)}">试播</button>
+              <button type="button" class="is-render" data-act="render" data-id="${esc(topic.id)}" ${topic.status==="ready"?"":"disabled"}>直接出片</button>
               <button type="button" data-act="edit" data-id="${esc(topic.id)}">编辑</button>
               <button type="button" data-act="dup" data-id="${esc(topic.id)}">复制</button>
               <button type="button" class="is-danger" data-act="del" data-id="${esc(topic.id)}">删除</button>
@@ -1635,6 +1647,7 @@
         e.stopPropagation();
         const id = btn.dataset.id;
         const act = btn.dataset.act;
+        if (act === "create") return workflow.create([id]);
         if (act === "preview") {
           const topic = state.topics.find((t) => t.id === id);
           state.selectedTopicId = id;
@@ -1875,8 +1888,8 @@
     document.title = isTemplates ? "视频模板 · 心理学中心" : "选题库 · 心理学中心";
     $("#psPageTitle").textContent = isTemplates ? "视频模板" : "心理学选题库";
     $("#psPageLead").textContent = isTemplates
-      ? "纯视觉外壳管理：5 套 YouTube 16:9 横版（H01–H05）+ 5 套 TikTok/Shorts 9:16 竖版（V01–V05），区分「平台原生」与「网站同款交互」，按起号/分成/引流实时调参并一键渲染 MP4。"
-      : "纯内容资产管理：沉淀中英文爆款选题、核心冲突与卡片配图，彻底与模板解耦；点击「▶ 试播预览」看效果，点「🎬 渲染 MP4」一键出片入库。";
+      ? "调试画面、玩法和节奏。版本创建时保存模板快照，后续改动不影响已有草稿。"
+      : "选题保留核心问题和备选卡片。为不同渠道创建版本，分别换图、改脚本和出片。";
 
     $("#psTopicsActions").hidden = isTemplates;
     $("#psTemplatesActions").hidden = !isTemplates;
@@ -2067,7 +2080,10 @@
   }
 
   // ==================== AI GENERATE TOPICS ====================
-  function openAiDialog() {
+  function openAiDialog(reference = {}) {
+    $("#psAiDirection").value=reference.direction||"";
+    $("#refHint").textContent=reference.url||"";
+    $("#refHint").hidden=!reference.url;
     $("#psAiError").hidden = true;
     $("#psAiPlatforms").innerHTML = state.platforms.map((p) => `
       <label class="ps-check">
@@ -2075,8 +2091,8 @@
       </label>
     `).join("");
     $("#psAiHint").textContent = state.aiConfigured
-      ? "将调用云端 Gemini Flash 生成原创英文爆款钩子 + 卡片选项 + 心理揭晓，自动配图入库。"
-      : "当前环境未配置 KIE_API_KEY，建议在生产环境使用或先用「＋ 新增选题」手动录入。";
+      ? "调用一次 AI 生成原创问题、选项和解读，按量计费。入库后待审核，配图可在版本中重做。"
+      : "当前环境未配置文案服务，建议在生产环境使用或先用「＋ 新增选题」手动录入。";
     $("#psAiDialog").showModal();
   }
 
@@ -2093,6 +2109,7 @@
         gameplay: $("#psAiGameplay").value,
         count: Number($("#psAiCount").value) || 3,
         platforms: $$("#psAiPlatforms input:checked").map((el) => el.value),
+        referenceUrl: $("#refHint").textContent,
         direction: $("#psAiDirection").value.trim(),
       };
       const res = await apiFetch("/topics/generate", { method: "POST", body: payload });
@@ -2101,7 +2118,7 @@
       if (created[0]) state.selectedTopicId = created[0].id;
       $("#psAiDialog").close();
       renderAll();
-      showGlobalStatus(`✨ AI 已成功生成 ${created.length} 道新选题并入库，点击任意题目的「▶ 试播预览」即可看效果`);
+      showGlobalStatus(`✨ AI 已成功生成 ${created.length} 道待审核选题，核对后请在编辑中设为可生产`);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.hidden = false;
@@ -2505,8 +2522,10 @@
     $("#psTheaterTitle").textContent = topics[0] ? `试播预览：${topics[0].title}` : "大屏模板预览";
     $("#psTheaterSub").textContent = tpl ? `当前套用模板：${tpl.name}（${tpl.ratio}）` : "";
     const editLink = $("#psTheaterEditTplLink");
-    if (editLink) editLink.hidden = !isFromTopics;
-    renderTheaterTemplateStrip();
+    if (editLink) editLink.hidden = !isFromTopics || !!state.versionStory;
+    $("#psTheaterRenderBtn").hidden=!!state.versionStory;
+    $("#psTheaterTplStrip").hidden=!!state.versionStory;
+    if(!state.versionStory) renderTheaterTemplateStrip();
     state.activePlayerMountId = "psTheaterPlayerMount";
     renderStoryboards();
     dlg.showModal();
@@ -2542,6 +2561,7 @@
   }
 
   function renderAll() {
+    workflow.syncMulti();
     renderKpis();
     renderCategoryPills();
     renderTopicsList();
@@ -2588,8 +2608,10 @@
         state.selectedTemplateId = state.templates[0]?.id || "";
       }
 
+      await workflow.load();
       renderAll();
       applyRouteMode(state.tab);
+      await workflow.show();
     } catch (err) {
       showGlobalStatus(`加载失败：${err.message}`, true);
     }
@@ -2696,6 +2718,7 @@
       btn.addEventListener("click", () => btn.closest("dialog")?.close());
     });
     $("#psTheaterDialog").addEventListener("close", () => {
+      state.versionStory=null;
       state.playing = false;
       stopRaf();
       syncPlayButtons();

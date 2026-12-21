@@ -219,6 +219,17 @@ const SCORE_ROUND_PROMPTS = [
   'Pick the room where you can finally exhale:',
 ];
 
+// Studio variants reuse a single topic's actual cards, so every question
+// must apply to those cards, even when they are actions rather than places.
+const VARIANT_SCORE_PROMPTS = [
+  'Which picture catches your eye first?',
+  'Which feels most familiar?',
+  'Which would you pick on a good day?',
+  'Which would you share with a friend?',
+  'Which would stay on your mind?',
+  'One last choice. Which feels most like you?',
+];
+
 const SCORE_POINT_SETS = [
   [3, 1, 2],
   [2, 3, 1],
@@ -257,6 +268,8 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
   const cfg = tpl.config || {};
   const layoutMeta = getLayoutMeta(tpl.layout);
   const monetizationGoal = options.monetizationGoal || cfg.monetizationGoal || layoutMeta.defaultMonetizationGoal || 'growth';
+  const variant = options.variant === true;
+  const scorePrompts = variant ? VARIANT_SCORE_PROMPTS : SCORE_ROUND_PROMPTS;
   const previewMode = Boolean(options.previewMode);
   const multiTopicCount = Math.max(1, Number(options.multiTopicCount) || 1);
   const cardLibrary = Array.isArray(options.cardLibrary) ? options.cardLibrary : [];
@@ -281,13 +294,13 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
   const ctaText = resolveCtaForGoal(tpl, topic, monetizationGoal);
 
   if (tpl.layout === 'yt_score_quiz') {
-    const archetypes = padStudioOptions(topic.options, 4, cardLibrary);
+    const archetypes = padStudioOptions(topic.options, variant ? 3 : 4, cardLibrary);
     const roundCount = requestedRounds > 0
       ? Math.min(12, Math.max(2, requestedRounds))
       : previewMode
         ? (multiTopicCount > 1 ? 3 : 2)
         : (monetizationGoal === 'ad_revenue' ? 6 : 3);
-    const totalQuestionsLabel = monetizationGoal === 'ad_revenue' ? `${Math.max(roundCount, 12)} Quick Photo Questions` : `${roundCount} Quick Photo Questions`;
+    const totalQuestionsLabel = `${roundCount} Quick Photo Questions`;
 
     pushBeat({
       key: 'score-rules',
@@ -301,7 +314,7 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     });
     for (let r = 0; r < roundCount; r += 1) {
       const photos = [0, 1, 2].map((k) => archetypes[(r * 2 + k) % archetypes.length]);
-      const promptText = SCORE_ROUND_PROMPTS[r % SCORE_ROUND_PROMPTS.length];
+      const promptText = scorePrompts[r % scorePrompts.length];
       const pts = SCORE_POINT_SETS[r % SCORE_POINT_SETS.length];
       pushBeat({
         key: `score-q-${r}`,
@@ -349,9 +362,9 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
       });
     }
   } else if (tpl.layout === 'yt_this_or_that') {
-    const allOpts = padStudioOptions(topic.options, 4, cardLibrary);
+    const allOpts = padStudioOptions(topic.options, variant ? 2 : 4, cardLibrary);
     const roundCount = requestedRounds > 0
-      ? Math.min(8, Math.max(2, requestedRounds))
+      ? Math.min(8, Math.max(variant ? 1 : 2, requestedRounds))
       : previewMode
         ? (multiTopicCount > 1 ? 3 : 2)
         : (monetizationGoal === 'ad_revenue' ? 5 : 3);
@@ -496,8 +509,11 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     });
   } else if (tpl.layout === 'yt_card_cut') {
     // H05: Horizontal DeepPersonaAI Immersive Card-Cut Showcase (Website-Interactive)
-    const allOpts = padStudioOptions(topic.options, 5, cardLibrary);
+    const allOpts = padStudioOptions(topic.options, variant ? 4 : 5, cardLibrary);
     const board = allOpts.slice(0, 5);
+    const firstCut = board.length === 4 ? [0] : [0, 3];
+    const lastCut = board.length - 1;
+    const cuts = [...firstCut, lastCut];
     pushBeat({
       key: 'hcut-hook',
       label: '01 沉浸式卡牌台开场',
@@ -509,7 +525,7 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     });
     pushBeat({
       key: 'hcut-cd1',
-      label: '02 5卡展开 · 第一轮倒计时',
+      label: `02 ${board.length}卡展开 · 第一轮倒计时`,
       summary: board.map((c) => c.label).join(' · '),
       dur: countdownSec,
       type: 'hcut_countdown',
@@ -521,24 +537,24 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     pushBeat({
       key: 'hcut-cut1',
       label: `03 敲章淘汰 ${board[0].label}`,
-      summary: `CUT → ${board[0].label} & ${board[3].label}`,
+      summary: `CUT → ${firstCut.map(i => board[i].label).join(' & ')}`,
       dur: revealSec,
       type: 'hcut_cut',
       topic,
       round: 1,
       cards: board,
-      cutIndices: [0, 3],
+      cutIndices: firstCut,
     });
     pushBeat({
       key: 'hcut-cut2',
-      label: `04 决胜淘汰 ${board[4].label}`,
+      label: `04 决胜淘汰 ${board[lastCut].label}`,
       summary: `只剩最后 2 张底牌：${board[1].label} vs ${board[2].label}`,
       dur: revealSec,
       type: 'hcut_cut',
       topic,
       round: 2,
       cards: board,
-      cutIndices: [0, 3, 4],
+      cutIndices: cuts,
     });
     pushBeat({
       key: 'hcut-final',
@@ -548,7 +564,7 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
       type: 'hcut_final',
       topic,
       cards: board,
-      cutIndices: [0, 3, 4],
+      cutIndices: cuts,
       winnerIndices: [1, 2],
       ctaText,
     });
@@ -637,7 +653,7 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     });
   } else if (tpl.layout === 'vertical_midform_quiz') {
     // V04: TikTok 61s+ Creator Rewards Mid-Form Multi-Round Score Quiz
-    const archetypes = padStudioOptions(topic.options, 4, cardLibrary);
+    const archetypes = padStudioOptions(topic.options, variant ? 3 : 4, cardLibrary);
     // In real render mode (or ad_revenue), guarantee >= 62s total runtime for TikTok 1-minute+ RPM!
     const roundCount = requestedRounds > 0
       ? Math.min(8, Math.max(2, requestedRounds))
@@ -658,7 +674,7 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
     });
     for (let r = 0; r < roundCount; r += 1) {
       const photos = [0, 1, 2].map((k) => archetypes[(r * 2 + k) % archetypes.length]);
-      const promptText = SCORE_ROUND_PROMPTS[r % SCORE_ROUND_PROMPTS.length];
+      const promptText = scorePrompts[r % scorePrompts.length];
       const pts = SCORE_POINT_SETS[r % SCORE_POINT_SETS.length];
       pushBeat({
         key: `vmf-q-${r}`,

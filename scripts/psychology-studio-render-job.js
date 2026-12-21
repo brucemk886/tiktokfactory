@@ -72,9 +72,9 @@ async function cacheImageUrl(url, assetDir, urlMap) {
   }
   if (!cachedFile) {
     const res = await fetch(clean, { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`下载卡片图失败 (${res.status}): ${clean}`);
+    if (!res.ok) throw new Error(`下载卡片图失败 (${res.status}): ${clean.split('?')[0]}`);
     const bytes = Buffer.from(await res.arrayBuffer());
-    if (bytes.length < 256) throw new Error(`卡片图文件异常: ${clean}`);
+    if (bytes.length < 256) throw new Error(`卡片图文件异常: ${clean.split('?')[0]}`);
     const ext = extFromUrlOrType(clean, res.headers.get('content-type'));
     cachedFile = path.join(cardCacheDir, `${hash}${ext}`);
     fs.writeFileSync(cachedFile, bytes);
