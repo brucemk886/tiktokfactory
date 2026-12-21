@@ -34,7 +34,7 @@
     soundOn: true,
     coverMode: false,
     currentTime: 0,
-    activePlayerMountId: "psSidePlayerMount",
+    activePlayerMountId: "",
     rafId: 0,
     lastRafTs: 0,
     lastBeatKey: "",
@@ -1053,15 +1053,15 @@
       </button>
     `).join("");
 
-    const sideBadge = $("#psSideDurationBadge");
     const studioBadge = $("#psStudioDurationBadge");
-    if (sideBadge) sideBadge.textContent = totalLabel;
+    const theaterBadge = $("#psTheaterDurationBadge");
     if (studioBadge) studioBadge.textContent = totalLabel;
+    if (theaterBadge) theaterBadge.textContent = totalLabel;
 
-    const sideBeats = $("#psSideBeats");
     const studioBeats = $("#psStudioBeats");
-    if (sideBeats) sideBeats.innerHTML = beatsHtml;
+    const theaterBeats = $("#psTheaterBeats");
     if (studioBeats) studioBeats.innerHTML = beatsHtml;
+    if (theaterBeats) theaterBeats.innerHTML = beatsHtml;
 
     $$(".ps-beat-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1073,23 +1073,37 @@
     const topic = getSelectedTopic();
     const comboEl = $("#psKpiCombo");
     const comboSub = $("#psKpiComboSub");
-    const sideMeta = $("#psSidePreviewMeta");
     if (comboEl) comboEl.textContent = tpl ? tpl.name : "—";
-    if (comboSub) comboSub.textContent = topic ? `当前试播题：${topic.title}` : "请选择选题";
-    if (sideMeta) sideMeta.textContent = topic && tpl ? `${topic.title} × ${tpl.ratio}` : "选择左侧选题与模板";
+    if (comboSub) comboSub.textContent = topic ? `当前示例题：${topic.title}` : "请下拉选择示例选题";
+    if ($("#psTheaterDialog")?.open) {
+      $("#psTheaterTitle").textContent = topic ? `试播预览：${topic.title}` : "大屏试播预览";
+      $("#psTheaterSub").textContent = tpl ? `当前套用模板：${tpl.name}（${tpl.ratio}）` : "";
+    }
   }
 
   // ==================== RENDER PAGE SECTIONS ====================
   function renderKpis() {
     const readyCount = state.topics.filter((t) => t.status === "ready").length;
     const draftCount = state.topics.filter((t) => t.status === "draft").length;
-    $("#psKpiTopics").textContent = String(state.topics.length);
-    $("#psKpiTopicsSub").textContent = `可生产 ${readyCount} 道 · 待审核 ${draftCount} 道`;
+    const aiCount = state.topics.filter((t) => t.source === "ai").length;
+    const manualCount = state.topics.filter((t) => t.source === "manual").length;
+    const seedCount = state.topics.filter((t) => t.source === "seed").length;
+    const catCount = new Set(state.topics.map((t) => t.category)).size;
+
+    if ($("#psKpiTopics")) $("#psKpiTopics").textContent = String(state.topics.length);
+    if ($("#psKpiTopicsSub")) $("#psKpiTopicsSub").textContent = `覆盖 ${catCount} 个心理学细分方向`;
+    if ($("#psKpiReady")) $("#psKpiReady").textContent = String(readyCount);
+    if ($("#psKpiDraft")) $("#psKpiDraft").textContent = String(draftCount);
+    if ($("#psKpiSources")) $("#psKpiSources").textContent = `${aiCount} AI / ${manualCount + seedCount} 库`;
+    if ($("#psKpiSourcesSub")) $("#psKpiSourcesSub").textContent = `精选母题 ${seedCount} · 手动 ${manualCount} · AI ${aiCount}`;
 
     const vCount = state.templates.filter((t) => t.ratio === "9:16").length;
     const hCount = state.templates.filter((t) => t.ratio === "16:9").length;
-    $("#psKpiTemplates").textContent = String(state.templates.length);
-    $("#psKpiTemplatesSub").textContent = `9:16 竖版 ${vCount} 套 · 16:9 横版 ${hCount} 套`;
+    const customCount = state.templates.filter((t) => !t.isBuiltin).length;
+    if ($("#psKpiTemplates")) $("#psKpiTemplates").textContent = String(state.templates.length);
+    if ($("#psKpiTemplatesSub")) $("#psKpiTemplatesSub").textContent = `内置 ${state.templates.length - customCount} 套 · 自定义 ${customCount} 套`;
+    if ($("#psKpiHoriz")) $("#psKpiHoriz").textContent = String(hCount);
+    if ($("#psKpiVert")) $("#psKpiVert").textContent = String(vCount);
   }
 
   function renderCategoryPills() {
@@ -1125,12 +1139,26 @@
     });
   }
 
+  function bestTemplateIdForTopic(topic) {
+    const layoutByGameplay = {
+      score_quiz: "yt_score_quiz",
+      this_or_that: "yt_this_or_that",
+      scene_quiz: "yt_linen_quiz",
+      elimination: "grid_elimination",
+      versus: "versus_duel",
+      pick_one: "pick_card_reveal",
+    };
+    const desired = layoutByGameplay[topic?.gameplay];
+    const match = desired && state.templates.find((t) => t.layout === desired);
+    return match?.id || state.selectedTemplateId || state.templates[0]?.id || "";
+  }
+
   function renderTopicsList() {
     const list = filteredTopics();
-    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题（点击任意选题卡片，右侧立即套用模板预览）`;
+    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题（全宽审题视图；需要看视频效果时点卡片上的「▶ 试播预览」）`;
     const container = $("#psTopicsList");
     if (!list.length) {
-      container.innerHTML = `<div class="ps-subtle-line" style="padding:28px;text-align:center">暂无匹配选题，可切换筛选条件或点击右上角「✨ AI 批量出题」/「＋ 新增选题」。</div>`;
+      container.innerHTML = `<div class="ps-subtle-line" style="padding:28px;text-align:center;grid-column:1/-1">暂无匹配选题，可切换筛选条件或点击右上角「✨ AI 批量出题」/「＋ 新增选题」。</div>`;
       return;
     }
     const sourceLabels = { seed: "内置精选", ai: "AI 生成", manual: "手动录入", benchmark: "对标提取" };
@@ -1169,7 +1197,7 @@
               <span class="ps-badge">${(topic.options || []).length} 张卡片</span>
             </div>
             <div class="ps-row-actions">
-              <button type="button" class="is-play" data-act="preview" data-id="${esc(topic.id)}">▶ 预览试播</button>
+              <button type="button" class="is-play" data-act="preview" data-id="${esc(topic.id)}">▶ 试播预览</button>
               <button type="button" data-act="edit" data-id="${esc(topic.id)}">编辑</button>
               <button type="button" data-act="dup" data-id="${esc(topic.id)}">复制</button>
               <button type="button" class="is-danger" data-act="del" data-id="${esc(topic.id)}">删除</button>
@@ -1179,18 +1207,20 @@
       `;
     }).join("");
 
-    $$(".ps-topic-card", container).forEach((card) => {
-      card.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
-        selectTopic(card.dataset.topicId, false);
-      });
-    });
     $$("button[data-act]", container).forEach((btn) => {
       btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const id = btn.dataset.id;
         const act = btn.dataset.act;
-        if (act === "preview") return selectTopic(id, true);
+        if (act === "preview") {
+          const topic = state.topics.find((t) => t.id === id);
+          state.selectedTopicId = id;
+          state.selectedTemplateId = bestTemplateIdForTopic(topic);
+          state.coverMode = false;
+          renderTopicsList();
+          openTheaterModal();
+          return;
+        }
         if (act === "edit") return openTopicDialog(state.topics.find((t) => t.id === id));
         if (act === "dup") return duplicateTopic(id);
         if (act === "del") return deleteTopic(id);
@@ -1198,8 +1228,8 @@
     });
   }
 
-  function renderSideTemplateStrip() {
-    const strip = $("#psSideTplStrip");
+  function renderTheaterTemplateStrip() {
+    const strip = $("#psTheaterTplStrip");
     if (!strip) return;
     const hList = state.templates.filter((t) => t.ratio === "16:9");
     const vList = state.templates.filter((t) => t.ratio !== "16:9");
@@ -1207,16 +1237,23 @@
       <div class="ps-tpl-group-row">
         <span class="ps-tpl-group-tag">${esc(tag)}</span>
         ${list.map((tpl) => {
-          const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 16);
-          return `<button type="button" data-side-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">${esc(shortName)}</button>`;
+          const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 18);
+          return `<button type="button" data-theater-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">${esc(shortName)}</button>`;
         }).join("")}
       </div>
     ` : "";
     strip.innerHTML = renderRow("横版 16:9", hList) + renderRow("竖版 9:16", vList);
-    $$("button[data-side-tpl]", strip).forEach((btn) => {
+    $$("button[data-theater-tpl]", strip).forEach((btn) => {
       btn.addEventListener("click", () => {
         state.coverMode = false;
-        selectTemplate(btn.dataset.sideTpl, true);
+        state.selectedTemplateId = btn.dataset.theaterTpl;
+        if (state.tab === "templates") {
+          const tpl = state.templates.find((t) => t.id === state.selectedTemplateId);
+          if (tpl) syncTunerFromTemplate(tpl);
+        }
+        renderTheaterTemplateStrip();
+        renderStoryboards();
+        seekTo(0, true);
       });
     });
   }
@@ -1382,27 +1419,32 @@
     state.selectedTemplateId = id;
     const tpl = state.templates.find((t) => t.id === id);
     if (tpl) syncTunerFromTemplate(tpl);
-    renderSideTemplateStrip();
+    renderTheaterTemplateStrip();
     renderTemplateGrid();
     refreshLivePreview(autoplay);
   }
 
-  function switchTab(nextTab) {
+  function applyRouteMode(nextTab) {
     state.tab = nextTab === "templates" ? "templates" : "topics";
     state.playing = false;
     stopRaf();
     syncPlayButtons();
 
-    $$("[data-ps-tab]").forEach((btn) => {
-      btn.setAttribute("aria-selected", String(btn.dataset.psTab === state.tab));
-    });
-    $("#psTopicsPanel").hidden = state.tab !== "topics";
-    $("#psTemplatesPanel").hidden = state.tab !== "templates";
+    const isTemplates = state.tab === "templates";
+    document.title = isTemplates ? "视频模板 · 心理学中心" : "选题库 · 心理学中心";
+    $("#psPageTitle").textContent = isTemplates ? "视频模板" : "心理学选题库";
+    $("#psPageLead").textContent = isTemplates
+      ? "纯视觉外壳管理：精调 3 套 YouTube 16:9 横版模板与 3 套 TikTok / Shorts 9:16 竖版模板，下方可任选示例选题实时预览并保存。"
+      : "纯内容资产管理：统一沉淀中英文爆款选题、核心冲突与卡片配图，彻底与模板解耦；点击任意选题的「▶ 试播预览」按需弹窗看效果。";
 
-    const targetPath = state.tab === "templates" ? "/psychology-studio-templates" : "/psychology-studio";
-    if (location.pathname !== targetPath) {
-      history.replaceState(null, "", targetPath);
-    }
+    $("#psTopicsActions").hidden = isTemplates;
+    $("#psTemplatesActions").hidden = !isTemplates;
+    $("#psTopicsKpis").hidden = isTemplates;
+    $("#psTemplatesKpis").hidden = !isTemplates;
+    $("#psTopicsPanel").hidden = isTemplates;
+    $("#psTemplatesPanel").hidden = !isTemplates;
+
+    const targetPath = isTemplates ? "/psychology-studio-templates" : "/psychology-studio";
     $$(".side-tabs a").forEach((a) => {
       const href = a.getAttribute("href");
       if (href === "/psychology-studio" || href === "/psychology-studio-templates") {
@@ -1410,19 +1452,19 @@
       }
     });
 
-    state.activePlayerMountId = state.tab === "templates" ? "psStudioPlayerMount" : "psSidePlayerMount";
-    if (state.tab === "templates") {
+    if (isTemplates) {
+      state.activePlayerMountId = "psStudioPlayerMount";
       const tpl = state.templates.find((t) => t.id === state.selectedTemplateId) || state.templates[0];
       if (tpl) syncTunerFromTemplate(tpl);
       renderTemplateGrid();
       renderStudioTopicSelect();
+      state.currentTime = 0;
+      refreshLivePreview(false);
     } else {
+      state.activePlayerMountId = "";
       state.draftTemplate = null;
-      renderSideTemplateStrip();
       renderTopicsList();
     }
-    state.currentTime = 0;
-    refreshLivePreview(false);
   }
 
   // ==================== TOPIC CRUD & EDITOR MODAL ====================
@@ -1546,8 +1588,7 @@
       state.selectedTopicId = res.topic.id;
       $("#psTopicDialog").close();
       renderAll();
-      refreshLivePreview(true);
-      showGlobalStatus(id ? `已保存选题「${res.topic.title}」` : `已新增选题「${res.topic.title}」，右侧已自动载入预览`);
+      showGlobalStatus(id ? `已保存选题「${res.topic.title}」` : `已新增选题「${res.topic.title}」，点击卡片上的「▶ 试播预览」即可随时看效果`);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.hidden = false;
@@ -1619,8 +1660,7 @@
       if (created[0]) state.selectedTopicId = created[0].id;
       $("#psAiDialog").close();
       renderAll();
-      refreshLivePreview(true);
-      showGlobalStatus(`✨ AI 已成功生成 ${created.length} 道新选题，已自动载入第 1 道试播预览！`);
+      showGlobalStatus(`✨ AI 已成功生成 ${created.length} 道新选题并入库，点击任意题目的「▶ 试播预览」即可看效果`);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.hidden = false;
@@ -1686,7 +1726,7 @@
       state.templates.unshift(res.template);
       state.selectedTemplateId = res.template.id;
       $("#psNewTplDialog").close();
-      switchTab("templates");
+      applyRouteMode("templates");
       renderKpis();
       refreshLivePreview(true);
       showGlobalStatus(`已新建视频模板「${res.template.name}」，可实时微调并试播！`);
@@ -1723,7 +1763,7 @@
       if (idx >= 0) state.templates[idx] = res.template;
       syncTunerFromTemplate(res.template);
       renderTemplateGrid();
-      renderSideTemplateStrip();
+      renderTheaterTemplateStrip();
       renderKpis();
       statusEl.textContent = `✓ 已保存模板「${res.template.name}」`;
       showGlobalStatus(`模板「${res.template.name}」已保存`);
@@ -1755,7 +1795,7 @@
       state.selectedTemplateId = res.template.id;
       syncTunerFromTemplate(res.template);
       renderTemplateGrid();
-      renderSideTemplateStrip();
+      renderTheaterTemplateStrip();
       renderKpis();
       statusEl.textContent = `✓ 已另存为新模板「${res.template.name}」`;
       showGlobalStatus(`已另存为新模板「${res.template.name}」`);
@@ -1816,15 +1856,18 @@
       });
   }
 
-  // ==================== FULLSCREEN THEATER ====================
+  // ==================== ON-DEMAND PREVIEW THEATER ====================
   function openTheaterModal() {
     const dlg = $("#psTheaterDialog");
     const { tpl, topics } = currentStoryboard();
-    $("#psTheaterTitle").textContent = tpl ? `${tpl.name} · 大屏预览` : "大屏模板预览";
-    $("#psTheaterSub").textContent = topics.length
-      ? `当前试播：${topics.map((t) => t.title).join(" → ")}`
-      : "";
+    const isFromTopics = state.tab === "topics";
+    $("#psTheaterTitle").textContent = topics[0] ? `试播预览：${topics[0].title}` : "大屏模板预览";
+    $("#psTheaterSub").textContent = tpl ? `当前套用模板：${tpl.name}（${tpl.ratio}）` : "";
+    const editLink = $("#psTheaterEditTplLink");
+    if (editLink) editLink.hidden = !isFromTopics;
+    renderTheaterTemplateStrip();
     state.activePlayerMountId = "psTheaterPlayerMount";
+    renderStoryboards();
     dlg.showModal();
     seekTo(0, true);
   }
@@ -1861,10 +1904,10 @@
     renderKpis();
     renderCategoryPills();
     renderTopicsList();
-    renderSideTemplateStrip();
+    renderTheaterTemplateStrip();
     renderTemplateGrid();
     renderStudioTopicSelect();
-    renderStoryboards();
+    if (state.activePlayerMountId) renderStoryboards();
   }
 
   async function loadBootstrap() {
@@ -1900,23 +1943,18 @@
       }
 
       renderAll();
-      switchTab(state.tab);
+      applyRouteMode(state.tab);
     } catch (err) {
       showGlobalStatus(`加载失败：${err.message}`, true);
     }
   }
 
   function bindEvents() {
-    $$("[data-ps-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.psTab));
-    });
-    $("#psJumpTemplateBtn").addEventListener("click", () => switchTab("templates"));
-    $("#psOpenNewTopicBtn").addEventListener("click", () => openTopicDialog(null));
-    $("#psOpenAiBtn").addEventListener("click", openAiDialog);
-    $("#psOpenNewTplBtn").addEventListener("click", openNewTemplateDialog);
-    $("#psRefreshBtn").addEventListener("click", loadBootstrap);
-    $("#psOpenTheaterBtn").addEventListener("click", openTheaterModal);
-    $("#psStudioTheaterBtn").addEventListener("click", openTheaterModal);
+    $("#psOpenNewTopicBtn")?.addEventListener("click", () => openTopicDialog(null));
+    $("#psOpenAiBtn")?.addEventListener("click", openAiDialog);
+    $("#psOpenNewTplBtn")?.addEventListener("click", openNewTemplateDialog);
+    $("#psRefreshBtn")?.addEventListener("click", loadBootstrap);
+    $("#psStudioTheaterBtn")?.addEventListener("click", openTheaterModal);
 
     $("#psFilterGameplay").addEventListener("change", (e) => { state.filterGameplay = e.target.value; renderTopicsList(); });
     $("#psFilterPlatform").addEventListener("change", (e) => { state.filterPlatform = e.target.value; renderTopicsList(); });
@@ -1984,8 +2022,8 @@
       state.playing = false;
       stopRaf();
       syncPlayButtons();
-      state.activePlayerMountId = state.tab === "templates" ? "psStudioPlayerMount" : "psSidePlayerMount";
-      refreshLivePreview(false);
+      state.activePlayerMountId = state.tab === "templates" ? "psStudioPlayerMount" : "";
+      if (state.activePlayerMountId) refreshLivePreview(false);
     });
   }
 

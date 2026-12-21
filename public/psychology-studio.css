@@ -30,24 +30,19 @@
 .psychology-studio-page .ps-filter-bar label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--lf-text-2); }
 .psychology-studio-page .ps-grow { flex: 1; min-width: 190px; }
 
-/* Main 2-column Topics + Sticky Preview Layout */
-.psychology-studio-page .ps-topics-layout { display: grid; grid-template-columns: minmax(0, 1.32fr) 430px; gap: 18px; align-items: start; }
-.psychology-studio-page .ps-topics-col,
-.psychology-studio-page .ps-preview-col,
+/* Full-Width 2-Column Pure Topic Bank */
+.psychology-studio-page .ps-topics-full { min-width: 0; }
 .psychology-studio-page .ps-tuner-col,
 .psychology-studio-page .ps-stage-col { min-width: 0; }
-.psychology-studio-page .ps-sticky-preview { position: sticky; top: 18px; overflow: hidden; }
-.psychology-studio-page .ps-preview-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
-.psychology-studio-page .ps-preview-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--lf-text); }
-.psychology-studio-page .ps-preview-head small { display: block; font-size: 12px; color: var(--lf-muted); margin-top: 2px; }
-.psychology-studio-page .ps-preview-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.psychology-studio-page .ps-preview-head-actions button { padding: 5px 10px; min-height: 30px; font-size: 12px; border-radius: 8px; }
+.psychology-studio-page .ps-preview-head-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.psychology-studio-page .ps-link-btn { display: inline-flex; align-items: center; padding: 6px 11px; min-height: 30px; border-radius: 8px; border: 1px solid var(--lf-line-strong); background: #fff; color: #334155; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.psychology-studio-page .ps-link-btn:hover { border-color: var(--lf-accent); color: var(--lf-accent-hover); }
 
-/* Topic Cards List */
-.psychology-studio-page .ps-topic-list { display: grid; gap: 10px; min-width: 0; }
-.psychology-studio-page .ps-topic-card { border: 1.5px solid var(--lf-line); border-radius: 12px; padding: 14px 16px; background: #fff; display: grid; gap: 10px; cursor: pointer; min-width: 0; overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
-.psychology-studio-page .ps-topic-card:hover { border-color: #c4c0f8; background: #fcfcff; }
-.psychology-studio-page .ps-topic-card.is-selected { border-color: var(--lf-accent); background: #f7f6ff; box-shadow: 0 0 0 2px rgba(92, 82, 237, .12); }
+/* Topic Cards 2-Column Grid */
+.psychology-studio-page .ps-topic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+.psychology-studio-page .ps-topic-card { border: 1.5px solid var(--lf-line); border-radius: 12px; padding: 15px 16px; background: #fff; display: grid; gap: 10px; align-content: space-between; min-width: 0; overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
+.psychology-studio-page .ps-topic-card:hover { border-color: #c4c0f8; background: #fcfcff; box-shadow: 0 6px 18px rgba(15, 23, 42, .05); }
+.psychology-studio-page .ps-topic-card.is-selected { border-color: var(--lf-accent); background: #f8f7ff; box-shadow: 0 0 0 2px rgba(92, 82, 237, .12); }
 
 .psychology-studio-page .ps-topic-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .psychology-studio-page .ps-topic-titles { min-width: 0; display: grid; gap: 3px; }
@@ -87,7 +82,7 @@
 .psychology-studio-page .ps-player-mount { display: grid; gap: 10px; min-width: 0; }
 .psychology-studio-page .ps-stage-shell { background: #0d1017; border-radius: 14px; padding: 14px; display: flex; justify-content: center; align-items: center; min-height: 240px; position: relative; overflow: hidden; }
 .psychology-studio-page .ps-player-large .ps-stage-shell { min-height: 360px; padding: 18px; }
-.psychology-studio-page .ps-player-theater .ps-stage-shell { min-height: 560px; padding: 24px; background: #07090e; }
+.psychology-studio-page .ps-player-theater .ps-stage-shell { min-height: 450px; padding: 20px; background: #07090e; }
 
 .psychology-studio-page .ps-video-frame { position: relative; overflow: hidden; border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .12); user-select: none; flex-shrink: 0; container-type: inline-size; }
 .psychology-studio-page .ps-video-frame.is-9-16 { width: min(276px, 100%); aspect-ratio: 9 / 16; }

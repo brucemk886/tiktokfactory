@@ -18,109 +18,100 @@
   <main class="module-main">
     <header class="page-head">
       <div>
-        <h1>心理学选题与模板</h1>
-        <p class="page-lead">专注 TikTok 9:16 与 YouTube 16:9 模板流量验证：统一选题库与渲染模板彻底解耦，一道题自由套用任意模板并实时播放预览。</p>
+        <h1 id="psPageTitle">心理学选题库</h1>
+        <p id="psPageLead" class="page-lead">纯内容资产管理：统一沉淀中英文爆款选题、核心冲突与卡片配图，不绑定任何固定视频模板；点击任意题目的「试播预览」可按需弹窗看效果。</p>
       </div>
-      <div class="ps-head-actions">
+      <div id="psTopicsActions" class="ps-head-actions">
         <button type="button" id="psOpenAiBtn">✨ AI 批量出题</button>
-        <button type="button" id="psOpenNewTopicBtn">＋ 新增选题</button>
+        <button type="button" id="psOpenNewTopicBtn" class="primary-action">＋ 新增选题</button>
+      </div>
+      <div id="psTemplatesActions" class="ps-head-actions" hidden>
         <button type="button" id="psOpenNewTplBtn" class="primary-action">＋ 新建视频模板</button>
       </div>
     </header>
 
-    <section class="ps-kpis" aria-label="心理学中心概览">
+    <section id="psTopicsKpis" class="ps-kpis" aria-label="选题库概览">
       <article>
-        <span>统一选题库</span>
+        <span>选题总数</span>
         <strong id="psKpiTopics">—</strong>
         <small id="psKpiTopicsSub">正在加载选题…</small>
       </article>
       <article>
-        <span>可用视频模板</span>
-        <strong id="psKpiTemplates">—</strong>
-        <small id="psKpiTemplatesSub">含 TikTok 竖版 &amp; YT 横版</small>
+        <span>可生产</span>
+        <strong id="psKpiReady">—</strong>
+        <small>已就绪，可直接套任意模板</small>
       </article>
       <article>
-        <span>验证渠道聚焦</span>
-        <strong>TK · YT</strong>
-        <small>9:16 竖版短视频 + 16:9 横版连测</small>
+        <span>待审核</span>
+        <strong id="psKpiDraft">—</strong>
+        <small>待人工核对文案与配图</small>
       </article>
       <article>
-        <span>当前试播组合</span>
-        <strong id="psKpiCombo" class="ps-kpi-combo">—</strong>
-        <small id="psKpiComboSub">点击任意选题或模板即时切换</small>
+        <span>来源构成</span>
+        <strong id="psKpiSources">—</strong>
+        <small id="psKpiSourcesSub">精选母题 / AI 生成 / 手动录入</small>
       </article>
     </section>
 
-    <nav class="ps-tabs" role="tablist" aria-label="心理学中心视图">
-      <button type="button" role="tab" data-ps-tab="topics" aria-selected="true">选题库与实时预览</button>
-      <button type="button" role="tab" data-ps-tab="templates" aria-selected="false">视频模板工作台</button>
-    </nav>
+    <section id="psTemplatesKpis" class="ps-kpis" aria-label="视频模板概览" hidden>
+      <article>
+        <span>视频模板总数</span>
+        <strong id="psKpiTemplates">—</strong>
+        <small id="psKpiTemplatesSub">内置预设 + 自定义模板</small>
+      </article>
+      <article>
+        <span>16:9 横版（YouTube）</span>
+        <strong id="psKpiHoriz">—</strong>
+        <small>H01 3图积分 · H02 二选一 · H03 多图</small>
+      </article>
+      <article>
+        <span>9:16 竖版（TK / Shorts）</span>
+        <strong id="psKpiVert">—</strong>
+        <small>V01 四宫格淘汰 · V02 对决 · V03 潜意识</small>
+      </article>
+      <article>
+        <span>当前调试模板</span>
+        <strong id="psKpiCombo" class="ps-kpi-combo">—</strong>
+        <small id="psKpiComboSub">点击下方模板卡片切换调试</small>
+      </article>
+    </section>
 
     <p id="psGlobalStatus" class="ps-global-status" role="status" aria-live="polite" hidden></p>
 
-    <!-- TAB 1: UNIFIED TOPIC BANK + STICKY LIVE PREVIEW -->
-    <section id="psTopicsPanel" class="ps-topics-layout">
-      <div class="ps-topics-col">
-        <div class="ps-panel">
-          <div id="psCategoryPills" class="ps-pills" role="group" aria-label="按分类筛选"></div>
-          <div class="ps-filter-bar">
-            <label>玩法类型
-              <select id="psFilterGameplay">
-                <option value="all">全部玩法</option>
-              </select>
-            </label>
-            <label>适用平台
-              <select id="psFilterPlatform">
-                <option value="all">全部平台</option>
-              </select>
-            </label>
-            <label>状态
-              <select id="psFilterStatus">
-                <option value="all">全部状态</option>
-                <option value="ready">可生产</option>
-                <option value="draft">待审核</option>
-                <option value="archived">已归档</option>
-              </select>
-            </label>
-            <label class="ps-grow">搜索中英文题目 / 卡片
-              <input id="psFilterSearch" type="search" placeholder="输入关键词，例如 忠诚、anxiety、jealous…">
-            </label>
-            <button type="button" id="psRefreshBtn">刷新</button>
-          </div>
-          <p id="psTopicsCount" class="ps-subtle-line">正在读取选题库…</p>
-          <div id="psTopicsList" class="ps-topic-list"></div>
+    <!-- VIEW 1: PURE FULL-WIDTH TOPIC BANK (NO PERMANENT PREVIEW COLUMN) -->
+    <section id="psTopicsPanel" class="ps-topics-full">
+      <div class="ps-panel">
+        <div id="psCategoryPills" class="ps-pills" role="group" aria-label="按分类筛选"></div>
+        <div class="ps-filter-bar">
+          <label>玩法方向
+            <select id="psFilterGameplay">
+              <option value="all">全部玩法</option>
+            </select>
+          </label>
+          <label>适用平台
+            <select id="psFilterPlatform">
+              <option value="all">全部平台</option>
+            </select>
+          </label>
+          <label>状态
+            <select id="psFilterStatus">
+              <option value="all">全部状态</option>
+              <option value="ready">可生产</option>
+              <option value="draft">待审核</option>
+              <option value="archived">已归档</option>
+            </select>
+          </label>
+          <label class="ps-grow">搜索中英文题目 / 卡片
+            <input id="psFilterSearch" type="search" placeholder="输入关键词，例如 红旗、忠诚、anxiety、career…">
+          </label>
+          <button type="button" id="psRefreshBtn">刷新</button>
         </div>
+        <p id="psTopicsCount" class="ps-subtle-line">正在读取选题库…</p>
+        <div id="psTopicsList" class="ps-topic-grid"></div>
       </div>
-
-      <aside class="ps-preview-col" aria-label="模板实时预览">
-        <div class="ps-panel ps-sticky-preview">
-          <div class="ps-preview-head">
-            <div>
-              <h2>实时模板预览</h2>
-              <small id="psSidePreviewMeta">选择左侧任意选题 + 下方模板试播</small>
-            </div>
-            <div class="ps-preview-head-actions">
-              <button type="button" id="psOpenTheaterBtn" title="大屏预览">⛶ 大屏</button>
-              <button type="button" id="psJumpTemplateBtn">调参数 →</button>
-            </div>
-          </div>
-
-          <div id="psSideTplStrip" class="ps-tpl-strip" role="group" aria-label="快速切换视频模板"></div>
-
-          <div id="psSidePlayerMount" class="ps-player-mount"></div>
-
-          <div class="ps-storyboard-box">
-            <div class="ps-storyboard-head">
-              <strong>分镜时间轴（点击跳转画面）</strong>
-              <span id="psSideDurationBadge">0s</span>
-            </div>
-            <div id="psSideBeats" class="ps-beats-list"></div>
-          </div>
-        </div>
-      </aside>
     </section>
 
-    <!-- TAB 2: VIDEO TEMPLATES STUDIO -->
+    <!-- VIEW 2: PURE VIDEO TEMPLATES STUDIO -->
     <section id="psTemplatesPanel" class="ps-templates-view" hidden>
       <div class="ps-panel">
         <div class="ps-section-head">
@@ -415,17 +406,28 @@
     </form>
   </dialog>
 
-  <!-- MODAL 5: FULLSCREEN THEATER PREVIEW -->
+  <!-- MODAL 5: ON-DEMAND PREVIEW THEATER (TOPIC PREVIEW & LARGE STAGE) -->
   <dialog id="psTheaterDialog" class="ps-dialog ps-dialog-theater">
     <div class="ps-dialog-head">
       <div>
-        <h2 id="psTheaterTitle">大屏模板预览</h2>
+        <h2 id="psTheaterTitle">试播预览</h2>
         <small id="psTheaterSub" class="ps-subtle-line"></small>
       </div>
-      <button type="button" data-close aria-label="关闭">✕</button>
+      <div class="ps-preview-head-actions">
+        <a id="psTheaterEditTplLink" class="ps-link-btn" href="/psychology-studio-templates">去视频模板调参数 →</a>
+        <button type="button" data-close aria-label="关闭">✕</button>
+      </div>
     </div>
     <div class="ps-theater-body">
+      <div id="psTheaterTplStrip" class="ps-tpl-strip" role="group" aria-label="切换套用的视频模板"></div>
       <div id="psTheaterPlayerMount" class="ps-player-mount ps-player-theater"></div>
+      <div class="ps-storyboard-box">
+        <div class="ps-storyboard-head">
+          <strong>分镜时间轴（点击跳看任意阶段）</strong>
+          <span id="psTheaterDurationBadge">0s</span>
+        </div>
+        <div id="psTheaterBeats" class="ps-beats-list ps-beats-horizontal"></div>
+      </div>
     </div>
   </dialog>
 
