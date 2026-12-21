@@ -254,6 +254,7 @@ export function resolveCtaForGoal(tpl, topic, monetizationGoal) {
       ? topic.ctaEn
       : getGoalMeta('ad_revenue').defaultCtaEn;
   }
+  if (tpl?.layout === 'versus_duel' && topic?.options?.length > 2) return 'A or B? Tell us why.';
   return String(topic?.ctaEn || '').trim() || getGoalMeta('growth').defaultCtaEn;
 }
 
@@ -362,8 +363,8 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
       });
     }
   } else if (tpl.layout === 'yt_this_or_that') {
-    const allOpts = padStudioOptions(topic.options, variant ? 2 : 4, cardLibrary);
-    const roundCount = requestedRounds > 0
+    const allOpts = padStudioOptions(topic.options, 2, cardLibrary);
+    const roundCount = !variant && allOpts.length < 4 ? Math.ceil(allOpts.length / 2) : requestedRounds > 0
       ? Math.min(8, Math.max(variant ? 1 : 2, requestedRounds))
       : previewMode
         ? (multiTopicCount > 1 ? 3 : 2)

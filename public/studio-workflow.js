@@ -341,3 +341,31 @@ window.studioWorkflow = function({state,esc,apiFetch,showGlobalStatus,renderTopi
   }
   return {load,show,checkbox,identity,lines,line,stats,syncCategory,create,syncMulti};
 };
+
+// The topic theater previews existing cards. Only offer mechanics that make sense
+// without rewriting the question. The full template editor stays unrestricted.
+window.studioWorkflow.previewTemplates = function(topic, templates, layouts, filterPlatform = 'all') {
+  const choices = {
+    pick_one: ['pick_card_reveal','yt_linen_quiz','versus_duel'],
+    scene_quiz: ['yt_linen_quiz','pick_card_reveal','versus_duel'],
+    elimination: ['grid_elimination','yt_card_cut','versus_duel'],
+    versus: ['versus_duel','yt_this_or_that'],
+    this_or_that: ['yt_this_or_that','versus_duel'],
+    score_quiz: ['yt_score_quiz','vertical_midform_quiz','pick_card_reveal'],
+    ranked_list: ['yt_ranked_reveal','pick_card_reveal','yt_linen_quiz'],
+    budget_auction: ['budget_auction_card']
+  };
+  if (!topic || !Object.hasOwn(choices,topic.gameplay)) return [];
+  const order=choices[topic.gameplay];
+  const allowed=new Set((topic.platforms||[]).map(p=>p==='youtube_long'?'16:9':'9:16'));
+  const preferred=filterPlatform==='all'?'':filterPlatform==='youtube_long'?'16:9':'9:16';
+  // Legacy direct renders fill these layouts with stock images below these counts.
+  const required={yt_card_cut:5,yt_score_quiz:4,vertical_midform_quiz:4};
+  const rank=t=>order.indexOf(t.layout)+(preferred && t.ratio!==preferred ? order.length : 0);
+  return templates.filter(t=>{
+    const layout=layouts.find(l=>l.id===t.layout);
+    return t.enabled && order.includes(t.layout) && layout && t.ratio===layout.defaultRatio &&
+      (!allowed.size || allowed.has(t.ratio)) &&
+      (topic.options?.length||0)>=Math.max(layout.minOptions,required[t.layout]||0);
+  }).sort((a,b)=>rank(a)-rank(b));
+};

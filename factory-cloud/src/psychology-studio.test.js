@@ -343,3 +343,36 @@ test('psychology-studio frontend HTML includes required console stylesheets and 
   assert.match(html, /src="\/access\.js"/);
   assert.match(html, /src="\/psychology-studio\.js"/);
 });
+
+test('topic previews select compatible enabled templates and prioritize the chosen platform', async (t) => {
+  const { env } = await fixture(t);
+  const { topics, templates, layouts } = await (await makeCall(env)('/bootstrap')).json();
+  const { runInNewContext } = await import('node:vm');
+  const window = {};
+  runInNewContext(fs.readFileSync(new URL('../../public/studio-workflow.js', import.meta.url), 'utf8'), { window });
+  const match = (topic, catalog = templates, platform = 'all') =>
+    Array.from(window.studioWorkflow.previewTemplates(topic, catalog, layouts, platform), tpl => tpl.layout);
+  const topic = topics.find(t => t.title.includes('已读不回'));
+  assert.deepEqual(match(topic), ['pick_card_reveal', 'yt_linen_quiz', 'versus_duel']);
+  assert.equal(match(topic, templates, 'youtube_long')[0], 'yt_linen_quiz');
+  assert.deepEqual(match({ ...topic, platforms: ['tiktok'] }), ['pick_card_reveal', 'versus_duel']);
+  assert.deepEqual(match({ ...topic, options: topic.options.slice(0, 2) }), ['versus_duel']);
+  assert.deepEqual(match({ ...topic, gameplay: 'elimination' }), ['grid_elimination', 'versus_duel']);
+  assert.deepEqual(match(topic, templates.map(t => ({ ...t, enabled: false }))), []);
+  assert.deepEqual(match({ ...topic, gameplay: 'unknown' }), []);
+  const duel = templates.find(t => t.layout === 'versus_duel');
+  const sb = buildStudioStoryboard(duel, [topic]);
+  assert.equal(sb.ctaText, 'A or B? Tell us why.');
+  for (const item of topics) assert.ok(match(item).length, item.title);
+});
+
+test('a two-card YouTube duel renders one round without adding unrelated cards', async (t) => {
+  const { env } = await fixture(t);
+  const { topics, templates } = await (await makeCall(env)('/bootstrap')).json();
+  const pair = topics.find(t => t.gameplay === 'versus' && t.options.length === 2);
+  const tpl = templates.find(t => t.layout === 'yt_this_or_that');
+  const sb = buildStudioStoryboard(tpl, [pair]);
+  const rounds = sb.beats.filter(beat => beat.type === 'tot_countdown');
+  assert.equal(rounds.length, 1);
+  assert.deepEqual([rounds[0].left.label, rounds[0].right.label], pair.options.map(o => o.label));
+});

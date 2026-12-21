@@ -196,6 +196,7 @@
     const goalMeta = state.monetizationGoals.find((g) => g.id === cfg.monetizationGoal);
     const ctaText = (cfg.ctaOverride || "").trim()
       || (cfg.monetizationGoal === "site_traffic" && goalMeta?.defaultCtaEn)
+      || (tpl.layout === "versus_duel" && topic.options?.length > 2 && "A or B? Tell us why.")
       || topic.ctaEn
       || goalMeta?.defaultCtaEn
       || "Comment your pick below 👇";
@@ -268,8 +269,8 @@
       }
     } else if (tpl.layout === "yt_this_or_that") {
       // Real YouTube 180K views aesthetic This or That split-screen rounds
-      const allOpts = padOptions(topic.options, 4);
-      const roundCount = state.tab === "templates" && state.multiTopicCount > 1 ? 3 : 2;
+      const allOpts = padOptions(topic.options, 2);
+      const roundCount = Math.min(Math.ceil(allOpts.length / 2), state.tab === "templates" && state.multiTopicCount > 1 ? 3 : 2);
       pushBeat({
         key: "tot-hook",
         label: "01 开场主题卡",
@@ -774,10 +775,9 @@
     // 1-Click YouTube High-CTR Thumbnail Cover Preview (16:9 templates)
     if (state.coverMode && tpl.ratio === "16:9") {
       const topic = beat.topic || getSelectedTopic();
-      const opts = padOptions(topic?.options || [], 6);
-      const count = (topic?.options?.length || 0) >= 5 ? 6 : 4;
-      const cards = opts.slice(0, count);
-      const colsClass = count >= 5 ? "cols-6" : "cols-4";
+      const cards = (topic?.options || []).slice(0, 6);
+      const count = cards.length;
+      const colsClass = count >= 5 ? "cols-6" : `cols-${count}`;
       return `
         <div class="ps-video-canvas" style="--v-radius:${radius}px">
           <div class="ps-v-headline" style="margin-bottom:1.6cqw">${esc(topic?.hookEn || "PERSONALITY QUIZ")}</div>
@@ -790,7 +790,7 @@
             `).join("")}
           </div>
           <span class="ps-v-cover-tag">YouTube 高点击封面预览</span>
-          <span class="ps-v-cover-dur">8:12</span>
+          <span class="ps-v-cover-dur">${formatTime(currentStoryboard().sb.totalSec).split(".")[0]}</span>
         </div>
       `;
     }
@@ -1506,7 +1506,7 @@
     if (comboSub) comboSub.textContent = topic ? `当前示例题：${topic.title}` : "请下拉选择示例选题";
     if ($("#psTheaterDialog")?.open) {
       $("#psTheaterTitle").textContent = topic ? `试播预览：${topic.title}` : "大屏试播预览";
-      $("#psTheaterSub").textContent = tpl ? `当前套用模板：${tpl.name}（${tpl.ratio}）` : "";
+      $("#psTheaterSub").textContent = theaterSubtitle(tpl);
     }
   }
 
@@ -1568,20 +1568,12 @@
     });
   }
 
-  function bestTemplateIdForTopic(topic) {
-    const layoutByGameplay = {
-      score_quiz: "yt_score_quiz",
-      this_or_that: "yt_this_or_that",
-      scene_quiz: "yt_linen_quiz",
-      ranked_list: "yt_ranked_reveal",
-      elimination: "grid_elimination",
-      budget_auction: "budget_auction_card",
-      versus: "versus_duel",
-      pick_one: "pick_card_reveal",
-    };
-    const desired = layoutByGameplay[topic?.gameplay];
-    const match = desired && state.templates.find((t) => t.layout === desired);
-    return match?.id || state.selectedTemplateId || state.templates[0]?.id || "";
+  function topicTemplates(topic) {
+    return window.studioWorkflow.previewTemplates(topic, state.templates, state.layouts, state.filterPlatform);
+  }
+
+  function unavailableTemplate() {
+    showGlobalStatus("没有适配当前玩法、平台和卡片数的可用模板，请调整选题或在视频模板页启用对应模板。", true);
   }
 
   function renderTopicsList() {
@@ -1650,8 +1642,10 @@
         if (act === "create") return workflow.create([id]);
         if (act === "preview") {
           const topic = state.topics.find((t) => t.id === id);
+          const recommended = topicTemplates(topic)[0];
+          if (!recommended) return unavailableTemplate();
           state.selectedTopicId = id;
-          state.selectedTemplateId = bestTemplateIdForTopic(topic);
+          state.selectedTemplateId = recommended.id;
           state.coverMode = false;
           renderTopicsList();
           openTheaterModal();
@@ -1659,7 +1653,7 @@
         }
         if (act === "render") {
           const topic = state.topics.find((t) => t.id === id);
-          return openRenderDialog(id, bestTemplateIdForTopic(topic));
+          return openRenderDialog(id);
         }
         if (act === "edit") return openTopicDialog(state.topics.find((t) => t.id === id));
         if (act === "dup") return duplicateTopic(id);
@@ -1668,34 +1662,51 @@
     });
   }
 
-  function renderTheaterTemplateStrip() {
+  function theaterChoices() {
+    if (state.versionStory) return [];
+    if (state.tab === "templates") return state.templates;
+    return topicTemplates(getSelectedTopic());
+  }
+
+  function setTemplatePicker(open) {
+    const toggle = $("#psTheaterSwitch");
     const strip = $("#psTheaterTplStrip");
-    if (!strip) return;
-    const hList = state.templates.filter((t) => t.ratio === "16:9");
-    const vList = state.templates.filter((t) => t.ratio !== "16:9");
-    const renderRow = (tag, list) => list.length ? `
-      <div class="ps-tpl-group-row">
-        <span class="ps-tpl-group-tag">${esc(tag)}</span>
-        ${list.map((tpl) => {
-          const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 18);
-          return `<button type="button" data-theater-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">${esc(shortName)}</button>`;
-        }).join("")}
-      </div>
-    ` : "";
-    strip.innerHTML = renderRow("横版 16:9", hList) + renderRow("竖版 9:16", vList);
-    $$("button[data-theater-tpl]", strip).forEach((btn) => {
-      btn.addEventListener("click", () => {
+    const others = theaterChoices().filter(t => t.id !== state.selectedTemplateId);
+    const expanded = open && others.length > 0;
+    toggle.hidden = !others.length;
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.textContent = expanded ? "收起模板" : "更换模板";
+    strip.hidden = !expanded;
+    strip.replaceChildren();
+    if (!expanded) return;
+    for (const tpl of others) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.theaterTpl = tpl.id;
+      button.textContent = previewTemplateLabel(tpl);
+      button.onclick = () => {
         state.coverMode = false;
-        state.selectedTemplateId = btn.dataset.theaterTpl;
-        if (state.tab === "templates") {
-          const tpl = state.templates.find((t) => t.id === state.selectedTemplateId);
-          if (tpl) syncTunerFromTemplate(tpl);
-        }
-        renderTheaterTemplateStrip();
-        renderStoryboards();
-        seekTo(0, true);
-      });
-    });
+        state.selectedTemplateId = tpl.id;
+        if (state.tab === "templates") syncTunerFromTemplate(tpl);
+        setTemplatePicker(false);
+        toggle.focus({preventScroll:true});
+        refreshLivePreview(true);
+      };
+      strip.append(button);
+    }
+  }
+
+  function previewTemplateLabel(tpl) {
+    const name = tpl.name.includes(tpl.ratio) ? tpl.name : tpl.name + "（" + tpl.ratio + "）";
+    return !state.versionStory && state.tab === "topics" && tpl.layout === "versus_duel" && getSelectedTopic()?.options.length > 2
+      ? name + " · 取前 2 张" : name;
+  }
+
+  function theaterSubtitle(tpl) {
+    if (!tpl) return "";
+    const recommended = state.tab === "topics" && !state.versionStory &&
+      topicTemplates(getSelectedTopic())[0]?.id === tpl.id;
+    return `${recommended ? "推荐模板" : "当前模板"} · ${previewTemplateLabel(tpl)}`;
   }
 
   function renderTemplateGrid() {
@@ -1873,7 +1884,6 @@
     state.selectedTemplateId = id;
     const tpl = state.templates.find((t) => t.id === id);
     if (tpl) syncTunerFromTemplate(tpl);
-    renderTheaterTemplateStrip();
     renderTemplateGrid();
     refreshLivePreview(autoplay);
   }
@@ -2221,7 +2231,6 @@
       if (idx >= 0) state.templates[idx] = res.template;
       syncTunerFromTemplate(res.template);
       renderTemplateGrid();
-      renderTheaterTemplateStrip();
       renderKpis();
       statusEl.textContent = `✓ 已保存模板「${res.template.name}」`;
       showGlobalStatus(`模板「${res.template.name}」已保存`);
@@ -2253,7 +2262,6 @@
       state.selectedTemplateId = res.template.id;
       syncTunerFromTemplate(res.template);
       renderTemplateGrid();
-      renderTheaterTemplateStrip();
       renderKpis();
       statusEl.textContent = `✓ 已另存为新模板「${res.template.name}」`;
       showGlobalStatus(`已另存为新模板「${res.template.name}」`);
@@ -2345,12 +2353,18 @@
     const tplId = $("#psRenderTplSelect")?.value;
     const tpl = state.templates.find((t) => t.id === tplId);
     const goal = state.monetizationGoals.find((g) => g.id === state.renderGoalChoice);
-    const rounds = Number($("#psRenderRounds")?.value) || 0;
+    const topic = state.topics.find(t => t.id === $("#psRenderTopicId").value);
+    const fixedPair = tpl?.layout === "yt_this_or_that" && topic?.options.length < 4;
+    const roundsEl = $("#psRenderRounds");
+    roundsEl.disabled = fixedPair;
+    if (fixedPair) roundsEl.value = "0";
+    const rounds = Number(roundsEl.value) || 0;
     const estEl = $("#psRenderEstLine");
     if (!estEl || !tpl) return;
     const resLabel = tpl.ratio === "16:9" ? "1920×1080 (YouTube 横版)" : "1080×1920 (TikTok/Shorts 竖版)";
     const originLabel = tpl.config?.interactionOrigin === "website" ? "网站同款交互" : "平台原生";
-    const durHint = tpl.layout === "vertical_midform_quiz" && !rounds
+    const durHint = fixedPair ? "按现有卡片生成 " + Math.ceil(topic.options.length / 2) + " 轮"
+      : tpl.layout === "vertical_midform_quiz" && !rounds
       ? "自动排满 6 轮 · 约 62–68 秒（稳过 TikTok 61s+ 分成门槛）"
       : rounds
         ? `自定义 ${rounds} 轮渲染`
@@ -2360,22 +2374,25 @@
 
   function openRenderDialog(topicId, templateId) {
     const topic = state.topics.find((t) => t.id === topicId) || getSelectedTopic();
-    const tpl = state.templates.find((t) => t.id === templateId) || state.templates[0];
-    if (!topic || !tpl) return showGlobalStatus("请先选择选题与视频模板", true);
+    const choices = state.tab === "templates" ? state.templates : topicTemplates(topic);
+    const tpl = choices.find((t) => t.id === templateId) || choices[0];
+    if (!topic || !tpl) return unavailableTemplate();
 
     $("#psRenderError").hidden = true;
     $("#psRenderTopicId").value = topic.id;
     $("#psRenderTopicTitle").textContent = `${topic.title} — “${topic.hookEn}”`;
 
-    const hList = state.templates.filter((t) => t.ratio === "16:9");
-    const vList = state.templates.filter((t) => t.ratio !== "16:9");
+    const hList = choices.filter((t) => t.ratio === "16:9");
+    const vList = choices.filter((t) => t.ratio !== "16:9");
     $("#psRenderTplSelect").innerHTML =
       `<optgroup label="16:9 横版（YouTube）">${hList.map((t) => `<option value="${esc(t.id)}"${t.id === tpl.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>` +
       `<optgroup label="9:16 竖版（TikTok / Shorts）">${vList.map((t) => `<option value="${esc(t.id)}"${t.id === tpl.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>`;
 
+    $$("#psRenderTplSelect optgroup:empty").forEach(group => group.remove());
     state.renderGoalChoice = tpl.config?.monetizationGoal || "growth";
     $("#psRenderRounds").value = "0";
-    $("#psRenderCtaInput").value = tpl.config?.ctaOverride || "";
+    const cta = $("#psRenderCtaInput");
+    cta.value = cta.defaultValue = tpl.config?.ctaOverride || "";
 
     const banner = $("#psRenderWorkerBanner");
     const online = Boolean(state.workerStatus?.online);
@@ -2520,12 +2537,12 @@
     const { tpl, topics } = currentStoryboard();
     const isFromTopics = state.tab === "topics";
     $("#psTheaterTitle").textContent = topics[0] ? `试播预览：${topics[0].title}` : "大屏模板预览";
-    $("#psTheaterSub").textContent = tpl ? `当前套用模板：${tpl.name}（${tpl.ratio}）` : "";
+    $("#psTheaterSub").textContent = theaterSubtitle(tpl);
     const editLink = $("#psTheaterEditTplLink");
     if (editLink) editLink.hidden = !isFromTopics || !!state.versionStory;
     $("#psTheaterRenderBtn").hidden=!!state.versionStory;
-    $("#psTheaterTplStrip").hidden=!!state.versionStory;
-    if(!state.versionStory) renderTheaterTemplateStrip();
+    setTemplatePicker(false);
+    $(".ps-theater-body", dlg).scrollTop = 0;
     state.activePlayerMountId = "psTheaterPlayerMount";
     renderStoryboards();
     dlg.showModal();
@@ -2565,7 +2582,6 @@
     renderKpis();
     renderCategoryPills();
     renderTopicsList();
-    renderTheaterTemplateStrip();
     renderTemplateGrid();
     renderStudioTopicSelect();
     if (state.activePlayerMountId) renderStoryboards();
@@ -2624,6 +2640,10 @@
     $("#psOpenQueueBtn")?.addEventListener("click", openQueueDialog);
     $("#psOpenQueueBtnTpl")?.addEventListener("click", openQueueDialog);
     $("#psQueueRefreshBtn")?.addEventListener("click", refreshRenders);
+    $("#psTheaterSwitch").addEventListener("click", () => {
+      setTemplatePicker($("#psTheaterTplStrip").hidden);
+      $(".ps-theater-body", $("#psTheaterDialog")).scrollTop = 0;
+    });
     $("#psTheaterRenderBtn")?.addEventListener("click", () => {
       const { tpl, topics } = currentStoryboard();
       $("#psTheaterDialog").close();
@@ -2636,6 +2656,10 @@
     $("#psRenderForm")?.addEventListener("submit", submitRenderForm);
     $("#psRenderTplSelect")?.addEventListener("change", () => {
       const tpl = state.templates.find((t) => t.id === $("#psRenderTplSelect").value);
+      const cta = $("#psRenderCtaInput");
+      const keepEdited = cta.value !== cta.defaultValue;
+      cta.defaultValue = tpl?.config?.ctaOverride || "";
+      if (!keepEdited) cta.value = cta.defaultValue;
       if (tpl?.config?.monetizationGoal) {
         state.renderGoalChoice = tpl.config.monetizationGoal;
         renderGoalCards();
@@ -2718,6 +2742,7 @@
       btn.addEventListener("click", () => btn.closest("dialog")?.close());
     });
     $("#psTheaterDialog").addEventListener("close", () => {
+      setTemplatePicker(false);
       state.versionStory=null;
       state.playing = false;
       stopRaf();
