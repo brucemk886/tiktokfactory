@@ -3,7 +3,7 @@ export const UI_ASSETS = {
   "/access.css": "acaaeedd93cde1c9ff49",
   "/access.js": "d722933fab648ae55886",
   "/accounts.css": "2c0d1df06cdb520f5f94",
-  "/accounts.js": "b22dd5ccf77c9d2ef95e",
+  "/accounts.js": "51aee72e6d6f10f85464",
   "/admin-ui.css": "a339278cc654b714dae5",
   "/admin-ui.js": "7ff60a0df4ccae604eb1",
   "/ai-studio.js": "e340405cc76ef01bd07e",
@@ -179,5 +179,5 @@ export const UI_ASSETS = {
   "/work-journal.css": "395ea5b2765d3d3de5a9",
   "/work-journal.js": "8a668b8367497e5a499b",
   "/youtube.css": "f4eb75c7c5e49be4663a",
-  "/youtube.js": "79318ec7371d74f41c31"
+  "/youtube.js": "5cdbef04c810b8c9dbd2"
 };

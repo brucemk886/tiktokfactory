@@ -105,13 +105,22 @@ export async function handleAccounts(request, env, url, session) {
     return json({ user: toAdminUser(user) }, 201);
   }
 
+  if (method === "POST" && pathname === "/api/admin/accounts/youtube-erasure") {
+    if (request.headers.get("origin") !== url.origin || !request.headers.get("content-type")?.startsWith("application/json"))
+      return errorJson("请求来源无效",403);
+    const {id,username}=await readJson(request);
+    if (!id || !username || !await env.DB.prepare("SELECT id FROM factory_users WHERE id=? AND username=?").bind(id,username).first())
+      return errorJson("请核对账号",400);
+    await (await import("./youtube.js")).eraseYoutube(env,id);
+    return json({ok:true});
+  }
   const accountMatch = pathname.match(/^\/api\/admin\/accounts\/([^/]+)$/);
   if (method === "PATCH" && accountMatch) {
     const user = await updateUserRecord(env.DB, decodeURIComponent(accountMatch[1]), await readJson(request));
     return json({ user });
   }
   if (method === "DELETE" && accountMatch) {
-    await deleteUserRecord(env.DB, decodeURIComponent(accountMatch[1]), session.user.id);
+    await deleteUserRecord(env, decodeURIComponent(accountMatch[1]), session.user.id);
     return json({ ok: true });
   }
 
@@ -261,7 +270,8 @@ async function updateUserRecord(db, id, payload) {
   return toAdminUser(updated);
 }
 
-async function deleteUserRecord(db, id, currentUserId) {
+async function deleteUserRecord(env, id, currentUserId) {
+  const db=env.DB;
   const row = await db.prepare("SELECT * FROM factory_users WHERE id = ?").bind(String(id)).first();
   if (!row) throw Object.assign(new Error("账号不存在。"), { statusCode: 404 });
   if (row.id === currentUserId) throw Object.assign(new Error("不能删除当前正在使用的账号。"), { statusCode: 400 });
@@ -269,6 +279,7 @@ async function deleteUserRecord(db, id, currentUserId) {
     const admins = await db.prepare("SELECT COUNT(*) AS count FROM factory_users WHERE role = 'admin' AND active = 1").first();
     if (Number(admins?.count || 0) <= 1) throw Object.assign(new Error("至少需要保留一个启用中的管理员账号。"), { statusCode: 400 });
   }
+  await (await import("./youtube.js")).eraseYoutube(env,row.id);
   await db.prepare("DELETE FROM factory_sessions WHERE user_id = ?").bind(row.id).run();
   await db.prepare("DELETE FROM factory_users WHERE id = ?").bind(row.id).run();
 }

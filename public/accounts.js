@@ -6,6 +6,15 @@ $("#clearUserBtn").addEventListener("click", clearUserForm);
 $("#togglePasswordBtn")?.addEventListener("click", togglePasswordVisible);
 $("#copyPasswordBtn")?.addEventListener("click", copyPassword);
 $("#deleteUserBtn")?.addEventListener("click", () => deleteUser($("#userId").value));
+$("#eraseYoutube")?.addEventListener("click", async () => {
+  const user=currentUser();
+  if (!user || prompt("核实删除请求后，输入账号 "+user.username+" 确认清除其所有 YouTube 授权、排队任务与发布记录。已上传的视频和 YouTube 排期不变。")!==user.username) return;
+  const response=await fetch("/api/admin/accounts/youtube-erasure",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id:user.id,username:user.username})
+  });
+  alert(response.ok?"已清除该账号的 YouTube 数据":"清除失败，请核实权限和账号后重试");
+});
 $("#userRole").addEventListener("change", () => {
   const user = currentUser();
   renderSidebarOptions(user ? user.sidebarModules : defaultBusinessModules($("#userRole").value));
@@ -71,6 +80,7 @@ function editUser(id) {
     : "旧密码已加密看不到，设一个新密码后就能在这里查看。";
   $("#userActive").checked = user.active;
   $("#userStatus").textContent = "";
+  $("#eraseYoutube").hidden = false;
   $("#deleteUserBtn").hidden = user.id === state.currentUserId;
   renderSidebarOptions(user.sidebarModules);
   renderAccountGroups(user.allowedAccountGroups);
@@ -87,6 +97,7 @@ function clearUserForm() {
   $("#userPassword").type = "text";
   $("#togglePasswordBtn").textContent = "隐藏";
   $("#passwordHint").textContent = "管理员可以直接查看和修改各账号密码。";
+  $("#eraseYoutube").hidden = true;
   $("#deleteUserBtn").hidden = true;
   $("#userStatus").textContent = "";
   renderSidebarOptions(defaultBusinessModules($("#userRole").value));
@@ -137,7 +148,7 @@ async function deleteUser(id) {
   const user = state.users.find((item) => item.id === id);
   if (!user) return;
   if (user.id === state.currentUserId) return alert("不能删除当前正在使用的账号。");
-  if (!confirm(`确定删除账号 ${user.username}？删除后无法恢复。`)) return;
+  if (!confirm(`确定删除账号 ${user.username}？将清除其 YouTube 授权、任务及发布记录，无法恢复。`)) return;
   const response = await fetch(`/api/admin/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) return alert(data.error || "删除失败。");

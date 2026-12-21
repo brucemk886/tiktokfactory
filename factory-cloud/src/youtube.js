@@ -42,6 +42,8 @@ async function token(env, params) {
     }),
   });
   const data = await r.json();
+  if (!r.ok && data.error === "invalid_grant")
+    throw Object.assign(Error("Google 授权已失效，请重新连接"), {invalidGrant:true,statusCode:401});
   check(
     r.ok && data.access_token,
     "Google 授权失效或配置不匹配，请重新连接频道。",
@@ -93,12 +95,13 @@ async function authResult(env, u, url) {
       );
     await q(
       env.DB,
-      "INSERT OR REPLACE INTO yt_channels(owner,channel,title,iv,cipher) VALUES(?,?,?,?,?)",
+      "INSERT INTO yt_channels(owner,channel,title,iv,cipher,verified_at) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,channel) DO UPDATE SET title=excluded.title,iv=excluded.iv,cipher=excluded.cipher,verified_at=excluded.verified_at,next_check=0",
       u.id,
       c.id,
       c.snippet.title,
       secret.iv,
       secret.cipher,
+      Date.now(),
     ).run();
     return back("ok");
   } catch {
@@ -203,13 +206,8 @@ export async function youtube(req, env, u, ctx) {
   const b = await readJson(req),
     now = Date.now();
   if (b.action === "disconnect") {
-    const result = await q(
-      db,
-      "DELETE FROM yt_channels WHERE owner=? AND channel=? AND NOT EXISTS(SELECT 1 FROM yt_uploads j WHERE j.owner=yt_channels.owner AND j.channel=yt_channels.channel AND j.state IN ('queued','sending'))",
-      owner,
-      b.channel,
-    ).run();
-    check(result.meta.changes, "频道仍有待处理任务或已解绑");
+    check(typeof b.channel === "string" && b.channel, "请选择要解绑的频道");
+    await eraseYoutube(env,owner,b.channel);
     return json({ ok: true });
   }
   check(configured(env), "请先配置 YouTube 服务端密钥");
@@ -251,6 +249,7 @@ export async function youtube(req, env, u, ctx) {
     return json({ ok: true });
   }
   if (b.action === "retry") {
+    check(b.approved === true, "请确认重试该视频",403);
     check(
       await one(
         db,
@@ -274,6 +273,7 @@ export async function youtube(req, env, u, ctx) {
         )),
       "请先连接频道",
     );
+    check(Array.isArray(b.items) && b.items.every(item=>item.approved === true), "请逐条确认上传",403);
     const rows = plan(b, now),
       batch = [];
     for (const item of rows) {
@@ -329,11 +329,13 @@ async function bearer(env, owner, id) {
   );
   check(row, "请重新连接原频道");
   const refresh_token = await crypt(env, { ...row, id: channelKey(owner, id) });
-  return (
-    "Bearer " +
-    (await token(env, { refresh_token, grant_type: "refresh_token" }))
-      .access_token
-  );
+  try {
+    const access = await token(env,{refresh_token,grant_type:"refresh_token"});
+    return "Bearer " + access.access_token;
+  } catch (error) {
+    if (error.invalidGrant) await dropGrant(env.DB,row);
+    throw error;
+  }
 }
 async function thumbnail(req, env, u, url) {
   check(
@@ -472,6 +474,7 @@ async function upload(env, j) {
         return save("review", "排期过近，已停止传输，请核查");
       const file = await env.ARCHIVE.get(a.r2_key, { range: { offset: pos } });
       check(file && file.etag === object.etag, "视频读取失败");
+      if (!await one(db,"SELECT 1 FROM yt_uploads WHERE id=? AND state='sending' AND updated=?",j.id,j.updated)) return;
       res = await google(session, {
         method: "PUT",
         headers: {
@@ -524,5 +527,53 @@ export async function tickYoutube(env) {
     );
     if (!j) break;
     await upload(env, j);
+  }
+}
+
+const day = 86400000;
+const dropGrant = (db,row) => q(db,
+  "DELETE FROM yt_channels WHERE owner=? AND channel=? AND cipher=?",
+  row.owner,row.channel,row.cipher).run();
+
+// Local deletion must not depend on the availability of Google's revocation endpoint.
+export async function eraseYoutube(env,owner,channel=null) {
+  const db = env.DB;
+  const args = channel===null ? [owner] : [owner,channel];
+  const where = channel===null ? "owner=?" : "owner=? AND channel=?";
+  const [removed] = await db.batch([
+    q(db,"DELETE FROM yt_channels WHERE "+where+" RETURNING owner,channel,cipher,iv",...args),
+    q(db,"DELETE FROM yt_uploads WHERE "+where,...args),
+    q(db,"DELETE FROM yt_states WHERE owner=?",owner),
+  ]);
+  await Promise.all(removed.results.map(async row=>{
+    try {
+      const refresh = await crypt(env,{...row,id:channelKey(owner,row.channel)});
+      const response = await google("https://oauth2.googleapis.com/revoke",{
+        method:"POST",body:new URLSearchParams({token:refresh}),signal:AbortSignal.timeout(5000),
+      });
+      if (!response.ok) console.warn("YouTube revoke HTTP",response.status);
+    } catch { console.warn("YouTube remote revocation unavailable"); }
+  }));
+}
+
+// Every five minutes claim a bounded subset. A temporary outage never resets verified_at.
+export async function checkYoutubeGrants(env,now=Date.now()) {
+  const db=env.DB;
+  await q(db,"DELETE FROM yt_states WHERE expires<=?",now).run();
+  await q(db,"DELETE FROM yt_channels WHERE verified_at<?",now-27*day).run();
+  if(!configured(env)) return;
+  const rows=await all(db,`UPDATE yt_channels SET next_check=? WHERE rowid IN (
+    SELECT rowid FROM yt_channels WHERE next_check<=? ORDER BY next_check LIMIT 10
+  ) RETURNING *`,now+3600000,now);
+  for(const row of rows){
+    try {
+      const refresh_token=await crypt(env,{...row,id:channelKey(row.owner,row.channel)});
+      await token(env,{refresh_token,grant_type:"refresh_token"});
+      await q(db,"UPDATE yt_channels SET verified_at=?,next_check=? WHERE owner=? AND channel=? AND cipher=?",
+        now,now+day,row.owner,row.channel,row.cipher).run();
+    } catch(error){
+      if(error.invalidGrant) await dropGrant(db,row);
+      else console.warn("YouTube grant verification deferred");
+    }
   }
 }

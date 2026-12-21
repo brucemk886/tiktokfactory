@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./psychology-cloud-test-fixture.js";
 import { canAccessPath } from "./sidebar.js";
-import { youtube, plan, metadata, tickYoutube } from "./youtube.js";
+import { youtube, plan, metadata, tickYoutube, checkYoutubeGrants, eraseYoutube } from "./youtube.js";
 const root = "https://factory.tiktokaitool.com";
 const admin = {
   id: "admin",
@@ -18,8 +18,8 @@ const batch = {
   kids: false,
   synthetic: true,
   items: [
-    { asset: "a", title: "A", description: "a" },
-    { asset: "b", title: "B", description: "b" },
+    { approved:true, asset: "a", title: "A", description: "a" },
+    { approved:true, asset: "b", title: "B", description: "b" },
   ],
 };
 test("explicit visibility and per-item timing", () => {
@@ -81,8 +81,11 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   const cb =
     "/oauth/callback?code=mock&state=" + redirect.searchParams.get("state");
   await assert.rejects(run(null, cb, { ...admin, id: "other" }), /过期/);
+  let grantStatus = 200;
   const sessions = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url.includes("oauth2.googleapis.com/revoke")) return new Response("");
+    if (grantStatus !== 200) return Response.json({error: grantStatus===400?"invalid_grant":"unavailable"},{status:grantStatus});
     if (url.includes("oauth2.googleapis.com/token"))
       return Response.json({
         access_token: "dummy",
@@ -128,6 +131,7 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   const state = await (await run()).json();
   assert.equal(state.videos.length, 2);
   assert.ok(!JSON.stringify(state).includes("private-token"));
+  await assert.rejects(run({...batch,items:[batch.items[0],{...batch.items[1],approved:false}]}),/逐条/);
   await run(batch);
   await Promise.all(pending);
   await assert.rejects(run(batch), /提交过/);
@@ -147,4 +151,38 @@ test("OAuth state bound to admin and used once, batch dedupe and recovery", asyn
   assert.equal(picker.videos.length, 2);
   assert.equal(sessions.length, 2);
   assert.equal(sessions[0].status.containsSyntheticMedia, true);
+  await checkYoutubeGrants(env);
+  assert.ok(sqlite.prepare("select next_check from yt_channels").get().next_check>Date.now());
+  const original = sqlite.prepare("select * from yt_channels").get();
+  await run({action:"disconnect",channel:"abc"});
+  sqlite.prepare("INSERT INTO yt_channels(owner,channel,title,cipher,iv,verified_at) VALUES(?,?,?,?,?,?)")
+    .run(original.owner,original.channel,original.title,original.cipher,original.iv,Date.now());
+  grantStatus=503;
+  await checkYoutubeGrants(env);
+  assert.equal((await (await run()).json()).channels.length,1);
+  grantStatus=400;
+  await checkYoutubeGrants(env,Date.now()+3600001);
+  assert.deepEqual((await (await run()).json()).channels,[]);
+  assert.deepEqual((await (await run()).json()).jobs,[]);
+  assert.equal((await (await run()).json()).videos.length,2);
+});
+
+test("YouTube erasure covers queued and completed jobs, is scoped, and blocks stale uploads",async t=>{
+  const {env,sqlite}=await fixture(t);
+  const now=Date.now();
+  sqlite.exec(`INSERT INTO yt_states VALUES('state','admin',123);
+    INSERT INTO yt_channels(owner,channel,title,cipher,iv,verified_at) VALUES
+    ('admin','a','A','secret','iv',0),('admin','b','B','secret','iv',${now});
+    INSERT INTO yt_uploads(id,owner,channel,asset,title,description,privacy,publish_at,kids,synthetic,created,updated)
+    SELECT channel,owner,channel,'file','title','desc','private',0,0,0,0,0 FROM yt_channels;`);
+  const count=table=>sqlite.prepare("SELECT count(*) n FROM "+table).get().n;
+  await checkYoutubeGrants(env,now);
+  assert.equal(count('yt_uploads'),1);
+  assert.equal(count('yt_channels'),1);
+  assert.equal(count('yt_states'),0);
+  assert.throws(()=>sqlite.exec("INSERT INTO yt_uploads(id,owner,channel,asset,title,description,privacy,publish_at,kids,synthetic,created,updated) VALUES('stale','admin','a','f','t','','private',0,0,0,0,0)"),/disconnected/);
+  await eraseYoutube(env,'admin');
+  assert.equal(count('yt_uploads'),0);
+  sqlite.exec("INSERT INTO yt_channels(owner,channel,title,cipher,iv) VALUES('admin','a','A','secret','iv'); DELETE FROM factory_users WHERE id='admin'");
+  assert.equal(count('yt_channels'),0);
 });

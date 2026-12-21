@@ -296,7 +296,7 @@ function initPublisher() {
     location.assign((await request({ action: "connect" })).url),
   );
   $("disconnect").onclick = run(async () => {
-    if ($("channel").value && confirm("从工厂移除该频道的授权凭证？")) {
+    if ($("channel").value && confirm("解绑会清除该频道的授权、待上传任务和发布记录，并向 Google 撤销授权，可能影响同一 Google 账号下的其他连接。已上传和已交给 YouTube 的排期请在 Studio 管理。确认解绑？")) {
       await request({ action: "disconnect", channel: $("channel").value });
       location.assign("/youtube");
     }
@@ -332,19 +332,21 @@ function initPublisher() {
         description: [link, v.description].filter(Boolean).join("\n\n"),
       })),
     };
-    if (
-      !confirm(
-        "确认向 " +
-          $("channel").selectedOptions[0].textContent +
-          " 上传 " +
-          b.items.length +
-          " 条视频？\n" +
-          [...document.querySelectorAll("#edit .time")]
-            .map((e) => e.textContent)
-            .join("\n"),
-      )
-    )
-      return;
+    const schedule = [...document.querySelectorAll("#edit .time")];
+    for (const [i,item] of b.items.entries()) {
+      const review = [
+        "确认上传此视频？  " + (i+1) + " / " + b.items.length,
+        "频道：" + $("channel").selectedOptions[0].textContent,
+        "视频：" + item.title,
+        "可见性：" + $("privacy").selectedOptions[0].textContent,
+        schedule[i].textContent,
+        "儿童内容：" + (b.kids ? "是" : "否") + "  合成内容：" + (b.synthetic ? "是" : "否"),
+        "全部确认后才提交，取消则整批不上传。",
+        "描述：" + item.description,
+      ];
+      if (!confirm(review.join("\n"))) return;
+      item.approved = true;
+    }
     locked = true;
     times();
     try {
@@ -484,7 +486,7 @@ function initRecords() {
       } else if (j.state === "failed") {
         const b = node("button", "重试");
         b.onclick = run(async () => {
-          await request({ action: "retry", id: j.id });
+          if (confirm("确认按原设置重试上传 "+j.title+" 到频道 "+j.channel+"？")) await request({ action: "retry", id: j.id, approved: true });
           await refresh();
         });
         const release = node("button", "移除失败任务");
