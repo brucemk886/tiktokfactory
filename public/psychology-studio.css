@@ -382,3 +382,77 @@
 @keyframes psPtPop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) translateY(8px); } 100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); } }
 @keyframes psFadeUp { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes psFadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+
+/* ==================== 3-LAYER MONETIZATION + 10-TEMPLATE + MP4 RENDER QUEUE ==================== */
+.ps-tuner-form select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 38px; }
+.ps-count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ede9fe; color: #4338ca; font-size: 11px; font-weight: 800; margin-left: 4px; }
+.ps-tpl-filters-stack { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.ps-badge.is-website { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.ps-badge.is-native { background: #e0f2fe; color: #075985; }
+.ps-badge.is-goal-growth { background: #ecfdf5; color: #047857; }
+.ps-badge.is-goal-ad_revenue { background: #ede9fe; color: #5b21b6; }
+.ps-badge.is-goal-site_traffic { background: #fff1f2; color: #be123c; }
+.ps-row-actions button.is-render { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; font-weight: 700; }
+.ps-row-actions button.is-render:hover { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+
+/* Render Modal & Goal Cards */
+.ps-worker-banner { padding: 10px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; }
+.ps-worker-banner.is-online { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.ps-worker-banner.is-offline { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.ps-render-topic-pill { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.ps-render-topic-pill span { font-size: 11.5px; color: #64748b; font-weight: 600; }
+.ps-render-topic-pill strong { font-size: 14.5px; color: #0f172a; }
+.ps-goal-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ps-goal-card { display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 4px; padding: 11px 12px !important; border-radius: 12px !important; border: 1.5px solid #e2e8f0 !important; background: #fff !important; text-align: left !important; cursor: pointer; white-space: normal !important; height: auto !important; min-width: 0; }
+.ps-goal-card strong { font-size: 13px; color: #0f172a; }
+.ps-goal-card small { font-size: 11.5px; color: #64748b; line-height: 1.4; }
+.ps-goal-card[aria-pressed="true"] { border-color: #4f46e5 !important; background: #eef2ff !important; box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
+.ps-goal-card[aria-pressed="true"] strong { color: #3730a3; }
+
+/* Render Queue Cards */
+.ps-queue-list { display: flex; flex-direction: column; gap: 12px; max-height: 68vh; overflow-y: auto; padding-right: 4px; }
+.ps-queue-item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; padding: 12px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; align-items: center; }
+.ps-queue-preview { width: 150px; height: 112px; border-radius: 10px; background: #0f172a; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 12px; font-weight: 700; text-align: center; padding: 8px; }
+.ps-queue-preview video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.ps-queue-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-queue-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ps-queue-top strong { font-size: 14px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-queue-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ps-queue-bar { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.ps-queue-bar i { display: block; height: 100%; background: #4f46e5; border-radius: 999px; transition: width 0.3s ease; }
+.ps-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ps-queue-actions a, .ps-queue-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer; }
+.ps-queue-actions a.is-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.ps-queue-actions a.is-yt { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.ps-queue-actions a.is-one { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+
+/* ==================== NEW LAYOUTS INSIDE LIVE PLAYER (H04, H05, V04, V05) ==================== */
+/* H04 Magazine Ranked Reveal */
+.ps-v-rank-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.92fr 1.15fr; gap: 3cqw; align-items: center; animation: psFadeIn 0.25s ease; }
+.ps-v-rank-photo { height: 100%; border-radius: var(--v-radius, 14px); overflow: hidden; border: 2px solid var(--v-accent); box-shadow: 0 10px 28px rgba(0,0,0,0.25); }
+.ps-v-rank-photo img { width: 100%; height: 100%; object-fit: cover; }
+.ps-v-rank-copy { display: flex; flex-direction: column; gap: 1.4cqw; text-align: left; }
+.ps-v-rank-num { font-size: clamp(24px, 7.5cqw, 46px); font-weight: 900; line-height: 0.95; color: var(--v-accent); }
+.ps-v-rank-copy h4 { margin: 0; font-size: clamp(16px, 4.4cqw, 28px); line-height: 1.12; color: var(--v-text); }
+.ps-v-rank-copy em { font-style: normal; font-size: clamp(10px, 2.2cqw, 14px); font-weight: 700; color: var(--v-accent); }
+.ps-v-rank-copy p { margin: 0; font-size: clamp(11px, 2.5cqw, 16px); line-height: 1.42; color: var(--v-text); opacity: 0.88; }
+
+/* H05 Horizontal 5-Card Cut */
+.ps-v-hcut-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.3cqw; }
+
+/* V04 Vertical 61s+ 3-Photo Stack */
+.ps-v-vmf-stack { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, 1fr); gap: 2.2cqw; }
+.ps-v-vmf-card { position: relative; border-radius: var(--v-radius, 14px); overflow: hidden; border: 2px solid var(--v-border); background: var(--v-card); }
+.ps-v-vmf-card img { width: 100%; height: 100%; object-fit: cover; }
+.ps-v-vmf-card .ps-v-pt-badge { bottom: 2.2cqw; width: clamp(28px, 11cqw, 46px); height: clamp(28px, 11cqw, 46px); font-size: clamp(13px, 5.2cqw, 22px); }
+
+/* V05 DeepPersonaAI $1,000,000 Budget Auction / Attachment Card */
+.ps-v-budget-box { padding: 2.4cqw 3.2cqw; border-radius: 12px; background: var(--v-card); border: 1.5px solid var(--v-accent); display: flex; flex-direction: column; gap: 1.4cqw; }
+.ps-v-budget-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ps-v-budget-top span { font-size: clamp(9px, 2.7cqw, 12px); font-weight: 800; letter-spacing: 0.08em; color: var(--v-muted); }
+.ps-v-budget-top strong { font-size: clamp(14px, 5.4cqw, 24px); font-weight: 900; color: var(--v-accent); }
+.ps-v-price-tag { position: absolute; top: 2cqw; right: 2cqw; z-index: 3; padding: 0.9cqw 2.4cqw; border-radius: 999px; background: var(--v-accent); color: #fff; font-size: clamp(9px, 3cqw, 13px); font-weight: 900; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+.ps-v-card.is-picked { border-color: #22c55e !important; box-shadow: 0 0 0 2px rgba(34,197,94,0.45); }
+.ps-v-card.is-picked .ps-v-price-tag { background: #16a34a; }
+.ps-v-card.is-locked { opacity: 0.34; filter: grayscale(0.9); }
+.ps-v-card.is-locked .ps-v-price-tag { background: #475569; }

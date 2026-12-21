@@ -7,11 +7,15 @@
     tab: location.pathname.includes("templates") ? "templates" : "topics",
     topics: [],
     templates: [],
+    renders: [],
+    workerStatus: null,
     categories: [],
     gameplays: [],
     platforms: [],
     layouts: [],
     themes: [],
+    monetizationGoals: [],
+    interactionOrigins: [],
     cardLibrary: [],
     aiConfigured: false,
     // Filters
@@ -21,6 +25,9 @@
     filterStatus: "all",
     filterSearch: "",
     tplRatioFilter: "all",
+    tplOriginFilter: "all",
+    renderGoalChoice: "growth",
+    queuePollTimer: 0,
     // Active selections
     selectedTopicId: "",
     selectedTemplateId: "",
@@ -178,7 +185,12 @@
     };
 
     const topic = topicsList[0];
-    const ctaText = (cfg.ctaOverride || "").trim() || topic.ctaEn || "Comment your pick below 👇";
+    const goalMeta = state.monetizationGoals.find((g) => g.id === cfg.monetizationGoal);
+    const ctaText = (cfg.ctaOverride || "").trim()
+      || (cfg.monetizationGoal === "site_traffic" && goalMeta?.defaultCtaEn)
+      || topic.ctaEn
+      || goalMeta?.defaultCtaEn
+      || "Comment your pick below 👇";
 
     if (tpl.layout === "yt_score_quiz") {
       // Real YouTube 500K-1.1M views formula: Rules -> 3 unlabeled vertical photos + timer -> 1/2/3 hidden point pop -> Score Bracket Archetype Result
@@ -297,6 +309,232 @@
         roundTotal: roundCount,
         left: allOpts[0],
         right: allOpts[1],
+        ctaText,
+      });
+    } else if (tpl.layout === "yt_ranked_reveal") {
+      const opts = padOptions(topic.options, 4).slice(0, 6);
+      const totalRanks = Math.min(4, opts.length);
+      const ranked = opts.slice(0, totalRanks);
+      pushBeat({
+        key: "rank-hook",
+        label: "01 榜单悬念开场",
+        summary: `${topic.hookEn} · 倒数 TOP ${totalRanks}`,
+        dur: hookSec,
+        type: "hook",
+        topic,
+      });
+      for (let i = totalRanks - 1; i >= 0; i -= 1) {
+        const rankNum = i + 1;
+        const item = ranked[i];
+        pushBeat({
+          key: `rank-item-${rankNum}`,
+          label: `第 #0${rankNum} 名 · ${item.label}`,
+          summary: item.reveal || item.sub,
+          dur: Math.max(2.6, revealSec + (rankNum === 1 ? 0.8 : 0.2)),
+          type: "rank_item",
+          topic,
+          item,
+          rankNum,
+          totalRanks,
+          isTopOne: rankNum === 1,
+        });
+      }
+      pushBeat({
+        key: "rank-cta",
+        label: "榜单总结 + 引导互动",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "rank_cta",
+        topic,
+        ranked,
+        ctaText,
+      });
+    } else if (tpl.layout === "yt_card_cut") {
+      const board = padOptions(topic.options, 5).slice(0, 5);
+      pushBeat({
+        key: "hcut-hook",
+        label: "01 网站同款卡牌台开场",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+        cards: board,
+      });
+      pushBeat({
+        key: "hcut-cd1",
+        label: "02 5卡展开倒计时",
+        summary: board.map((c) => c.label).join(" · "),
+        dur: countdownSec,
+        type: "hcut_countdown",
+        topic,
+        cards: board,
+        cutIndices: [],
+      });
+      pushBeat({
+        key: "hcut-cut1",
+        label: `03 敲章淘汰 ${board[0].label} & ${board[3].label}`,
+        summary: `${cfg.stampText || "CUT"} → 留下 3 张核心底牌`,
+        dur: revealSec,
+        type: "hcut_cut",
+        topic,
+        cards: board,
+        cutIndices: [0, 3],
+      });
+      pushBeat({
+        key: "hcut-cut2",
+        label: `04 再淘汰 ${board[4].label}`,
+        summary: `终局 2 选 1：${board[1].label} vs ${board[2].label}`,
+        dur: revealSec,
+        type: "hcut_cut",
+        topic,
+        cards: board,
+        cutIndices: [0, 3, 4],
+      });
+      pushBeat({
+        key: "hcut-final",
+        label: "05 终局保留牌 + 独立站完整测试引导",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "hcut_final",
+        topic,
+        cards: board,
+        cutIndices: [0, 3, 4],
+        winnerIndices: [1, 2],
+        ctaText,
+      });
+    } else if (tpl.layout === "vertical_midform_quiz") {
+      const archetypes = padOptions(topic.options, 4);
+      const roundPrompts = [
+        "Choose your ideal morning aesthetic:",
+        "Pick the weekend escape that feels like home:",
+        "Which vibe pulls your eyes first?",
+      ];
+      const pointSets = [[3, 1, 2], [2, 3, 1], [1, 2, 3]];
+      const roundCount = 3;
+      pushBeat({
+        key: "vmf-rules",
+        label: "01 61s+ 中视频规则开场",
+        summary: `${topic.hookEn}（实渲自动排满 6 轮 ≥ 62 秒吃分成）`,
+        dur: hookSec,
+        type: "vmf_rules",
+        topic,
+        roundCount: 6,
+      });
+      for (let r = 0; r < roundCount; r += 1) {
+        const photos = [0, 1, 2].map((k) => archetypes[(r * 2 + k) % archetypes.length]);
+        const pts = pointSets[r % pointSets.length];
+        pushBeat({
+          key: `vmf-q-${r}`,
+          label: `Round ${r + 1}/6 · 3卡直觉倒计时`,
+          summary: `${roundPrompts[r % roundPrompts.length]}（${countdownSec}s）`,
+          dur: Math.min(4.0, countdownSec),
+          type: "vmf_countdown",
+          topic,
+          qNum: r + 1,
+          qTotal: 6,
+          promptText: roundPrompts[r % roundPrompts.length],
+          photos,
+          points: pts,
+        });
+        pushBeat({
+          key: `vmf-pts-${r}`,
+          label: `Round ${r + 1}/6 · 翻出隐藏分`,
+          summary: `积分弹出：${pts.join(" / ")} 分`,
+          dur: Math.max(2.0, revealSec * 0.75),
+          type: "vmf_points",
+          topic,
+          qNum: r + 1,
+          qTotal: 6,
+          promptText: roundPrompts[r % roundPrompts.length],
+          photos,
+          points: pts,
+        });
+      }
+      const ranges = ["14 – 18", "10 – 13"];
+      for (let i = 0; i < 2; i += 1) {
+        pushBeat({
+          key: `vmf-res-${i}`,
+          label: `末尾总分揭晓 · ${ranges[i]} 分`,
+          summary: `${archetypes[i].label}: ${archetypes[i].reveal || ""}`,
+          dur: Math.max(2.6, ctaSec),
+          type: "vmf_result",
+          topic,
+          archetype: archetypes[i],
+          scoreRange: ranges[i],
+          ctaText,
+        });
+      }
+    } else if (tpl.layout === "budget_auction_card") {
+      const prices = [450000, 400000, 350000, 300000];
+      const isAttach = topic.category === "attachment";
+      const items = padOptions(topic.options, 4).slice(0, 4).map((opt, idx) => ({
+        ...opt,
+        price: prices[idx],
+        priceLabel: isAttach ? `STAGE 0${idx + 1}` : `$${(prices[idx] / 1000).toFixed(0)}K`,
+      }));
+      const after1 = 1000000 - items[0].price;
+      const after2 = Math.max(0, after1 - items[1].price);
+      pushBeat({
+        key: "auc-hook",
+        label: isAttach ? "01 依恋触发情境开场" : "01 $1,000,000 预算开场",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+      });
+      pushBeat({
+        key: "auc-cd",
+        label: isAttach ? "02 第一反应选择倒计时" : "02 百万预算下注倒计时",
+        summary: items.map((c) => `${c.label} (${c.priceLabel})`).join(" · "),
+        dur: countdownSec,
+        type: "auc_countdown",
+        topic,
+        items,
+        isAttachment: isAttach,
+        budgetRemaining: 1000000,
+        pickedIndices: [],
+        lockedIndices: [],
+      });
+      pushBeat({
+        key: "auc-claim1",
+        label: isAttach ? `03 选中反应：${items[0].label}` : `03 拍下 ${items[0].label} · 余额 $${(after1 / 1000).toFixed(0)}K`,
+        summary: items[0].reveal || items[0].sub,
+        dur: Math.max(2.2, revealSec * 0.8),
+        type: "auc_claim",
+        topic,
+        items,
+        isAttachment: isAttach,
+        budgetRemaining: after1,
+        pickedIndices: [0],
+        lockedIndices: [],
+        focusIndex: 0,
+      });
+      pushBeat({
+        key: "auc-claim2",
+        label: isAttach ? `04 防御模式揭晓：${items[1].label}` : `04 再买 ${items[1].label} · 其余永久锁定`,
+        summary: items[1].reveal || items[1].sub,
+        dur: revealSec,
+        type: "auc_claim",
+        topic,
+        items,
+        isAttachment: isAttach,
+        budgetRemaining: after2,
+        pickedIndices: [0, 1],
+        lockedIndices: [2, 3],
+        focusIndex: 1,
+      });
+      pushBeat({
+        key: "auc-cta",
+        label: "05 网站同款完整版强钩子",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "auc_cta",
+        topic,
+        items,
+        isAttachment: isAttach,
+        budgetRemaining: after2,
+        pickedIndices: [0, 1],
+        lockedIndices: [2, 3],
         ctaText,
       });
     } else if (tpl.layout === "versus_duel") {
@@ -521,7 +759,7 @@
     const progressPct = beat && beat.dur > 0
       ? Math.max(0, Math.min(100, ((timeSec - beat.start) / beat.dur) * 100))
       : 0;
-    const isCountdownBeat = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown"].includes(beat.type);
+    const isCountdownBeat = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown", "hcut_countdown", "vmf_countdown", "auc_countdown"].includes(beat.type);
     const remainingInt = isCountdownBeat ? Math.max(1, Math.ceil(beat.end - timeSec)) : 0;
     const qLabel = beat.qTotal > 1 ? `Q${beat.qIdx + 1}/${beat.qTotal} · ` : "";
 
@@ -644,6 +882,188 @@
             ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
             : showNote && beat.left?.reveal
               ? `<div class="ps-v-yt-reading"><b>${esc(beat.left.label)}</b><span>${esc(beat.left.reveal)}</span></div>`
+              : ""}
+        </div>
+      `;
+    }
+
+    // Layout 7: H04 Magazine Ranked Countdown (#04 -> #01)
+    if (tpl.layout === "yt_ranked_reveal" && beat.type !== "hook") {
+      if (beat.type === "rank_cta") {
+        const list = (beat.ranked || []).slice(0, 4);
+        return `
+          <div class="ps-video-canvas" style="--v-radius:${radius}px">
+            <div class="ps-v-headline" style="margin-bottom:1.2cqw">${esc(beat.topic.hookEn)}</div>
+            <div class="ps-v-yt-grid cols-4">
+              ${list.map((c, idx) => `
+                <div class="ps-v-yt-card">
+                  <div class="ps-v-yt-photo"><img src="${esc(c.imageUrl)}" alt="${esc(c.label)}"></div>
+                  <span class="ps-v-yt-pill">#0${idx + 1} ${esc(c.label)}</span>
+                </div>
+              `).join("")}
+            </div>
+            <div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>
+          </div>
+        `;
+      }
+      const item = beat.item || {};
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-score-head">
+            <span class="ps-v-qnum">#0${beat.rankNum}</span>
+            <div class="ps-v-score-prompt">${esc(badgeText)} · TOP ${beat.totalRanks || 4}</div>
+            <span class="ps-v-circle-timer${beat.isTopOne ? " is-urgent" : ""}">${beat.isTopOne ? "★" : beat.rankNum}</span>
+          </div>
+          <div class="ps-v-rank-stage">
+            <div class="ps-v-rank-photo"><img src="${esc(item.imageUrl || "")}" alt="${esc(item.label || "")}"></div>
+            <div class="ps-v-rank-copy">
+              <span class="ps-v-rank-num">#0${beat.rankNum}</span>
+              <h4>${esc(item.label || "")}</h4>
+              ${item.sub ? `<em>${esc(item.sub)}</em>` : ""}
+              <p>${esc(item.reveal || "")}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Layout 8: H05 Horizontal 5-Card DeepPersonaAI Cut
+    if (tpl.layout === "yt_card_cut" && beat.type !== "hook") {
+      const cards = beat.cards || [];
+      const cutSet = new Set(beat.cutIndices || []);
+      const winSet = new Set(beat.winnerIndices || []);
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-top">
+            <span class="ps-v-kicker">${esc(badgeText)}</span>
+            ${isCountdownBeat ? `<span class="ps-v-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>⏱ 0${remainingInt}</span>` : `<span class="ps-v-timer">16:9</span>`}
+          </div>
+          <div class="ps-v-headline">${esc(beat.topic.hookEn)}</div>
+          ${cfg.showProgressBar !== false ? `<div class="ps-v-progress"><i data-ps-pbar style="width:${progressPct.toFixed(1)}%"></i></div>` : ""}
+          <div class="ps-v-hcut-row">
+            ${cards.map((card, i) => {
+              const isCut = cutSet.has(i);
+              const isWin = winSet.has(i);
+              return `
+                <div class="ps-v-card${isCut ? " is-cut" : ""}${isWin ? " is-winner" : ""}${isCountdownBeat ? " is-breathing" : ""}">
+                  <img src="${esc(card.imageUrl)}" alt="${esc(card.label)}">
+                  ${isCut ? `<span class="ps-v-stamp">${esc(stampText)}</span>` : ""}
+                  <div class="ps-v-card-copy">
+                    <strong>${esc(card.label)}</strong>
+                    ${card.sub ? `<small>${esc(card.sub)}</small>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${beat.type === "hcut_final" ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>` : ""}
+        </div>
+      `;
+    }
+
+    // Layout 9: V04 Vertical 61s+ Mid-Form Score Quiz
+    if (tpl.layout === "vertical_midform_quiz") {
+      if (beat.type === "vmf_rules") {
+        return `
+          <div class="ps-video-canvas" style="--v-radius:${radius}px">
+            <div class="ps-v-hook-overlay">
+              <span class="ps-v-kicker">${esc(badgeText)} · 61s+ 中视频分成版</span>
+              <h3>${esc(beat.topic.hookEn)}</h3>
+              <div class="ps-v-rules-list">
+                <span class="ps-v-rules-chip">① 6 Quick Photo Rounds (62s+)</span>
+                <span class="ps-v-rules-chip">② Hidden 1–3 Points Per Card</span>
+                <span class="ps-v-rules-chip">③ Add Points For Final Result</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      if (beat.type === "vmf_result") {
+        const arch = beat.archetype || {};
+        return `
+          <div class="ps-video-canvas" style="--v-radius:${radius}px">
+            <div class="ps-v-spotlight">
+              <div class="ps-v-spot-photo">
+                <img src="${esc(arch.imageUrl || "")}" alt="${esc(arch.label || "")}">
+                <span class="ps-v-spot-badge">SCORE ${esc(beat.scoreRange || "14 – 18")}</span>
+              </div>
+              <div class="ps-v-spot-card">
+                <strong>${esc(arch.label || "YOUR RESULT")}</strong>
+                <p>${esc(arch.reveal || arch.sub || "")}</p>
+              </div>
+            </div>
+            <div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>
+          </div>
+        `;
+      }
+      const showPts = beat.type === "vmf_points";
+      const photos = beat.photos || [];
+      const pts = beat.points || [3, 1, 2];
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-top">
+            <span class="ps-v-kicker">ROUND 0${beat.qNum || 1} / 0${beat.qTotal || 6}</span>
+            ${showPts
+              ? `<span class="ps-v-timer" data-ps-timer>✓ PTS</span>`
+              : `<span class="ps-v-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>⏱ 0${remainingInt}</span>`}
+          </div>
+          <div class="ps-v-headline">${esc(beat.promptText || beat.topic.hookEn)}</div>
+          ${cfg.showProgressBar !== false ? `<div class="ps-v-progress"><i data-ps-pbar style="width:${progressPct.toFixed(1)}%"></i></div>` : ""}
+          <div class="ps-v-vmf-stack">
+            ${photos.map((p, i) => `
+              <div class="ps-v-vmf-card${!showPts ? " is-breathing" : ""}">
+                <img src="${esc(p.imageUrl || "")}" alt="">
+                ${showPts ? `<span class="ps-v-pt-badge">+${pts[i]}</span>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    // Layout 10: V05 DeepPersonaAI $1,000,000 Budget Auction / Attachment Trigger Card
+    if (tpl.layout === "budget_auction_card" && beat.type !== "hook") {
+      const items = beat.items || [];
+      const pickedSet = new Set(beat.pickedIndices || []);
+      const lockedSet = new Set(beat.lockedIndices || []);
+      const isAttach = Boolean(beat.isAttachment);
+      const budgetRem = Number(beat.budgetRemaining ?? 1000000);
+      const budgetPct = Math.max(0, Math.min(100, (budgetRem / 1000000) * 100));
+      const focusItem = Number.isInteger(beat.focusIndex) ? items[beat.focusIndex] : null;
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-top">
+            <span class="ps-v-kicker">${esc(badgeText)}</span>
+            ${isCountdownBeat ? `<span class="ps-v-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>⏱ 0${remainingInt}</span>` : `<span class="ps-v-timer">DEEPPERSONA</span>`}
+          </div>
+          <div class="ps-v-headline">${esc(beat.topic.hookEn)}</div>
+          <div class="ps-v-budget-box">
+            <div class="ps-v-budget-top">
+              <span>${isAttach ? "EMOTIONAL DEFENSE METER" : "REMAINING BUDGET"}</span>
+              <strong>${isAttach ? `${pickedSet.size} / 2 PICKED` : `$${budgetRem.toLocaleString("en-US")}`}</strong>
+            </div>
+            <div class="ps-v-progress"><i data-ps-pbar style="width:${(isAttach ? Math.max(20, pickedSet.size * 50) : budgetPct).toFixed(1)}%"></i></div>
+          </div>
+          <div class="ps-v-grid2">
+            ${items.map((c, i) => {
+              const isPicked = pickedSet.has(i);
+              const isLocked = lockedSet.has(i);
+              return `
+                <div class="ps-v-card${isPicked ? " is-picked" : ""}${isLocked ? " is-locked" : ""}${isCountdownBeat ? " is-breathing" : ""}">
+                  <span class="ps-v-price-tag">${isPicked ? "✓ CLAIMED" : isLocked ? "LOCKED" : esc(c.priceLabel)}</span>
+                  <img src="${esc(c.imageUrl)}" alt="${esc(c.label)}">
+                  <div class="ps-v-card-copy">
+                    <strong>${esc(c.label)}</strong>
+                    ${c.sub ? `<small>${esc(c.sub)}</small>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${beat.type === "auc_cta"
+            ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
+            : focusItem
+              ? `<div class="ps-v-yt-reading"><b>${esc(focusItem.label)}</b><span>${esc(focusItem.reveal || "")}</span></div>`
               : ""}
         </div>
       `;
@@ -998,17 +1418,17 @@
       state.lastBeatKey = beatSig;
       frame.innerHTML = renderCanvasHtml(tpl, beat, state.currentTime);
       if (state.playing && !state.coverMode && tpl.config?.showTickSound !== false) {
-        if (beat.type === "elim_cut") playStampSfx();
-        else if (["versus_reveal", "yt_reveal", "pick_spotlight", "elim_final", "score_points", "score_result", "tot_reveal"].includes(beat.type)) playChimeSfx();
+        if (["elim_cut", "hcut_cut", "auc_claim"].includes(beat.type)) playStampSfx();
+        else if (["versus_reveal", "yt_reveal", "pick_spotlight", "elim_final", "hcut_final", "score_points", "score_result", "vmf_points", "vmf_result", "tot_reveal", "rank_item", "auc_cta"].includes(beat.type)) playChimeSfx();
       }
     } else if (!state.coverMode) {
       // Smooth incremental updates without restarting animations
       const pbar = $("[data-ps-pbar]", frame);
-      if (pbar && beat.dur > 0) {
+      if (pbar && beat.dur > 0 && tpl.layout !== "budget_auction_card") {
         const pct = Math.max(0, Math.min(100, ((state.currentTime - beat.start) / beat.dur) * 100));
         pbar.style.width = `${pct.toFixed(1)}%`;
       }
-      const isCountdown = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown"].includes(beat.type);
+      const isCountdown = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown", "score_countdown", "tot_countdown", "hcut_countdown", "vmf_countdown", "auc_countdown"].includes(beat.type);
       if (isCountdown) {
         const rem = Math.max(1, Math.ceil(beat.end - state.currentTime));
         if (rem !== state.lastCountdownInt) {
@@ -1144,7 +1564,9 @@
       score_quiz: "yt_score_quiz",
       this_or_that: "yt_this_or_that",
       scene_quiz: "yt_linen_quiz",
+      ranked_list: "yt_ranked_reveal",
       elimination: "grid_elimination",
+      budget_auction: "budget_auction_card",
       versus: "versus_duel",
       pick_one: "pick_card_reveal",
     };
@@ -1198,6 +1620,7 @@
             </div>
             <div class="ps-row-actions">
               <button type="button" class="is-play" data-act="preview" data-id="${esc(topic.id)}">▶ 试播预览</button>
+              <button type="button" class="is-render" data-act="render" data-id="${esc(topic.id)}">🎬 渲染 MP4</button>
               <button type="button" data-act="edit" data-id="${esc(topic.id)}">编辑</button>
               <button type="button" data-act="dup" data-id="${esc(topic.id)}">复制</button>
               <button type="button" class="is-danger" data-act="del" data-id="${esc(topic.id)}">删除</button>
@@ -1220,6 +1643,10 @@
           renderTopicsList();
           openTheaterModal();
           return;
+        }
+        if (act === "render") {
+          const topic = state.topics.find((t) => t.id === id);
+          return openRenderDialog(id, bestTemplateIdForTopic(topic));
         }
         if (act === "edit") return openTopicDialog(state.topics.find((t) => t.id === id));
         if (act === "dup") return duplicateTopic(id);
@@ -1259,11 +1686,19 @@
   }
 
   function renderTemplateGrid() {
-    const list = state.templates.filter((t) => state.tplRatioFilter === "all" || t.ratio === state.tplRatioFilter);
+    const list = state.templates.filter((t) => {
+      if (state.tplRatioFilter !== "all" && t.ratio !== state.tplRatioFilter) return false;
+      const origin = t.config?.interactionOrigin || "native";
+      if (state.tplOriginFilter !== "all" && origin !== state.tplOriginFilter) return false;
+      return true;
+    });
     const grid = $("#psTemplateGrid");
+    const goalShortMap = Object.fromEntries(state.monetizationGoals.map((g) => [g.id, g.shortLabel]));
     grid.innerHTML = list.map((tpl) => {
       const theme = state.themes.find((th) => th.id === tpl.theme) || state.themes[0];
       const layoutLabel = labelOf(state.layouts, tpl.layout);
+      const origin = tpl.config?.interactionOrigin || "native";
+      const goal = tpl.config?.monetizationGoal || "growth";
       const isSelected = tpl.id === state.selectedTemplateId;
       return `
         <article class="ps-tpl-card${isSelected ? " is-selected" : ""}" data-tpl-id="${esc(tpl.id)}">
@@ -1273,9 +1708,9 @@
               <div style="min-width:0">
                 <h3>${esc(tpl.name)}</h3>
                 <div class="ps-tpl-meta" style="margin-top:4px">
-                  <span class="ps-badge ${tpl.platform.startsWith("youtube") ? "is-yt" : "is-tk"}">${esc(labelOf(state.platforms, tpl.platform))}</span>
-                  <span class="ps-badge is-cat">${esc(layoutLabel)}</span>
-                  ${tpl.isBuiltin ? `<span class="ps-badge">内置预设</span>` : `<span class="ps-badge is-ready">自定义</span>`}
+                  <span class="ps-badge ${origin === "website" ? "is-website" : "is-native"}">${origin === "website" ? "网站同款交互" : "平台原生"}</span>
+                  <span class="ps-badge is-goal-${esc(goal)}">${esc(goalShortMap[goal] || goal)}</span>
+                  <span class="ps-badge is-cat">${esc(layoutLabel.split("·")[0].trim())}</span>
                 </div>
               </div>
             </div>
@@ -1285,6 +1720,7 @@
             <span class="ps-badge">钩子 ${tpl.config.hookSec}s · 倒计时 ${tpl.config.countdownSec}s</span>
             <div class="ps-row-actions">
               <button type="button" class="is-play" data-tpl-act="use" data-id="${esc(tpl.id)}">▶ 调参试播</button>
+              <button type="button" class="is-render" data-tpl-act="render" data-id="${esc(tpl.id)}">🎬 渲染</button>
               <button type="button" data-tpl-act="dup" data-id="${esc(tpl.id)}">复制</button>
               ${tpl.isBuiltin ? "" : `<button type="button" class="is-danger" data-tpl-act="del" data-id="${esc(tpl.id)}">删除</button>`}
             </div>
@@ -1304,6 +1740,7 @@
         e.stopPropagation();
         const id = btn.dataset.id;
         if (btn.dataset.tplAct === "use") selectTemplate(id, true);
+        if (btn.dataset.tplAct === "render") openRenderDialog(state.selectedTopicId || state.topics[0]?.id, id);
         if (btn.dataset.tplAct === "dup") duplicateTemplate(id);
         if (btn.dataset.tplAct === "del") deleteTemplate(id);
       });
@@ -1334,6 +1771,8 @@
     $("#psTplRatio").value = tpl.ratio || "9:16";
 
     const cfg = tpl.config || {};
+    if ($("#psCfgOrigin")) $("#psCfgOrigin").value = cfg.interactionOrigin || "native";
+    if ($("#psCfgGoal")) $("#psCfgGoal").value = cfg.monetizationGoal || "growth";
     $("#psCfgBadge").value = cfg.badgeText || "";
     $("#psCfgStamp").value = cfg.stampText || "";
     $("#psCfgFont").value = cfg.fontStyle || "editorial";
@@ -1378,6 +1817,8 @@
     d.platform = $("#psTplPlatform").value;
     d.ratio = $("#psTplRatio").value;
     d.config = {
+      interactionOrigin: $("#psCfgOrigin")?.value || d.config?.interactionOrigin || "native",
+      monetizationGoal: $("#psCfgGoal")?.value || d.config?.monetizationGoal || "growth",
       badgeText: $("#psCfgBadge").value.trim() || "PSYCHOLOGY",
       stampText: $("#psCfgStamp").value.trim() || "CUT",
       fontStyle: $("#psCfgFont").value,
@@ -1434,8 +1875,8 @@
     document.title = isTemplates ? "视频模板 · 心理学中心" : "选题库 · 心理学中心";
     $("#psPageTitle").textContent = isTemplates ? "视频模板" : "心理学选题库";
     $("#psPageLead").textContent = isTemplates
-      ? "纯视觉外壳管理：精调 3 套 YouTube 16:9 横版模板与 3 套 TikTok / Shorts 9:16 竖版模板，下方可任选示例选题实时预览并保存。"
-      : "纯内容资产管理：统一沉淀中英文爆款选题、核心冲突与卡片配图，彻底与模板解耦；点击任意选题的「▶ 试播预览」按需弹窗看效果。";
+      ? "纯视觉外壳管理：5 套 YouTube 16:9 横版（H01–H05）+ 5 套 TikTok/Shorts 9:16 竖版（V01–V05），区分「平台原生」与「网站同款交互」，按起号/分成/引流实时调参并一键渲染 MP4。"
+      : "纯内容资产管理：沉淀中英文爆款选题、核心冲突与卡片配图，彻底与模板解耦；点击「▶ 试播预览」看效果，点「🎬 渲染 MP4」一键出片入库。";
 
     $("#psTopicsActions").hidden = isTemplates;
     $("#psTemplatesActions").hidden = !isTemplates;
@@ -1856,6 +2297,206 @@
       });
   }
 
+  // ==================== 1-CLICK MP4 RENDER & QUEUE ====================
+  function updateRenderQueueBadges() {
+    const active = state.renders.filter((r) => ["queued", "running"].includes(r.status)).length;
+    const total = state.renders.length;
+    const text = active > 0 ? `${active} 运行中` : String(total);
+    if ($("#psRenderQueueBadge")) $("#psRenderQueueBadge").textContent = text;
+    if ($("#psRenderQueueBadgeTpl")) $("#psRenderQueueBadgeTpl").textContent = text;
+  }
+
+  function renderGoalCards() {
+    const host = $("#psRenderGoalCards");
+    if (!host) return;
+    host.innerHTML = state.monetizationGoals.map((g) => `
+      <button type="button" class="ps-goal-card" data-pick-goal="${esc(g.id)}" aria-pressed="${g.id === state.renderGoalChoice}">
+        <strong>${esc(g.label)}</strong>
+        <small>${esc(g.targetSummary)}</small>
+      </button>
+    `).join("");
+    $$("[data-pick-goal]", host).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.renderGoalChoice = btn.dataset.pickGoal;
+        renderGoalCards();
+        updateRenderEstimate();
+      });
+    });
+  }
+
+  function updateRenderEstimate() {
+    const tplId = $("#psRenderTplSelect")?.value;
+    const tpl = state.templates.find((t) => t.id === tplId);
+    const goal = state.monetizationGoals.find((g) => g.id === state.renderGoalChoice);
+    const rounds = Number($("#psRenderRounds")?.value) || 0;
+    const estEl = $("#psRenderEstLine");
+    if (!estEl || !tpl) return;
+    const resLabel = tpl.ratio === "16:9" ? "1920×1080 (YouTube 横版)" : "1080×1920 (TikTok/Shorts 竖版)";
+    const originLabel = tpl.config?.interactionOrigin === "website" ? "网站同款交互" : "平台原生";
+    const durHint = tpl.layout === "vertical_midform_quiz" && !rounds
+      ? "自动排满 6 轮 · 约 62–68 秒（稳过 TikTok 61s+ 分成门槛）"
+      : rounds
+        ? `自定义 ${rounds} 轮渲染`
+        : "按模板与变现目标自动配时";
+    estEl.textContent = `输出：${resLabel} · ${originLabel} · 入库赛道「${goal?.importSource || "psych-studio"}」 · ${durHint}`;
+  }
+
+  function openRenderDialog(topicId, templateId) {
+    const topic = state.topics.find((t) => t.id === topicId) || getSelectedTopic();
+    const tpl = state.templates.find((t) => t.id === templateId) || state.templates[0];
+    if (!topic || !tpl) return showGlobalStatus("请先选择选题与视频模板", true);
+
+    $("#psRenderError").hidden = true;
+    $("#psRenderTopicId").value = topic.id;
+    $("#psRenderTopicTitle").textContent = `${topic.title} — “${topic.hookEn}”`;
+
+    const hList = state.templates.filter((t) => t.ratio === "16:9");
+    const vList = state.templates.filter((t) => t.ratio !== "16:9");
+    $("#psRenderTplSelect").innerHTML =
+      `<optgroup label="16:9 横版（YouTube）">${hList.map((t) => `<option value="${esc(t.id)}"${t.id === tpl.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>` +
+      `<optgroup label="9:16 竖版（TikTok / Shorts）">${vList.map((t) => `<option value="${esc(t.id)}"${t.id === tpl.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>`;
+
+    state.renderGoalChoice = tpl.config?.monetizationGoal || "growth";
+    $("#psRenderRounds").value = "0";
+    $("#psRenderCtaInput").value = tpl.config?.ctaOverride || "";
+
+    const banner = $("#psRenderWorkerBanner");
+    const online = Boolean(state.workerStatus?.online);
+    banner.className = `ps-worker-banner ${online ? "is-online" : "is-offline"}`;
+    banner.textContent = online
+      ? `● 本机渲染工人在线（${state.workerStatus.workerId || "local"}）：提交后立即自动 Remotion 出片并入素材库`
+      : "○ 本机渲染工人暂未在线：提交后任务会安全排队，启动本机工人（node scripts/server.js）后自动拉单合成 MP4 并入库";
+
+    renderGoalCards();
+    updateRenderEstimate();
+    $("#psRenderDialog").showModal();
+  }
+
+  async function submitRenderForm(e) {
+    e.preventDefault();
+    const errEl = $("#psRenderError");
+    errEl.hidden = true;
+    const btn = $("#psRenderSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "正在提交渲染队列…";
+    try {
+      const payload = {
+        topicIds: [$("#psRenderTopicId").value],
+        templateId: $("#psRenderTplSelect").value,
+        monetizationGoal: state.renderGoalChoice,
+        rounds: Number($("#psRenderRounds").value) || 0,
+        ctaOverride: $("#psRenderCtaInput").value.trim(),
+      };
+      const res = await apiFetch("/renders", { method: "POST", body: payload });
+      const created = res.renders || [];
+      state.renders = [...created, ...state.renders];
+      if (res.workerStatus) state.workerStatus = res.workerStatus;
+      updateRenderQueueBadges();
+      $("#psRenderDialog").close();
+      openQueueDialog();
+      showGlobalStatus(`🎬 已排队渲染 ${created.length} 条 MP4 成片，完成后自动入库并解锁 TikTok / YouTube 一键发布`);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🎬 立即排队渲染 MP4";
+    }
+  }
+
+  function renderQueueList() {
+    const host = $("#psQueueList");
+    if (!host) return;
+    const sub = $("#psQueueWorkerSub");
+    if (sub) {
+      sub.textContent = state.workerStatus?.online
+        ? `● 本机渲染工人在线（${state.workerStatus.workerId}）· 完成后自动写入素材库，可直接发 TikTok / TikTok One / YouTube`
+        : "○ 工人暂未在线（任务安全排队中；在本机启动工厂工人后自动拉单渲染并回传 R2）";
+    }
+    if (!state.renders.length) {
+      host.innerHTML = `<div class="ps-subtle-line" style="padding:36px;text-align:center">暂无渲染记录。点击任意选题卡片上的「🎬 渲染 MP4」即可一键合成真视频并自动入素材库。</div>`;
+      return;
+    }
+    const statusMap = { queued: "排队等待工人", running: "Remotion 渲染中", done: "已入库可发布", failed: "渲染失败", cancelled: "已取消" };
+    const goalMap = Object.fromEntries(state.monetizationGoals.map((g) => [g.id, g.shortLabel]));
+    host.innerHTML = state.renders.map((r) => {
+      const isDone = r.status === "done" && r.previewUrl;
+      const isActive = ["queued", "running"].includes(r.status);
+      const timeStr = r.createdAt ? new Date(r.createdAt).toLocaleString("zh-CN", { hour12: false }) : "";
+      return `
+        <article class="ps-queue-item">
+          <div class="ps-queue-preview">
+            ${isDone
+              ? `<video controls playsinline preload="metadata" src="${esc(r.previewUrl)}"></video>`
+              : `<span>${esc(statusMap[r.status] || r.status)}<br>${r.percent}%</span>`}
+          </div>
+          <div class="ps-queue-info">
+            <div class="ps-queue-top">
+              <strong title="${esc(r.title)}">${esc(r.title)}</strong>
+              <span class="ps-badge is-${r.status === "done" ? "ready" : r.status === "failed" ? "draft" : "cat"}">${esc(statusMap[r.status] || r.status)}</span>
+            </div>
+            <div class="ps-queue-meta">
+              <span class="ps-badge">${esc(r.ratio)} · ${r.width}×${r.height}</span>
+              <span class="ps-badge">${Number(r.durationSec || 0).toFixed(1)}s</span>
+              <span class="ps-badge is-goal-${esc(r.monetizationGoal)}">${esc(goalMap[r.monetizationGoal] || r.monetizationGoal)}</span>
+              <span class="ps-badge ${r.interactionOrigin === "website" ? "is-website" : "is-native"}">${r.interactionOrigin === "website" ? "网站同款交互" : "平台原生"}</span>
+              <span class="ps-subtle-line">${esc(timeStr)}</span>
+            </div>
+            ${isActive ? `<div class="ps-queue-bar"><i style="width:${Math.max(4, r.percent)}%"></i></div>` : ""}
+            <div class="ps-subtle-line">${esc(r.error || r.message || "")}</div>
+            <div class="ps-queue-actions">
+              ${isDone && r.publishLinks ? `
+                <a class="is-primary" href="${esc(r.publishLinks.tiktokNormal)}">发 TikTok →</a>
+                <a class="is-one" href="${esc(r.publishLinks.tiktokOne)}">TikTok One 锚点 →</a>
+                <a class="is-yt" href="${esc(r.publishLinks.youtube)}">发 YouTube →</a>
+                <a href="${esc(r.publishLinks.materialLibrary)}">查看素材库</a>
+              ` : ""}
+              ${isActive ? `<button type="button" data-cancel-render="${esc(r.id)}">取消任务</button>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    $$("[data-cancel-render]", host).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await apiFetch(`/renders/${encodeURIComponent(btn.dataset.cancelRender)}/cancel`, { method: "POST" });
+          await refreshRenders();
+          showGlobalStatus("已取消渲染任务");
+        } catch (err) {
+          showGlobalStatus(err.message, true);
+        }
+      });
+    });
+  }
+
+  async function refreshRenders() {
+    try {
+      const data = await apiFetch("/renders");
+      state.renders = data.renders || [];
+      state.workerStatus = data.workerStatus || null;
+      updateRenderQueueBadges();
+      renderQueueList();
+    } catch {}
+  }
+
+  function openQueueDialog() {
+    renderQueueList();
+    $("#psQueueDialog").showModal();
+    refreshRenders();
+    clearInterval(state.queuePollTimer);
+    state.queuePollTimer = setInterval(() => {
+      if (!$("#psQueueDialog")?.open) {
+        clearInterval(state.queuePollTimer);
+        return;
+      }
+      if (state.renders.some((r) => ["queued", "running"].includes(r.status))) {
+        refreshRenders();
+      }
+    }, 4000);
+  }
+
   // ==================== ON-DEMAND PREVIEW THEATER ====================
   function openTheaterModal() {
     const dlg = $("#psTheaterDialog");
@@ -1915,13 +2556,18 @@
       const data = await apiFetch("/bootstrap");
       state.topics = data.topics || [];
       state.templates = data.templates || [];
+      state.renders = data.renders || [];
+      state.workerStatus = data.workerStatus || null;
       state.categories = data.categories || [];
       state.gameplays = data.gameplays || [];
       state.platforms = data.platforms || [];
       state.layouts = data.layouts || [];
       state.themes = data.themes || [];
+      state.monetizationGoals = data.monetizationGoals || [];
+      state.interactionOrigins = data.interactionOrigins || [];
       state.cardLibrary = data.cardLibrary || [];
       state.aiConfigured = Boolean(data.aiConfigured);
+      updateRenderQueueBadges();
 
       populateSelect($("#psFilterGameplay"), state.gameplays, "全部玩法");
       populateSelect($("#psFilterPlatform"), state.platforms, "全部平台");
@@ -1953,6 +2599,28 @@
     $("#psOpenNewTopicBtn")?.addEventListener("click", () => openTopicDialog(null));
     $("#psOpenAiBtn")?.addEventListener("click", openAiDialog);
     $("#psOpenNewTplBtn")?.addEventListener("click", openNewTemplateDialog);
+    $("#psOpenQueueBtn")?.addEventListener("click", openQueueDialog);
+    $("#psOpenQueueBtnTpl")?.addEventListener("click", openQueueDialog);
+    $("#psQueueRefreshBtn")?.addEventListener("click", refreshRenders);
+    $("#psTheaterRenderBtn")?.addEventListener("click", () => {
+      const { tpl, topics } = currentStoryboard();
+      $("#psTheaterDialog").close();
+      openRenderDialog(topics[0]?.id, tpl?.id);
+    });
+    $("#psTunerRenderBtn")?.addEventListener("click", () => {
+      const draft = readTunerIntoDraft();
+      openRenderDialog(state.selectedTopicId, draft?.id || state.selectedTemplateId);
+    });
+    $("#psRenderForm")?.addEventListener("submit", submitRenderForm);
+    $("#psRenderTplSelect")?.addEventListener("change", () => {
+      const tpl = state.templates.find((t) => t.id === $("#psRenderTplSelect").value);
+      if (tpl?.config?.monetizationGoal) {
+        state.renderGoalChoice = tpl.config.monetizationGoal;
+        renderGoalCards();
+      }
+      updateRenderEstimate();
+    });
+    $("#psRenderRounds")?.addEventListener("change", updateRenderEstimate);
     $("#psRefreshBtn")?.addEventListener("click", loadBootstrap);
     $("#psStudioTheaterBtn")?.addEventListener("click", openTheaterModal);
 
@@ -1965,6 +2633,13 @@
       btn.addEventListener("click", () => {
         state.tplRatioFilter = btn.dataset.tplPf;
         $$("#psTplPlatformFilter button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        renderTemplateGrid();
+      });
+    });
+    $$("#psTplOriginFilter button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tplOriginFilter = btn.dataset.tplOrigin;
+        $$("#psTplOriginFilter button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
         renderTemplateGrid();
       });
     });
@@ -1992,6 +2667,8 @@
       if (meta) {
         $("#psTplRatio").value = meta.defaultRatio;
         $("#psTplPlatform").value = meta.defaultPlatform;
+        if ($("#psCfgOrigin") && meta.interactionOrigin) $("#psCfgOrigin").value = meta.interactionOrigin;
+        if ($("#psCfgGoal") && meta.defaultMonetizationGoal) $("#psCfgGoal").value = meta.defaultMonetizationGoal;
       }
       readTunerIntoDraft();
       refreshLivePreview(false);

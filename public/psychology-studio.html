@@ -22,10 +22,12 @@
         <p id="psPageLead" class="page-lead">纯内容资产管理：统一沉淀中英文爆款选题、核心冲突与卡片配图，不绑定任何固定视频模板；点击任意题目的「试播预览」可按需弹窗看效果。</p>
       </div>
       <div id="psTopicsActions" class="ps-head-actions">
+        <button type="button" id="psOpenQueueBtn">🎬 渲染队列 <span id="psRenderQueueBadge" class="ps-count-pill">0</span></button>
         <button type="button" id="psOpenAiBtn">✨ AI 批量出题</button>
         <button type="button" id="psOpenNewTopicBtn" class="primary-action">＋ 新增选题</button>
       </div>
       <div id="psTemplatesActions" class="ps-head-actions" hidden>
+        <button type="button" id="psOpenQueueBtnTpl">🎬 渲染队列 <span id="psRenderQueueBadgeTpl" class="ps-count-pill">0</span></button>
         <button type="button" id="psOpenNewTplBtn" class="primary-action">＋ 新建视频模板</button>
       </div>
     </header>
@@ -62,12 +64,12 @@
       <article>
         <span>16:9 横版（YouTube）</span>
         <strong id="psKpiHoriz">—</strong>
-        <small>H01 3图积分 · H02 二选一 · H03 多图</small>
+        <small>H01 积分 · H02 二选一 · H03 多图 · H04 榜单 · H05 卡牌</small>
       </article>
       <article>
         <span>9:16 竖版（TK / Shorts）</span>
         <strong id="psKpiVert">—</strong>
-        <small>V01 四宫格淘汰 · V02 对决 · V03 潜意识</small>
+        <small>V01 淘汰 · V02 对决 · V03 潜意识 · V04 61s+ · V05 拍卖</small>
       </article>
       <article>
         <span>当前调试模板</span>
@@ -119,10 +121,17 @@
             <h2>视频模板库（TikTok 9:16 + YouTube 16:9）</h2>
             <p class="ps-subtle-line">一套模板可以套用选题库里任意题目；点击模板卡片载入下方调参台实时预览并保存，也可以点击「＋ 新建视频模板」自定义新样式。</p>
           </div>
-          <div class="ps-pills" id="psTplPlatformFilter">
-            <button type="button" data-tpl-pf="all" aria-pressed="true">全部（3横+3竖）</button>
-            <button type="button" data-tpl-pf="16:9" aria-pressed="false">16:9 横版（3套 YouTube）</button>
-            <button type="button" data-tpl-pf="9:16" aria-pressed="false">9:16 竖版（3套 TK/Shorts）</button>
+          <div class="ps-tpl-filters-stack">
+            <div class="ps-pills" id="psTplPlatformFilter">
+              <button type="button" data-tpl-pf="all" aria-pressed="true">全部（5横+5竖）</button>
+              <button type="button" data-tpl-pf="16:9" aria-pressed="false">16:9 横版（5套 YouTube）</button>
+              <button type="button" data-tpl-pf="9:16" aria-pressed="false">9:16 竖版（5套 TK/Shorts）</button>
+            </div>
+            <div class="ps-pills" id="psTplOriginFilter">
+              <button type="button" data-tpl-origin="all" aria-pressed="true">全部来源</button>
+              <button type="button" data-tpl-origin="native" aria-pressed="false">平台原生</button>
+              <button type="button" data-tpl-origin="website" aria-pressed="false">网站同款交互</button>
+            </div>
           </div>
         </div>
         <div id="psTemplateGrid" class="ps-template-grid"></div>
@@ -147,10 +156,11 @@
               </label>
             </div>
 
-            <div class="ps-grid-3">
-              <label>底层渲染布局
-                <select id="psTplLayout"></select>
-              </label>
+            <label>底层渲染布局（5 横 + 5 竖）
+              <select id="psTplLayout"></select>
+            </label>
+
+            <div class="ps-grid-2">
               <label>主发平台
                 <select id="psTplPlatform"></select>
               </label>
@@ -158,6 +168,22 @@
                 <select id="psTplRatio">
                   <option value="9:16">9:16 竖屏</option>
                   <option value="16:9">16:9 横屏</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ps-grid-2">
+              <label>交互来源定位
+                <select id="psCfgOrigin">
+                  <option value="native">平台原生型（不参考网站）</option>
+                  <option value="website">网站同款交互（DeepPersonaAI）</option>
+                </select>
+              </label>
+              <label>默认变现目标（影响时长与结尾 CTA）
+                <select id="psCfgGoal">
+                  <option value="growth">起号拉流（评论破千粉）</option>
+                  <option value="ad_revenue">平台广告分成（TK 61s+ / YT 8min+）</option>
+                  <option value="site_traffic">独立站引流（DeepPersonaAI 变现）</option>
                 </select>
               </label>
             </div>
@@ -215,6 +241,7 @@
             <div class="ps-tuner-actions">
               <button type="submit" id="psSaveTplBtn" class="primary-action">保存模板改动</button>
               <button type="button" id="psSaveAsNewTplBtn">另存为新模板</button>
+              <button type="button" id="psTunerRenderBtn">🎬 渲染当前组合 MP4</button>
               <button type="button" id="psCopyRenderJsonBtn">复制渲染 JSON</button>
             </div>
             <p id="psTunerStatus" class="ps-subtle-line" role="status" aria-live="polite"></p>
@@ -414,6 +441,7 @@
         <small id="psTheaterSub" class="ps-subtle-line"></small>
       </div>
       <div class="ps-preview-head-actions">
+        <button type="button" id="psTheaterRenderBtn" class="primary-action">🎬 渲染此组合 MP4</button>
         <a id="psTheaterEditTplLink" class="ps-link-btn" href="/psychology-studio-templates">去视频模板调参数 →</a>
         <button type="button" data-close aria-label="关闭">✕</button>
       </div>
@@ -428,6 +456,66 @@
         </div>
         <div id="psTheaterBeats" class="ps-beats-list ps-beats-horizontal"></div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 6: 1-CLICK MP4 RENDER LAUNCHER -->
+  <dialog id="psRenderDialog" class="ps-dialog">
+    <div class="ps-dialog-head">
+      <h2>🎬 渲染真实 MP4 成片并自动入库</h2>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <form id="psRenderForm" class="ps-dialog-body">
+      <div id="psRenderWorkerBanner" class="ps-worker-banner">正在检测本机渲染工人状态…</div>
+      <div class="ps-render-topic-pill">
+        <span>目标选题</span>
+        <strong id="psRenderTopicTitle">—</strong>
+        <input type="hidden" id="psRenderTopicId">
+      </div>
+      <div class="ps-grid-2">
+        <label>选择渲染模板（5 横 + 5 竖）
+          <select id="psRenderTplSelect"></select>
+        </label>
+        <label>轮次 / 时长档位
+          <select id="psRenderRounds">
+            <option value="0">按变现目标自动配时（推荐）</option>
+            <option value="2">短快节奏（2 轮 · 起号测试）</option>
+            <option value="4">标准节奏（4 轮）</option>
+            <option value="6">中视频分成（6 轮 · TK 稳过 62s+）</option>
+            <option value="10">长视频连测（10 轮 · YouTube 深留存）</option>
+          </select>
+        </label>
+      </div>
+      <div class="ps-field-block">
+        <span class="ps-field-label">变现目标（自动匹配入库分组与结尾 CTA）</span>
+        <div id="psRenderGoalCards" class="ps-goal-cards"></div>
+      </div>
+      <label>结尾英文 CTA 引导（留空则按所选变现目标自动生成）
+        <input id="psRenderCtaInput" type="text" maxlength="120" placeholder="例如：Finish all 10 cards → link in bio ✨">
+      </label>
+      <p id="psRenderEstLine" class="ps-subtle-line">预计输出：—</p>
+      <p id="psRenderError" class="ps-error-line" hidden></p>
+      <div class="ps-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="psRenderSubmitBtn" class="primary-action">🎬 立即排队渲染 MP4</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 7: RENDER QUEUE & 1-CLICK PUBLISH -->
+  <dialog id="psQueueDialog" class="ps-dialog ps-dialog-wide">
+    <div class="ps-dialog-head">
+      <div>
+        <h2>🎬 心理学成片渲染队列（渲染完自动入素材库）</h2>
+        <small id="psQueueWorkerSub" class="ps-subtle-line">完成后可一键进入 TikTok 普通发布 / TikTok One 锚点 / YouTube 批量上传</small>
+      </div>
+      <div class="ps-preview-head-actions">
+        <button type="button" id="psQueueRefreshBtn">刷新进度</button>
+        <button type="button" data-close aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="ps-dialog-body">
+      <div id="psQueueList" class="ps-queue-list"></div>
     </div>
   </dialog>
 

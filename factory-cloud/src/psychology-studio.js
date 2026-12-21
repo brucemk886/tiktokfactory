@@ -1,5 +1,20 @@
 import { errorJson, json, now, readJson } from './http.js';
 import { kvGet, kvSet } from './kv.js';
+import { cancelJob, enqueueJob } from './jobs.js';
+import { handleVideoHitVideos } from './psychology-video-hit-videos.js';
+import { guard, videoHitUser } from './psychology-video-hits.js';
+import { assetPin } from './psychology-video-hit-cleanup.js';
+import {
+  STUDIO_INTERACTION_ORIGINS,
+  STUDIO_LAYOUTS,
+  STUDIO_MONETIZATION_GOALS,
+  STUDIO_THEMES,
+  buildStudioStoryboard,
+  getGoalMeta,
+  getLayoutMeta,
+} from '../../scripts/psychology-studio-storyboard.js';
+
+export { STUDIO_INTERACTION_ORIGINS, STUDIO_LAYOUTS, STUDIO_MONETIZATION_GOALS, STUDIO_THEMES };
 
 export const STUDIO_API_BASE = '/api/psychology-studio';
 
@@ -14,34 +29,20 @@ export const STUDIO_CATEGORIES = Object.freeze([
 ]);
 
 export const STUDIO_GAMEPLAYS = Object.freeze([
-  { id: 'score_quiz', label: 'YT 3图积分连测', minOptions: 3, hint: 'YouTube 8分钟百万爆款：每题3张无字竖图 + 翻1/2/3分 + 末尾总分揭晓' },
-  { id: 'this_or_that', label: '横版审美二选一', minOptions: 2, hint: 'YouTube This or That：左右双图轻松连刷，0算分最解压' },
-  { id: 'scene_quiz', label: '横版多图直觉解读', minOptions: 4, hint: 'YouTube 16:9 同屏 4–6 格氛围卡 + 逐项心理揭晓' },
-  { id: 'elimination', label: '竖版四宫格淘汰', minOptions: 4, hint: 'TikTok 9:16：每轮砍掉一项，制造损失厌恶与评论站队' },
-  { id: 'versus', label: '竖版上下极限二选一', minOptions: 2, hint: 'TikTok / Shorts 9:16：两个极端诱惑对撞，短平快强争议' },
-  { id: 'pick_one', label: '竖版四图潜意识', minOptions: 4, hint: 'TikTok / Shorts 9:16：3秒直觉选图 + 快节奏逐张放大揭晓' },
+  { id: 'score_quiz', label: '隐藏积分连测', minOptions: 3, hint: 'YouTube 8分钟 / TikTok 61s+：每题3张无字竖图 + 翻1/2/3分 + 末尾总分揭晓' },
+  { id: 'this_or_that', label: '审美二选一', minOptions: 2, hint: '左右双图轻松连刷，0算分最解压、最快起号' },
+  { id: 'scene_quiz', label: '多图直觉解读', minOptions: 4, hint: '同屏 4–6 格氛围卡 + 逐项心理揭晓' },
+  { id: 'ranked_list', label: '深度榜单拆解', minOptions: 4, hint: '杂志风倒数排名 #04→#01，高 RPM 长视频主力' },
+  { id: 'elimination', label: '连续卡牌淘汰', minOptions: 4, hint: 'DeepPersonaAI 同款：每轮敲章 CUT 淘汰，制造损失厌恶与网站引流' },
+  { id: 'budget_auction', label: '100万预算/情境卡', minOptions: 4, hint: 'DeepPersonaAI 同款：实时扣减预算或情境反应卡，强钩子引流完整版' },
+  { id: 'versus', label: '上下极限二选一', minOptions: 2, hint: '两个极端诱惑对撞，短平快强争议起号' },
+  { id: 'pick_one', label: '四图第一眼潜意识', minOptions: 4, hint: '3秒直觉选图 + 快节奏逐张放大揭晓（强拉重播）' },
 ]);
 
 export const STUDIO_PLATFORMS = Object.freeze([
   { id: 'youtube_long', label: 'YouTube 16:9' },
   { id: 'tiktok', label: 'TikTok 9:16' },
   { id: 'youtube_shorts', label: 'YT Shorts' },
-]);
-
-export const STUDIO_LAYOUTS = Object.freeze([
-  { id: 'yt_score_quiz', label: 'H01 · YT 3图隐藏积分连测', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 3, summary: '对标 50万–110万播真爆款：3张无字竖图 + 倒计时 + 翻1/2/3分 + 末尾总分结果页 + 6图封面预览' },
-  { id: 'yt_this_or_that', label: 'H02 · YT 横版 This or That', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 2, summary: '对标 Aarisu shi 18万播新爆款：左右超大高清双图 + 居中 OR 徽章 + 0算分轻松连刷' },
-  { id: 'yt_linen_quiz', label: 'H03 · YT 4~6格多图直觉解读', defaultRatio: '16:9', defaultPlatform: 'youtube_long', minOptions: 4, summary: '16:9 暖纸/黑金同屏展示 4~6 张带复古标签卡片 + 聚光灯逐项心理揭晓' },
-  { id: 'grid_elimination', label: 'V01 · 竖版四宫格连续淘汰', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '2×2 满屏氛围卡片 + 3秒倒计时 + 红色 CUT 敲章淘汰 + 新卡入场' },
-  { id: 'versus_duel', label: 'V02 · 竖版上下极限二选一', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 2, summary: '上下双图满屏对撞 + 居中脉冲 VS 徽章 + 扎心反转代价揭晓' },
-  { id: 'pick_card_reveal', label: 'V03 · 竖版四图第一眼潜意识', defaultRatio: '9:16', defaultPlatform: 'tiktok', minOptions: 4, summary: '01–04 编号四图速选 + 倒计时 + 逐张放大毒舌/扎心解读（强拉重播）' },
-]);
-
-export const STUDIO_THEMES = Object.freeze([
-  { id: 'warm_linen', label: '暖纸杂志风', bg: '#F4EDE2', accent: '#B4532A', text: '#241B15' },
-  { id: 'dark_gold', label: '黑金悬疑风', bg: '#111216', accent: '#E5B454', text: '#F8F5EE' },
-  { id: 'cream_editorial', label: '奶油朱砂风', bg: '#FBF7F0', accent: '#C62828', text: '#1C1917' },
-  { id: 'midnight_mood', label: '深夜情绪风', bg: '#0E1525', accent: '#7DD3FC', text: '#F1F5F9' },
 ]);
 
 const CARD_HOST = 'https://deeppersonaai.com/cards/';
@@ -69,15 +70,18 @@ export const STUDIO_CARD_LIBRARY = Object.freeze([
 ]);
 
 export const DEFAULT_TEMPLATES = Object.freeze([
+  // ==================== 5 HORIZONTAL YOUTUBE 16:9 TEMPLATES ====================
   {
     builtinKey: 'h01-yt-score-quiz',
     name: 'H01 · YT 3图隐藏积分连测（16:9 横版）',
-    description: '对标 Inside the mirror / Quizetta / Aarisu shi 50万–110万播主力模板：规则开场 → 3 张无字竖图 + 倒计时 → 底部弹出 1/2/3 分数牌 → 末尾总分区间结果页（支持一键切看 6 图高点击封面）。',
+    description: '平台原生 · 广告分成主力：规则开场 → 3 张无字竖图+倒计时 → 翻 1/2/3 隐藏分 → 末尾分段结果（支持 6 图高点击封面预览）。',
     platform: 'youtube_long',
     ratio: '16:9',
     layout: 'yt_score_quiz',
     theme: 'warm_linen',
     config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'ad_revenue',
       badgeText: 'PERSONALITY QUIZ',
       hookSec: 2.5,
       countdownSec: 6.0,
@@ -94,12 +98,14 @@ export const DEFAULT_TEMPLATES = Object.freeze([
   {
     builtinKey: 'h02-yt-this-or-that',
     name: 'H02 · YT This or That 审美二选一（16:9 横版）',
-    description: '对标 Aarisu shi 18万播新晋解压模板：左右两张超大高清美学图 + 居中 OR 徽章 + 倒计时连刷，不用算分、零门槛高完播、最快批产。',
+    description: '平台原生 · 起号/分成双适：左右超大高清双图 + 居中 OR 徽章 + 0算分解压连刷，批产速度最快。',
     platform: 'youtube_long',
     ratio: '16:9',
     layout: 'yt_this_or_that',
     theme: 'cream_editorial',
     config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'growth',
       badgeText: 'THIS OR THAT',
       hookSec: 2.2,
       countdownSec: 5.0,
@@ -116,12 +122,14 @@ export const DEFAULT_TEMPLATES = Object.freeze([
   {
     builtinKey: 'h03-yt-linen-quiz',
     name: 'H03 · YT 4~6格多图直觉解读（16:9 横版）',
-    description: '16:9 暖亚麻同屏展示 4~6 张带复古胶囊标签的氛围卡片 + 倒计时选择 + 聚光灯逐项心理点评，适合单题深讲与多题合集。',
+    description: '平台原生 · 广告分成：暖亚麻纸底同屏 4~6 张复古标签氛围卡 + 聚光灯逐项心理点评，适合单题深讲与多题连播。',
     platform: 'youtube_long',
     ratio: '16:9',
     layout: 'yt_linen_quiz',
     theme: 'warm_linen',
     config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'ad_revenue',
       badgeText: 'PERSONALITY QUIZ',
       hookSec: 2.4,
       countdownSec: 5.0,
@@ -136,14 +144,65 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     },
   },
   {
+    builtinKey: 'h04-yt-ranked-reveal',
+    name: 'H04 · YT 深度榜单/心理拆解（16:9 横版）',
+    description: '平台原生 · 高 RPM 分成：杂志风倒数排名（#04 → #01），左侧视觉锚点大图 + 右侧心理洞察条，适合职场/红旗/吸引力深度盘点。',
+    platform: 'youtube_long',
+    ratio: '16:9',
+    layout: 'yt_ranked_reveal',
+    theme: 'dark_gold',
+    config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'ad_revenue',
+      badgeText: 'PSYCHOLOGY RANKING',
+      hookSec: 2.4,
+      countdownSec: 4.5,
+      revealSec: 3.8,
+      ctaSec: 3.4,
+      cardRadius: 18,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'TOP',
+      fontStyle: 'editorial',
+      ctaOverride: 'Which rank described you best? Subscribe for more ✨',
+    },
+  },
+  {
+    builtinKey: 'h05-yt-card-cut',
+    name: 'H05 · YT 沉浸式人生卡牌淘汰（16:9 横版）',
+    description: '网站同款交互 · 独立站引流/分成：横屏复刻 DeepPersonaAI 卡牌台，5张电影感卡牌展开 → 逐张敲章 CUT 淘汰 → 终局保留牌导流完整版。',
+    platform: 'youtube_long',
+    ratio: '16:9',
+    layout: 'yt_card_cut',
+    theme: 'dark_gold',
+    config: {
+      interactionOrigin: 'website',
+      monetizationGoal: 'site_traffic',
+      badgeText: 'LIFE CUT CHALLENGE',
+      hookSec: 2.4,
+      countdownSec: 5.0,
+      revealSec: 3.2,
+      ctaSec: 3.6,
+      cardRadius: 18,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'CUT',
+      fontStyle: 'editorial',
+      ctaOverride: 'Finish all 10 cards & unlock your profile → DeepPersonaAI',
+    },
+  },
+  // ==================== 5 VERTICAL TIKTOK / SHORTS 9:16 TEMPLATES ====================
+  {
     builtinKey: 'v01-grid-elimination',
     name: 'V01 · 竖版四宫格连续淘汰（TikTok 9:16）',
-    description: '2×2 氛围写真卡片 + 3 秒倒计时 + 红色 CUT 敲章淘汰 + 新卡进场，专拉 TikTok / Shorts 完播与评论站队，后续无缝承接网站挂锚点。',
+    description: '网站同款交互 · 引流/起号主力：复刻 DeepPersonaAI Love Cut，2×2 卡片 + 3s 倒计时 + 红色 CUT 敲章淘汰 + 新卡入场。',
     platform: 'tiktok',
     ratio: '9:16',
     layout: 'grid_elimination',
     theme: 'dark_gold',
     config: {
+      interactionOrigin: 'website',
+      monetizationGoal: 'site_traffic',
       badgeText: 'ONE HAS TO GO',
       hookSec: 2.2,
       countdownSec: 3.5,
@@ -160,12 +219,14 @@ export const DEFAULT_TEMPLATES = Object.freeze([
   {
     builtinKey: 'v02-versus-duel',
     name: 'V02 · 竖版上下极限二选一（TikTok / Shorts 9:16）',
-    description: '上下双图满屏对撞 + 居中脉冲 VS 徽章 + 3 秒倒计时 + 扎心反转字幕，15 秒强冲突高评论争议。',
+    description: '平台原生 · 极速起号：上下双图满屏对撞 + 居中脉冲 VS 徽章 + 扎心反转代价，15 秒强争议拉评论破千粉。',
     platform: 'tiktok',
     ratio: '9:16',
     layout: 'versus_duel',
     theme: 'midnight_mood',
     config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'growth',
       badgeText: 'IMPOSSIBLE CHOICE',
       hookSec: 2.0,
       countdownSec: 3.5,
@@ -182,12 +243,14 @@ export const DEFAULT_TEMPLATES = Object.freeze([
   {
     builtinKey: 'v03-pick-card-reveal',
     name: 'V03 · 竖版四图第一眼潜意识（TikTok / Shorts 9:16）',
-    description: '01–04 编号四图凭直觉秒选 + 3 秒心跳倒计时 + 逐张放大扎心解读（强迫观众暂停/重播找自己那条，拉爆完播率）。',
+    description: '平台原生 · 起号/引流：01–04 编号四图秒选 + 3秒心跳倒计时 + 逐张放大扎心解读，强拉暂停与重播率。',
     platform: 'youtube_shorts',
     ratio: '9:16',
     layout: 'pick_card_reveal',
     theme: 'cream_editorial',
     config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'growth',
       badgeText: 'SUBCONSCIOUS TEST',
       hookSec: 2.0,
       countdownSec: 3.5,
@@ -199,6 +262,54 @@ export const DEFAULT_TEMPLATES = Object.freeze([
       stampText: 'PICKED',
       fontStyle: 'editorial',
       ctaOverride: 'Pause on your number — did it call you out?',
+    },
+  },
+  {
+    builtinKey: 'v04-vertical-midform-quiz',
+    name: 'V04 · 竖版 61s+ 中视频多轮连测（TikTok 9:16）',
+    description: '平台原生 · TikTok 61s+ 广告分成专用：6 轮连续 3 图隐藏积分测试 + 末尾总分原型揭晓，实渲自动稳过 62 秒 Creator Rewards 门槛。',
+    platform: 'tiktok',
+    ratio: '9:16',
+    layout: 'vertical_midform_quiz',
+    theme: 'warm_linen',
+    config: {
+      interactionOrigin: 'native',
+      monetizationGoal: 'ad_revenue',
+      badgeText: '60s SCORE QUIZ',
+      hookSec: 2.6,
+      countdownSec: 5.5,
+      revealSec: 2.8,
+      ctaSec: 4.0,
+      cardRadius: 16,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'PTS',
+      fontStyle: 'serif',
+      ctaOverride: 'Comment your total score & follow for Part 2 ✨',
+    },
+  },
+  {
+    builtinKey: 'v05-budget-auction-card',
+    name: 'V05 · 竖版 100万预算拍卖/依恋卡（TikTok 9:16）',
+    description: '网站同款交互 · 独立站引流主力：1:1 对齐 DeepPersonaAI 交互，顶部 $1,000,000 实时扣减预算槽 + 标价/情境卡勾选锁定 + 强钩子导流。',
+    platform: 'tiktok',
+    ratio: '9:16',
+    layout: 'budget_auction_card',
+    theme: 'midnight_mood',
+    config: {
+      interactionOrigin: 'website',
+      monetizationGoal: 'site_traffic',
+      badgeText: '$1,000,000 LIFE AUCTION',
+      hookSec: 2.2,
+      countdownSec: 3.8,
+      revealSec: 3.2,
+      ctaSec: 3.4,
+      cardRadius: 18,
+      showProgressBar: true,
+      showTickSound: true,
+      stampText: 'CLAIMED',
+      fontStyle: 'editorial',
+      ctaOverride: 'Try the full $1M budget challenge → link in bio ✨',
     },
   },
 ]);
@@ -289,8 +400,59 @@ export const YT_VIRAL_TOPICS = Object.freeze([
   },
 ]);
 
+export const V3_EXTRA_TOPICS = Object.freeze([
+  {
+    title: '$1,000,000 人生拍卖会：你先抢哪两张底牌？',
+    hookEn: 'You have $1,000,000. You cannot buy it all.',
+    category: 'life',
+    gameplay: 'budget_auction',
+    platforms: ['tiktok', 'youtube_shorts', 'youtube_long'],
+    conflictNote: 'DeepPersonaAI 同款核心交互 · 预算稀缺锁死排他项，最适合挂锚点引流',
+    ctaEn: 'What did you spend your $1M on? Comment your picks 👇',
+    options: [
+      { label: 'Financial Freedom', sub: '$250k/yr passive for life', zh: '财富自由', imageUrl: `${CARD_HOST}life-freedom.webp`, reveal: 'Autonomy beats luxury—you want your calendar back forever.' },
+      { label: 'Unbreakable Health', sub: 'Vibrant past age 90', zh: '终身健康', imageUrl: `${CARD_HOST}life-health.webp`, reveal: 'You know every dream collapses the day your body gives out.' },
+      { label: 'One Loyal Partner', sub: 'Chooses you fully', zh: '一生挚爱', imageUrl: `${CARD_HOST}life-love.webp`, reveal: 'Winning alone feels empty—you want one unshakable witness.' },
+      { label: 'Zero 2AM Anxiety', sub: 'Permanent inner calm', zh: '零凌晨焦虑', imageUrl: `${CARD_HOST}life-calm.webp`, reveal: 'Your mind runs too loud—peace is rarer than gold to you.' },
+      { label: 'Rewrite One Regret', sub: 'Undo one turning point', zh: '改写遗憾', imageUrl: `${CARD_HOST}life-reset.webp`, reveal: 'One unfinished chapter still quietly steers your choices.' },
+      { label: 'Top 0.1% Mastery', sub: 'World-class craft', zh: '顶级天赋', imageUrl: `${CARD_HOST}life-mastery.webp`, reveal: 'You crave pride in building something unmistakably yours.' },
+    ],
+  },
+  {
+    title: '发消息已读 2 小时不回，你的第一反应暴露依恋型',
+    hookEn: 'Left on read for 2 hours. Pick your first instinct.',
+    category: 'attachment',
+    gameplay: 'budget_auction',
+    platforms: ['tiktok', 'youtube_shorts', 'youtube_long'],
+    conflictNote: '高转化依恋测试钩子 · 真实生活情境触发，极高付费报告需求',
+    ctaEn: 'Which reaction is 100% you? Full Attachment Test in bio 👇',
+    options: [
+      { label: 'Double Text', sub: 'Check if something is wrong', zh: '再发一条确认', imageUrl: `${CARD_HOST}love-priority.webp`, reveal: 'Anxious radar: silence immediately sounds like abandonment to your nervous system.' },
+      { label: 'Pull Back Cold', sub: 'Match their silence 2x', zh: '立刻冷下来疏远', imageUrl: `${CARD_HOST}love-freedom.webp`, reveal: 'Avoidant armor: you detach first so nobody gets the chance to hurt you.' },
+      { label: 'Re-read Everything', sub: 'Analyze every single word', zh: '反复翻聊天记录', imageUrl: `${CARD_HOST}love-depth.webp`, reveal: 'Hyper-vigilant pattern: you assume tension must be your fault before getting facts.' },
+      { label: 'Stay Grounded', sub: 'Keep living your evening', zh: '安心做自己的事', imageUrl: `${CARD_HOST}love-calm.webp`, reveal: 'Secure anchor: you separate a busy schedule from someone losing interest.' },
+    ],
+  },
+  {
+    title: '最让人悄悄上头的 4 种高阶吸引力（深度榜单）',
+    hookEn: '4 Quiet Traits That Make People Secretly Obsessed With You',
+    category: 'personality',
+    gameplay: 'ranked_list',
+    platforms: ['youtube_long', 'tiktok'],
+    conflictNote: 'YouTube 高 RPM 榜单结构（#04→#01），完播率与收藏率双高',
+    ctaEn: 'Which trait #04–#01 sounded most like you? Comment below ✨',
+    options: [
+      { label: 'UNSHAKABLE CALM', sub: 'Never chases chaos', zh: '稳如泰山的松弛感', imageUrl: `${CARD_HOST}love-calm.webp`, reveal: 'When everyone reacts defensively, your quiet poise signals rare self-respect.' },
+      { label: 'SELECTIVE WARMTH', sub: 'Kind, never desperate', zh: '克制而真诚的善意', imageUrl: `${CARD_HOST}love-public.webp`, reveal: 'You treat people warmly without begging for approval—scarcity turns warmth into magnetism.' },
+      { label: 'SHARP LISTENING', sub: 'Remembers tiny details', zh: '精准记住细节', imageUrl: `${CARD_HOST}love-depth.webp`, reveal: 'Most people wait to talk; making someone feel genuinely seen is unforgettable.' },
+      { label: 'CLEAR BOUNDARIES', sub: 'Walks away cleanly', zh: '干净利落的边界', imageUrl: `${CARD_HOST}love-freedom.webp`, reveal: 'Saying no without guilt proves your presence is a privilege, not a default.' },
+    ],
+  },
+]);
+
 export const DEFAULT_TOPICS = Object.freeze([
   ...YT_VIRAL_TOPICS,
+  ...V3_EXTRA_TOPICS,
   {
     title: '爱情里只能保留一项，你先删掉哪张？',
     hookEn: 'You can only keep ONE in love. Cut the rest.',
@@ -480,6 +642,8 @@ const VALID_GAMEPLAYS = new Set(STUDIO_GAMEPLAYS.map((g) => g.id));
 const VALID_PLATFORMS = new Set(STUDIO_PLATFORMS.map((p) => p.id));
 const VALID_LAYOUTS = new Set(STUDIO_LAYOUTS.map((l) => l.id));
 const VALID_THEMES = new Set(STUDIO_THEMES.map((t) => t.id));
+const VALID_MONETIZATION_GOALS = new Set(STUDIO_MONETIZATION_GOALS.map((g) => g.id));
+const VALID_INTERACTION_ORIGINS = new Set(STUDIO_INTERACTION_ORIGINS.map((o) => o.id));
 const VALID_RATIOS = new Set(['9:16', '16:9']);
 const VALID_STATUSES = new Set(['draft', 'ready', 'archived']);
 const VALID_SOURCES = new Set(['seed', 'manual', 'ai', 'benchmark']);
@@ -535,19 +699,42 @@ function normalizePlatforms(raw) {
 }
 
 export function normalizeTemplateConfig(raw = {}, layout = 'grid_elimination') {
-  const layoutMeta = STUDIO_LAYOUTS.find((l) => l.id === layout) || STUDIO_LAYOUTS[0];
+  const layoutMeta = getLayoutMeta(layout);
   const clampNum = (v, min, max, fallback) => {
     const n = Number(v);
     if (!Number.isFinite(n)) return fallback;
     return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
   };
-  const isYt = ['yt_score_quiz', 'yt_this_or_that', 'yt_linen_quiz'].includes(layoutMeta.id);
-  const defaultBadge = layoutMeta.id === 'yt_this_or_that' ? 'THIS OR THAT' : isYt ? 'PERSONALITY QUIZ' : 'ONE HAS TO GO';
-  const defaultStamp = layoutMeta.id === 'versus_duel' ? 'VS' : layoutMeta.id === 'yt_this_or_that' ? 'OR' : layoutMeta.id === 'yt_score_quiz' ? 'POINTS' : 'CUT';
+  const isYt = layoutMeta.defaultRatio === '16:9';
+  const defaultBadgeMap = {
+    yt_this_or_that: 'THIS OR THAT',
+    yt_ranked_reveal: 'PSYCHOLOGY RANKING',
+    yt_card_cut: 'LIFE CUT CHALLENGE',
+    vertical_midform_quiz: '60s SCORE QUIZ',
+    budget_auction_card: '$1,000,000 LIFE AUCTION',
+  };
+  const defaultStampMap = {
+    versus_duel: 'VS',
+    yt_this_or_that: 'OR',
+    yt_score_quiz: 'POINTS',
+    yt_ranked_reveal: 'TOP',
+    vertical_midform_quiz: 'PTS',
+    budget_auction_card: 'CLAIMED',
+  };
+  const defaultBadge = defaultBadgeMap[layoutMeta.id] || (isYt ? 'PERSONALITY QUIZ' : 'ONE HAS TO GO');
+  const defaultStamp = defaultStampMap[layoutMeta.id] || 'CUT';
+  const interactionOrigin = VALID_INTERACTION_ORIGINS.has(String(raw?.interactionOrigin || ''))
+    ? String(raw.interactionOrigin)
+    : (layoutMeta.interactionOrigin || 'native');
+  const monetizationGoal = VALID_MONETIZATION_GOALS.has(String(raw?.monetizationGoal || ''))
+    ? String(raw.monetizationGoal)
+    : (layoutMeta.defaultMonetizationGoal || 'growth');
   return {
+    interactionOrigin,
+    monetizationGoal,
     badgeText: String(raw?.badgeText || defaultBadge).trim().slice(0, 40),
     hookSec: clampNum(raw?.hookSec, 1.0, 6.0, 2.2),
-    countdownSec: clampNum(raw?.countdownSec, 1.5, 10.0, isYt ? 5.5 : 3.5),
+    countdownSec: clampNum(raw?.countdownSec, 1.5, 10.0, isYt ? 5.2 : 3.5),
     revealSec: clampNum(raw?.revealSec, 1.5, 8.0, 3.0),
     ctaSec: clampNum(raw?.ctaSec, 1.5, 6.0, 3.0),
     cardRadius: Math.round(clampNum(raw?.cardRadius, 0, 28, 16)),
@@ -605,9 +792,9 @@ function formatTemplateRow(row) {
 }
 
 export async function ensureStudioSeeded(db, ownerId) {
-  const seedKeyV2 = `psychology-studio-seeded:v2:${ownerId}`;
-  const seededV2 = await kvGet(db, seedKeyV2, null);
-  if (seededV2?.done) return;
+  const seedKeyV3 = `psychology-studio-seeded:v3:${ownerId}`;
+  const seededV3 = await kvGet(db, seedKeyV3, null);
+  if (seededV3?.done) return;
 
   const stamp = now();
   const stmts = [];
@@ -622,7 +809,7 @@ export async function ensureStudioSeeded(db, ownerId) {
     .all();
   const existingTopicTitles = new Set((existingTopics.results || []).map((r) => r.title));
 
-  // Sync the 3 horizontal (H01–H03) + 3 vertical (V01–V03) built-in templates cleanly while preserving custom templates
+  // Sync the 5 horizontal (H01–H05) + 5 vertical (V01–V05) built-in templates cleanly while preserving custom templates
   const legacyBuiltinMap = {
     't01-grid-elimination': 'v01-grid-elimination',
     't02-versus-duel': 'v02-versus-duel',
@@ -670,10 +857,11 @@ export async function ensureStudioSeeded(db, ownerId) {
     }
   });
 
-  // Seed topics for fresh accounts, or append the 5 newly verified YouTube viral topics on v1 -> v2 upgrade
+  // Seed topics for fresh accounts, or append new v2/v3 showcase topics on upgrade without restoring deleted items
+  const upgradeTopics = [...YT_VIRAL_TOPICS, ...V3_EXTRA_TOPICS];
   const topicsToInsert = existingTopicTitles.size === 0
     ? DEFAULT_TOPICS
-    : YT_VIRAL_TOPICS.filter((t) => !existingTopicTitles.has(t.title));
+    : upgradeTopics.filter((t) => !existingTopicTitles.has(t.title));
 
   topicsToInsert.forEach((topic, idx) => {
     const ts = stamp - idx * 1000;
@@ -700,7 +888,7 @@ export async function ensureStudioSeeded(db, ownerId) {
   });
 
   if (stmts.length) await db.batch(stmts);
-  await kvSet(db, seedKeyV2, { done: true, seededAt: stamp });
+  await kvSet(db, seedKeyV3, { done: true, seededAt: stamp });
 }
 
 async function listTopics(db, ownerId) {
@@ -821,6 +1009,194 @@ async function generateAiTopics(env, ownerId, body = {}) {
   return created;
 }
 
+function formatRenderRow(row) {
+  const ready = row.status === 'done' && Boolean(row.video_asset_id);
+  const sourceId = row.video_source_id || '';
+  const importSource = row.import_source || 'psych-studio-growth';
+  return {
+    id: row.id,
+    topicId: row.topic_id,
+    templateId: row.template_id,
+    jobId: row.job_id,
+    monetizationGoal: row.monetization_goal || 'growth',
+    interactionOrigin: row.interaction_origin || 'native',
+    platform: row.platform || 'tiktok',
+    ratio: row.ratio || '9:16',
+    width: Number(row.width || 1080),
+    height: Number(row.height || 1920),
+    durationSec: Number(row.duration_sec || 0),
+    title: row.title || '',
+    caption: row.caption || '',
+    status: row.status || 'queued',
+    percent: Number(row.percent || 0),
+    message: row.message || '',
+    error: row.error || '',
+    videoAssetId: row.video_asset_id || '',
+    videoSourceId: sourceId,
+    importSource,
+    previewUrl: ready ? `/api/psychology-video-hits/ready/media/${encodeURIComponent(row.video_asset_id)}/file` : '',
+    publishLinks: ready ? {
+      tiktokNormal: sourceId ? `/psychology-publish?create=normal&readySource=${encodeURIComponent(sourceId)}&readyVersion=1&readyRevision=1&readyType=video&trackId=${encodeURIComponent(importSource)}` : '/psychology-publish?create=normal',
+      tiktokOne: sourceId ? `/tiktok-one?readySource=${encodeURIComponent(sourceId)}&readyVersion=1&readyRevision=1&readyType=video` : '/tiktok-one',
+      youtube: `/youtube?asset=${encodeURIComponent(row.video_asset_id)}`,
+      materialLibrary: `/psychology-video-hits?importSource=${encodeURIComponent(importSource)}`,
+    } : null,
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+  };
+}
+
+async function listRenders(db, ownerId) {
+  try {
+    const res = await db
+      .prepare('SELECT * FROM psychology_studio_renders WHERE owner_id = ? ORDER BY created_at DESC LIMIT 80')
+      .bind(ownerId)
+      .all();
+    return (res.results || []).map(formatRenderRow);
+  } catch (err) {
+    // Graceful degradation before 0104 migration runs in older fixtures
+    if (/no such table/i.test(String(err?.message || err))) return [];
+    throw err;
+  }
+}
+
+async function getWorkerStatusSummary(db) {
+  const status = await kvGet(db, 'factory-worker-status', null);
+  const lastSeenAt = Number(status?.lastSeenAt || 0);
+  const online = Boolean(lastSeenAt && Date.now() - lastSeenAt < 10 * 60 * 1000);
+  return {
+    online,
+    workerId: String(status?.workerId || ''),
+    lastSeenAt,
+    message: online ? (status?.message || '本机渲染工人在线') : '未检测到在线渲染工人机（任务已排队，启动本机工人后会自动拉单出片）',
+  };
+}
+
+function buildRenderCaption(topic, tpl, monetizationGoal, ctaText) {
+  const tagsByGoal = {
+    growth: '#psychologytest #personalityquiz #whichone #relatable #psychology',
+    ad_revenue: '#personalityquiz #psychologyquiz #mindtest #selfdiscovery #quiztime',
+    site_traffic: '#deeppersonaai #personalitytest #attachmentstyle #psychologytest #selfdiscovery',
+  };
+  const tags = tagsByGoal[monetizationGoal] || tagsByGoal.growth;
+  return `${topic.hookEn}\n\n${ctaText}\n\n${tags}`.slice(0, 2000);
+}
+
+export async function syncStudioRenderFromJob(db, job) {
+  if (!job || job.type !== 'psychology-studio-render') return;
+  try {
+    const existing = await db.prepare('SELECT id, status, video_asset_id FROM psychology_studio_renders WHERE job_id = ?').bind(job.id).first();
+    if (!existing) return;
+    // Once video_asset_id is committed via upload, never downgrade done back to running
+    if (existing.status === 'done' && existing.video_asset_id) return;
+    const status = String(job.status || 'running');
+    const percent = Math.max(0, Math.min(100, Number(job.percent || 0)));
+    const message = String(job.message || '').slice(0, 300);
+    const error = String(job.error || '').slice(0, 500);
+    await db.prepare(`
+      UPDATE psychology_studio_renders
+      SET status = ?, percent = ?, message = ?, error = ?, updated_at = ?
+      WHERE id = ? AND (status <> 'done' OR video_asset_id = '')
+    `).bind(status, percent, message, error, now(), existing.id).run();
+  } catch (err) {
+    if (!/no such table/i.test(String(err?.message || err))) {
+      console.error('syncStudioRenderFromJob', err?.message || err);
+    }
+  }
+}
+
+export async function handleStudioWorkerUpload(request, env, url) {
+  const match = url.pathname.match(/^\/api\/worker\/psychology-studio-renders\/([^/]+)\/upload$/);
+  if (!match) return null;
+  if (request.method !== 'PUT') return errorJson('请使用 PUT 上传成片 MP4。', 405);
+  if (!env.ARCHIVE) return errorJson('成片 R2 存储尚未配置。', 503);
+
+  const renderId = decodeURIComponent(match[1]);
+  const db = env.DB;
+  const renderRow = await db.prepare('SELECT * FROM psychology_studio_renders WHERE id = ?').bind(renderId).first();
+  if (!renderRow) return errorJson('找不到对应的心理学渲染任务。', 404);
+  if (renderRow.status === 'done' && renderRow.video_asset_id) {
+    return json({ ok: true, duplicate: true, videoAssetId: renderRow.video_asset_id, videoSourceId: renderRow.video_source_id });
+  }
+
+  const user = await videoHitUser(db, { id: renderRow.owner_id });
+  const size = Number(request.headers.get('X-File-Size') || request.headers.get('content-length') || 0);
+  const digest = String(request.headers.get('X-Content-SHA256') || '').toLowerCase();
+  const rawName = String(request.headers.get('X-File-Name') || `${renderRow.id}.mp4`);
+  let fileName = rawName;
+  try { fileName = decodeURIComponent(rawName); } catch {}
+  if (!fileName.toLowerCase().endsWith('.mp4')) fileName = `${renderRow.id}.mp4`;
+  const durationSec = Number(request.headers.get('X-Video-Duration') || renderRow.duration_sec || 0);
+  const width = Math.max(0, Number(request.headers.get('X-Video-Width') || renderRow.width || 0));
+  const height = Math.max(0, Number(request.headers.get('X-Video-Height') || renderRow.height || 0));
+
+  const videoId = crypto.randomUUID();
+  const putUrl = new URL(`${url.origin}/api/psychology-video-hits/videos/${videoId}`);
+  const putReq = new Request(putUrl, {
+    method: 'PUT',
+    body: request.body,
+    duplex: 'half',
+    headers: {
+      'Content-Type': 'video/mp4',
+      'X-File-Size': String(size),
+      'X-File-Name': encodeURIComponent(fileName),
+      'X-Content-SHA256': digest,
+    },
+  });
+  const putRes = await handleVideoHitVideos(putReq, env, putUrl, { user });
+  if (!putRes.ok) {
+    const errBody = await putRes.json().catch(() => ({}));
+    return errorJson(errBody.error || '成片写入 R2 失败。', putRes.status || 502);
+  }
+
+  const stamp = now();
+  const sourceId = `vh-${videoId.replaceAll('-', '')}`;
+  const goalMeta = getGoalMeta(renderRow.monetization_goal);
+  const importSource = renderRow.import_source || goalMeta.importSource;
+  const versionName = `${renderRow.ratio} · ${goalMeta.shortLabel}`;
+  const metaJson = JSON.stringify({
+    studioRenderId: renderRow.id,
+    topicId: renderRow.topic_id,
+    templateId: renderRow.template_id,
+    monetizationGoal: renderRow.monetization_goal,
+    interactionOrigin: renderRow.interaction_origin,
+    ratio: renderRow.ratio,
+    width,
+    height,
+    durationSec,
+  });
+
+  await db.batch([
+    db.prepare(`
+      INSERT INTO psychology_video_hits
+        (id, owner_id, external_id, video_url, title, caption, script, video_data_json, created_at, updated_at, import_source)
+      VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)
+    `).bind(sourceId, user.id, renderRow.id, `${putUrl.href}/file`, renderRow.title, renderRow.caption, metaJson, stamp, stamp, importSource),
+    guard(db),
+    db.prepare(`
+      INSERT INTO psychology_video_hit_versions
+        (source_id, version, name, title, caption, script, enabled, input_mode, video_asset_id, created_at, updated_at)
+      VALUES (?, 1, ?, ?, ?, '', 1, 'video', ?, ?, ?)
+    `).bind(sourceId, versionName, renderRow.title, renderRow.caption, videoId, stamp, stamp),
+    guard(db),
+    ...assetPin(db, user, videoId, 'video'),
+    db.prepare(`
+      UPDATE psychology_studio_renders
+      SET status = 'done', percent = 100, message = ?, error = '', video_asset_id = ?, video_source_id = ?, duration_sec = ?, width = ?, height = ?, updated_at = ?
+      WHERE id = ?
+    `).bind('已渲染完成并入库，可直接发布到 TikTok / YouTube', videoId, sourceId, durationSec, width || renderRow.width, height || renderRow.height, stamp, renderRow.id),
+  ]);
+
+  return json({
+    ok: true,
+    renderId: renderRow.id,
+    videoAssetId: videoId,
+    videoSourceId: sourceId,
+    importSource,
+    previewUrl: `/api/psychology-video-hits/ready/media/${encodeURIComponent(videoId)}/file`,
+  }, 201);
+}
+
 export async function handlePsychologyStudio(request, env, url, session) {
   const pathname = url.pathname;
   if (pathname !== STUDIO_API_BASE && !pathname.startsWith(`${STUDIO_API_BASE}/`)) return null;
@@ -836,21 +1212,169 @@ export async function handlePsychologyStudio(request, env, url, session) {
     assertSameOrigin(request, url);
   }
 
-  // Bootstrap: seed defaults once, return full studio catalog + user records
+  // Bootstrap: seed defaults once, return full studio catalog + user records + recent renders
   if (method === 'GET' && (sub === '/' || sub === '/bootstrap')) {
     await ensureStudioSeeded(db, ownerId);
-    const [topics, templates] = await Promise.all([listTopics(db, ownerId), listTemplates(db, ownerId)]);
+    const [topics, templates, renders, workerStatus] = await Promise.all([
+      listTopics(db, ownerId),
+      listTemplates(db, ownerId),
+      listRenders(db, ownerId),
+      getWorkerStatusSummary(db),
+    ]);
     return json({
       topics,
       templates,
+      renders,
+      workerStatus,
       categories: STUDIO_CATEGORIES,
       gameplays: STUDIO_GAMEPLAYS,
       platforms: STUDIO_PLATFORMS,
       layouts: STUDIO_LAYOUTS,
       themes: STUDIO_THEMES,
+      monetizationGoals: STUDIO_MONETIZATION_GOALS,
+      interactionOrigins: STUDIO_INTERACTION_ORIGINS,
       cardLibrary: STUDIO_CARD_LIBRARY,
       aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
     });
+  }
+
+  // List Render Queue
+  if (method === 'GET' && sub === '/renders') {
+    const [renders, workerStatus] = await Promise.all([listRenders(db, ownerId), getWorkerStatusSummary(db)]);
+    return json({ renders, workerStatus });
+  }
+
+  // Enqueue 1 to 10 MP4 Renders (Topic × Template × Monetization Goal -> local Remotion worker -> Material Library)
+  if (method === 'POST' && sub === '/renders') {
+    const body = await readJson(request);
+    const templateId = String(body.templateId || '').trim();
+    check(Boolean(templateId), '请选择要用于渲染的视频模板');
+    const tplRow = await db.prepare('SELECT * FROM psychology_studio_templates WHERE id = ? AND owner_id = ? AND deleted_at = 0').bind(templateId, ownerId).first();
+    check(Boolean(tplRow), '找不到指定的视频模板', 404);
+    const tpl = formatTemplateRow(tplRow);
+
+    const rawTopicIds = Array.isArray(body.topicIds) ? body.topicIds : (body.topicId ? [body.topicId] : []);
+    const topicIds = [...new Set(rawTopicIds.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 10);
+    check(topicIds.length >= 1, '请至少选择 1 道选题');
+
+    const monetizationGoal = VALID_MONETIZATION_GOALS.has(String(body.monetizationGoal || ''))
+      ? String(body.monetizationGoal)
+      : (tpl.config.monetizationGoal || getLayoutMeta(tpl.layout).defaultMonetizationGoal || 'growth');
+    const goalMeta = getGoalMeta(monetizationGoal);
+    const roundsOverride = Math.max(0, Math.min(12, Number.parseInt(body.rounds, 10) || 0));
+    const ctaOverride = body.ctaOverride !== undefined ? String(body.ctaOverride || '').trim().slice(0, 120) : tpl.config.ctaOverride;
+    const width = tpl.ratio === '16:9' ? 1920 : 1080;
+    const height = tpl.ratio === '16:9' ? 1080 : 1920;
+
+    const effectiveTpl = {
+      ...tpl,
+      config: { ...tpl.config, monetizationGoal, ctaOverride },
+    };
+
+    const createdRenders = [];
+    for (const topicId of topicIds) {
+      const topicRow = await db.prepare('SELECT * FROM psychology_studio_topics WHERE id = ? AND owner_id = ? AND deleted_at = 0').bind(topicId, ownerId).first();
+      check(Boolean(topicRow), `找不到选题 ${topicId}`, 404);
+      const topic = formatTopicRow(topicRow);
+
+      const sb = buildStudioStoryboard(effectiveTpl, [topic], {
+        monetizationGoal,
+        roundsOverride,
+        cardLibrary: STUDIO_CARD_LIBRARY,
+        previewMode: false,
+      });
+
+      const renderId = `psr-${crypto.randomUUID().slice(0, 12)}`;
+      const title = `${topic.hookEn}`.slice(0, 120);
+      const caption = buildRenderCaption(topic, effectiveTpl, monetizationGoal, sb.ctaText);
+      const spec = {
+        schema: 'psychology-studio-render-v2',
+        renderId,
+        monetizationGoal,
+        interactionOrigin: effectiveTpl.config.interactionOrigin || 'native',
+        importSource: goalMeta.importSource,
+        platform: effectiveTpl.platform,
+        ratio: effectiveTpl.ratio,
+        resolution: { width, height, fps: 30 },
+        template: {
+          id: effectiveTpl.id,
+          name: effectiveTpl.name,
+          layout: effectiveTpl.layout,
+          theme: effectiveTpl.theme,
+          config: effectiveTpl.config,
+        },
+        topic: {
+          id: topic.id,
+          title: topic.title,
+          hookEn: topic.hookEn,
+          category: topic.category,
+          ctaEn: sb.ctaText,
+          options: topic.options,
+        },
+        storyboard: sb,
+      };
+
+      const job = await enqueueJob(db, {
+        type: 'psychology-studio-render',
+        title: `心理学出片 · ${topic.title.slice(0, 24)} (${effectiveTpl.ratio})`,
+        payload: {
+          renderId,
+          topicId: topic.id,
+          templateId: effectiveTpl.id,
+          monetizationGoal,
+          importSource: goalMeta.importSource,
+          spec,
+        },
+        createdBy: session.user.username,
+      });
+
+      const stamp = now();
+      await db.batch([
+        db.prepare(`
+          INSERT INTO psychology_studio_renders
+            (id, owner_id, topic_id, template_id, job_id, monetization_goal, interaction_origin, platform, ratio, width, height, duration_sec, title, caption, spec_json, status, percent, message, error, video_asset_id, video_source_id, import_source, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 2, '已进入渲染队列，等待本机工人合成 MP4', '', '', '', ?, ?, ?)
+        `).bind(
+          renderId,
+          ownerId,
+          topic.id,
+          effectiveTpl.id,
+          job.id,
+          monetizationGoal,
+          effectiveTpl.config.interactionOrigin || 'native',
+          effectiveTpl.platform,
+          effectiveTpl.ratio,
+          width,
+          height,
+          sb.totalSec,
+          title,
+          caption,
+          JSON.stringify(spec),
+          goalMeta.importSource,
+          stamp,
+          stamp,
+        ),
+        db.prepare('UPDATE psychology_studio_topics SET used_count = used_count + 1, updated_at = ? WHERE id = ? AND owner_id = ?').bind(stamp, topic.id, ownerId),
+      ]);
+
+      const saved = await db.prepare('SELECT * FROM psychology_studio_renders WHERE id = ?').bind(renderId).first();
+      createdRenders.push(formatRenderRow(saved));
+    }
+
+    const workerStatus = await getWorkerStatusSummary(db);
+    return json({ ok: true, renders: createdRenders, workerStatus }, 201);
+  }
+
+  // Cancel a queued/running render
+  const cancelRenderMatch = sub.match(/^\/renders\/([^/]+)\/cancel$/);
+  if (method === 'POST' && cancelRenderMatch) {
+    const renderId = decodeURIComponent(cancelRenderMatch[1]);
+    const existing = await db.prepare('SELECT * FROM psychology_studio_renders WHERE id = ? AND owner_id = ?').bind(renderId, ownerId).first();
+    check(Boolean(existing), '找不到该渲染任务', 404);
+    check(['queued', 'running'].includes(existing.status), '只有排队中或渲染中的任务可以取消', 409);
+    await cancelJob(db, existing.job_id);
+    await db.prepare("UPDATE psychology_studio_renders SET status = 'cancelled', message = '已手动取消', updated_at = ? WHERE id = ?").bind(now(), renderId).run();
+    return json({ ok: true, id: renderId });
   }
 
   // AI Generate Topics

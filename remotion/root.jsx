@@ -2,6 +2,7 @@ import React from "react";
 import { Composition } from "remotion";
 import { PodcastVideo } from "./podcast-video.jsx";
 import { PsychologyLandscape } from "./psychology-landscape.jsx";
+import { PsychologyStudioVideo } from "./psychology-studio-video.jsx";
 
 export const RemotionRoot = () => {
   return (
@@ -62,6 +63,31 @@ export const RemotionRoot = () => {
             width: 1920,
             height: 1080,
             durationInFrames: Math.max(1, Math.ceil((props.duration || 14) * fps)),
+            props,
+          };
+        }}
+      />
+      <Composition
+        id="PsychologyStudioVideo"
+        component={PsychologyStudioVideo}
+        fps={30}
+        width={1080}
+        height={1920}
+        durationInFrames={450}
+        defaultProps={{
+          spec: {},
+          audioSrc: "",
+        }}
+        calculateMetadata={({ props }) => {
+          const fps = Number(props?.spec?.resolution?.fps) || 30;
+          const width = Number(props?.spec?.resolution?.width) || 1080;
+          const height = Number(props?.spec?.resolution?.height) || 1920;
+          const totalSec = Number(props?.spec?.storyboard?.totalSec) || 15;
+          return {
+            fps,
+            width,
+            height,
+            durationInFrames: Math.max(30, Math.ceil(totalSec * fps)),
             props,
           };
         }}

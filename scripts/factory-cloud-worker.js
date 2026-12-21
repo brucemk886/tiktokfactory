@@ -40,6 +40,7 @@ const SCRIPT_BY_TYPE = {
   unsplash: "unsplash-image-job.js",
   "asset-reindex": "asset-index-job.js",
   "psychology-video-remix": "psychology-video-remix-job.js",
+  "psychology-studio-render": "psychology-studio-render-job.js",
   psychology: "psychology-video-job.js"
 };
 
@@ -145,7 +146,7 @@ async function laneLoop(context, lane) {
     try {
       claimed = await request(context, "/api/worker/claim", {
         method: "POST",
-        body: { psychologyVideoCleanup:true, psychologyVideoRemix:true, psychologyVideoTransfer:true, psychologyPublishRetry: true, psychologyBatchUpload: typeof context.uploadOfficialAsset === "function", workerId: context.workerId, lane: lane.name, assignedOnly: context.settings.assignedOnly === true, ...lane.claim }
+        body: { psychologyStudioRender: true, psychologyVideoCleanup:true, psychologyVideoRemix:true, psychologyVideoTransfer:true, psychologyPublishRetry: true, psychologyBatchUpload: typeof context.uploadOfficialAsset === "function", workerId: context.workerId, lane: lane.name, assignedOnly: context.settings.assignedOnly === true, ...lane.claim }
       });
     } catch (error) {
       console.error(`拉单失败（${lane.name}）：`, error.message || error);
@@ -523,12 +524,62 @@ async function finishCloudJob(context, job, jobId, local, failed) {
     }
     return;
   }
+  if (resolveJobType(job) === "psychology-studio-render" && videos[0]?.filePath) {
+    const out = videos[0];
+    const renderId = String(job.payload?.renderId || out.renderId || "").trim();
+    if (renderId && fs.existsSync(out.filePath)) {
+      try {
+        await request(context, `/api/worker/jobs/${encodeURIComponent(jobId)}/progress`, {
+          method: "POST",
+          body: { percent: 94, message: "正在上传 MP4 成片并自动写入素材库…", result: local }
+        });
+        const uploaded = await uploadStudioRenderMp4(context, renderId, out);
+        await complete(context, jobId, {
+          error: "",
+          message: `成片已入库（${out.width}×${out.height}, ${out.duration}s），可直接发 TikTok / YouTube`,
+          result: { ...local, uploaded },
+          percent: 100
+        });
+        return;
+      } catch (error) {
+        await complete(context, jobId, {
+          error: `本地已出片但回传入库失败：${error.message || error}`,
+          message: `本地已出片但回传入库失败：${error.message || error}`,
+          result: local,
+          percent: 92
+        });
+        return;
+      }
+    }
+  }
   await complete(context, jobId, {
     error: "",
     message: local.message,
     result: local,
     percent: 100
   });
+}
+
+async function uploadStudioRenderMp4(context, renderId, out) {
+  const bytes = fs.readFileSync(out.filePath);
+  const response = await fetch(`${context.settings.url}/api/worker/psychology-studio-renders/${encodeURIComponent(renderId)}/upload`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${context.settings.token}`,
+      "Content-Type": "video/mp4",
+      "X-File-Name": encodeURIComponent(out.fileName || `${renderId}.mp4`),
+      "X-File-Size": String(bytes.length),
+      "X-Content-SHA256": String(out.sha256 || ""),
+      "X-Video-Duration": String(out.duration || 0),
+      "X-Video-Width": String(out.width || 0),
+      "X-Video-Height": String(out.height || 0),
+      "x-factory-worker": context.workerId
+    },
+    body: bytes
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  return data;
 }
 
 async function submitOfficialPublish(context, job, jobId, local) {

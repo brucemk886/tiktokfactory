@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { fixture } from './psychology-cloud-test-fixture.js';
 import { canAccessPath } from './sidebar.js';
+import { claimTypeFilter } from './jobs.js';
 import {
   DEFAULT_TEMPLATES,
   DEFAULT_TOPICS,
   STUDIO_API_BASE,
   handlePsychologyStudio,
+  handleStudioWorkerUpload,
 } from './psychology-studio.js';
+import { buildStudioStoryboard } from '../../scripts/psychology-studio-storyboard.js';
 
 const ORIGIN = 'https://factory.test';
 const ADMIN = { id: 'admin', username: 'admin', role: 'admin', sidebarModules: ['psychology-studio'] };
@@ -67,14 +71,24 @@ test('bootstrap seeds curated topics and templates once and respects deletions',
   const data1 = await res1.json();
   assert.equal(data1.topics.length, DEFAULT_TOPICS.length);
   assert.equal(data1.templates.length, DEFAULT_TEMPLATES.length);
-  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '16:9').length, 3);
-  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '9:16').length, 3);
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_score_quiz'));
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_this_or_that'));
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'yt_linen_quiz'));
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'grid_elimination'));
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'versus_duel'));
-  assert.ok(data1.templates.some((tpl) => tpl.layout === 'pick_card_reveal'));
+  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '16:9').length, 5);
+  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '9:16').length, 5);
+  for (const layout of [
+    'yt_score_quiz',
+    'yt_this_or_that',
+    'yt_linen_quiz',
+    'yt_ranked_reveal',
+    'yt_card_cut',
+    'grid_elimination',
+    'versus_duel',
+    'pick_card_reveal',
+    'vertical_midform_quiz',
+    'budget_auction_card',
+  ]) {
+    assert.ok(data1.templates.some((tpl) => tpl.layout === layout), `missing layout ${layout}`);
+  }
+  assert.equal(data1.monetizationGoals.length, 3);
+  assert.equal(data1.interactionOrigins.length, 2);
   assert.ok(data1.cardLibrary.length >= 20);
 
   // Deleting a seeded topic must not re-seed on next bootstrap
@@ -200,7 +214,7 @@ test('AI topic generation parses structured JSON and auto-attaches card images',
   assert.ok(data.topics[0].options[0].imageUrl.startsWith('https://'));
 });
 
-test('v1 accounts seamlessly upgrade to 3 vertical + 3 horizontal builtins while preserving custom templates', async (t) => {
+test('v1 accounts seamlessly upgrade to 5 vertical + 5 horizontal builtins while preserving custom templates', async (t) => {
   const { env, sqlite } = await fixture(t);
   const nowMs = Date.now();
   sqlite.prepare(`
@@ -218,11 +232,106 @@ test('v1 accounts seamlessly upgrade to 3 vertical + 3 horizontal builtins while
   const data = await res.json();
   const builtins = data.templates.filter((tpl) => tpl.isBuiltin);
   const customs = data.templates.filter((tpl) => !tpl.isBuiltin);
-  assert.equal(builtins.length, 6);
-  assert.equal(builtins.filter((tpl) => tpl.ratio === '16:9').length, 3);
-  assert.equal(builtins.filter((tpl) => tpl.ratio === '9:16').length, 3);
+  assert.equal(builtins.length, 10);
+  assert.equal(builtins.filter((tpl) => tpl.ratio === '16:9').length, 5);
+  assert.equal(builtins.filter((tpl) => tpl.ratio === '9:16').length, 5);
   assert.equal(customs.length, 1);
   assert.equal(customs[0].id, 'user-c1');
+});
+
+test('V04 TikTok midform storyboard crosses 61s Creator Rewards threshold and render queue ingests MP4 into Material Library', async (t) => {
+  const { env, sqlite } = await fixture(t);
+  const r2Store = new Map();
+  env.ARCHIVE = {
+    async put(key, body, opts = {}) {
+      const reader = body.getReader();
+      const chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+      }
+      const buf = Buffer.concat(chunks);
+      if (opts.sha256) {
+        const got = crypto.createHash('sha256').update(buf).digest('hex');
+        if (got !== opts.sha256) throw new Error('checksum mismatch');
+      }
+      r2Store.set(key, { bytes: buf, httpMetadata: opts.httpMetadata || {} });
+      return { key, size: buf.length };
+    },
+    async get(key) {
+      const item = r2Store.get(key);
+      if (!item) return null;
+      return { size: item.bytes.length, body: new Response(item.bytes).body, httpMetadata: item.httpMetadata };
+    },
+    async delete(key) { r2Store.delete(key); },
+  };
+  // Ensure admin user has psychology-video-hits grant for Material Library ingest
+  sqlite.prepare("UPDATE factory_users SET sidebar_modules_json = ? WHERE id = 'admin'")
+    .run(JSON.stringify(['psychology-studio', 'psychology-video-hits', 'youtube', 'psychology-publish']));
+
+  const call = makeCall(env, { ...ADMIN, sidebarModules: ['psychology-studio', 'psychology-video-hits'] });
+  const boot = await (await call('/bootstrap')).json();
+  const v04 = boot.templates.find((tpl) => tpl.layout === 'vertical_midform_quiz');
+  const topic = boot.topics[0];
+  assert.ok(v04);
+
+  // Real render storyboard for V04 must cross 61 seconds
+  const sb = buildStudioStoryboard(v04, [topic], { monetizationGoal: 'ad_revenue', previewMode: false });
+  assert.ok(sb.totalSec >= 61, `Expected V04 real render >= 61s, got ${sb.totalSec}s`);
+
+  // Worker claim filter blocks older workers without psychologyStudioRender capability
+  const oldFilter = claimTypeFilter({ workerId: 'old-w' });
+  assert.match(oldFilter.sql, /psychology-studio-render/);
+  const newFilter = claimTypeFilter({ workerId: 'new-w', psychologyStudioRender: true });
+  assert.doesNotMatch(newFilter.sql, /psychology-studio-render/);
+
+  // Enqueue MP4 render via API
+  const enqueueRes = await call('/renders', {
+    method: 'POST',
+    body: { topicIds: [topic.id], templateId: v04.id, monetizationGoal: 'ad_revenue' },
+  });
+  assert.equal(enqueueRes.status, 201);
+  const { renders } = await enqueueRes.json();
+  assert.equal(renders.length, 1);
+  const render = renders[0];
+  assert.equal(render.status, 'queued');
+  assert.equal(render.importSource, 'psych-studio-ad');
+  assert.ok(render.durationSec >= 61);
+
+  // Simulate local Remotion worker uploading valid MP4 bytes
+  const fakeMp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom00000000mp41isom'), Buffer.alloc(64, 7)]);
+  const sha256 = crypto.createHash('sha256').update(fakeMp4).digest('hex');
+  const uploadUrl = new URL(`${ORIGIN}/api/worker/psychology-studio-renders/${encodeURIComponent(render.id)}/upload`);
+  const uploadReq = new Request(uploadUrl, {
+    method: 'PUT',
+    body: fakeMp4,
+    headers: {
+      'Content-Type': 'video/mp4',
+      'X-File-Name': `${render.id}.mp4`,
+      'X-File-Size': String(fakeMp4.length),
+      'X-Content-SHA256': sha256,
+      'X-Video-Duration': String(sb.totalSec),
+      'X-Video-Width': '1080',
+      'X-Video-Height': '1920',
+    },
+  });
+  const uploadRes = await handleStudioWorkerUpload(uploadReq, env, uploadUrl);
+  assert.equal(uploadRes.status, 201);
+  const uploaded = await uploadRes.json();
+  assert.ok(uploaded.videoAssetId);
+  assert.ok(uploaded.videoSourceId.startsWith('vh-'));
+
+  // Render list now reflects done + playable preview + TikTok/YouTube publish links
+  const listRes = await call('/renders');
+  assert.equal(listRes.status, 200);
+  const listData = await listRes.json();
+  const doneRow = listData.renders.find((r) => r.id === render.id);
+  assert.equal(doneRow.status, 'done');
+  assert.equal(doneRow.videoAssetId, uploaded.videoAssetId);
+  assert.match(doneRow.publishLinks.youtube, /\/youtube\?asset=/);
+  assert.match(doneRow.publishLinks.tiktokNormal, /\/psychology-publish\?create=normal&readySource=vh-/);
+  assert.match(doneRow.publishLinks.tiktokOne, /\/tiktok-one\?readySource=vh-/);
 });
 
 test('psychology-studio frontend HTML includes required console stylesheets and scripts', () => {

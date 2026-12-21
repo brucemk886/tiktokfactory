@@ -204,7 +204,7 @@ async function listRecentVideos(db, user, moduleKey = "") {
 export function moduleForJobType(type) {
   const value = String(type || "").trim();
   if (["generate", "schulte", "quiz"].includes(value)) return "mid-video";
-  if (["psychology-video-remix", "psychology", "psychology-narrative", "psychology-collage", "psychology-target-2", "psychology-photo-story"].includes(value)) return "psychology";
+  if (["psychology-video-remix", "psychology", "psychology-narrative", "psychology-collage", "psychology-target-2", "psychology-photo-story", "psychology-studio-render"].includes(value)) return "psychology";
   return "";
 }
 
@@ -267,6 +267,8 @@ async function handleWorkerApi(request, env, url, ctx) {
   const supplied = bearer(request);
   if (supplied !== expected) return errorJson("工人密钥不正确。", 401);
   if(url.pathname==='/api/worker/psychology-cloud-photo/probe')return (await import('./psychology-cloud-probe.js')).handleCloudPhotoProbe(request,env,url);
+  const studioUpload = await (await import('./psychology-studio.js')).handleStudioWorkerUpload(request, env, url);
+  if (studioUpload) return studioUpload;
   const cleanup=await (await import('./psychology-video-hit-cleanup.js')).handleVideoHitWorkerCleanup(request,env,url);
   if(cleanup)return cleanup;
   const remixAsset=await (await import('./psychology-video-hit-assets.js')).handleVideoHitWorkerAsset(request,env,url);
@@ -529,6 +531,9 @@ async function handleWorkerApi(request, env, url, ctx) {
     `).bind(workerId, stamp, stamp, job.id).run();
     if (!changed.meta?.changes) return json({ job: null });
     await syncAutoTaskFromJob(env.DB, { ...job, status: "running", message: "工人机已接单", percent: 2 });
+    if (job.type === "psychology-studio-render") {
+      await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, { ...job, status: "running", message: "工人机已接单", percent: 2 });
+    }
     return json({ job: workerJob({ ...job, status: "running" }) });
   }
 
@@ -562,6 +567,9 @@ async function handleWorkerApi(request, env, url, ctx) {
     if (job) await syncAutoTaskFromJob(env.DB, job).catch((error) => {
       console.error("syncAutoTaskFromJob", error?.message || error);
     });
+    if (job?.type === "psychology-studio-render") {
+      await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job);
+    }
     return json({ ok: true, cancelled: false });
   }
 
@@ -603,6 +611,9 @@ async function handleWorkerApi(request, env, url, ctx) {
       await syncAutoTaskFromJob(env.DB, job).catch((error) => {
         console.error("syncAutoTaskFromJob", error?.message || error);
       });
+      if (job.type === "psychology-studio-render") {
+        await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job);
+      }
       await projectJobException(env.DB, job).catch((error) => {
         console.error("novel-exception-project-job", error?.message || error);
       });
@@ -738,6 +749,7 @@ export function claimTypeFilter(payload = {}) {
   if(payload.psychologyVideoCleanup!==true)sql += " AND type<>'psychology-video-cleanup'";
   if(payload.psychologyVideoRemix!==true)sql += " AND type<>'psychology-video-remix'";
   if(payload.psychologyVideoTransfer!==true)sql += " AND type NOT IN ('psychology-selected-video','psychology-video-archive')";
+  if(payload.psychologyStudioRender!==true)sql += " AND type<>'psychology-studio-render'";
   if(payload.psychologyPublishRetry!==true)sql += " AND type<>'psychology-publish-submit'";
   const binds = [];
   if (types.length) {
