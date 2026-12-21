@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>心理学选题与模板 · 心理学中心</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/module-pages.css">
+  <link rel="stylesheet" href="/psychology-pages.css">
+  <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light">
+  <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true">
+  <link rel="stylesheet" href="/psychology-workspace.css">
+  <link rel="stylesheet" href="/psychology-studio.css">
+  <script src="/admin-ui.js" defer></script>
+</head>
+<body class="work-page module-page psychology-module lf-console psychology-workspace-page psychology-studio-page">
+  <nav class="side-tabs" aria-label="主导航"></nav>
+  <main class="module-main">
+    <header class="page-head">
+      <div>
+        <h1>心理学选题与模板</h1>
+        <p class="page-lead">专注 TikTok 9:16 与 YouTube 16:9 模板流量验证：统一选题库与渲染模板彻底解耦，一道题自由套用任意模板并实时播放预览。</p>
+      </div>
+      <div class="ps-head-actions">
+        <button type="button" id="psOpenAiBtn">✨ AI 批量出题</button>
+        <button type="button" id="psOpenNewTopicBtn">＋ 新增选题</button>
+        <button type="button" id="psOpenNewTplBtn" class="primary-action">＋ 新建视频模板</button>
+      </div>
+    </header>
+
+    <section class="ps-kpis" aria-label="心理学中心概览">
+      <article>
+        <span>统一选题库</span>
+        <strong id="psKpiTopics">—</strong>
+        <small id="psKpiTopicsSub">正在加载选题…</small>
+      </article>
+      <article>
+        <span>可用视频模板</span>
+        <strong id="psKpiTemplates">—</strong>
+        <small id="psKpiTemplatesSub">含 TikTok 竖版 &amp; YT 横版</small>
+      </article>
+      <article>
+        <span>验证渠道聚焦</span>
+        <strong>TK · YT</strong>
+        <small>9:16 竖版短视频 + 16:9 横版连测</small>
+      </article>
+      <article>
+        <span>当前试播组合</span>
+        <strong id="psKpiCombo" class="ps-kpi-combo">—</strong>
+        <small id="psKpiComboSub">点击任意选题或模板即时切换</small>
+      </article>
+    </section>
+
+    <nav class="ps-tabs" role="tablist" aria-label="心理学中心视图">
+      <button type="button" role="tab" data-ps-tab="topics" aria-selected="true">选题库与实时预览</button>
+      <button type="button" role="tab" data-ps-tab="templates" aria-selected="false">视频模板工作台</button>
+    </nav>
+
+    <p id="psGlobalStatus" class="ps-global-status" role="status" aria-live="polite" hidden></p>
+
+    <!-- TAB 1: UNIFIED TOPIC BANK + STICKY LIVE PREVIEW -->
+    <section id="psTopicsPanel" class="ps-topics-layout">
+      <div class="ps-topics-col">
+        <div class="ps-panel">
+          <div id="psCategoryPills" class="ps-pills" role="group" aria-label="按分类筛选"></div>
+          <div class="ps-filter-bar">
+            <label>玩法类型
+              <select id="psFilterGameplay">
+                <option value="all">全部玩法</option>
+              </select>
+            </label>
+            <label>适用平台
+              <select id="psFilterPlatform">
+                <option value="all">全部平台</option>
+              </select>
+            </label>
+            <label>状态
+              <select id="psFilterStatus">
+                <option value="all">全部状态</option>
+                <option value="ready">可生产</option>
+                <option value="draft">待审核</option>
+                <option value="archived">已归档</option>
+              </select>
+            </label>
+            <label class="ps-grow">搜索中英文题目 / 卡片
+              <input id="psFilterSearch" type="search" placeholder="输入关键词，例如 忠诚、anxiety、jealous…">
+            </label>
+            <button type="button" id="psRefreshBtn">刷新</button>
+          </div>
+          <p id="psTopicsCount" class="ps-subtle-line">正在读取选题库…</p>
+          <div id="psTopicsList" class="ps-topic-list"></div>
+        </div>
+      </div>
+
+      <aside class="ps-preview-col" aria-label="模板实时预览">
+        <div class="ps-panel ps-sticky-preview">
+          <div class="ps-preview-head">
+            <div>
+              <h2>实时模板预览</h2>
+              <small id="psSidePreviewMeta">选择左侧任意选题 + 下方模板试播</small>
+            </div>
+            <div class="ps-preview-head-actions">
+              <button type="button" id="psOpenTheaterBtn" title="大屏预览">⛶ 大屏</button>
+              <button type="button" id="psJumpTemplateBtn">调参数 →</button>
+            </div>
+          </div>
+
+          <div id="psSideTplStrip" class="ps-tpl-strip" role="group" aria-label="快速切换视频模板"></div>
+
+          <div id="psSidePlayerMount" class="ps-player-mount"></div>
+
+          <div class="ps-storyboard-box">
+            <div class="ps-storyboard-head">
+              <strong>分镜时间轴（点击跳转画面）</strong>
+              <span id="psSideDurationBadge">0s</span>
+            </div>
+            <div id="psSideBeats" class="ps-beats-list"></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- TAB 2: VIDEO TEMPLATES STUDIO -->
+    <section id="psTemplatesPanel" class="ps-templates-view" hidden>
+      <div class="ps-panel">
+        <div class="ps-section-head">
+          <div>
+            <h2>视频模板库（TikTok 9:16 + YouTube 16:9）</h2>
+            <p class="ps-subtle-line">一套模板可以套用选题库里任意题目；点击模板卡片载入下方调参台实时预览并保存，也可以点击「＋ 新建视频模板」自定义新样式。</p>
+          </div>
+          <div class="ps-pills" id="psTplPlatformFilter">
+            <button type="button" data-tpl-pf="all" aria-pressed="true">全部模板</button>
+            <button type="button" data-tpl-pf="9:16" aria-pressed="false">9:16 竖版（TK / Shorts）</button>
+            <button type="button" data-tpl-pf="16:9" aria-pressed="false">16:9 横版（YouTube）</button>
+          </div>
+        </div>
+        <div id="psTemplateGrid" class="ps-template-grid"></div>
+      </div>
+
+      <div class="ps-studio-workbench">
+        <div class="ps-panel ps-tuner-col">
+          <div class="ps-section-head">
+            <div>
+              <h2 id="psTunerHeading">模板参数调优台</h2>
+              <p class="ps-subtle-line" id="psTunerSub">改完参数右侧实时刷新效果，满意后点保存。</p>
+            </div>
+          </div>
+
+          <form id="psTunerForm" class="ps-tuner-form">
+            <div class="ps-field-group">
+              <label>模板名称
+                <input id="psTplName" type="text" required maxlength="72" placeholder="例如：T05 黑金恋爱淘汰 9:16">
+              </label>
+              <label>说明备注
+                <input id="psTplDesc" type="text" maxlength="240" placeholder="适用什么题材、节奏特点">
+              </label>
+            </div>
+
+            <div class="ps-grid-3">
+              <label>底层渲染布局
+                <select id="psTplLayout"></select>
+              </label>
+              <label>主发平台
+                <select id="psTplPlatform"></select>
+              </label>
+              <label>画面比例
+                <select id="psTplRatio">
+                  <option value="9:16">9:16 竖屏</option>
+                  <option value="16:9">16:9 横屏</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ps-field-block">
+              <span class="ps-field-label">视觉主题皮肤</span>
+              <div id="psThemeSwatches" class="ps-theme-grid"></div>
+            </div>
+
+            <div class="ps-grid-3">
+              <label>顶部角标文字
+                <input id="psCfgBadge" type="text" maxlength="40" placeholder="ONE HAS TO GO">
+              </label>
+              <label>印章 / 强调词
+                <input id="psCfgStamp" type="text" maxlength="20" placeholder="CUT / VS">
+              </label>
+              <label>字体气质
+                <select id="psCfgFont">
+                  <option value="editorial">杂志编辑体</option>
+                  <option value="bold_sans">高冲击粗黑</option>
+                  <option value="serif">经典复古衬线</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ps-grid-4">
+              <label>开场钩子(秒)
+                <input id="psCfgHookSec" type="number" min="1" max="6" step="0.5" value="2.2">
+              </label>
+              <label>倒计时(秒)
+                <input id="psCfgCountdownSec" type="number" min="1.5" max="10" step="0.5" value="3.5">
+              </label>
+              <label>揭晓/淘汰(秒)
+                <input id="psCfgRevealSec" type="number" min="1.5" max="8" step="0.5" value="3.2">
+              </label>
+              <label>结尾CTA(秒)
+                <input id="psCfgCtaSec" type="number" min="1.5" max="6" step="0.5" value="2.8">
+              </label>
+            </div>
+
+            <div class="ps-grid-2">
+              <label><span>卡片圆角（<b id="psCfgRadiusVal">16</b>px）</span>
+                <input id="psCfgRadius" type="range" min="0" max="28" step="2" value="16">
+              </label>
+              <div class="ps-checks-stack">
+                <label class="ps-check"><input id="psCfgProgress" type="checkbox" checked> 显示倒计时进度条</label>
+                <label class="ps-check"><input id="psCfgSound" type="checkbox" checked> 预览启用滴答 / 敲章音效</label>
+              </div>
+            </div>
+
+            <label>覆盖结尾互动引导（留空则自动用选题自带英文 CTA）
+              <input id="psCfgCtaOverride" type="text" maxlength="120" placeholder="例如：Comment what you kept last 👇">
+            </label>
+
+            <div class="ps-tuner-actions">
+              <button type="submit" id="psSaveTplBtn" class="primary-action">保存模板改动</button>
+              <button type="button" id="psSaveAsNewTplBtn">另存为新模板</button>
+              <button type="button" id="psCopyRenderJsonBtn">复制渲染 JSON</button>
+            </div>
+            <p id="psTunerStatus" class="ps-subtle-line" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="ps-panel ps-stage-col">
+          <div class="ps-stage-toolbar">
+            <label class="ps-grow">试播选题（可任意切题测试兼容性）
+              <select id="psStudioTopicSelect"></select>
+            </label>
+            <div id="psMultiTopicWrap" class="ps-multi-topic-wrap" hidden>
+              <span>YouTube 多题连播：</span>
+              <button type="button" id="psMulti1Btn" data-multi="1" aria-pressed="true">单题</button>
+              <button type="button" id="psMulti3Btn" data-multi="3" aria-pressed="false">3题连测</button>
+            </div>
+            <button type="button" id="psStudioTheaterBtn">⛶ 大屏剧场</button>
+          </div>
+
+          <div id="psStudioPlayerMount" class="ps-player-mount ps-player-large"></div>
+
+          <div class="ps-storyboard-box">
+            <div class="ps-storyboard-head">
+              <strong>当前模板 × 选题分镜脚本</strong>
+              <span id="psStudioDurationBadge">0s</span>
+            </div>
+            <div id="psStudioBeats" class="ps-beats-list ps-beats-horizontal"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: CREATE / EDIT TOPIC -->
+  <dialog id="psTopicDialog" class="ps-dialog ps-dialog-wide">
+    <div class="ps-dialog-head">
+      <h2 id="psTopicDialogTitle">新增心理学选题</h2>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <form id="psTopicForm" class="ps-dialog-body">
+      <input type="hidden" id="psTopicId">
+      <div class="ps-grid-2">
+        <label>中文管理标题 *
+          <input id="psTopicTitle" type="text" required maxlength="90" placeholder="例如：爱情里只能保留一项，你先删哪张？">
+        </label>
+        <label>英文开头钩子 Hook（视频大标题）*
+          <input id="psTopicHookEn" type="text" required maxlength="140" placeholder="You can only keep ONE in love. Cut the rest.">
+        </label>
+      </div>
+
+      <div class="ps-grid-3">
+        <label>内容分类
+          <select id="psTopicCategory"></select>
+        </label>
+        <label>推荐玩法
+          <select id="psTopicGameplay"></select>
+        </label>
+        <label>状态
+          <select id="psTopicStatus">
+            <option value="ready">可生产</option>
+            <option value="draft">待审核</option>
+            <option value="archived">已归档</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="ps-grid-2">
+        <label>核心冲突 / 情绪驱动（中文备注）
+          <input id="psTopicConflict" type="text" maxlength="180" placeholder="例如：损失厌恶 · 忠诚 vs 心动 vs 自由">
+        </label>
+        <label>英文结尾互动引导 CTA
+          <input id="psTopicCtaEn" type="text" maxlength="120" placeholder="Which ONE survived for you? Comment below 👇">
+        </label>
+      </div>
+
+      <div class="ps-field-block">
+        <span class="ps-field-label">适用平台（可多选，支持一题多渲）</span>
+        <div id="psTopicPlatforms" class="ps-platform-checks"></div>
+      </div>
+
+      <div class="ps-options-section">
+        <div class="ps-options-head">
+          <div>
+            <strong>选项卡片（2–10 张，决定视频里的每张图和揭晓文案）</strong>
+            <small>可点击每行「选图库」一键配现成 35mm 氛围卡片，或填任意 https 图片链接。</small>
+          </div>
+          <button type="button" id="psAddOptionBtn">＋ 添加一张卡片</button>
+        </div>
+        <div id="psOptionsEditor" class="ps-options-editor"></div>
+      </div>
+
+      <p id="psTopicFormError" class="ps-error-line" hidden></p>
+      <div class="ps-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="psSaveTopicBtn" class="primary-action">保存选题</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 2: CARD IMAGE PICKER -->
+  <dialog id="psCardPickerDialog" class="ps-dialog">
+    <div class="ps-dialog-head">
+      <h2>选择内置 35mm 氛围卡片图</h2>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div class="ps-dialog-body">
+      <p class="ps-subtle-line">点击任意一张高清氛围图，立即填入当前选项卡片（无需重新生图，直接可播预览）。</p>
+      <div id="psCardPickerGrid" class="ps-card-picker-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: AI BATCH TOPIC GENERATOR -->
+  <dialog id="psAiDialog" class="ps-dialog">
+    <div class="ps-dialog-head">
+      <h2>✨ AI 批量出题（英文爆款钩子 + 选项 + 心理揭晓）</h2>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <form id="psAiForm" class="ps-dialog-body">
+      <div class="ps-grid-2">
+        <label>选题分类
+          <select id="psAiCategory"></select>
+        </label>
+        <label>玩法结构
+          <select id="psAiGameplay"></select>
+        </label>
+      </div>
+      <div class="ps-grid-2">
+        <label>生成条数（1–5 条）
+          <select id="psAiCount">
+            <option value="3" selected>3 条（推荐）</option>
+            <option value="5">5 条</option>
+            <option value="2">2 条</option>
+            <option value="1">1 条</option>
+          </select>
+        </label>
+        <div class="ps-field-block">
+          <span class="ps-field-label">目标平台</span>
+          <div id="psAiPlatforms" class="ps-platform-checks"></div>
+        </div>
+      </div>
+      <label>补充创意方向（可选）
+        <textarea id="psAiDirection" rows="3" maxlength="240" placeholder="例如：针对美国 20-35 岁女生，聚焦回避型依恋和感情安全感，强评论争议感…"></textarea>
+      </label>
+      <p id="psAiHint" class="ps-subtle-line">生成后会自动匹配氛围图并直接入库，马上就能在模板里播放预览。</p>
+      <p id="psAiError" class="ps-error-line" hidden></p>
+      <div class="ps-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="psAiSubmitBtn" class="primary-action">开始生成选题</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 4: NEW VIDEO TEMPLATE -->
+  <dialog id="psNewTplDialog" class="ps-dialog">
+    <div class="ps-dialog-head">
+      <h2>＋ 新建自定义视频模板</h2>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <form id="psNewTplForm" class="ps-dialog-body">
+      <label>模板名称 *
+        <input id="psNewTplName" type="text" required maxlength="72" placeholder="例如：黑金金钱vs寿命 极限二选一">
+      </label>
+      <div class="ps-field-block">
+        <span class="ps-field-label">选择基础视觉版式</span>
+        <div id="psNewTplLayoutCards" class="ps-layout-cards"></div>
+      </div>
+      <div class="ps-grid-3">
+        <label>主发平台
+          <select id="psNewTplPlatform"></select>
+        </label>
+        <label>画面比例
+          <select id="psNewTplRatio">
+            <option value="9:16">9:16 竖屏</option>
+            <option value="16:9">16:9 横屏</option>
+          </select>
+        </label>
+        <label>视觉皮肤
+          <select id="psNewTplTheme"></select>
+        </label>
+      </div>
+      <label>模板说明（可选）
+        <input id="psNewTplDesc" type="text" maxlength="240" placeholder="例如：专门跑 TikTok 情感淘汰号，快节奏 16 秒">
+      </label>
+      <p id="psNewTplError" class="ps-error-line" hidden></p>
+      <div class="ps-dialog-foot">
+        <button type="button" data-close>取消</button>
+        <button type="submit" id="psNewTplSubmitBtn" class="primary-action">创建并进入预览</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 5: FULLSCREEN THEATER PREVIEW -->
+  <dialog id="psTheaterDialog" class="ps-dialog ps-dialog-theater">
+    <div class="ps-dialog-head">
+      <div>
+        <h2 id="psTheaterTitle">大屏模板预览</h2>
+        <small id="psTheaterSub" class="ps-subtle-line"></small>
+      </div>
+      <button type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div class="ps-theater-body">
+      <div id="psTheaterPlayerMount" class="ps-player-mount ps-player-theater"></div>
+    </div>
+  </dialog>
+
+  <script src="/access.js"></script>
+  <script src="/psychology-studio.js" defer></script>
+</body>
+</html>

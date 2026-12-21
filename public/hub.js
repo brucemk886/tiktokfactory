@@ -32,7 +32,8 @@ const CORE_BUSINESSES = [
     body: "集中管理已授权 TikTok 账号、项目分组、粉丝同步与官方发布记录。",
     action: "管理 TikTok 账号"
   },
-  {id:"ai-studio",groupId:"ai-studio",href:"/ai-center",index:"04",mark:"collection-play",tone:"tool",title:"AI 创作中心",body:"策划图文与视频、批量生成素材，选择官方 API 或 TikTok One 发布。",action:"开始创作"}
+  {id:"ai-studio",groupId:"ai-studio",href:"/ai-center",index:"04",mark:"collection-play",tone:"tool",title:"AI 创作中心",body:"策划图文与视频、批量生成素材，选择官方 API 或 TikTok One 发布。",action:"开始创作"},
+  {id:"psychology-center",groupId:"psychology-center",href:"/psychology-studio",index:"05",mark:"collection-play",tone:"psy",title:"心理学中心",body:"统一心理学选题库与可预览视频模板（TikTok 9:16 + YouTube 16:9），一题多渲验证流量。",action:"进入选题与模板"}
 ];
 
 function renderHub(navState) {

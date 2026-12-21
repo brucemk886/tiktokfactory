@@ -1,4 +1,5 @@
 import {handlePsychologyReceivingReport} from './psychology-receiving-report.js';
+import {handlePsychologyStudio} from './psychology-studio.js';
 import {handlePsychologyBenchmarks} from './psychology-benchmarks.js';
 import {handlePsychologyOneReport} from './psychology-one-report.js';
 import {handleVideoHitCleanup,collectVideoHitAssets} from './psychology-video-hit-cleanup.js';
@@ -105,7 +106,7 @@ export default {
         if (url.pathname === '/api/image-settings') {
           return await (await import('./image-settings.js')).imageSettings(request,env,session.user);
         }
-        const handlers = [handlePsychologyReceivingReport,handlePsychologyOneReport,handlePsychologyBenchmarks,handleVideoHitReady,handleVideoHitCleanup,handleVideoHitVideos,handleVideoHitAssets,handleVideoHitProduction,handleVideoHits,handlePsychologyWebsite,handleFactoryApi,handlePsychologyManagement,handlePsychologyOne,handleVideoLibrary,handlePhotoFactory,handlePsychologyCopyLibrary,handlePsychologyCreative,handlePsychologyAutoReplies,handlePsychologyComments, handlePsychologyTopicBank, handlePsychologyOperations, handlePsychologyAutopilot, handlePsychologyAutoPublish, handlePsychologyPeerHits, handleGeminiVideoAnalysis, handleAi, handleJobs, handleAccounts, handleOfficial, handleNovels, handlePeerHits, handleJournal, handleGeeLark, handleNovelExceptions, handleCompat];
+        const handlers = [handlePsychologyStudio,handlePsychologyReceivingReport,handlePsychologyOneReport,handlePsychologyBenchmarks,handleVideoHitReady,handleVideoHitCleanup,handleVideoHitVideos,handleVideoHitAssets,handleVideoHitProduction,handleVideoHits,handlePsychologyWebsite,handleFactoryApi,handlePsychologyManagement,handlePsychologyOne,handleVideoLibrary,handlePhotoFactory,handlePsychologyCopyLibrary,handlePsychologyCreative,handlePsychologyAutoReplies,handlePsychologyComments, handlePsychologyTopicBank, handlePsychologyOperations, handlePsychologyAutopilot, handlePsychologyAutoPublish, handlePsychologyPeerHits, handleGeminiVideoAnalysis, handleAi, handleJobs, handleAccounts, handleOfficial, handleNovels, handlePeerHits, handleJournal, handleGeeLark, handleNovelExceptions, handleCompat];
         for (const handler of handlers) {
           const response = await handler(request, env, url, session, ctx);
           if (response) return response;

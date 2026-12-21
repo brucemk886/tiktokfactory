@@ -1,0 +1,1714 @@
+(() => {
+  const API = "/api/psychology-studio";
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  const state = {
+    tab: location.pathname.includes("templates") ? "templates" : "topics",
+    topics: [],
+    templates: [],
+    categories: [],
+    gameplays: [],
+    platforms: [],
+    layouts: [],
+    themes: [],
+    cardLibrary: [],
+    aiConfigured: false,
+    // Filters
+    filterCat: "all",
+    filterGameplay: "all",
+    filterPlatform: "all",
+    filterStatus: "all",
+    filterSearch: "",
+    tplRatioFilter: "all",
+    // Active selections
+    selectedTopicId: "",
+    selectedTemplateId: "",
+    multiTopicCount: 1,
+    // Live draft for template tuner
+    draftTemplate: null,
+    // Card picker callback target
+    pickerRowIndex: -1,
+    // Player playback state
+    playing: false,
+    soundOn: true,
+    currentTime: 0,
+    activePlayerMountId: "psSidePlayerMount",
+    rafId: 0,
+    lastRafTs: 0,
+    lastBeatKey: "",
+    lastCountdownInt: -1,
+    audioCtx: null,
+  };
+
+  function esc(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function showGlobalStatus(text, isError = false) {
+    const el = $("#psGlobalStatus");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("is-error", Boolean(isError));
+    el.hidden = !text;
+    clearTimeout(showGlobalStatus._t);
+    if (text && !isError) {
+      showGlobalStatus._t = setTimeout(() => { el.hidden = true; }, 3800);
+    }
+  }
+
+  async function apiFetch(path, options = {}) {
+    const res = await fetch(API + path, {
+      credentials: "same-origin",
+      headers: options.body ? { "Content-Type": "application/json", ...(options.headers || {}) } : options.headers,
+      ...options,
+      body: options.body && typeof options.body !== "string" ? JSON.stringify(options.body) : options.body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `请求失败（HTTP ${res.status}）`);
+    return data;
+  }
+
+  function labelOf(list, id, fallback = id) {
+    return list.find((item) => item.id === id)?.label || fallback;
+  }
+
+  function getSelectedTopic() {
+    return state.topics.find((t) => t.id === state.selectedTopicId) || state.topics[0] || null;
+  }
+
+  function getSelectedTemplate() {
+    if (state.tab === "templates" && state.draftTemplate) return state.draftTemplate;
+    return state.templates.find((t) => t.id === state.selectedTemplateId) || state.templates[0] || null;
+  }
+
+  function getPreviewTopics(tpl) {
+    const primary = getSelectedTopic();
+    if (!primary) return [];
+    if (tpl?.layout === "yt_linen_quiz" && state.tab === "templates" && state.multiTopicCount > 1) {
+      const others = state.topics.filter((t) => t.id !== primary.id && (t.options?.length || 0) >= 4);
+      return [primary, ...others.slice(0, state.multiTopicCount - 1)];
+    }
+    return [primary];
+  }
+
+  // ==================== WEB AUDIO SYNTHESIZED SFX ====================
+  function ensureAudio() {
+    if (!state.soundOn) return null;
+    try {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx && state.audioCtx.state === "suspended") {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function playTone(freq, duration = 0.08, type = "sine", gainVal = 0.08, endFreq = null) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + duration);
+      gain.gain.setValueAtTime(gainVal, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    } catch {}
+  }
+
+  function playTickSfx(urgent = false) {
+    playTone(urgent ? 980 : 760, 0.045, "triangle", 0.07);
+  }
+  function playStampSfx() {
+    playTone(150, 0.16, "sawtooth", 0.12, 48);
+  }
+  function playChimeSfx() {
+    playTone(587.33, 0.16, "sine", 0.07, 880);
+  }
+
+  // ==================== STORYBOARD TIMELINE COMPILER ====================
+  function padOptions(options, minCount) {
+    const list = Array.isArray(options) ? [...options] : [];
+    while (list.length < minCount) {
+      const idx = list.length;
+      const fallbackCard = state.cardLibrary[idx % Math.max(1, state.cardLibrary.length)];
+      list.push({
+        label: `Option ${idx + 1}`,
+        sub: "Pick intuitively",
+        zh: `选项 ${idx + 1}`,
+        imageUrl: fallbackCard?.url || "",
+        reveal: "Add your custom psychological insight in the topic editor.",
+      });
+    }
+    return list;
+  }
+
+  function buildStoryboard(tpl, topicsList) {
+    if (!tpl || !topicsList.length) return { beats: [], totalSec: 0 };
+    const cfg = tpl.config || {};
+    const hookSec = Number(cfg.hookSec) || 2.2;
+    const countdownSec = Number(cfg.countdownSec) || 3.5;
+    const revealSec = Number(cfg.revealSec) || 3.2;
+    const ctaSec = Number(cfg.ctaSec) || 2.8;
+    const beats = [];
+    let cursor = 0;
+
+    const pushBeat = (beat) => {
+      const start = Math.round(cursor * 100) / 100;
+      const end = Math.round((cursor + beat.dur) * 100) / 100;
+      beats.push({ ...beat, start, end, index: beats.length });
+      cursor = end;
+    };
+
+    const topic = topicsList[0];
+    const ctaText = (cfg.ctaOverride || "").trim() || topic.ctaEn || "Comment your pick below 👇";
+
+    if (tpl.layout === "versus_duel") {
+      const opts = padOptions(topic.options, 2).slice(0, 2);
+      pushBeat({
+        key: "vs-hook",
+        label: "01 冲突钩子",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+        options: opts,
+      });
+      pushBeat({
+        key: "vs-countdown",
+        label: "02 上下对决倒计时",
+        summary: `${opts[0].label} VS ${opts[1].label}`,
+        dur: countdownSec,
+        type: "versus_countdown",
+        topic,
+        options: opts,
+      });
+      pushBeat({
+        key: "vs-reveal",
+        label: "03 心理反转揭晓",
+        summary: opts[0].reveal || opts[1].reveal || "Reveal insight",
+        dur: revealSec,
+        type: "versus_reveal",
+        topic,
+        options: opts,
+      });
+      pushBeat({
+        key: "vs-cta",
+        label: "04 结尾互动站队",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "versus_cta",
+        topic,
+        options: opts,
+        ctaText,
+      });
+    } else if (tpl.layout === "yt_linen_quiz") {
+      topicsList.forEach((item, qIdx) => {
+        const useCount = (item.options?.length || 0) >= 6 ? 6 : 4;
+        const opts = padOptions(item.options, useCount).slice(0, useCount);
+        const qPrefix = topicsList.length > 1 ? `Q${qIdx + 1} · ` : "";
+        pushBeat({
+          key: `yt-hook-${qIdx}`,
+          label: `${qPrefix}开场题卡`,
+          summary: item.hookEn,
+          dur: hookSec,
+          type: "hook",
+          topic: item,
+          qIdx,
+          qTotal: topicsList.length,
+          options: opts,
+        });
+        pushBeat({
+          key: `yt-choose-${qIdx}`,
+          label: `${qPrefix}${countdownSec}s 看图选择`,
+          summary: `${opts.length} 张氛围卡片同屏展示 + 倒计时`,
+          dur: countdownSec,
+          type: "yt_countdown",
+          topic: item,
+          qIdx,
+          qTotal: topicsList.length,
+          options: opts,
+        });
+        const focusCount = Math.min(opts.length, topicsList.length > 1 ? 2 : 4);
+        for (let i = 0; i < focusCount; i += 1) {
+          pushBeat({
+            key: `yt-reveal-${qIdx}-${i}`,
+            label: `${qPrefix}解读 ${i + 1}/${focusCount}`,
+            summary: `${opts[i].label}: ${opts[i].reveal || ""}`,
+            dur: Math.max(2.0, Math.round((revealSec * 0.78) * 10) / 10),
+            type: "yt_reveal",
+            topic: item,
+            qIdx,
+            qTotal: topicsList.length,
+            options: opts,
+            focusIndex: i,
+          });
+        }
+      });
+      pushBeat({
+        key: "yt-cta",
+        label: "结尾引导订阅/评论",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "yt_cta",
+        topic: topicsList[topicsList.length - 1],
+        qIdx: topicsList.length - 1,
+        qTotal: topicsList.length,
+        options: padOptions(topicsList[topicsList.length - 1].options, 4).slice(0, 4),
+        ctaText,
+      });
+    } else if (tpl.layout === "pick_card_reveal") {
+      const opts = padOptions(topic.options, 4).slice(0, 4);
+      pushBeat({
+        key: "pick-hook",
+        label: "01 直觉开场",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+        options: opts,
+      });
+      pushBeat({
+        key: "pick-choose",
+        label: "02 四图秒选倒计时",
+        summary: "01–04 编号卡片呼吸缩放 + 心跳倒计时",
+        dur: countdownSec,
+        type: "pick_countdown",
+        topic,
+        options: opts,
+      });
+      opts.forEach((opt, i) => {
+        pushBeat({
+          key: `pick-spot-${i}`,
+          label: `0${i + 3} 揭晓 #0${i + 1} ${opt.label}`,
+          summary: opt.reveal || opt.sub,
+          dur: Math.max(1.8, Math.round(revealSec * 0.85 * 10) / 10),
+          type: "pick_spotlight",
+          topic,
+          options: opts,
+          focusIndex: i,
+        });
+      });
+      pushBeat({
+        key: "pick-cta",
+        label: "结尾重播引导",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "pick_cta",
+        topic,
+        options: opts,
+        ctaText,
+      });
+    } else {
+      // Default: grid_elimination (T01)
+      const allOpts = padOptions(topic.options, 4);
+      const board1 = allOpts.slice(0, 4);
+      const hasChallenger = allOpts.length >= 5;
+      const board2 = hasChallenger ? [allOpts[4], board1[1], board1[2], board1[3]] : board1;
+      pushBeat({
+        key: "elim-hook",
+        label: "01 钩子开场",
+        summary: topic.hookEn,
+        dur: hookSec,
+        type: "hook",
+        topic,
+        cards: board1,
+      });
+      pushBeat({
+        key: "elim-round1-cd",
+        label: "02 首轮四宫格倒计时",
+        summary: board1.map((c) => c.label).join(" · "),
+        dur: countdownSec,
+        type: "elim_countdown",
+        round: 1,
+        topic,
+        cards: board1,
+        cutIndices: [],
+      });
+      pushBeat({
+        key: "elim-round1-cut",
+        label: "03 敲章淘汰第 1 张",
+        summary: `${cfg.stampText || "CUT"} → ${board1[0].label}`,
+        dur: Math.max(1.8, Math.round(revealSec * 0.65 * 10) / 10),
+        type: "elim_cut",
+        round: 1,
+        topic,
+        cards: board1,
+        cutIndices: [0],
+        newIndex: -1,
+      });
+      pushBeat({
+        key: "elim-round2-cut",
+        label: hasChallenger ? "04 新卡进场 & 再淘汰" : "04 淘汰第 2 张",
+        summary: hasChallenger
+          ? `新卡 ${allOpts[4].label} 入场，淘汰 ${board2[2].label}`
+          : `${cfg.stampText || "CUT"} → ${board1[2].label}`,
+        dur: revealSec,
+        type: "elim_cut",
+        round: 2,
+        topic,
+        cards: board2,
+        cutIndices: hasChallenger ? [2] : [0, 2],
+        newIndex: hasChallenger ? 0 : -1,
+      });
+      pushBeat({
+        key: "elim-final",
+        label: "05 终局二选一 + 引导评论",
+        summary: ctaText,
+        dur: ctaSec,
+        type: "elim_final",
+        topic,
+        cards: board2,
+        cutIndices: hasChallenger ? [2, 3] : [0, 2],
+        winnerIndices: hasChallenger ? [0, 1] : [1, 3],
+        ctaText,
+      });
+    }
+
+    return { beats, totalSec: Math.round(cursor * 100) / 100 };
+  }
+
+  function findBeatAt(sb, t) {
+    if (!sb.beats.length) return null;
+    for (const beat of sb.beats) {
+      if (t >= beat.start && t < beat.end) return beat;
+    }
+    return sb.beats[sb.beats.length - 1];
+  }
+
+  // ==================== VIDEO FRAME DOM RENDERER ====================
+  function renderCanvasHtml(tpl, beat, timeSec) {
+    const cfg = tpl.config || {};
+    const radius = Number(cfg.cardRadius ?? 16);
+    const badgeText = cfg.badgeText || "PSYCHOLOGY";
+    const stampText = cfg.stampText || "CUT";
+    const progressPct = beat && beat.dur > 0
+      ? Math.max(0, Math.min(100, ((timeSec - beat.start) / beat.dur) * 100))
+      : 0;
+    const isCountdownBeat = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown"].includes(beat.type);
+    const remainingInt = isCountdownBeat ? Math.max(1, Math.ceil(beat.end - timeSec)) : 0;
+    const qLabel = beat.qTotal > 1 ? `Q${beat.qIdx + 1}/${beat.qTotal} · ` : "";
+
+    if (beat.type === "hook") {
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          <div class="ps-v-hook-overlay">
+            <span class="ps-v-kicker">${esc(qLabel + badgeText)}</span>
+            <h3>${esc(beat.topic.hookEn)}</h3>
+            <p>${esc(beat.topic.conflictNote || "Pick intuitively before the timer runs out")}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    const topBar = `
+      <div class="ps-v-top">
+        <span class="ps-v-kicker">${esc(qLabel + badgeText)}</span>
+        ${isCountdownBeat
+          ? `<span class="ps-v-timer${remainingInt <= 2 ? " is-urgent" : ""}" data-ps-timer>⏱ 0${remainingInt}</span>`
+          : `<span class="ps-v-timer" data-ps-timer>${esc(tpl.ratio)}</span>`}
+      </div>
+      <div class="ps-v-headline">${esc(beat.topic.hookEn)}</div>
+      ${cfg.showProgressBar !== false ? `<div class="ps-v-progress"><i data-ps-pbar style="width:${progressPct.toFixed(1)}%"></i></div>` : ""}
+    `;
+
+    // Layout 1: Grid Elimination
+    if (tpl.layout === "grid_elimination") {
+      const cards = beat.cards || [];
+      const cutSet = new Set(beat.cutIndices || []);
+      const winSet = new Set(beat.winnerIndices || []);
+      const cardsHtml = cards.map((card, i) => {
+        const isCut = cutSet.has(i);
+        const isWin = winSet.has(i);
+        const isNew = beat.newIndex === i;
+        return `
+          <div class="ps-v-card${isCut ? " is-cut" : ""}${isWin ? " is-winner" : ""}${isNew ? " is-entering" : ""}${isCountdownBeat ? " is-breathing" : ""}">
+            <img src="${esc(card.imageUrl)}" alt="${esc(card.label)}">
+            ${isCut ? `<span class="ps-v-stamp">${esc(stampText)}</span>` : ""}
+            <div class="ps-v-card-copy">
+              <strong>${esc(card.label)}</strong>
+              ${card.sub ? `<small>${esc(card.sub)}</small>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+      const ctaHtml = beat.type === "elim_final"
+        ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
+        : "";
+      return `<div class="ps-video-canvas" style="--v-radius:${radius}px">${topBar}<div class="ps-v-grid2">${cardsHtml}</div>${ctaHtml}</div>`;
+    }
+
+    // Layout 2: Versus Duel
+    if (tpl.layout === "versus_duel") {
+      const [optA, optB] = beat.options || [];
+      const showReveal = beat.type === "versus_reveal" || beat.type === "versus_cta";
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          ${topBar}
+          <div class="ps-v-versus">
+            <div class="ps-v-vs-card">
+              <img src="${esc(optA?.imageUrl || "")}" alt="${esc(optA?.label || "")}">
+              <div class="ps-v-vs-copy">
+                <em>OPTION A</em>
+                <strong>${esc(optA?.label || "Option A")}</strong>
+                ${optA?.sub ? `<small>${esc(optA.sub)}</small>` : ""}
+                ${showReveal && optA?.reveal ? `<div class="ps-v-vs-reveal">${esc(optA.reveal)}</div>` : ""}
+              </div>
+            </div>
+            <div class="ps-v-vs-badge">${esc(stampText || "VS")}</div>
+            <div class="ps-v-vs-card">
+              <img src="${esc(optB?.imageUrl || "")}" alt="${esc(optB?.label || "")}">
+              <div class="ps-v-vs-copy">
+                <em>OPTION B</em>
+                <strong>${esc(optB?.label || "Option B")}</strong>
+                ${optB?.sub ? `<small>${esc(optB.sub)}</small>` : ""}
+                ${showReveal && optB?.reveal ? `<div class="ps-v-vs-reveal">${esc(optB.reveal)}</div>` : ""}
+              </div>
+            </div>
+          </div>
+          ${beat.type === "versus_cta" ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>` : ""}
+        </div>
+      `;
+    }
+
+    // Layout 3: YouTube 16:9 Warm Linen Quiz
+    if (tpl.layout === "yt_linen_quiz") {
+      const opts = beat.options || [];
+      const colsClass = opts.length >= 5 ? "cols-6" : "cols-4";
+      const focusIdx = beat.type === "yt_reveal" ? beat.focusIndex : -1;
+      const cardsHtml = opts.map((opt, i) => {
+        const cls = focusIdx >= 0 ? (focusIdx === i ? " is-focus" : " is-dim") : "";
+        return `
+          <div class="ps-v-yt-card${cls}">
+            <div class="ps-v-yt-photo"><img src="${esc(opt.imageUrl)}" alt="${esc(opt.label)}"></div>
+            <span class="ps-v-yt-pill">${esc(opt.label)}</span>
+          </div>
+        `;
+      }).join("");
+      const focusCard = focusIdx >= 0 ? opts[focusIdx] : null;
+      const footerHtml = focusCard
+        ? `<div class="ps-v-yt-reading"><b>${esc(focusCard.label)}</b><span>${esc(focusCard.reveal || focusCard.sub || "")}</span></div>`
+        : beat.type === "yt_cta"
+          ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
+          : "";
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          ${topBar}
+          <div class="ps-v-yt-grid ${colsClass}">${cardsHtml}</div>
+          ${footerHtml}
+        </div>
+      `;
+    }
+
+    // Layout 4: Pick Card Subconscious Reveal
+    const opts = beat.options || [];
+    if (beat.type === "pick_spotlight") {
+      const opt = opts[beat.focusIndex] || opts[0];
+      return `
+        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+          ${topBar}
+          <div class="ps-v-spotlight">
+            <div class="ps-v-spot-photo">
+              <img src="${esc(opt.imageUrl)}" alt="${esc(opt.label)}">
+              <span class="ps-v-spot-badge">CARD 0${(beat.focusIndex || 0) + 1} / 0${opts.length}</span>
+            </div>
+            <div class="ps-v-spot-card">
+              <strong>${esc(opt.label)}</strong>
+              <p>${esc(opt.reveal || opt.sub || "")}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    const gridCards = opts.map((opt, i) => `
+      <div class="ps-v-card${isCountdownBeat ? " is-breathing" : ""}">
+        <span class="ps-v-num">0${i + 1}</span>
+        <img src="${esc(opt.imageUrl)}" alt="${esc(opt.label)}">
+        <div class="ps-v-card-copy">
+          <strong>${esc(opt.label)}</strong>
+          ${opt.sub ? `<small>${esc(opt.sub)}</small>` : ""}
+        </div>
+      </div>
+    `).join("");
+    return `
+      <div class="ps-video-canvas" style="--v-radius:${radius}px">
+        ${topBar}
+        <div class="ps-v-grid2">${gridCards}</div>
+        ${beat.type === "pick_cta" ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>` : ""}
+      </div>
+    `;
+  }
+
+  // ==================== PLAYER ENGINE ====================
+  function formatTime(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(s / 60);
+    const rem = (s % 60).toFixed(1).padStart(4, "0");
+    return `${String(m).padStart(2, "0")}:${rem}`;
+  }
+
+  function ensurePlayerChrome(mountId) {
+    const mount = document.getElementById(mountId);
+    if (!mount) return null;
+    if (!mount.dataset.initialized) {
+      mount.dataset.initialized = "1";
+      mount.innerHTML = `
+        <div class="ps-stage-shell">
+          <div class="ps-video-frame is-9-16" data-ps-frame data-theme="warm_linen" data-font="editorial"></div>
+        </div>
+        <div class="ps-controls">
+          <button type="button" class="is-primary" data-ps-play>▶ 播放预览</button>
+          <button type="button" data-ps-restart title="从头重播">↺ 重播</button>
+          <button type="button" data-ps-prev title="上一分镜">⏮</button>
+          <button type="button" data-ps-next title="下一分镜">⏭</button>
+          <input type="range" class="ps-scrubber" data-ps-scrub min="0" max="100" step="0.05" value="0">
+          <span class="ps-timecode" data-ps-time>00:00.0 / 00:00.0</span>
+          <button type="button" data-ps-mute title="切换预览音效">🔊 音效</button>
+        </div>
+      `;
+      $("[data-ps-play]", mount).addEventListener("click", () => {
+        state.activePlayerMountId = mountId;
+        togglePlay();
+      });
+      $("[data-ps-restart]", mount).addEventListener("click", () => {
+        state.activePlayerMountId = mountId;
+        seekTo(0, true);
+      });
+      $("[data-ps-prev]", mount).addEventListener("click", () => {
+        state.activePlayerMountId = mountId;
+        stepBeat(-1);
+      });
+      $("[data-ps-next]", mount).addEventListener("click", () => {
+        state.activePlayerMountId = mountId;
+        stepBeat(1);
+      });
+      $("[data-ps-scrub]", mount).addEventListener("input", (e) => {
+        state.activePlayerMountId = mountId;
+        state.playing = false;
+        stopRaf();
+        state.currentTime = Number(e.target.value) || 0;
+        syncPlayerFrame(true);
+      });
+      $("[data-ps-mute]", mount).addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        syncMuteButtons();
+      });
+    }
+    return mount;
+  }
+
+  function syncMuteButtons() {
+    $$("[data-ps-mute]").forEach((btn) => {
+      btn.textContent = state.soundOn ? "🔊 音效" : "🔇 静音";
+    });
+  }
+
+  function currentStoryboard() {
+    const tpl = getSelectedTemplate();
+    const topics = getPreviewTopics(tpl);
+    return { tpl, topics, sb: buildStoryboard(tpl, topics) };
+  }
+
+  function stopRaf() {
+    if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = 0;
+    }
+    state.lastRafTs = 0;
+  }
+
+  function togglePlay() {
+    const { sb } = currentStoryboard();
+    if (!sb.totalSec) return;
+    if (state.playing) {
+      state.playing = false;
+      stopRaf();
+      syncPlayButtons();
+      return;
+    }
+    if (state.currentTime >= sb.totalSec - 0.08) {
+      state.currentTime = 0;
+      state.lastBeatKey = "";
+    }
+    ensureAudio();
+    state.playing = true;
+    state.lastRafTs = performance.now();
+    syncPlayButtons();
+    tickRaf(state.lastRafTs);
+  }
+
+  function seekTo(sec, autoplay = false) {
+    const { sb } = currentStoryboard();
+    state.currentTime = Math.max(0, Math.min(sb.totalSec, Number(sec) || 0));
+    state.lastBeatKey = "";
+    state.lastCountdownInt = -1;
+    if (autoplay) {
+      ensureAudio();
+      state.playing = true;
+      state.lastRafTs = performance.now();
+      syncPlayButtons();
+      syncPlayerFrame(true);
+      if (!state.rafId) tickRaf(state.lastRafTs);
+    } else {
+      syncPlayButtons();
+      syncPlayerFrame(true);
+    }
+  }
+
+  function stepBeat(delta) {
+    const { sb } = currentStoryboard();
+    if (!sb.beats.length) return;
+    const cur = findBeatAt(sb, state.currentTime);
+    const nextIdx = Math.max(0, Math.min(sb.beats.length - 1, (cur?.index || 0) + delta));
+    seekTo(sb.beats[nextIdx].start + 0.02, false);
+  }
+
+  function syncPlayButtons() {
+    $$("[data-ps-play]").forEach((btn) => {
+      btn.textContent = state.playing ? "⏸ 暂停" : "▶ 播放预览";
+    });
+  }
+
+  function tickRaf(nowTs) {
+    if (!state.playing) return;
+    const dt = Math.min(0.12, Math.max(0, (nowTs - (state.lastRafTs || nowTs)) / 1000));
+    state.lastRafTs = nowTs;
+    const { sb } = currentStoryboard();
+    state.currentTime += dt;
+    if (state.currentTime >= sb.totalSec) {
+      state.currentTime = 0;
+      state.lastBeatKey = "";
+      state.lastCountdownInt = -1;
+    }
+    syncPlayerFrame(false);
+    state.rafId = requestAnimationFrame(tickRaf);
+  }
+
+  function syncPlayerFrame(forceBeatDom = false) {
+    const mountId = state.activePlayerMountId;
+    const mount = ensurePlayerChrome(mountId);
+    if (!mount) return;
+    const { tpl, sb } = currentStoryboard();
+    const frame = $("[data-ps-frame]", mount);
+    if (!tpl || !sb.beats.length) {
+      frame.innerHTML = `<div class="ps-video-canvas"><div class="ps-v-hook-overlay"><h3>请先选择或创建选题</h3></div></div>`;
+      return;
+    }
+
+    const ratioClass = tpl.ratio === "16:9" ? "is-16-9" : "is-9-16";
+    frame.className = `ps-video-frame ${ratioClass}`;
+    frame.dataset.theme = tpl.theme || "warm_linen";
+    frame.dataset.font = tpl.config?.fontStyle || "editorial";
+
+    const beat = findBeatAt(sb, state.currentTime);
+    const beatSig = `${tpl.id}:${tpl.layout}:${tpl.theme}:${tpl.ratio}:${beat.key}`;
+
+    if (forceBeatDom || state.lastBeatKey !== beatSig) {
+      state.lastBeatKey = beatSig;
+      frame.innerHTML = renderCanvasHtml(tpl, beat, state.currentTime);
+      if (state.playing && tpl.config?.showTickSound !== false) {
+        if (beat.type === "elim_cut") playStampSfx();
+        else if (["versus_reveal", "yt_reveal", "pick_spotlight", "elim_final"].includes(beat.type)) playChimeSfx();
+      }
+    } else {
+      // Smooth incremental updates without restarting animations
+      const pbar = $("[data-ps-pbar]", frame);
+      if (pbar && beat.dur > 0) {
+        const pct = Math.max(0, Math.min(100, ((state.currentTime - beat.start) / beat.dur) * 100));
+        pbar.style.width = `${pct.toFixed(1)}%`;
+      }
+      const isCountdown = ["elim_countdown", "versus_countdown", "yt_countdown", "pick_countdown"].includes(beat.type);
+      if (isCountdown) {
+        const rem = Math.max(1, Math.ceil(beat.end - state.currentTime));
+        if (rem !== state.lastCountdownInt) {
+          state.lastCountdownInt = rem;
+          const timerEl = $("[data-ps-timer]", frame);
+          if (timerEl) {
+            timerEl.textContent = `⏱ 0${rem}`;
+            timerEl.classList.toggle("is-urgent", rem <= 2);
+          }
+          if (state.playing && tpl.config?.showTickSound !== false) {
+            playTickSfx(rem <= 2);
+          }
+        }
+      }
+    }
+
+    const scrub = $("[data-ps-scrub]", mount);
+    if (scrub) {
+      scrub.max = String(sb.totalSec);
+      scrub.value = String(Math.min(sb.totalSec, state.currentTime));
+    }
+    const timeEl = $("[data-ps-time]", mount);
+    if (timeEl) {
+      timeEl.textContent = `${formatTime(state.currentTime)} / ${formatTime(sb.totalSec)}`;
+    }
+    syncBeatHighlight(beat.index);
+  }
+
+  function syncBeatHighlight(activeIndex) {
+    $$(".ps-beat-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.beatIndex) === activeIndex);
+    });
+  }
+
+  function renderStoryboards() {
+    const { tpl, sb } = currentStoryboard();
+    const totalLabel = `预计总时长 ${sb.totalSec.toFixed(1)}s · ${sb.beats.length} 个分镜`;
+    const beatsHtml = sb.beats.map((b) => `
+      <button type="button" class="ps-beat-btn" data-beat-index="${b.index}" data-beat-start="${b.start}">
+        <b><span>${esc(b.label)}</span><em>${b.start.toFixed(1)}s–${b.end.toFixed(1)}s</em></b>
+        <small>${esc(b.summary)}</small>
+      </button>
+    `).join("");
+
+    const sideBadge = $("#psSideDurationBadge");
+    const studioBadge = $("#psStudioDurationBadge");
+    if (sideBadge) sideBadge.textContent = totalLabel;
+    if (studioBadge) studioBadge.textContent = totalLabel;
+
+    const sideBeats = $("#psSideBeats");
+    const studioBeats = $("#psStudioBeats");
+    if (sideBeats) sideBeats.innerHTML = beatsHtml;
+    if (studioBeats) studioBeats.innerHTML = beatsHtml;
+
+    $$(".ps-beat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const start = Number(btn.dataset.beatStart) || 0;
+        seekTo(start + 0.02, false);
+      });
+    });
+
+    const topic = getSelectedTopic();
+    const comboEl = $("#psKpiCombo");
+    const comboSub = $("#psKpiComboSub");
+    const sideMeta = $("#psSidePreviewMeta");
+    if (comboEl) comboEl.textContent = tpl ? tpl.name : "—";
+    if (comboSub) comboSub.textContent = topic ? `当前试播题：${topic.title}` : "请选择选题";
+    if (sideMeta) sideMeta.textContent = topic && tpl ? `${topic.title} × ${tpl.ratio}` : "选择左侧选题与模板";
+  }
+
+  // ==================== RENDER PAGE SECTIONS ====================
+  function renderKpis() {
+    const readyCount = state.topics.filter((t) => t.status === "ready").length;
+    const draftCount = state.topics.filter((t) => t.status === "draft").length;
+    $("#psKpiTopics").textContent = String(state.topics.length);
+    $("#psKpiTopicsSub").textContent = `可生产 ${readyCount} 道 · 待审核 ${draftCount} 道`;
+
+    const vCount = state.templates.filter((t) => t.ratio === "9:16").length;
+    const hCount = state.templates.filter((t) => t.ratio === "16:9").length;
+    $("#psKpiTemplates").textContent = String(state.templates.length);
+    $("#psKpiTemplatesSub").textContent = `9:16 竖版 ${vCount} 套 · 16:9 横版 ${hCount} 套`;
+  }
+
+  function renderCategoryPills() {
+    const counts = { all: state.topics.length };
+    state.topics.forEach((t) => { counts[t.category] = (counts[t.category] || 0) + 1; });
+    const items = [{ id: "all", label: "全部分类" }, ...state.categories];
+    $("#psCategoryPills").innerHTML = items.map((cat) => `
+      <button type="button" data-cat="${esc(cat.id)}" aria-pressed="${state.filterCat === cat.id}">
+        ${esc(cat.label)} <span>${counts[cat.id] || 0}</span>
+      </button>
+    `).join("");
+    $$("#psCategoryPills button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.filterCat = btn.dataset.cat;
+        renderCategoryPills();
+        renderTopicsList();
+      });
+    });
+  }
+
+  function filteredTopics() {
+    const q = state.filterSearch.trim().toLowerCase();
+    return state.topics.filter((t) => {
+      if (state.filterCat !== "all" && t.category !== state.filterCat) return false;
+      if (state.filterGameplay !== "all" && t.gameplay !== state.filterGameplay) return false;
+      if (state.filterPlatform !== "all" && !(t.platforms || []).includes(state.filterPlatform)) return false;
+      if (state.filterStatus !== "all" && t.status !== state.filterStatus) return false;
+      if (q) {
+        const hay = [t.title, t.hookEn, t.conflictNote, ...(t.options || []).map((o) => `${o.label} ${o.zh}`)].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTopicsList() {
+    const list = filteredTopics();
+    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题（点击任意选题卡片，右侧立即套用模板预览）`;
+    const container = $("#psTopicsList");
+    if (!list.length) {
+      container.innerHTML = `<div class="ps-subtle-line" style="padding:28px;text-align:center">暂无匹配选题，可切换筛选条件或点击右上角「✨ AI 批量出题」/「＋ 新增选题」。</div>`;
+      return;
+    }
+    const sourceLabels = { seed: "内置精选", ai: "AI 生成", manual: "手动录入", benchmark: "对标提取" };
+    const statusLabels = { ready: "可生产", draft: "待审核", archived: "已归档" };
+
+    container.innerHTML = list.map((topic) => {
+      const selected = topic.id === state.selectedTopicId;
+      const thumbs = (topic.options || []).slice(0, 6).map((opt) => `
+        <div class="ps-mini-card" title="${esc(opt.label)} · ${esc(opt.reveal || "")}">
+          <img src="${esc(opt.imageUrl)}" alt="${esc(opt.label)}" loading="lazy">
+          <span>${esc(opt.label)}</span>
+        </div>
+      `).join("");
+      const platformBadges = (topic.platforms || []).map((p) => `
+        <span class="ps-badge ${p.startsWith("youtube") ? "is-yt" : "is-tk"}">${esc(labelOf(state.platforms, p))}</span>
+      `).join("");
+      return `
+        <article class="ps-topic-card${selected ? " is-selected" : ""}" data-topic-id="${esc(topic.id)}">
+          <div class="ps-topic-top">
+            <div class="ps-topic-titles">
+              <strong>${esc(topic.title)}</strong>
+              <span class="ps-topic-hook">“${esc(topic.hookEn)}”</span>
+              ${topic.conflictNote ? `<span class="ps-topic-conflict">${esc(topic.conflictNote)}</span>` : ""}
+            </div>
+            <div class="ps-topic-badges">
+              <span class="ps-badge is-cat">${esc(labelOf(state.categories, topic.category))}</span>
+              <span class="ps-badge is-gp">${esc(labelOf(state.gameplays, topic.gameplay))}</span>
+              ${topic.source === "ai" ? `<span class="ps-badge is-ai">✨ AI 生成</span>` : `<span class="ps-badge">${esc(sourceLabels[topic.source] || topic.source)}</span>`}
+            </div>
+          </div>
+          <div class="ps-topic-thumbs">${thumbs}</div>
+          <div class="ps-topic-foot">
+            <div class="ps-topic-badges">
+              ${platformBadges}
+              <span class="ps-badge is-${esc(topic.status)}">${esc(statusLabels[topic.status] || topic.status)}</span>
+              <span class="ps-badge">${(topic.options || []).length} 张卡片</span>
+            </div>
+            <div class="ps-row-actions">
+              <button type="button" class="is-play" data-act="preview" data-id="${esc(topic.id)}">▶ 预览试播</button>
+              <button type="button" data-act="edit" data-id="${esc(topic.id)}">编辑</button>
+              <button type="button" data-act="dup" data-id="${esc(topic.id)}">复制</button>
+              <button type="button" class="is-danger" data-act="del" data-id="${esc(topic.id)}">删除</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    $$(".ps-topic-card", container).forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        selectTopic(card.dataset.topicId, false);
+      });
+    });
+    $$("button[data-act]", container).forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.id;
+        const act = btn.dataset.act;
+        if (act === "preview") return selectTopic(id, true);
+        if (act === "edit") return openTopicDialog(state.topics.find((t) => t.id === id));
+        if (act === "dup") return duplicateTopic(id);
+        if (act === "del") return deleteTopic(id);
+      });
+    });
+  }
+
+  function renderSideTemplateStrip() {
+    const strip = $("#psSideTplStrip");
+    if (!strip) return;
+    strip.innerHTML = state.templates.map((tpl) => {
+      const shortName = tpl.name.replace(/（.*?）/g, "").slice(0, 18);
+      return `
+        <button type="button" data-side-tpl="${esc(tpl.id)}" aria-pressed="${tpl.id === state.selectedTemplateId}">
+          ${esc(shortName)} · ${esc(tpl.ratio)}
+        </button>
+      `;
+    }).join("");
+    $$("button[data-side-tpl]", strip).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectTemplate(btn.dataset.sideTpl, true);
+      });
+    });
+  }
+
+  function renderTemplateGrid() {
+    const list = state.templates.filter((t) => state.tplRatioFilter === "all" || t.ratio === state.tplRatioFilter);
+    const grid = $("#psTemplateGrid");
+    grid.innerHTML = list.map((tpl) => {
+      const theme = state.themes.find((th) => th.id === tpl.theme) || state.themes[0];
+      const layoutLabel = labelOf(state.layouts, tpl.layout);
+      const isSelected = tpl.id === state.selectedTemplateId;
+      return `
+        <article class="ps-tpl-card${isSelected ? " is-selected" : ""}" data-tpl-id="${esc(tpl.id)}">
+          <div class="ps-tpl-card-top">
+            <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">
+              <div class="ps-tpl-swatch" style="background:${esc(theme?.bg || "#eee")};color:${esc(theme?.accent || "#333")}">${esc(tpl.ratio)}</div>
+              <div style="min-width:0">
+                <h3>${esc(tpl.name)}</h3>
+                <div class="ps-tpl-meta" style="margin-top:4px">
+                  <span class="ps-badge ${tpl.platform.startsWith("youtube") ? "is-yt" : "is-tk"}">${esc(labelOf(state.platforms, tpl.platform))}</span>
+                  <span class="ps-badge is-cat">${esc(layoutLabel)}</span>
+                  ${tpl.isBuiltin ? `<span class="ps-badge">内置预设</span>` : `<span class="ps-badge is-ready">自定义</span>`}
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>${esc(tpl.description || "可自由绑定任意心理学选题并实时调参预览。")}</p>
+          <div class="ps-tpl-foot">
+            <span class="ps-badge">钩子 ${tpl.config.hookSec}s · 倒计时 ${tpl.config.countdownSec}s</span>
+            <div class="ps-row-actions">
+              <button type="button" class="is-play" data-tpl-act="use" data-id="${esc(tpl.id)}">▶ 调参试播</button>
+              <button type="button" data-tpl-act="dup" data-id="${esc(tpl.id)}">复制</button>
+              ${tpl.isBuiltin ? "" : `<button type="button" class="is-danger" data-tpl-act="del" data-id="${esc(tpl.id)}">删除</button>`}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    $$(".ps-tpl-card", grid).forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        selectTemplate(card.dataset.tplId, false);
+      });
+    });
+    $$("button[data-tpl-act]", grid).forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.id;
+        if (btn.dataset.tplAct === "use") selectTemplate(id, true);
+        if (btn.dataset.tplAct === "dup") duplicateTemplate(id);
+        if (btn.dataset.tplAct === "del") deleteTemplate(id);
+      });
+    });
+  }
+
+  function renderStudioTopicSelect() {
+    const sel = $("#psStudioTopicSelect");
+    if (!sel) return;
+    sel.innerHTML = state.topics.map((t) => `
+      <option value="${esc(t.id)}"${t.id === state.selectedTopicId ? " selected" : ""}>
+        [${esc(labelOf(state.categories, t.category))}] ${esc(t.title)} (${(t.options || []).length}卡)
+      </option>
+    `).join("");
+  }
+
+  function syncTunerFromTemplate(tpl) {
+    if (!tpl) return;
+    state.draftTemplate = JSON.parse(JSON.stringify(tpl));
+    $("#psTunerHeading").textContent = `调优：${tpl.name}`;
+    $("#psTunerSub").textContent = tpl.isBuiltin
+      ? "这是内置基础模板：直接改参数可保存覆盖，或点「另存为新模板」保留原版。"
+      : "自定义模板：修改任意参数后右侧实时刷新，满意后点保存。";
+    $("#psTplName").value = tpl.name || "";
+    $("#psTplDesc").value = tpl.description || "";
+    $("#psTplLayout").value = tpl.layout || "grid_elimination";
+    $("#psTplPlatform").value = tpl.platform || "tiktok";
+    $("#psTplRatio").value = tpl.ratio || "9:16";
+
+    const cfg = tpl.config || {};
+    $("#psCfgBadge").value = cfg.badgeText || "";
+    $("#psCfgStamp").value = cfg.stampText || "";
+    $("#psCfgFont").value = cfg.fontStyle || "editorial";
+    $("#psCfgHookSec").value = String(cfg.hookSec ?? 2.2);
+    $("#psCfgCountdownSec").value = String(cfg.countdownSec ?? 3.5);
+    $("#psCfgRevealSec").value = String(cfg.revealSec ?? 3.2);
+    $("#psCfgCtaSec").value = String(cfg.ctaSec ?? 2.8);
+    $("#psCfgRadius").value = String(cfg.cardRadius ?? 16);
+    $("#psCfgRadiusVal").textContent = String(cfg.cardRadius ?? 16);
+    $("#psCfgProgress").checked = cfg.showProgressBar !== false;
+    $("#psCfgSound").checked = cfg.showTickSound !== false;
+    $("#psCfgCtaOverride").value = cfg.ctaOverride || "";
+
+    renderThemeSwatches(tpl.theme);
+    $("#psMultiTopicWrap").hidden = tpl.layout !== "yt_linen_quiz";
+    $("#psTunerStatus").textContent = "";
+  }
+
+  function renderThemeSwatches(activeThemeId) {
+    $("#psThemeSwatches").innerHTML = state.themes.map((th) => `
+      <button type="button" class="ps-theme-btn" data-theme-pick="${esc(th.id)}" aria-pressed="${th.id === activeThemeId}">
+        <span class="ps-theme-dot" style="background:${esc(th.bg)}"><i style="background:${esc(th.accent)}"></i></span>
+        <span>${esc(th.label)}</span>
+      </button>
+    `).join("");
+    $$("#psThemeSwatches button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!state.draftTemplate) return;
+        state.draftTemplate.theme = btn.dataset.themePick;
+        renderThemeSwatches(state.draftTemplate.theme);
+        refreshLivePreview(false);
+      });
+    });
+  }
+
+  function readTunerIntoDraft() {
+    if (!state.draftTemplate) return null;
+    const d = state.draftTemplate;
+    d.name = $("#psTplName").value.trim() || d.name;
+    d.description = $("#psTplDesc").value.trim();
+    d.layout = $("#psTplLayout").value;
+    d.platform = $("#psTplPlatform").value;
+    d.ratio = $("#psTplRatio").value;
+    d.config = {
+      badgeText: $("#psCfgBadge").value.trim() || "PSYCHOLOGY",
+      stampText: $("#psCfgStamp").value.trim() || "CUT",
+      fontStyle: $("#psCfgFont").value,
+      hookSec: Number($("#psCfgHookSec").value) || 2.2,
+      countdownSec: Number($("#psCfgCountdownSec").value) || 3.5,
+      revealSec: Number($("#psCfgRevealSec").value) || 3.2,
+      ctaSec: Number($("#psCfgCtaSec").value) || 2.8,
+      cardRadius: Number($("#psCfgRadius").value) || 16,
+      showProgressBar: $("#psCfgProgress").checked,
+      showTickSound: $("#psCfgSound").checked,
+      ctaOverride: $("#psCfgCtaOverride").value.trim(),
+    };
+    $("#psCfgRadiusVal").textContent = String(d.config.cardRadius);
+    $("#psMultiTopicWrap").hidden = d.layout !== "yt_linen_quiz";
+    return d;
+  }
+
+  function refreshLivePreview(autoplay = false) {
+    state.lastBeatKey = "";
+    state.lastCountdownInt = -1;
+    renderStoryboards();
+    if (autoplay) {
+      seekTo(0, true);
+    } else {
+      const { sb } = currentStoryboard();
+      if (state.currentTime > sb.totalSec) state.currentTime = 0;
+      syncPlayerFrame(true);
+    }
+  }
+
+  function selectTopic(id, autoplay = false) {
+    state.selectedTopicId = id;
+    renderTopicsList();
+    renderStudioTopicSelect();
+    refreshLivePreview(autoplay);
+  }
+
+  function selectTemplate(id, autoplay = false) {
+    state.selectedTemplateId = id;
+    const tpl = state.templates.find((t) => t.id === id);
+    if (tpl) syncTunerFromTemplate(tpl);
+    renderSideTemplateStrip();
+    renderTemplateGrid();
+    refreshLivePreview(autoplay);
+  }
+
+  function switchTab(nextTab) {
+    state.tab = nextTab === "templates" ? "templates" : "topics";
+    state.playing = false;
+    stopRaf();
+    syncPlayButtons();
+
+    $$("[data-ps-tab]").forEach((btn) => {
+      btn.setAttribute("aria-selected", String(btn.dataset.psTab === state.tab));
+    });
+    $("#psTopicsPanel").hidden = state.tab !== "topics";
+    $("#psTemplatesPanel").hidden = state.tab !== "templates";
+
+    const targetPath = state.tab === "templates" ? "/psychology-studio-templates" : "/psychology-studio";
+    if (location.pathname !== targetPath) {
+      history.replaceState(null, "", targetPath);
+    }
+    $$(".side-tabs a").forEach((a) => {
+      const href = a.getAttribute("href");
+      if (href === "/psychology-studio" || href === "/psychology-studio-templates") {
+        a.classList.toggle("is-active", href === targetPath);
+      }
+    });
+
+    state.activePlayerMountId = state.tab === "templates" ? "psStudioPlayerMount" : "psSidePlayerMount";
+    if (state.tab === "templates") {
+      const tpl = state.templates.find((t) => t.id === state.selectedTemplateId) || state.templates[0];
+      if (tpl) syncTunerFromTemplate(tpl);
+      renderTemplateGrid();
+      renderStudioTopicSelect();
+    } else {
+      state.draftTemplate = null;
+      renderSideTemplateStrip();
+      renderTopicsList();
+    }
+    state.currentTime = 0;
+    refreshLivePreview(false);
+  }
+
+  // ==================== TOPIC CRUD & EDITOR MODAL ====================
+  function openTopicDialog(topic = null) {
+    const dlg = $("#psTopicDialog");
+    $("#psTopicDialogTitle").textContent = topic ? "编辑心理学选题" : "新增心理学选题";
+    $("#psTopicId").value = topic?.id || "";
+    $("#psTopicTitle").value = topic?.title || "";
+    $("#psTopicHookEn").value = topic?.hookEn || "";
+    $("#psTopicCategory").value = topic?.category || "love";
+    $("#psTopicGameplay").value = topic?.gameplay || "elimination";
+    $("#psTopicStatus").value = topic?.status || "ready";
+    $("#psTopicConflict").value = topic?.conflictNote || "";
+    $("#psTopicCtaEn").value = topic?.ctaEn || "Which ONE survived for you? Comment below 👇";
+    $("#psTopicFormError").hidden = true;
+
+    const selectedPlatforms = new Set(topic?.platforms || ["tiktok", "youtube_shorts", "youtube_long"]);
+    $("#psTopicPlatforms").innerHTML = state.platforms.map((p) => `
+      <label class="ps-check">
+        <input type="checkbox" value="${esc(p.id)}"${selectedPlatforms.has(p.id) ? " checked" : ""}> ${esc(p.label)}
+      </label>
+    `).join("");
+
+    const defaultOpts = topic?.options?.length
+      ? topic.options
+      : [
+          { label: "Loyalty", sub: "Never wavers", zh: "绝对忠诚", imageUrl: state.cardLibrary[0]?.url || "", reveal: "You crave deep safety over short sparks." },
+          { label: "Chemistry", sub: "Electric spark", zh: "强烈心动", imageUrl: state.cardLibrary[1]?.url || "", reveal: "A flat relationship slowly drains your soul." },
+          { label: "Peace", sub: "Zero drama", zh: "情绪稳定", imageUrl: state.cardLibrary[7]?.url || "", reveal: "Calm feels like the ultimate luxury to you." },
+          { label: "Freedom", sub: "Room to breathe", zh: "边界自由", imageUrl: state.cardLibrary[3]?.url || "", reveal: "You love deeply only when you never feel caged." },
+        ];
+    renderOptionsEditor(defaultOpts);
+    dlg.showModal();
+  }
+
+  function renderOptionsEditor(options) {
+    const container = $("#psOptionsEditor");
+    container.innerHTML = options.map((opt, idx) => `
+      <div class="ps-opt-row" data-opt-idx="${idx}">
+        <img class="ps-opt-thumb" src="${esc(opt.imageUrl || state.cardLibrary[idx % Math.max(1, state.cardLibrary.length)]?.url || "")}" alt="">
+        <div class="ps-opt-fields">
+          <div class="ps-opt-fields-top">
+            <input type="text" data-k="label" value="${esc(opt.label || "")}" placeholder="英文短标题 * (如 Loyalty)" maxlength="48" required>
+            <input type="text" data-k="sub" value="${esc(opt.sub || "")}" placeholder="英文副标 (如 Never wavers)" maxlength="64">
+            <input type="text" data-k="zh" value="${esc(opt.zh || "")}" placeholder="中文简称" maxlength="40">
+          </div>
+          <div class="ps-opt-fields-bot">
+            <input type="text" data-k="reveal" value="${esc(opt.reveal || "")}" placeholder="英文心理揭晓 / 解读句" maxlength="260">
+            <input type="url" data-k="imageUrl" value="${esc(opt.imageUrl || "")}" placeholder="https://... 图片地址" maxlength="600">
+          </div>
+        </div>
+        <div class="ps-opt-btns">
+          <button type="button" data-pick-img="${idx}">🖼 选图库</button>
+          <button type="button" data-del-opt="${idx}">移除</button>
+        </div>
+      </div>
+    `).join("");
+
+    $$("[data-k='imageUrl']", container).forEach((input) => {
+      input.addEventListener("input", () => {
+        const row = input.closest(".ps-opt-row");
+        const img = $(".ps-opt-thumb", row);
+        if (img && input.value.trim()) img.src = input.value.trim();
+      });
+    });
+    $$("[data-pick-img]", container).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.pickerRowIndex = Number(btn.dataset.pickImg);
+        $("#psCardPickerDialog").showModal();
+      });
+    });
+    $$("[data-del-opt]", container).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cur = collectOptionsFromEditor();
+        if (cur.length <= 2) return;
+        cur.splice(Number(btn.dataset.delOpt), 1);
+        renderOptionsEditor(cur);
+      });
+    });
+  }
+
+  function collectOptionsFromEditor() {
+    return $$("#psOptionsEditor .ps-opt-row").map((row) => ({
+      label: $("[data-k='label']", row).value.trim(),
+      sub: $("[data-k='sub']", row).value.trim(),
+      zh: $("[data-k='zh']", row).value.trim(),
+      reveal: $("[data-k='reveal']", row).value.trim(),
+      imageUrl: $("[data-k='imageUrl']", row).value.trim(),
+    }));
+  }
+
+  async function saveTopicForm(e) {
+    e.preventDefault();
+    const errEl = $("#psTopicFormError");
+    errEl.hidden = true;
+    const btn = $("#psSaveTopicBtn");
+    btn.disabled = true;
+    try {
+      const id = $("#psTopicId").value.trim();
+      const platforms = $$("#psTopicPlatforms input:checked").map((el) => el.value);
+      const payload = {
+        title: $("#psTopicTitle").value.trim(),
+        hookEn: $("#psTopicHookEn").value.trim(),
+        category: $("#psTopicCategory").value,
+        gameplay: $("#psTopicGameplay").value,
+        status: $("#psTopicStatus").value,
+        conflictNote: $("#psTopicConflict").value.trim(),
+        ctaEn: $("#psTopicCtaEn").value.trim(),
+        platforms,
+        options: collectOptionsFromEditor(),
+      };
+      const res = id
+        ? await apiFetch(`/topics/${encodeURIComponent(id)}`, { method: "PATCH", body: payload })
+        : await apiFetch("/topics", { method: "POST", body: payload });
+      if (id) {
+        const idx = state.topics.findIndex((t) => t.id === id);
+        if (idx >= 0) state.topics[idx] = res.topic;
+      } else {
+        state.topics.unshift(res.topic);
+      }
+      state.selectedTopicId = res.topic.id;
+      $("#psTopicDialog").close();
+      renderAll();
+      refreshLivePreview(true);
+      showGlobalStatus(id ? `已保存选题「${res.topic.title}」` : `已新增选题「${res.topic.title}」，右侧已自动载入预览`);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function duplicateTopic(id) {
+    try {
+      const res = await apiFetch(`/topics/${encodeURIComponent(id)}/duplicate`, { method: "POST" });
+      state.topics.unshift(res.topic);
+      state.selectedTopicId = res.topic.id;
+      renderAll();
+      refreshLivePreview(false);
+      showGlobalStatus(`已复制选题「${res.topic.title}」`);
+    } catch (err) {
+      showGlobalStatus(err.message, true);
+    }
+  }
+
+  async function deleteTopic(id) {
+    const topic = state.topics.find((t) => t.id === id);
+    if (!topic || !confirm(`确认删除选题「${topic.title}」？`)) return;
+    try {
+      await apiFetch(`/topics/${encodeURIComponent(id)}`, { method: "DELETE" });
+      state.topics = state.topics.filter((t) => t.id !== id);
+      if (state.selectedTopicId === id) state.selectedTopicId = state.topics[0]?.id || "";
+      renderAll();
+      refreshLivePreview(false);
+      showGlobalStatus("选题已删除");
+    } catch (err) {
+      showGlobalStatus(err.message, true);
+    }
+  }
+
+  // ==================== AI GENERATE TOPICS ====================
+  function openAiDialog() {
+    $("#psAiError").hidden = true;
+    $("#psAiPlatforms").innerHTML = state.platforms.map((p) => `
+      <label class="ps-check">
+        <input type="checkbox" value="${esc(p.id)}" checked> ${esc(p.label)}
+      </label>
+    `).join("");
+    $("#psAiHint").textContent = state.aiConfigured
+      ? "将调用云端 Gemini Flash 生成原创英文爆款钩子 + 卡片选项 + 心理揭晓，自动配图入库。"
+      : "当前环境未配置 KIE_API_KEY，建议在生产环境使用或先用「＋ 新增选题」手动录入。";
+    $("#psAiDialog").showModal();
+  }
+
+  async function submitAiGenerate(e) {
+    e.preventDefault();
+    const errEl = $("#psAiError");
+    errEl.hidden = true;
+    const btn = $("#psAiSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "正在生成选题（约 5–12 秒）…";
+    try {
+      const payload = {
+        category: $("#psAiCategory").value,
+        gameplay: $("#psAiGameplay").value,
+        count: Number($("#psAiCount").value) || 3,
+        platforms: $$("#psAiPlatforms input:checked").map((el) => el.value),
+        direction: $("#psAiDirection").value.trim(),
+      };
+      const res = await apiFetch("/topics/generate", { method: "POST", body: payload });
+      const created = res.topics || [];
+      state.topics = [...created, ...state.topics];
+      if (created[0]) state.selectedTopicId = created[0].id;
+      $("#psAiDialog").close();
+      renderAll();
+      refreshLivePreview(true);
+      showGlobalStatus(`✨ AI 已成功生成 ${created.length} 道新选题，已自动载入第 1 道试播预览！`);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "开始生成选题";
+    }
+  }
+
+  // ==================== TEMPLATE CRUD & TUNER ====================
+  let newTplLayoutChoice = "grid_elimination";
+  function openNewTemplateDialog() {
+    $("#psNewTplError").hidden = true;
+    $("#psNewTplName").value = "";
+    $("#psNewTplDesc").value = "";
+    newTplLayoutChoice = "grid_elimination";
+    renderNewTplLayoutCards();
+    const meta = state.layouts[0];
+    if (meta) {
+      $("#psNewTplPlatform").value = meta.defaultPlatform;
+      $("#psNewTplRatio").value = meta.defaultRatio;
+    }
+    $("#psNewTplTheme").value = "warm_linen";
+    $("#psNewTplDialog").showModal();
+  }
+
+  function renderNewTplLayoutCards() {
+    $("#psNewTplLayoutCards").innerHTML = state.layouts.map((l) => `
+      <button type="button" class="ps-layout-opt" data-pick-layout="${esc(l.id)}" aria-pressed="${l.id === newTplLayoutChoice}">
+        <strong>${esc(l.label)}（${esc(l.defaultRatio)}）</strong>
+        <small>${esc(l.summary)}</small>
+      </button>
+    `).join("");
+    $$("#psNewTplLayoutCards button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        newTplLayoutChoice = btn.dataset.pickLayout;
+        const meta = state.layouts.find((l) => l.id === newTplLayoutChoice);
+        if (meta) {
+          $("#psNewTplPlatform").value = meta.defaultPlatform;
+          $("#psNewTplRatio").value = meta.defaultRatio;
+        }
+        renderNewTplLayoutCards();
+      });
+    });
+  }
+
+  async function submitNewTemplate(e) {
+    e.preventDefault();
+    const errEl = $("#psNewTplError");
+    errEl.hidden = true;
+    const btn = $("#psNewTplSubmitBtn");
+    btn.disabled = true;
+    try {
+      const payload = {
+        name: $("#psNewTplName").value.trim(),
+        description: $("#psNewTplDesc").value.trim(),
+        layout: newTplLayoutChoice,
+        platform: $("#psNewTplPlatform").value,
+        ratio: $("#psNewTplRatio").value,
+        theme: $("#psNewTplTheme").value,
+      };
+      const res = await apiFetch("/templates", { method: "POST", body: payload });
+      state.templates.unshift(res.template);
+      state.selectedTemplateId = res.template.id;
+      $("#psNewTplDialog").close();
+      switchTab("templates");
+      renderKpis();
+      refreshLivePreview(true);
+      showGlobalStatus(`已新建视频模板「${res.template.name}」，可实时微调并试播！`);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function saveCurrentTemplate(e) {
+    e.preventDefault();
+    const draft = readTunerIntoDraft();
+    if (!draft) return;
+    const statusEl = $("#psTunerStatus");
+    const btn = $("#psSaveTplBtn");
+    btn.disabled = true;
+    statusEl.textContent = "正在保存模板…";
+    try {
+      const res = await apiFetch(`/templates/${encodeURIComponent(draft.id)}`, {
+        method: "PATCH",
+        body: {
+          name: draft.name,
+          description: draft.description,
+          layout: draft.layout,
+          platform: draft.platform,
+          ratio: draft.ratio,
+          theme: draft.theme,
+          config: draft.config,
+        },
+      });
+      const idx = state.templates.findIndex((t) => t.id === draft.id);
+      if (idx >= 0) state.templates[idx] = res.template;
+      syncTunerFromTemplate(res.template);
+      renderTemplateGrid();
+      renderSideTemplateStrip();
+      renderKpis();
+      statusEl.textContent = `✓ 已保存模板「${res.template.name}」`;
+      showGlobalStatus(`模板「${res.template.name}」已保存`);
+    } catch (err) {
+      statusEl.textContent = `保存失败：${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function saveAsNewTemplate() {
+    const draft = readTunerIntoDraft();
+    if (!draft) return;
+    const statusEl = $("#psTunerStatus");
+    try {
+      const res = await apiFetch("/templates", {
+        method: "POST",
+        body: {
+          name: `${draft.name}（新版本）`.slice(0, 72),
+          description: draft.description,
+          layout: draft.layout,
+          platform: draft.platform,
+          ratio: draft.ratio,
+          theme: draft.theme,
+          config: draft.config,
+        },
+      });
+      state.templates.unshift(res.template);
+      state.selectedTemplateId = res.template.id;
+      syncTunerFromTemplate(res.template);
+      renderTemplateGrid();
+      renderSideTemplateStrip();
+      renderKpis();
+      statusEl.textContent = `✓ 已另存为新模板「${res.template.name}」`;
+      showGlobalStatus(`已另存为新模板「${res.template.name}」`);
+    } catch (err) {
+      statusEl.textContent = `另存失败：${err.message}`;
+    }
+  }
+
+  async function duplicateTemplate(id) {
+    try {
+      const res = await apiFetch(`/templates/${encodeURIComponent(id)}/duplicate`, { method: "POST" });
+      state.templates.unshift(res.template);
+      selectTemplate(res.template.id, false);
+      renderKpis();
+      showGlobalStatus(`已复制新模板「${res.template.name}」`);
+    } catch (err) {
+      showGlobalStatus(err.message, true);
+    }
+  }
+
+  async function deleteTemplate(id) {
+    const tpl = state.templates.find((t) => t.id === id);
+    if (!tpl || !confirm(`确认删除自定义模板「${tpl.name}」？`)) return;
+    try {
+      await apiFetch(`/templates/${encodeURIComponent(id)}`, { method: "DELETE" });
+      state.templates = state.templates.filter((t) => t.id !== id);
+      if (state.selectedTemplateId === id) state.selectedTemplateId = state.templates[0]?.id || "";
+      renderAll();
+      if (state.tab === "templates" && state.templates[0]) syncTunerFromTemplate(state.templates[0]);
+      refreshLivePreview(false);
+      showGlobalStatus("模板已删除");
+    } catch (err) {
+      showGlobalStatus(err.message, true);
+    }
+  }
+
+  function copyRenderJson() {
+    const { tpl, topics, sb } = currentStoryboard();
+    const spec = {
+      schema: "psychology-studio-render-v1",
+      template: tpl,
+      topics,
+      totalSeconds: sb.totalSec,
+      beats: sb.beats.map((b) => ({
+        index: b.index,
+        label: b.label,
+        type: b.type,
+        startSec: b.start,
+        endSec: b.end,
+        summary: b.summary,
+      })),
+    };
+    const jsonText = JSON.stringify(spec, null, 2);
+    navigator.clipboard?.writeText(jsonText)
+      .then(() => showGlobalStatus("已复制完整 Remotion 渲染配置 JSON 到剪贴板"))
+      .catch(() => {
+        prompt("请复制以下渲染配置 JSON：", jsonText);
+      });
+  }
+
+  // ==================== FULLSCREEN THEATER ====================
+  function openTheaterModal() {
+    const dlg = $("#psTheaterDialog");
+    const { tpl, topics } = currentStoryboard();
+    $("#psTheaterTitle").textContent = tpl ? `${tpl.name} · 大屏预览` : "大屏模板预览";
+    $("#psTheaterSub").textContent = topics.length
+      ? `当前试播：${topics.map((t) => t.title).join(" → ")}`
+      : "";
+    state.activePlayerMountId = "psTheaterPlayerMount";
+    dlg.showModal();
+    seekTo(0, true);
+  }
+
+  // ==================== INIT & BOOTSTRAP ====================
+  function populateSelect(el, items, includeAll = null) {
+    if (!el) return;
+    el.innerHTML = (includeAll ? `<option value="all">${esc(includeAll)}</option>` : "") +
+      items.map((item) => `<option value="${esc(item.id)}">${esc(item.label)}</option>`).join("");
+  }
+
+  function renderCardPickerGrid() {
+    $("#psCardPickerGrid").innerHTML = state.cardLibrary.map((card) => `
+      <button type="button" class="ps-pick-card-btn" data-card-url="${esc(card.url)}">
+        <img src="${esc(card.url)}" alt="${esc(card.label)}" loading="lazy">
+        <span>${esc(card.label)}</span>
+      </button>
+    `).join("");
+    $$("#psCardPickerGrid button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const row = $(`#psOptionsEditor .ps-opt-row[data-opt-idx="${state.pickerRowIndex}"]`);
+        if (row) {
+          const urlInput = $("[data-k='imageUrl']", row);
+          const thumb = $(".ps-opt-thumb", row);
+          urlInput.value = btn.dataset.cardUrl;
+          thumb.src = btn.dataset.cardUrl;
+        }
+        $("#psCardPickerDialog").close();
+      });
+    });
+  }
+
+  function renderAll() {
+    renderKpis();
+    renderCategoryPills();
+    renderTopicsList();
+    renderSideTemplateStrip();
+    renderTemplateGrid();
+    renderStudioTopicSelect();
+    renderStoryboards();
+  }
+
+  async function loadBootstrap() {
+    try {
+      const data = await apiFetch("/bootstrap");
+      state.topics = data.topics || [];
+      state.templates = data.templates || [];
+      state.categories = data.categories || [];
+      state.gameplays = data.gameplays || [];
+      state.platforms = data.platforms || [];
+      state.layouts = data.layouts || [];
+      state.themes = data.themes || [];
+      state.cardLibrary = data.cardLibrary || [];
+      state.aiConfigured = Boolean(data.aiConfigured);
+
+      populateSelect($("#psFilterGameplay"), state.gameplays, "全部玩法");
+      populateSelect($("#psFilterPlatform"), state.platforms, "全部平台");
+      populateSelect($("#psTopicCategory"), state.categories);
+      populateSelect($("#psTopicGameplay"), state.gameplays);
+      populateSelect($("#psAiCategory"), state.categories);
+      populateSelect($("#psAiGameplay"), state.gameplays);
+      populateSelect($("#psTplLayout"), state.layouts);
+      populateSelect($("#psTplPlatform"), state.platforms);
+      populateSelect($("#psNewTplPlatform"), state.platforms);
+      populateSelect($("#psNewTplTheme"), state.themes);
+      renderCardPickerGrid();
+
+      if (!state.selectedTopicId || !state.topics.some((t) => t.id === state.selectedTopicId)) {
+        state.selectedTopicId = state.topics[0]?.id || "";
+      }
+      if (!state.selectedTemplateId || !state.templates.some((t) => t.id === state.selectedTemplateId)) {
+        state.selectedTemplateId = state.templates[0]?.id || "";
+      }
+
+      renderAll();
+      switchTab(state.tab);
+    } catch (err) {
+      showGlobalStatus(`加载失败：${err.message}`, true);
+    }
+  }
+
+  function bindEvents() {
+    $$("[data-ps-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.psTab));
+    });
+    $("#psJumpTemplateBtn").addEventListener("click", () => switchTab("templates"));
+    $("#psOpenNewTopicBtn").addEventListener("click", () => openTopicDialog(null));
+    $("#psOpenAiBtn").addEventListener("click", openAiDialog);
+    $("#psOpenNewTplBtn").addEventListener("click", openNewTemplateDialog);
+    $("#psRefreshBtn").addEventListener("click", loadBootstrap);
+    $("#psOpenTheaterBtn").addEventListener("click", openTheaterModal);
+    $("#psStudioTheaterBtn").addEventListener("click", openTheaterModal);
+
+    $("#psFilterGameplay").addEventListener("change", (e) => { state.filterGameplay = e.target.value; renderTopicsList(); });
+    $("#psFilterPlatform").addEventListener("change", (e) => { state.filterPlatform = e.target.value; renderTopicsList(); });
+    $("#psFilterStatus").addEventListener("change", (e) => { state.filterStatus = e.target.value; renderTopicsList(); });
+    $("#psFilterSearch").addEventListener("input", (e) => { state.filterSearch = e.target.value; renderTopicsList(); });
+
+    $$("#psTplPlatformFilter button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tplRatioFilter = btn.dataset.tplPf;
+        $$("#psTplPlatformFilter button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        renderTemplateGrid();
+      });
+    });
+
+    $("#psStudioTopicSelect").addEventListener("change", (e) => {
+      state.selectedTopicId = e.target.value;
+      refreshLivePreview(false);
+    });
+
+    $$("#psMultiTopicWrap button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.multiTopicCount = Number(btn.dataset.multi) || 1;
+        $$("#psMultiTopicWrap button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        refreshLivePreview(false);
+      });
+    });
+
+    // Live template parameter tuning
+    $("#psTunerForm").addEventListener("input", () => {
+      readTunerIntoDraft();
+      refreshLivePreview(false);
+    });
+    $("#psTplLayout").addEventListener("change", () => {
+      const meta = state.layouts.find((l) => l.id === $("#psTplLayout").value);
+      if (meta) {
+        $("#psTplRatio").value = meta.defaultRatio;
+        $("#psTplPlatform").value = meta.defaultPlatform;
+      }
+      readTunerIntoDraft();
+      refreshLivePreview(false);
+    });
+    $("#psTunerForm").addEventListener("submit", saveCurrentTemplate);
+    $("#psSaveAsNewTplBtn").addEventListener("click", saveAsNewTemplate);
+    $("#psCopyRenderJsonBtn").addEventListener("click", copyRenderJson);
+
+    // Topic editor modal
+    $("#psTopicForm").addEventListener("submit", saveTopicForm);
+    $("#psAddOptionBtn").addEventListener("click", () => {
+      const cur = collectOptionsFromEditor();
+      if (cur.length >= 10) return;
+      const card = state.cardLibrary[cur.length % Math.max(1, state.cardLibrary.length)];
+      cur.push({ label: "", sub: "", zh: "", imageUrl: card?.url || "", reveal: "" });
+      renderOptionsEditor(cur);
+    });
+
+    // AI & New Template forms
+    $("#psAiForm").addEventListener("submit", submitAiGenerate);
+    $("#psNewTplForm").addEventListener("submit", submitNewTemplate);
+
+    // Dialog close buttons & theater restore
+    $$("dialog [data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => btn.closest("dialog")?.close());
+    });
+    $("#psTheaterDialog").addEventListener("close", () => {
+      state.playing = false;
+      stopRaf();
+      syncPlayButtons();
+      state.activePlayerMountId = state.tab === "templates" ? "psStudioPlayerMount" : "psSidePlayerMount";
+      refreshLivePreview(false);
+    });
+  }
+
+  bindEvents();
+  loadBootstrap();
+})();

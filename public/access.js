@@ -110,12 +110,21 @@ function renderCanonicalSidebars(user, sidebarModules) {
       if (item.id === "youtube" && !visibleModules?.has("psychology-video-hits")) return false;
       return !visibleModules || visibleModules.has(item.id);
     }).flatMap((item) => {
-      if (item.id !== "youtube") return [item];
-      const group = { id: "youtube", label: "YouTube" };
-      return [
-        { ...item, group, label: "发布视频" },
-        { ...item, group, id: "youtube-records", href: "/youtube-records", label: "发布记录" },
-      ];
+      if (item.id === "youtube") {
+        const group = { id: "youtube", label: "YouTube" };
+        return [
+          { ...item, group, label: "发布视频" },
+          { ...item, group, id: "youtube-records", href: "/youtube-records", label: "发布记录" },
+        ];
+      }
+      if (item.id === "psychology-studio") {
+        const group = { id: "psychology-center", label: "心理学中心" };
+        return [
+          { ...item, group, label: "选题库", href: "/psychology-studio" },
+          { ...item, group, id: "psychology-studio-templates", href: "/psychology-studio-templates", label: "视频模板" },
+        ];
+      }
+      return [item];
     });
     const topNodes = [], coreNodes = [], archivedNodes = [], systemNodes = [];
     const emittedGroups = new Set();

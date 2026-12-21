@@ -1,5 +1,7 @@
 # Current State
 
+- 心理学中心 (`/psychology-studio` 选题库 + `/psychology-studio-templates` 视频模板) adds an admin-only, template-decoupled psychology topic bank and customizable live-preview video template studio (`0103_psychology_studio.sql`: `psychology_studio_topics`, `psychology_studio_templates`) focused on TikTok `9:16` and YouTube `16:9`/Shorts templates (`grid_elimination`, `versus_duel`, `yt_linen_quiz`, `pick_card_reveal`), 12 seeded topics, AI batch topic generation, interactive animated timeline preview with synthesized SFX, and Render JSON export. See docs/handoffs/2026-12-21-psychology-studio.md.
+
 - AI 创作中心 is a separate admin navigation group with six tools. Existing video and image assets feed the official API and video-only TikTok One forms. See docs/handoffs/2026-12-17-ai-studio.md.
 
 - /ai-video adds independent Muse devices and Seedance accounts for admins with material-library access. Jobs create enabled video versions under ai-muse or ai-seedance. See docs/handoffs/2026-12-17-ai-video.md.
