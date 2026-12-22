@@ -547,44 +547,8 @@
         ctaText,
       });
     } else if (tpl.layout === "versus_duel") {
-      const opts = padOptions(topic.options, 2).slice(0, 2);
-      pushBeat({
-        key: "vs-hook",
-        label: "01 冲突钩子",
-        summary: topic.hookEn,
-        dur: hookSec,
-        type: "hook",
-        topic,
-        options: opts,
-      });
-      pushBeat({
-        key: "vs-countdown",
-        label: "02 上下对决倒计时",
-        summary: `${opts[0].label} VS ${opts[1].label}`,
-        dur: countdownSec,
-        type: "versus_countdown",
-        topic,
-        options: opts,
-      });
-      pushBeat({
-        key: "vs-reveal",
-        label: "03 心理反转揭晓",
-        summary: opts[0].reveal || opts[1].reveal || "Reveal insight",
-        dur: revealSec,
-        type: "versus_reveal",
-        topic,
-        options: opts,
-      });
-      pushBeat({
-        key: "vs-cta",
-        label: "04 结尾互动站队",
-        summary: ctaText,
-        dur: ctaSec,
-        type: "versus_cta",
-        topic,
-        options: opts,
-        ctaText,
-      });
+      const cards = padOptions(topic.options, 2).slice(0, 2);
+      StudioShortBeats.duelBeats({ topic, cards, config: cfg, ctaText }).forEach(pushBeat);
     } else if (tpl.layout === "yt_linen_quiz") {
       topicsList.forEach((item, qIdx) => {
         const useCount = (item.options?.length || 0) >= 6 ? 6 : 4;
@@ -683,69 +647,9 @@
         ctaText,
       });
     } else {
-      // Default: grid_elimination (T01)
-      const allOpts = padOptions(topic.options, 4);
-      const board1 = allOpts.slice(0, 4);
-      const hasChallenger = allOpts.length >= 5;
-      const board2 = hasChallenger ? [allOpts[4], board1[1], board1[2], board1[3]] : board1;
-      pushBeat({
-        key: "elim-hook",
-        label: "01 钩子开场",
-        summary: topic.hookEn,
-        dur: hookSec,
-        type: "hook",
-        topic,
-        cards: board1,
-      });
-      pushBeat({
-        key: "elim-round1-cd",
-        label: "02 首轮四宫格倒计时",
-        summary: board1.map((c) => c.label).join(" · "),
-        dur: countdownSec,
-        type: "elim_countdown",
-        round: 1,
-        topic,
-        cards: board1,
-        cutIndices: [],
-      });
-      pushBeat({
-        key: "elim-round1-cut",
-        label: "03 敲章淘汰第 1 张",
-        summary: `${cfg.stampText || "CUT"} → ${board1[0].label}`,
-        dur: Math.max(1.8, Math.round(revealSec * 0.65 * 10) / 10),
-        type: "elim_cut",
-        round: 1,
-        topic,
-        cards: board1,
-        cutIndices: [0],
-        newIndex: -1,
-      });
-      pushBeat({
-        key: "elim-round2-cut",
-        label: hasChallenger ? "04 新卡进场 & 再淘汰" : "04 淘汰第 2 张",
-        summary: hasChallenger
-          ? `新卡 ${allOpts[4].label} 入场，淘汰 ${board2[2].label}`
-          : `${cfg.stampText || "CUT"} → ${board1[2].label}`,
-        dur: revealSec,
-        type: "elim_cut",
-        round: 2,
-        topic,
-        cards: board2,
-        cutIndices: hasChallenger ? [2] : [0, 2],
-        newIndex: hasChallenger ? 0 : -1,
-      });
-      pushBeat({
-        key: "elim-final",
-        label: "05 终局二选一 + 引导评论",
-        summary: ctaText,
-        dur: ctaSec,
-        type: "elim_final",
-        topic,
-        cards: board2,
-        cutIndices: hasChallenger ? [2, 3] : [0, 2],
-        winnerIndices: hasChallenger ? [0, 1] : [1, 3],
-        ctaText,
-      });
+      // V01 card cut. Same timeline as the MP4 render (public/studio-short-beats.js).
+      const cards = padOptions(topic.options, 4);
+      StudioShortBeats.cutBeats({ topic, cards, config: cfg, ctaText }).forEach(pushBeat);
     }
 
     return { beats, totalSec: Math.round(cursor * 100) / 100 };
@@ -1102,10 +1006,12 @@
 
     // Layout 1: Grid Elimination
     if (tpl.layout === "grid_elimination") {
-      const cards = beat.cards || [];
       const cutSet = new Set(beat.cutIndices || []);
       const winSet = new Set(beat.winnerIndices || []);
-      const cardsHtml = cards.map((card, i) => {
+      // The duel shows two cards and the ending one, matching the MP4.
+      const shown = (beat.cards || []).map((card, i) => ({ card, i }))
+        .filter(({ i }) => beat.type === "elim_final" ? winSet.has(i) : !beat.duel || !cutSet.has(i) || i === beat.cutIndex);
+      const cardsHtml = shown.map(({ card, i }) => {
         const isCut = cutSet.has(i);
         const isWin = winSet.has(i);
         const isNew = beat.newIndex === i;
@@ -1116,14 +1022,15 @@
             <div class="ps-v-card-copy">
               <strong>${esc(card.label)}</strong>
               ${card.sub ? `<small>${esc(card.sub)}</small>` : ""}
+              ${isWin && card.reveal ? `<small>${esc(card.reveal)}</small>` : ""}
             </div>
           </div>
         `;
       }).join("");
-      const ctaHtml = beat.type === "elim_final"
+      const barHtml = beat.type === "elim_final"
         ? `<div class="ps-v-cta-bar">${esc(beat.ctaText || "")}</div>`
-        : "";
-      return `<div class="ps-video-canvas" style="--v-radius:${radius}px">${topBar}<div class="ps-v-grid2">${cardsHtml}</div>${ctaHtml}</div>`;
+        : `<div class="ps-v-cost-bar">${esc(beat.costLine || `${beat.left} LEFT`)}</div>`;
+      return `<div class="ps-video-canvas ps-short" style="--v-radius:${radius}px">${topBar}<div class="ps-v-grid2${shown.length < 3 ? " is-stacked" : ""}">${cardsHtml}</div>${barHtml}</div>`;
     }
 
     // Layout 2: Versus Duel
@@ -1131,7 +1038,7 @@
       const [optA, optB] = beat.options || [];
       const showReveal = beat.type === "versus_reveal" || beat.type === "versus_cta";
       return `
-        <div class="ps-video-canvas" style="--v-radius:${radius}px">
+        <div class="ps-video-canvas ps-short" style="--v-radius:${radius}px">
           ${topBar}
           <div class="ps-v-versus">
             <div class="ps-v-vs-card">
@@ -1140,7 +1047,7 @@
                 <em>OPTION A</em>
                 <strong>${esc(optA?.label || "Option A")}</strong>
                 ${optA?.sub ? `<small>${esc(optA.sub)}</small>` : ""}
-                ${showReveal && optA?.reveal ? `<div class="ps-v-vs-reveal">${esc(optA.reveal)}</div>` : ""}
+                ${showReveal && (beat.lossLines?.[0] || optA?.reveal) ? `<div class="ps-v-vs-reveal">${esc(beat.lossLines ? "Lose it: " + beat.lossLines[0] : optA.reveal)}</div>` : ""}
               </div>
             </div>
             <div class="ps-v-vs-badge">${esc(stampText || "VS")}</div>
@@ -1150,7 +1057,7 @@
                 <em>OPTION B</em>
                 <strong>${esc(optB?.label || "Option B")}</strong>
                 ${optB?.sub ? `<small>${esc(optB.sub)}</small>` : ""}
-                ${showReveal && optB?.reveal ? `<div class="ps-v-vs-reveal">${esc(optB.reveal)}</div>` : ""}
+                ${showReveal && (beat.lossLines?.[1] || optB?.reveal) ? `<div class="ps-v-vs-reveal">${esc(beat.lossLines ? "Lose it: " + beat.lossLines[1] : optB.reveal)}</div>` : ""}
               </div>
             </div>
           </div>

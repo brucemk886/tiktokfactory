@@ -607,8 +607,9 @@ export function normalizeOptions(rawOptions, fallbackCategory = 'love') {
     const zh = String(item?.zh || '').trim().slice(0, 40);
     const reveal = String(item?.reveal || '').trim().slice(0, 260);
     const twist = String(item?.twist || '').trim().slice(0, 220);
+    const cutCost = String(item?.cutCost || '').trim().slice(0, 90);
     const imageUrl = safeImageUrl(item?.imageUrl) || pickLibraryImage(`${label} ${sub}`, idx + (['life','human_nature'].includes(fallbackCategory)?10:0));
-    return { label, sub, zh, imageUrl, reveal, twist };
+    return { label, sub, zh, imageUrl, reveal, twist, ...(cutCost ? { cutCost } : {}) };
   });
 }
 
@@ -1100,8 +1101,8 @@ export async function handleStudioWorkerUpload(request, env, url) {
     db.prepare(`
       INSERT INTO psychology_video_hit_versions
         (source_id, version, name, title, caption, script, enabled, input_mode, video_asset_id, created_at, updated_at)
-      VALUES (?, 1, ?, ?, ?, '', 1, 'video', ?, ?, ?)
-    `).bind(sourceId, versionName, renderRow.title, renderRow.caption, videoId, stamp, stamp),
+      VALUES (?, 1, ?, ?, ?, '', ?, 'video', ?, ?, ?)
+    `).bind(sourceId, versionName, renderRow.title, renderRow.caption, importSource.endsWith('-sample') ? 0 : 1, videoId, stamp, stamp),
     guard(db),
     ...assetPin(db, user, videoId, 'video'),
     db.prepare(`
@@ -1127,7 +1128,8 @@ async function studioBank(db,owner) {
 }
 
 export async function tickStudioPlans(env) {
-  return (await import('./studio-workflow.js')).runDuePlans(env,studioBank);
+  const {runDuePlans,runSeries} = await import('./studio-workflow.js');
+  await Promise.all([runDuePlans(env,studioBank),runSeries(env,studioBank)]);
 }
 
 export async function handlePsychologyStudio(request, env, url, session) {
@@ -1149,7 +1151,7 @@ export async function handlePsychologyStudio(request, env, url, session) {
     assertSameOrigin(request, url);
   }
 
-  if (/^\/(workflow|versions|plans)(\/|$)/.test(sub)) {
+  if (/^\/(workflow|versions|plans|series|episodes)(\/|$)/.test(sub)) {
     return (await import('./studio-workflow.js')).studioWorkflow(request,env,url,session.user,sub,studioBank,formatRenderRow);
   }
 

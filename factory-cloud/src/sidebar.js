@@ -105,6 +105,8 @@ export function moduleIdForPath(pathname) {
     "/psychology-studio.html": "psychology-studio",
     "/psychology-studio-versions": "psychology-studio",
     "/psychology-studio-plans": "psychology-studio",
+    "/psychology-studio-series": "psychology-studio",
+    "/psychology-studio-episodes": "psychology-studio",
     "/psychology-studio-templates": "psychology-studio",
     "/psychology-studio-templates.html": "psychology-studio",
     "/psychology-website": "psychology-website",
@@ -148,7 +150,7 @@ const ACCOUNT_DATA_DETAIL_PATHS = Object.freeze(["/official-account-detail", "/o
 
 export function canAccessPath(user, pathname) {
   if (["/youtube","/youtube.html","/youtube-records","/youtube-records.html"].includes(pathname.replace(/\/+$/, ""))) return user?.role==="admin" && ["youtube","psychology-video-hits"].every(k=>user.sidebarModules?.includes(k));
-  if (["/psychology-studio-versions","/psychology-studio-plans","/psychology-studio","/psychology-studio.html","/psychology-studio-templates","/psychology-studio-templates.html"].includes(pathname.replace(/\/+$/, ""))) return user?.role==="admin" && Boolean(user.sidebarModules?.includes("psychology-studio"));
+  if (["/psychology-studio-versions","/psychology-studio-plans","/psychology-studio-series","/psychology-studio-episodes","/psychology-studio","/psychology-studio.html","/psychology-studio-templates","/psychology-studio-templates.html"].includes(pathname.replace(/\/+$/, ""))) return user?.role==="admin" && Boolean(user.sidebarModules?.includes("psychology-studio"));
   if (!user) return false;
   if(["ai-accounts","ai-center","ai-queue","ai-image","ai-video","ai-results"].includes(pathname.slice(1).replace(/\.html$/, "")))return user.role==="admin"&&hasPsychologyModule(user,pathname.slice(1).replace(/\.html$/, ""));
   if(["/image-settings","/image-settings.html","/factory-api","/factory-api.html"].includes(pathname))return user.role==="admin";

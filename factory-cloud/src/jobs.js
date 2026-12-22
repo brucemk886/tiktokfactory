@@ -530,7 +530,7 @@ async function handleWorkerApi(request, env, url, ctx) {
       return json({ job: null });
     }
     const workerCopy = workerJob({ ...job, status: 'running' });
-    if (job.type === 'psychology-studio-render' && workerCopy.payload.spec?.versionId) {
+    if (job.type === 'psychology-studio-render' && (workerCopy.payload.spec?.versionId || workerCopy.payload.spec?.kind === 'episode')) {
       const render = await env.DB.prepare('SELECT owner_id FROM psychology_studio_renders WHERE job_id=?').bind(job.id).first();
       try {
         const {prepareStudioPayload} = await import('./studio-variant-images.js');

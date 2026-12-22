@@ -4,6 +4,8 @@ const PAGE_FILES = {
   "/psychology-studio": "psychology-studio.html",
   "/psychology-studio-versions": "psychology-studio.html",
   "/psychology-studio-plans": "psychology-studio.html",
+  "/psychology-studio-series": "psychology-lines.html",
+  "/psychology-studio-episodes": "psychology-lines.html",
   "/psychology-studio-templates": "psychology-studio.html",
   "/psychology-benchmarks": "psychology-benchmarks.html",
   "/psychology-video-hits": "psychology-video-hits.html",

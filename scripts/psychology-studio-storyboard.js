@@ -1,6 +1,8 @@
 // Shared pure ESM storyboard compiler, theme palette, monetization presets & 10-template metadata.
 // Used identically by Cloudflare Worker (spec validation), browser live preview, and Remotion MP4 rendering.
 
+import '../public/studio-short-beats.js';
+
 export const STUDIO_MONETIZATION_GOALS = Object.freeze([
   {
     id: 'growth',
@@ -570,46 +572,8 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
       ctaText,
     });
   } else if (tpl.layout === 'versus_duel') {
-    const opts = padStudioOptions(topic.options, 2, cardLibrary);
-    const a = opts[0];
-    const b = opts[1];
-    pushBeat({
-      key: 'vs-hook',
-      label: '01 冲突开场',
-      summary: topic.hookEn,
-      dur: hookSec,
-      type: 'hook',
-      topic,
-      pair: [a, b],
-    });
-    pushBeat({
-      key: 'vs-choose',
-      label: '02 上下对决倒计时',
-      summary: `${a.label} VS ${b.label}（${countdownSec}s）`,
-      dur: countdownSec,
-      type: 'versus_countdown',
-      topic,
-      pair: [a, b],
-    });
-    pushBeat({
-      key: 'vs-twist',
-      label: '03 扎心反转揭示',
-      summary: a.twist || b.twist || a.reveal || 'Both choices reveal what you fear losing most.',
-      dur: revealSec,
-      type: 'versus_reveal',
-      topic,
-      pair: [a, b],
-    });
-    pushBeat({
-      key: 'vs-cta',
-      label: '04 结尾站队引导',
-      summary: ctaText,
-      dur: ctaSec,
-      type: 'versus_cta',
-      topic,
-      pair: [a, b],
-      ctaText,
-    });
+    const cards = padStudioOptions(topic.options, 2, cardLibrary).slice(0, 2);
+    globalThis.StudioShortBeats.duelBeats({ topic, cards, config: cfg, ctaText }).forEach(pushBeat);
   } else if (tpl.layout === 'pick_card_reveal') {
     const opts = padStudioOptions(topic.options, 4, cardLibrary).slice(0, 4);
     pushBeat({
@@ -809,69 +773,9 @@ export function buildStudioStoryboard(tpl, topicsList, options = {}) {
       ctaText,
     });
   } else {
-    // V01: grid_elimination (Website Love Cut 2x2)
-    const allOpts = padStudioOptions(topic.options, 4, cardLibrary);
-    const board1 = allOpts.slice(0, 4);
-    const hasChallenger = allOpts.length >= 5;
-    const board2 = hasChallenger ? [allOpts[4], board1[1], board1[2], board1[3]] : board1;
-    pushBeat({
-      key: 'elim-hook',
-      label: '01 钩子开场',
-      summary: topic.hookEn,
-      dur: hookSec,
-      type: 'hook',
-      topic,
-      cards: board1,
-    });
-    pushBeat({
-      key: 'elim-round1-cd',
-      label: '02 首轮四宫格倒计时',
-      summary: board1.map((c) => c.label).join(' · '),
-      dur: countdownSec,
-      type: 'elim_countdown',
-      round: 1,
-      topic,
-      cards: board1,
-      cutIndices: [],
-    });
-    pushBeat({
-      key: 'elim-round1-cut',
-      label: '03 敲章淘汰第 1 张',
-      summary: `${cfg.stampText || 'CUT'} → ${board1[0].label}`,
-      dur: Math.max(1.8, Math.round(revealSec * 0.65 * 10) / 10),
-      type: 'elim_cut',
-      round: 1,
-      topic,
-      cards: board1,
-      cutIndices: [0],
-      newIndex: -1,
-    });
-    pushBeat({
-      key: 'elim-round2-cut',
-      label: hasChallenger ? '04 新卡进场 & 再淘汰' : '04 淘汰第 2 张',
-      summary: hasChallenger
-        ? `新卡 ${allOpts[4].label} 入场，淘汰 ${board2[2].label}`
-        : `${cfg.stampText || 'CUT'} → ${board1[2].label}`,
-      dur: revealSec,
-      type: 'elim_cut',
-      round: 2,
-      topic,
-      cards: board2,
-      cutIndices: hasChallenger ? [2] : [0, 2],
-      newIndex: hasChallenger ? 0 : -1,
-    });
-    pushBeat({
-      key: 'elim-final',
-      label: '05 终局二选一 + 引导转化',
-      summary: ctaText,
-      dur: ctaSec,
-      type: 'elim_final',
-      topic,
-      cards: board2,
-      cutIndices: hasChallenger ? [2, 3] : [0, 2],
-      winnerIndices: hasChallenger ? [0, 1] : [1, 3],
-      ctaText,
-    });
+    // V01: grid_elimination. Cuts until one card is left, like the website quiz.
+    const cards = padStudioOptions(topic.options, 4, cardLibrary);
+    globalThis.StudioShortBeats.cutBeats({ topic, cards, config: cfg, ctaText }).forEach(pushBeat);
   }
 
   return {

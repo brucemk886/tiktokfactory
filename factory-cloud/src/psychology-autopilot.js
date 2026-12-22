@@ -155,7 +155,8 @@ export function pilotContentModeAt(pilot, slot) {
 export function autopilotBatchBody({ pilot, slot, connectionIds, requestId, name, scheduleAt, musicIds }) {
   const shared = { requestId, name, count: connectionIds.length, connectionIds, scheduleAt, intervalMinutes: 60, staggerSeconds: AUTOPILOT.staggerSeconds, styleId: 'classic', musicIds };
   const contentMode = pilotContentModeAt(pilot, slot), importer = pilot.content_import_source || '';
-  if (contentMode === 'video-hits-video') return { ...shared, mediaType: 'video', template: 'selected-video', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(importer ? { importSource: importer } : {}), ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
+  // Studio series use realistic AI pictures, which TikTok requires creators to label.
+  if (contentMode === 'video-hits-video') return { ...shared, mediaType: 'video', template: 'selected-video', sourceType: 'video-hits', isAiGenerated: importer.startsWith('series-'), selection: 'recent', styleMode: 'legacy', ...(importer ? { importSource: importer } : {}), ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
   if (contentMode === 'video-hits-photo') return { ...shared, mediaType: 'photo', template: 'selected-photo', sourceType: 'video-hits', isAiGenerated: false, selection: 'recent', styleMode: 'legacy', ...(importer ? { importSource: importer } : {}), ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
   return { ...shared, mediaType: 'photo', template: 'photo-text', sourceType: 'library', ...pilotLibraryConfig(pilot, slot), pairSeed: pilotPairSeed(pilot, slot), styleMode: 'random', ...(pilot.mention_receivers ? { mentionReceiver: true } : {}) };
 }

@@ -13,6 +13,7 @@ const COUNTDOWN_TYPES = new Set([
   'hcut_countdown',
   'vmf_countdown',
   'auc_countdown',
+  'ep_choose',
 ]);
 const STAMP_TYPES = new Set(['elim_cut', 'hcut_cut', 'auc_claim']);
 const CHIME_TYPES = new Set([
