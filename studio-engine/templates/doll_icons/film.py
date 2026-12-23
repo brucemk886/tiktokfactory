@@ -483,10 +483,11 @@ class Film:
         c = surface.getCanvas()
         c.drawImage(self.stage, 0, 0)
         lin = skia.SamplingOptions(skia.FilterMode.kLinear)
-        c.save(); c.scale(4, 4)
-        for sigma, a in ((14, .40), (4, .34)):
-            c.drawImage(glow, 0, 0, lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(sigma, sigma), Alphaf=a, BlendMode=skia.BlendMode.kPlus))
-        c.restore()
+        soft = skia.Surface(W // 4, H // 4)          # 在小图上模糊，再放大，比在全尺寸上模糊快很多
+        with soft as q:
+            for sigma, a in ((14, .40), (4, .34)):
+                q.drawImage(glow, 0, 0, lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(sigma, sigma), Alphaf=a, BlendMode=skia.BlendMode.kPlus))
+        c.drawImageRect(soft.makeImageSnapshot(), skia.Rect.MakeWH(W, H), skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(BlendMode=skia.BlendMode.kPlus))
         c.drawPicture(pic)
         self.caption(c, t)
         c.drawImage(self.grain, 0, 0, skia.SamplingOptions(), skia.Paint(BlendMode=skia.BlendMode.kPlus))
