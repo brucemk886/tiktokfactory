@@ -83,12 +83,23 @@ test('a paper theatre storyboard is checked against the names its template offer
   assert.match(flaw((shot, board) => { board.cast.a.color = 'red'; }), /#RRGGBB/);
 });
 
+test('a silhouette storyboard is checked against the names its template offers', () => {
+  const template = STUDIO_TEMPLATES.find((item) => item.id === 'red-silhouette'), narration = template.sample.shots.map((shot) => shot.say).join(' ');
+  const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots[0], board); return boardProblem(board, narration, template); };
+  assert.equal(flaw(() => {}), '');
+  assert.match(flaw((shot) => { shot.actors[0].move = 'fly'; }), /动作 fly/);
+  assert.match(flaw((shot) => { shot.actors[0].do[0].fx = 'laser'; }), /效果 laser/);
+  assert.match(flaw((shot) => { shot.symbols[0].icon = 'moon'; }), /暗影 moon/);
+  assert.match(flaw((shot) => { shot.props[0].kind = 'boat'; }), /道具 boat/);
+  assert.match(flaw((shot, board) => { board.ink = 'red'; }), /RRGGBB/);
+});
+
 test('the ten old templates are gone and the library lists the new ones', async (t) => {
   const { send, call } = await setup(t);
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16', '16:9']]]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16', '16:9']], [3, 'red-silhouette', ['9:16']]]);
   assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
   assert.equal(templates[0].sample, undefined);
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
@@ -101,7 +112,7 @@ test('one text renders vertical and horizontal with an AI voice', async (t) => {
   const { id } = await call('/scripts', { title: 'He pulls away', narration: NARRATION, audio: { voice: 'am_adam', speed: 1.1 } });
   const order = (ratios, template = 'stickman-story') => call('/renders', { items: [{ scriptId: id, template, ratios }] });
   assert.match((await order(['9:16'])).error, /还没有分镜/);
-  assert.match((await order(['9:16'], 'red-silhouette')).error, /制作中/);
+  assert.match((await order(['9:16'], 'animal-fable')).error, /制作中/);
   const wrong = await call(`/scripts/${id}/boards/stickman-story`, { board: { ...BOARD, shots: BOARD.shots.slice(1) } }, 'PUT');
   assert.match(wrong.problem, /对不上/);
   assert.match((await order(['9:16'])).error, /对不上/);

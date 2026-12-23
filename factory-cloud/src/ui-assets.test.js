@@ -9,7 +9,7 @@ const base='https://factory.test';
 const req=(path,logged=true,method='GET')=>new Request(base+path,{method,headers:logged?{cookie:'lf_session=test-only'}:{}});
 function db({active=1,expired=false,role='admin'}={}){
  const queries=[];const store={queries,prepare(sql){queries.push(sql);return {bind(){return this;},async first(){
-  if(sql.includes('factory_sessions'))return {user_id:'one',expires_at:expired?1:Date.now()+60000};
+  if(sql.includes('factory_sessions'))return {id:'one',username:'admin',role,active,session_expires_at:expired?1:Date.now()+60000};
   if(sql.includes('COUNT(*)'))return {count:1};
   if(sql.includes('factory_users'))return {id:'one',username:'admin',role,active};
   throw new Error('Unexpected SQL '+sql);
@@ -56,7 +56,7 @@ test('unrelated routes skip auth handling; ordinary API request checks session a
 test('navigation identity omits unused profile queries; revocation and expiry remain effective on the next request',async()=>{
  const database=db();const env={DB:database};
  const response=await worker.fetch(req('/api/auth/me?view=navigation'),env,{});
- assert.equal(response.status,200);assert.deepEqual((await response.json()).profiles,[]);assert.equal(database.queries.length,2);
+ assert.equal(response.status,200);assert.deepEqual((await response.json()).profiles,[]);assert.equal(database.queries.length,1);
  for(const settings of [{active:0},{expired:true}])assert.equal((await worker.fetch(req('/api/auth/me?view=navigation'),{DB:db(settings)},{})).status,401);
 });
 test('private page and direct HTML remain protected for GET and HEAD',async()=>{

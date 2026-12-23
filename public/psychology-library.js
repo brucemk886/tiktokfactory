@@ -390,6 +390,7 @@
   }
 
   // ---- Shared ----
+  list.innerHTML = '<p class="wf-empty">正在加载…</p>';
   async function load() {
     clearTimeout(timer);
     let moving = false;

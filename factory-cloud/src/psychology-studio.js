@@ -861,7 +861,7 @@ export async function handlePsychologyStudio(request, env, url, session) {
   }
 
   if (sub.startsWith('/library/')) {
-    return studioLibrary(request, env, url, session.user, sub.slice('/library'.length), formatRenderRow, await getWorkerStatusSummary(db));
+    return studioLibrary(request, env, url, session.user, sub.slice('/library'.length), formatRenderRow, () => getWorkerStatusSummary(db));
   }
 
   // Bootstrap: seed defaults once, return full studio catalog + user records + recent renders

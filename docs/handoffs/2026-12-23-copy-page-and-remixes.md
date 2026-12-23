@@ -9,3 +9,8 @@
 - Filming asks for a version per ratio: vertical starts with the original (original soundtrack), horizontal with the newest remix. Both can be changed.
 - `studio-engine/render.py` uses at most 6 processes by default (`studioJobs` overrides it), and stops with a message when a drawing process dies. The first film on the PC hung because 23 processes ran out of virtual memory.
 - Migration `0110_studio_remixes.sql`.
+
+## Follow-up: template 3 and faster pages
+
+- Template 3 `red-silhouette` (S03, 9:16 only) is connected. `templates/scene_kit/` is shared drawing code, not a template. `scripts/studio-script.js` checks its moves, tools, effects, symbols and props.
+- The owner's PC reaches the Worker through a US exit, and D1 is in Singapore, so each query in a row costs about 240 ms. `getSession` is one joined query now, and the library reads the renderer's status only for `/renders`. Opening the template page takes 3 consecutive queries instead of 6 (page, navigation excluded).
