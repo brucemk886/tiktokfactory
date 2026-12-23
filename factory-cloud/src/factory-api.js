@@ -31,13 +31,45 @@ export function projectImageRead(request,url){
 export async function authenticate(request,db){
  const token=request.headers.get('authorization')?.match(/^Bearer (fac_api_\S+)$/i)?.[1];
  if(!token||token.length>200)fail('请提供项目统一 Bearer API 密钥。',401);
- const row=await db.prepare("SELECT u.* FROM factory_ai_keys k JOIN factory_users u ON u.id=k.owner_id WHERE k.id='project' AND k.token_hash=? AND u.active=1 AND u.role='admin'").bind(await sha256Hex(token)).first();
+ const hash=await sha256Hex(token);
+ const row=await db.prepare(`SELECT u.* FROM (
+  SELECT owner_id FROM factory_ai_keys WHERE token_hash=?
+  UNION ALL SELECT owner_id FROM factory_extra_api_keys WHERE token_hash=?
+ ) k JOIN factory_users u ON u.id=k.owner_id WHERE u.active=1 AND u.role='admin'`).bind(hash,hash).first();
  if(!row)fail('项目密钥无效、已撤销或所属管理员不可用。',401);
  return toPublicUser(row);
 }
 function entryFor(user,module,action){
  if(typeof module!=='string'||!Object.hasOwn(CATALOG,module)||typeof action!=='string'||!Object.hasOwn(CATALOG[module],action))fail('模块或操作不存在；请先 GET 读取操作目录。',404);
  const entry=CATALOG[module][action];if(!allowed(user,entry))fail('所属管理员没有此模块权限。',403);return entry;
+}
+async function projectKeys(request,db,user,url){
+ if(request.method==='GET'){
+  const {results}=await db.prepare(`
+   SELECT id,'原项目密钥' AS name,token_prefix AS prefix,created_at AS createdAt FROM factory_ai_keys
+   UNION ALL SELECT id,name,token_prefix,created_at FROM factory_extra_api_keys
+   ORDER BY createdAt DESC`).all();
+  return json({keys:results});
+ }
+ if(request.method==='POST'){
+  const body=await readManagementBody(request);
+  only(body,['name']);
+  const name=typeof body.name==='string'?body.name.trim():'';
+  if(!name||name.length>60)fail('请填写 1 至 60 个字符的密钥名称。');
+  const id=crypto.randomUUID(),apiKey='fac_api_'+randomToken(32),createdAt=Date.now();
+  await db.prepare('INSERT INTO factory_extra_api_keys(id,name,owner_id,token_hash,token_prefix,created_at) VALUES(?,?,?,?,?,?)')
+   .bind(id,name,user.id,await sha256Hex(apiKey),apiKey.slice(0,18),createdAt).run();
+  return json({id,apiKey,createdAt},201);
+ }
+ if(request.method==='DELETE'){
+  const id=url.searchParams.get('id'),prefix=url.searchParams.get('prefix');
+  if((id!=='project'&&!UUID.test(id||''))||!prefix)fail('请选择要撤销的密钥。');
+  const sql=id==='project'?'DELETE FROM factory_ai_keys WHERE id=? AND token_prefix=?':'DELETE FROM factory_extra_api_keys WHERE id=? AND token_prefix=?';
+  const result=await db.prepare(sql).bind(id,prefix).run();
+  if(!result.meta.changes)fail('密钥已变更，请刷新页面。',409);
+  return json({ok:true});
+ }
+ fail('不支持此方法。',405);
 }
 async function keyApi(request,db,user){
  if(request.method==='GET'){
@@ -56,7 +88,7 @@ export function catalogDocument(user,origin,module,action){
  if(module&&!Object.hasOwn(CATALOG,module))fail('模块不存在。',404);
  const modules=publicCatalog(user,module);if(action){entryFor(user,module,action);for(const m of modules)m.actions=m.actions.filter(a=>a.action===action);}
  return {endpoint:origin+FACTORY_API,authentication:'Authorization: Bearer <PROJECT_API_KEY>',method:'POST',
-  instructions:['整个项目共用一把密钥；module 区分模块，action 区分操作。查询和执行使用同一权限。','先 GET 本地址读取目录，可加 ?module=psychology&action=publish.create 精确查看。','POST JSON: {module,action,params:{...路径ID,query:{},body:{}},requestId}。不需要路径ID、query、body 时可省略。','所有写入必须携带 UUID requestId。同一操作重试沿用原编号；更改参数必须使用新编号。','HTTP 409 REQUEST_IN_PROGRESS / HTTP 503 RESULT_UNKNOWN 时，不要换编号重发；用 requests.get 查询状态并检查业务记录。','所有时间规则、账号和项目范围、revision 校验与页面相同。创建发布、启用运营会执行真实任务。','params 示例中的 ID、时间、文案需替换成实际值；revision 必须先读取。','批量导入须检查返回 results 中每条记录的 ok/error；HTTP 200 不代表每条都成功。'],
+  instructions:['不同应用可使用独立的项目密钥；module 区分模块，action 区分操作。查询和执行使用同一权限。','先 GET 本地址读取目录，可加 ?module=psychology&action=publish.create 精确查看。','POST JSON: {module,action,params:{...路径ID,query:{},body:{}},requestId}。不需要路径ID、query、body 时可省略。','所有写入必须携带 UUID requestId。同一操作重试沿用原编号；更改参数必须使用新编号。','HTTP 409 REQUEST_IN_PROGRESS / HTTP 503 RESULT_UNKNOWN 时，不要换编号重发；用 requests.get 查询状态并检查业务记录。','所有时间规则、账号和项目范围、revision 校验与页面相同。创建发布、启用运营会执行真实任务。','params 示例中的 ID、时间、文案需替换成实际值；revision 必须先读取。','批量导入须检查返回 results 中每条记录的 ok/error；HTTP 200 不代表每条都成功。'],
   requestStatus:{module:'psychology',action:'requests.get',params:{id:'ORIGINAL_REQUEST_UUID'}},modules};
 }
 function prepare(input,entry,origin){
@@ -100,6 +132,7 @@ export async function handleFactoryApi(request,env,url,session){
   if(!external){
    const user=session?.user;if(!user)fail('请先登录。',401);if(user.role!=='admin')fail('仅管理员可管理项目 API。',403);
    if(request.method!=='GET'&&((request.headers.get('origin')&&request.headers.get('origin')!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site'))fail('不允许跨站修改。',403);
+   if(url.pathname===FACTORY_API_ADMIN+'/keys')return await projectKeys(request,env.DB,user,url);
    if(url.pathname===FACTORY_API_ADMIN+'/key')return await keyApi(request,env.DB,user);
    if(url.pathname===FACTORY_API_ADMIN+'/catalog'&&request.method==='GET')return json(catalogDocument(user,url.origin));
    fail('接口不存在。',404);

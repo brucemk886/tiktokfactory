@@ -20,7 +20,35 @@ async function setup(t){
  f.dir=async()=> (await value(await f.write('photo-factory','directions.create',{body:{slug:'zodiac',name:'Zodiac',config:{model:DEEPSEEK_PHOTO_MODEL}}}),201)).id;
  return f;
 }
-test('one project key covers both modules, is hashed, rotates globally and revokes',async t=>{
+test('named project keys coexist, are listed without credentials and revoke independently',async t=>{
+ const f=await setup(t);
+ const keys=(method='GET',name,query='',actor=f.user(),headers={})=>{
+  const r=new Request(base+'/api/factory-api/keys'+query,{method,headers:{'content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify({name})}:{})});
+  return handleFactoryApi(r,f.env,new URL(r.url),actor?{user:actor}:null);
+ };
+ const check=async(key,status=200)=>assert.equal((await f.raw(null,key,'GET')).status,status);
+ assert.equal((await keys('GET',null,'',null)).status,401);
+ assert.equal((await keys('POST','x','',{...f.user(),role:'operator'})).status,403);
+ assert.equal((await keys('POST','x','',f.user(),{origin:'https://external.test'})).status,403);
+ assert.equal((await keys('POST',' ')).status,400);
+ const a=await value(await keys('POST','A'),201),b=await value(await keys('POST','B'),201);
+ const list=(await value(await keys())).keys;
+ assert.equal(list.length,3);
+ for(const k of list)assert.deepEqual(Object.keys(k).sort(),['createdAt','id','name','prefix']);
+ for(const token of [a.apiKey,b.apiKey,f.token])await check(token);
+ const revoke=k=>keys('DELETE',null,'?'+new URLSearchParams({id:k.id,prefix:k.prefix}));
+ assert.equal((await keys('DELETE')).status,400);
+ await value(await revoke(list.find(k=>k.name==='A')));
+ await check(a.apiKey,401);await check(b.apiKey);await check(f.token);
+ const replacement=await value(await f.key(),201);
+ assert.equal((await revoke(list.find(k=>k.id==='project'))).status,409);
+ await check(replacement.apiKey);
+ await value(await revoke((await value(await keys())).keys.find(k=>k.id==='project')));
+ await check(replacement.apiKey,401);await check(b.apiKey);
+ f.sqlite.prepare("UPDATE factory_users SET active=0 WHERE id='admin'").run();
+ await check(b.apiKey,401);
+});
+test('legacy project key covers both modules, is hashed, rotates and revokes',async t=>{
  const f=await setup(t);const c=await value(await f.raw(null,f.token,'GET'));assert.deepEqual(c.modules.map(m=>m.module),['psychology','photo-factory']);
  await value(await f.call('psychology','topics.list'));await value(await f.call('photo-factory','directions.list'));
  const row=f.sqlite.prepare('SELECT * FROM factory_ai_keys').get();assert.notEqual(row.token_hash,f.token);assert.equal(row.token_hash.length,64);

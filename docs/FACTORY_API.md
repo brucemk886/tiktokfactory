@@ -1,6 +1,6 @@
 # Project unified API
 
-The factory project has one active `fac_api_` key. Administrators create, rotate or revoke it at `/factory-api`. The plaintext appears once and is never persisted; D1 stores its SHA-256 hash. The key uses its creating administrator's current module/account permissions. There are no per-module keys or separate execution grants in this API. Existing narrow legacy integration keys retain their original behavior.
+Administrators can create multiple named project keys at `/factory-api`. Add a key for each integration. To rotate, create a replacement, switch the caller, then revoke the old key individually. The legacy management endpoint only rotates or revokes the original project key. The plaintext appears once and is never persisted; D1 stores its SHA-256 hash. The key uses its creating administrator's current module/account permissions. There are no per-module keys or separate execution grants in this API. Existing narrow legacy integration keys retain their original behavior.
 
 ## Calling
 
