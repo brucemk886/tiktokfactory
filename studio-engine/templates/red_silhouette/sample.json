@@ -1,0 +1,489 @@
+{
+ "schema": "studio-script/1",
+ "template": "red-silhouette",
+ "title": "Why exhausted people stop reacting",
+ "language": "en",
+ "audio": {
+  "mode": "original"
+ },
+ "ink": "#FF8A1F",
+ "shots": [
+  {
+   "say": "Sometimes people get so exhausted that they stop reacting to what others say.",
+   "stress": [
+    "exhausted",
+    "stop"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 500,
+     "move": "sit",
+     "turn": -1,
+     "fx": "steam",
+     "do": [
+      {
+       "at": "@exhausted",
+       "move": "sit_droop",
+       "for": 0.7
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "crowd",
+     "y": 800
+    }
+   ],
+   "props": [
+    {
+     "kind": "cube",
+     "x": 528
+    }
+   ]
+  },
+  {
+   "say": "When you're mentally drained, it feels easier to act like you don't care,",
+   "stress": [
+    "drained",
+    "care"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "droop",
+     "fx": "steam"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "giant_walk",
+     "start": "@feels-0.2",
+     "y": 830
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "to laugh it off, or brush away hurtful words as if they don't matter.",
+   "stress": [
+    "laugh",
+    "hurtful"
+   ],
+   "actors": [
+    {
+     "id": "b",
+     "x": 600,
+     "move": "nudge",
+     "turn": -1,
+     "face": "laugh"
+    },
+    {
+     "id": "me",
+     "x": 482,
+     "move": "giggle",
+     "face": "laugh"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "giant_wave",
+     "start": "@or",
+     "y": 830
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "This is a defense mechanism.",
+   "stress": [
+    "defense"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 500,
+     "move": "brace",
+     "tool": "lid"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "arrows",
+     "y": 740
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "Your mind goes numb to protect itself",
+   "stress": [
+    "numb"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 500,
+     "move": "brace",
+     "tool": "lid",
+     "do": [
+      {
+       "at": "@mind",
+       "move": "lunge",
+       "for": 0.5
+      },
+      {
+       "at": "@protect",
+       "move": "brace",
+       "for": 0.5
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "frozen",
+     "y": 740
+    }
+   ],
+   "props": [],
+   "fade": 0.1
+  },
+  {
+   "say": "because it doesn't have the energy to argue or process in the moment.",
+   "stress": [
+    "energy",
+    "argue"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "stool_palm",
+     "face": "sad",
+     "do": [
+      {
+       "at": "@argue+0.5",
+       "move": "stool",
+       "for": 0.7
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "fuel",
+     "y": 740
+    }
+   ],
+   "props": [
+    {
+     "kind": "cube",
+     "x": 540
+    }
+   ]
+  },
+  {
+   "say": "But later, when you're alone, those words creep back in.",
+   "stress": [
+    "alone",
+    "words"
+   ],
+   "actors": [],
+   "symbols": [
+    {
+     "icon": "swears",
+     "y": 790,
+     "start": "@those-0.3"
+    }
+   ],
+   "props": [
+    {
+     "kind": "bed",
+     "x": 560
+    }
+   ]
+  },
+  {
+   "say": "You replay the conversation, wondering, did they really mean that? Was there truth in their tone?",
+   "stress": [
+    "replay",
+    "mean",
+    "truth"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 500,
+     "at": "@did-0.2",
+     "move": "think"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "cassette",
+     "y": 730,
+     "end": "@did-0.4"
+    }
+   ],
+   "props": [
+    {
+     "kind": "bed",
+     "x": 560,
+     "end": "@did-0.4"
+    },
+    {
+     "kind": "clouds",
+     "x": 510,
+     "start": "@did-0.1"
+    }
+   ],
+   "fade": 0.1
+  },
+  {
+   "say": "This cycle happens because exhaustion lowers your defenses",
+   "stress": [
+    "cycle",
+    "defenses"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 560,
+     "move": "head_hands",
+     "turn": -1
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "wall",
+     "y": 770,
+     "at": "@exhaustion",
+     "end": "@lowers"
+    },
+    {
+     "icon": "giant_fight",
+     "y": 830,
+     "start": "@lowers+0.1"
+    }
+   ],
+   "props": [
+    {
+     "kind": "stool",
+     "x": 600
+    }
+   ]
+  },
+  {
+   "say": "but doesn't erase your sensitivity.",
+   "stress": [
+    "sensitivity"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "shiver",
+     "face": "sad",
+     "do": [
+      {
+       "at": "@sensitivity+0.5",
+       "move": "cover",
+       "for": 0.35
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "giant_loom",
+     "y": 830
+    }
+   ],
+   "props": [
+    {
+     "kind": "hatch",
+     "x": 540
+    }
+   ]
+  },
+  {
+   "say": "In the moment, your brain focuses on survival.",
+   "stress": [
+    "survival"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "pray"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "lifebuoy",
+     "y": 750
+    }
+   ],
+   "props": [
+    {
+     "kind": "flames",
+     "x": 540
+    }
+   ]
+  },
+  {
+   "say": "Later, reflection can turn into rumination, leaving you carrying the weight you thought you had ignored.",
+   "stress": [
+    "rumination",
+    "weight",
+    "ignored"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "at": "@leaving",
+     "move": "stool",
+     "face": "sad",
+     "fx": "scribble",
+     "do": [
+      {
+       "at": "@weight",
+       "move": "stool_slump",
+       "for": 0.5
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "spiral",
+     "y": 700,
+     "end": "@leaving-0.2"
+    },
+    {
+     "icon": "giant_haul",
+     "y": 830,
+     "x": 500,
+     "start": "@leaving"
+    }
+   ],
+   "props": [
+    {
+     "kind": "bed_still",
+     "x": 560,
+     "end": "@leaving-0.2"
+    },
+    {
+     "kind": "chair",
+     "start": "@leaving",
+     "x": 540
+    }
+   ]
+  },
+  {
+   "say": "It's not weakness, it's just how the mind copes.",
+   "stress": [
+    "weakness",
+    "copes"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 470,
+     "move": "trudge",
+     "fx": "sweat",
+     "do": [
+      {
+       "at": "@start",
+       "for": 4,
+       "x": 560
+      }
+     ]
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "puzzle",
+     "y": 720,
+     "start": "@just-0.2"
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "The important part is noticing the pattern, setting boundaries,",
+   "stress": [
+    "pattern",
+    "boundaries"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "x": 560,
+     "move": "inspect",
+     "turn": -1,
+     "look": "hat",
+     "tool": "magnifier"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "stars",
+     "y": 720,
+     "start": "@noticing-0.2",
+     "end": "@setting"
+    },
+    {
+     "icon": "stopsign",
+     "start": "@setting+0.05",
+     "x": 660,
+     "y": 750
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "and remembering not every comment deserves space in your head.",
+   "stress": [
+    "every",
+    "head"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "cheek",
+     "fx": "question",
+     "face": "sad"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "doorhead",
+     "y": 720,
+     "at": "@deserves"
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "Protecting your peace matters.",
+   "stress": [
+    "peace"
+   ],
+   "actors": [
+    {
+     "id": "me",
+     "move": "sway_book",
+     "look": "dress",
+     "tool": "book"
+    }
+   ],
+   "symbols": [
+    {
+     "icon": "giant_calm",
+     "y": 830
+    }
+   ],
+   "props": []
+  }
+ ]
+}

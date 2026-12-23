@@ -45,11 +45,31 @@ function theatreProblem(shot, template) {
   return '';
 }
 
+/** Checks for templates whose shots hold `actors`, `symbols` and ground `props` (silhouettes). */
+function silhouetteProblem(shot, template) {
+  const places = new Set(Object.keys(template.places).flatMap((key) => key.split('/').map((name) => name.trim())));
+  const list = (value) => (Array.isArray(value) ? value : []), known = (table, name) => !name || (Array.isArray(table) ? table.includes(name) : Object.hasOwn(table, name));
+  for (const actor of list(shot.actors)) {
+    if (!actor?.id) return '有人物没写 id';
+    if (!known([...places], actor.place)) return `用了模板没有的位置 ${actor.place}`;
+    for (const step of [actor, ...list(actor.do)]) {
+      if (step !== actor && step?.at === undefined) return `的人物 ${actor.id} 有动作没写时间 at`;
+      if (!known(template.moves, step.move)) return `用了模板没有的动作 ${step.move}`;
+      if (!known(template.tools, step.tool)) return `用了模板没有的手持物 ${step.tool}`;
+      if (!known(template.fx, step.fx)) return `用了模板没有的效果 ${step.fx}`;
+    }
+  }
+  for (const symbol of list(shot.symbols)) if (!symbol?.icon || !known(template.icons, symbol.icon)) return `用了模板没有的暗影 ${symbol?.icon}`;
+  for (const prop of list(shot.props)) if (!prop?.kind || !known(template.props, prop.kind)) return `用了模板没有的道具 ${prop?.kind}`;
+  return '';
+}
+
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
   const shots = board?.shots;
   if (!Array.isArray(shots) || !shots.length) return '还没有分镜';
-  if (template?.icons) {
+  if (!isColor(board.ink)) return '剪影颜色应写成 #RRGGBB';
+  if (template?.arms) {
     const colors = [board.accent, ...Object.values(board.cast || {}).flatMap((who) => [who?.color, who?.knit])];
     if (!colors.every(isColor)) return '角色颜色应写成 #RRGGBB';
   }
@@ -66,9 +86,9 @@ export function boardProblem(board, narration, template) {
     const set = shot.set?.name;
     if (set && template?.sets && !template.sets[set]) return `${where}用了模板没有的场景 ${set}`;
     for (const prop of Array.isArray(shot.props) ? shot.props : []) {
-      if (template?.props && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
+      if (template?.props && !template.moves && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
     }
-    const flaw = template?.icons ? theatreProblem(shot, template) : '';
+    const flaw = template?.arms ? theatreProblem(shot, template) : template?.moves ? silhouetteProblem(shot, template) : '';
     if (flaw) return where + flaw;
     if (template?.poses) {
       const known = new Set([...Object.keys(template.poses.turns), ...template.poses.faces, ...template.poses.bodies]);

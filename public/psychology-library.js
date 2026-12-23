@@ -209,7 +209,7 @@
     const { count, status, message } = s.remixes;
     return (s.remixOf ? `<button type="button" class="is-remix" data-family="${esc(s.remixOf.id)}" title="来自《${esc(s.remixOf.title)}》">二创，来自《${esc(s.remixOf.title)}》</button>` : '')
       + (count ? `<button type="button" class="is-remix" data-remixes="${esc(s.id)}">有 ${count} 条二创</button>` : '')
-      + (writing(s) ? `<span class="is-busy">${status === 'writing' ? '二创正在写' : '二创排队中'}</span>` : status === 'failed' ? `<span class="is-failed" title="${esc(message)}">二创没写成</span>` : '');
+      + (writing(s) ? `<span class="is-busy">${status === 'writing' ? '二创正在写' : '二创等 AI 领取'}</span>` : status === 'failed' ? `<span class="is-failed" title="${esc(message)}">二创没写成</span>` : '');
   }
   const canRemix = (s) => Boolean(s.narration) && !writing(s);
   const writing = (s) => ['waiting', 'writing'].includes(s.remixes.status);
@@ -296,19 +296,36 @@
   }
 
   const approve = (s) => api('/scripts/' + s.id, { revision: s.revision, status: 'ready' }, 'PATCH');
+  /** What an AI needs to write remixes through the API. The key is not in it: the owner gives that to each AI. */
+  const REMIX_GUIDE = () => `请帮我写心理学短视频的二创文案，通过工厂接口领取和提交。
+接口：POST ${location.origin}/api/v1/factory
+请求头：Authorization: Bearer <我给你的项目密钥>，Content-Type: application/json
+每个请求带一个新的 UUID 作 requestId；重试同一个请求时用原来的。
+
+1. 领取：{"module":"psychology","action":"studio.remixes.claim","params":{"body":{}},"requestId":"UUID"}
+   返回的 remix 里有原文案 narration 和写作要求 prompt。remix 为 null 表示没有要写的，可以停下。
+2. 按 prompt 写好。
+3. 提交：{"module":"psychology","action":"studio.remixes.finish","params":{"id":"remix.id","body":{"items":[{"title":"","narration":"","caption":""}]}},"requestId":"UUID"}
+   被拒绝时按提示修改，换新的 requestId 再交。写不了就把 body 换成 {"error":"原因"}。
+4. 回到第 1 步，直到 remix 为 null。领取后 30 分钟内要提交。`;
+
   function remixDialog(chosen) {
     const [s] = chosen, single = chosen.length === 1;
-    return dialog(single ? '二创' : `二创 ${chosen.length} 条`, `<div class="lb-remix"><section><h3>原文案</h3>${single ? `<p class="lb-full">${esc(s.narration)}</p>` : `<ul class="lb-full">${chosen.map((row) => `<li>${esc(row.title)}</li>`).join('')}</ul>`}</section>
+    const dlg = dialog(single ? '二创' : `二创 ${chosen.length} 条`, `<div class="lb-remix"><section><h3>原文案</h3>${single ? `<p class="lb-full">${esc(s.narration)}</p>` : `<ul class="lb-full">${chosen.map((row) => `<li>${esc(row.title)}</li>`).join('')}</ul>`}</section>
       <section><h3>改写要求</h3><label>改写幅度<select name="depth">${options([['same', '换说法：意思和结构不变，逐句重写'], ['angle', '换角度：保留开头钩子和节奏，换例子和场景'], ['topic', '换话题：只借结构，写一个相近的新话题']], 'angle')}</select></label>
       <label>每条写几个版本<select name="count">${options([['1', '1 个'], ['2', '2 个'], ['3', '3 个']], '1')}</select></label>
-      <label>谁来写<select name="runner">${options([['pc', '电脑上的 Claude 自动写，写不了换 GPT'], ['api', '留给智能体从接口领取']], 'pc')}</select></label>
       <label>补充要求（可不填）<textarea name="note" rows="4" maxlength="600" placeholder="例如：换成女生视角，结尾引导评论"></textarea></label>
-      <small>每个版本存成新的英文文案，原文案不动。原声对不上新内容，所以二创用 AI 配音。</small></section></div>`, '开始二创', async (d) => {
+      <small>每个版本存成新的英文文案，原文案不动。原声对不上新内容，所以二创用 AI 配音。</small>
+      <small>提交后等 AI 从接口领取，Claude、GPT、Gemini 都可以写。要让它们知道怎么做，把说明复制给它们。</small><div><button type="button" data-guide>复制给 AI 的说明</button></div></section></div>`, '提交二创', async (d) => {
       const value = (name) => $(`[name=${name}]`, d).value;
-      const done = await api('/remixes', { scriptIds: chosen.map((row) => row.id), depth: value('depth'), count: Number(value('count')), note: value('note'), runner: value('runner') });
+      const done = await api('/remixes', { scriptIds: chosen.map((row) => row.id), depth: value('depth'), count: Number(value('count')), note: value('note') });
       picked.clear();
-      return `已排队 ${done.created.length} 条二创${done.skipped.length ? `，${done.skipped.length} 条已经在写` : ''}。写好后，原文案下面会出现“有几条二创”。`;
+      return `已提交 ${done.created.length} 条二创，等 AI 领取${done.skipped.length ? `，${done.skipped.length} 条之前已提交` : ''}。写好后，原文案下面会出现“有几条二创”。`;
     });
+    $('[data-guide]', dlg).onclick = async (e) => {
+      try { await navigator.clipboard.writeText(REMIX_GUIDE()); e.target.textContent = '已复制'; } catch { $('.wf-note', dlg).textContent = '浏览器不让复制，请到“统一 API”页面看说明。'; }
+    };
+    return dlg;
   }
 
   async function act(s, name) {
@@ -390,6 +407,7 @@
   }
 
   // ---- Shared ----
+  list.innerHTML = '<p class="wf-empty">正在加载…</p>';
   async function load() {
     clearTimeout(timer);
     let moving = false;

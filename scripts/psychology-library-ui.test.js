@@ -68,7 +68,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
 
   await open('/psychology-studio-templates', '1 · 火柴人剧情');
   await has('等待制作的新画风');
-  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 2);
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 3);
   await shot('templates');
   await press('[data-tab="16:9"]');
   await has('横版待做');
@@ -122,10 +122,9 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const api = async (sub, body) => { const url = new URL(origin + '/api/psychology-studio/library' + sub); return (await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify(body) }), env, url, { user })).json(); };
   const on = (title, selector) => page.evaluate((name, inner) => [...document.querySelectorAll('.lb-item')].find((row) => row.querySelector('strong').textContent === name).querySelector(inner).click(), title, selector);
   await on('Hit 1', '[data-do=remix]');
-  await page.select('dialog [name=runner]', 'api');
   await shot('remix');
   await press('dialog [data-submit]');
-  await has('二创排队中');
+  await has('二创等 AI 领取');
   const { remix } = await api('/remixes/claim', { writer: 'gpt' });
   await api(`/remixes/${remix.id}/finish`, { writer: 'gpt', items: [{ title: 'Fresh take', narration: 'One quiet evening her questions simply ended. No anger, no speeches, only peace. That silence cost you everything.' }] });
   await open('/psychology-studio-scripts', '有 1 条二创');

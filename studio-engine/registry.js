@@ -4,12 +4,14 @@ import stickmanStory from './templates/stickman_story/template.json' with { type
 import stickmanStorySample from './templates/stickman_story/sample.json' with { type: 'json' };
 import dollIcons from './templates/doll_icons/template.json' with { type: 'json' };
 import dollIconsSample from './templates/doll_icons/sample.json' with { type: 'json' };
+import redSilhouette from './templates/red_silhouette/template.json' with { type: 'json' };
+import redSilhouetteSample from './templates/red_silhouette/sample.json' with { type: 'json' };
 
 /** `sample` is shown to the writing model as the example to follow. */
 export const STUDIO_TEMPLATES = Object.freeze([
   { ...stickmanStory, number: 1, sample: stickmanStorySample },
   { ...dollIcons, number: 2, sample: dollIconsSample },
-  { id: 'red-silhouette', number: 3, code: 'S03', name: '红色剪影' },
+  { ...redSilhouette, number: 3, sample: redSilhouetteSample },
   { id: 'emotion-atlas', number: 4, code: 'S04', name: '情绪图鉴' },
   { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人' },
   { id: 'dating-you', number: 13, code: 'S13', name: '假如你和 TA 恋爱' },

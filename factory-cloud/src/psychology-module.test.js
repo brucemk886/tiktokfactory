@@ -113,7 +113,7 @@ test("psychology result metadata remains available to the existing progress page
 test("existing sessions get the separated template entries without a database rewrite", async () => {
   const readUser = async (role, modules) => {
     const row = {id:"test-user",username:"tester",role,active:1,sidebar_modules_json:JSON.stringify(modules)};
-    const db = {prepare(sql){return {bind(){return this;},async first(){return sql.includes("factory_sessions") ? {user_id:row.id,expires_at:Date.now()+60000} : row;}};}};
+    const db = {prepare(sql){return {bind(){return this;},async first(){return sql.includes("factory_sessions") ? {...row,session_expires_at:Date.now()+60000} : row;}};}};
     return (await getSession(new Request("https://example.test/",{headers:{cookie:"lf_session=test-session"}}),db)).user;
   };
   const admin = await readUser("admin",["psychology","psychology-narrative","schulte"]);
@@ -139,7 +139,7 @@ test("existing sessions get the separated template entries without a database re
 test("admins can hide GeeLark backup without the session rewriting it back", async () => {
   const readUser = async (modules) => {
     const row = {id:"test-user",username:"tester",role:"admin",active:1,sidebar_modules_json:JSON.stringify(modules)};
-    const db = {prepare(sql){return {bind(){return this;},async first(){return sql.includes("factory_sessions") ? {user_id:row.id,expires_at:Date.now()+60000} : row;}};}};
+    const db = {prepare(sql){return {bind(){return this;},async first(){return sql.includes("factory_sessions") ? {...row,session_expires_at:Date.now()+60000} : row;}};}};
     return (await getSession(new Request("https://example.test/",{headers:{cookie:"lf_session=test-session"}}),db)).user;
   };
   const hidden = await readUser(["hub","accounts"]);

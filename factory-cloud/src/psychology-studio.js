@@ -4,7 +4,7 @@ import { cancelJob, enqueueJob } from './jobs.js';
 import { handleVideoHitVideos } from './psychology-video-hit-videos.js';
 import { guard, videoHitUser } from './psychology-video-hits.js';
 import { assetPin } from './psychology-video-hit-cleanup.js';
-import { serveWorkerMedia, studioLibrary, syncCopyJob } from './studio-library.js';
+import { serveWorkerMedia, studioLibrary, syncListening } from './studio-library.js';
 import {
   STUDIO_INTERACTION_ORIGINS,
   STUDIO_LAYOUTS,
@@ -710,9 +710,9 @@ function buildRenderCaption(topic, tpl, monetizationGoal, ctaText) {
   return `${topic.hookEn}\n\n${ctaText}\n\n${tags}`.slice(0, 2000);
 }
 
-export async function syncStudioRenderFromJob(db, job, result) {
+export async function syncStudioRenderFromJob(db, job, heard) {
   if (!job || job.type !== 'psychology-studio-render') return;
-  await syncCopyJob(db, job, result);
+  await syncListening(db, job, heard);
   try {
     const existing = await db.prepare('SELECT id, status, video_asset_id FROM psychology_studio_renders WHERE job_id = ?').bind(job.id).first();
     if (!existing) return;
@@ -861,7 +861,7 @@ export async function handlePsychologyStudio(request, env, url, session) {
   }
 
   if (sub.startsWith('/library/')) {
-    return studioLibrary(request, env, url, session.user, sub.slice('/library'.length), formatRenderRow, await getWorkerStatusSummary(db));
+    return studioLibrary(request, env, url, session.user, sub.slice('/library'.length), formatRenderRow, () => getWorkerStatusSummary(db));
   }
 
   // Bootstrap: seed defaults once, return full studio catalog + user records + recent renders

@@ -6,7 +6,7 @@ import { videoHitUser } from './psychology-video-hits.js';
 import { KOKORO_VOICES } from '../../scripts/kokoro-voices.js';
 import { boardProblem, spokenWords } from '../../scripts/studio-script.js';
 import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
-import { studioRemixes, syncRemix } from './studio-remix.js';
+import { studioRemixes } from './studio-remix.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -283,13 +283,8 @@ async function startListening(env, user, row) {
   await db.batch([job.statement, q(db, "UPDATE psychology_studio_scripts SET listen_job_id=?,listen_state='running' WHERE id=?", job.id, row.id)]);
 }
 
-/** Follows the jobs that change the copy library. Their results arrive once, with the completed job. */
-export async function syncCopyJob(db, job, { heard, remix } = {}) {
-  await syncListening(db, job, heard);
-  await syncRemix(db, job, remix);
-}
-
-async function syncListening(db, job, heard) {
+/** Follows a transcription job. `heard` arrives once, with the completed job. */
+export async function syncListening(db, job, heard) {
   if (['queued', 'running'].includes(job.status)) return;
   const row = await q(db, "SELECT * FROM psychology_studio_scripts WHERE listen_job_id=? AND listen_state='running'", job.id).first();
   if (!row) return;
@@ -482,12 +477,12 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
-    const { results } = await q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all();
-    return json({ workerStatus, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id })) });
+    const [{ results }, status] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus()]);
+    return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id })) });
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 
-  if (get && sub === '/remixes') return studioRemixes(env, user, 'GET', sub, url.searchParams);
+  if (get && sub === '/remixes') return studioRemixes(db, user.id, 'GET', sub, url.searchParams);
 
   const one = sub.match(/^\/scripts\/(sc-[0-9a-f-]{36})(?:\/(listen|remove|boards)(?:\/([a-z0-9-]+)(?:\/(generate))?)?)?$/);
   if (get) {
@@ -498,7 +493,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
 
   const body = await readJson(request), stamp = Date.now();
   check(body && typeof body === 'object' && !Array.isArray(body), '请提交 JSON 对象');
-  const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
+  const remixed = await studioRemixes(db, user.id, method, sub, url.searchParams, body);
   if (remixed) return remixed;
   if (method === 'POST' && sub === '/scripts') {
     const row = await readScript(db, user.id, body, SCRIPT_START), id = newId('sc');
@@ -534,7 +529,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   check(body.revision === row.revision, '其他页面已更新，请刷新后重试', 409);
   if (one[2] === 'remove' && method === 'POST') {
-    const { results } = await q(db, "SELECT job_id FROM psychology_studio_renders WHERE script_id=? AND status='queued' UNION ALL SELECT job_id FROM psychology_studio_remixes WHERE script_id=? AND status='waiting' AND job_id<>''", row.id, row.id).all();
+    const { results } = await q(db, "SELECT job_id FROM psychology_studio_renders WHERE script_id=? AND status='queued'", row.id).all();
     for (const render of results) await cancelJob(db, render.job_id);
     await db.batch([
       q(db, "UPDATE psychology_studio_renders SET status='cancelled',message='文案已删除',updated_at=? WHERE script_id=? AND status='queued'", stamp, row.id),

@@ -1,14 +1,8 @@
-// What a remix must be. Shared by the cloud, which hands out the task and checks the result, and the PC that writes it.
+// What a remix must be: the instruction that goes out with a request, and the check of what comes back.
 export const REMIX_DEPTHS = {
   same: 'Keep the meaning, the order of the ideas and the structure. Rewrite every sentence in fresh words.',
   angle: 'Keep the hook mechanism, the rhythm and the point. Change the angle, the examples and the situations.',
   topic: 'Borrow only the structure and the hook mechanism. Write about a closely related new topic for the same audience.',
-};
-
-export const REMIX_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['items'],
-  properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'narration', 'caption'],
-    properties: { title: { type: 'string' }, narration: { type: 'string' }, caption: { type: 'string' } } } } },
 };
 
 const wordsOf = (text) => String(text || '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
@@ -48,9 +42,4 @@ export function remixProblem(source, items, amount = 10) {
     if (items.slice(0, i).some((other) => copiedShare(other.narration, item.narration) > 0.5)) return `第 ${i + 1} 条和前面写的重复`;
   }
   return '';
-}
-
-export function parseRemix(reply) {
-  const text = String(reply || '');
-  try { return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).items; } catch { return null; }
 }

@@ -146,10 +146,9 @@ export async function getSession(request, db) {
   const token = parseCookies(request.headers.get("cookie") || "").lf_session;
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
-  const session = await db.prepare("SELECT * FROM factory_sessions WHERE token_hash = ?").bind(tokenHash).first();
-  if (!session || Number(session.expires_at) < now()) return null;
-  const row = await db.prepare("SELECT * FROM factory_users WHERE id = ?").bind(session.user_id).first();
-  if (!row || row.active === 0) return null;
+  // One query: every request waits for this, and the database can be far from the edge that answers.
+  const row = await db.prepare("SELECT u.*, s.expires_at AS session_expires_at FROM factory_sessions s JOIN factory_users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(tokenHash).first();
+  if (!row || !(Number(row.session_expires_at) >= now()) || row.active === 0) return null;
   return { token, user: toPublicUser(row) };
 }
 
