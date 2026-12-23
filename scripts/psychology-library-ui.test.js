@@ -41,9 +41,9 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const find = (id, more) => ({ externalId: id, videoUrl: 'https://www.tiktok.com/@x/video/' + id, title: 'Hit ' + id, accountName: 'x', playCount: 1230000, durationSec: 40, language: 'en', transcript: NARRATION, reason: '一天破百万', ...more });
+  const find = (id, more) => ({ externalId: id, videoUrl: 'https://www.tiktok.com/@x/video/' + id, title: 'Hit ' + id, accountName: 'x', playCount: 1230000, likeCount: 45600, commentCount: 789, shareCount: 3210, publishedAt: new Date(2026, 11, 20, 9, 30).getTime(), durationSec: 40, language: 'en', transcript: NARRATION, reason: '一天破百万', ...more });
   const finds = new URL(origin + '/api/psychology-studio/library/finds');
-  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { template: 'stickman-story' }), find('2', { style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
+  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { template: 'stickman-story' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
 
   const { default: puppeteer } = await import('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
@@ -58,21 +58,32 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const press = (selector) => page.$eval(selector, (el) => el.click());
 
   await open('/psychology-studio-daily', '剪纸小人');
-  await has('还有 2 条文案、1 个新画风等你确认');
+  assert.equal(await page.$eval('.lb-count', (el) => el.textContent), '1');
+  await has('上次更新');
+  await has('2026-12-20');
   await shot('daily');
   await press('[data-decide=import]');
   await has('已进入待制作');
   await has('没有等你确认的新画风');
-  await press('[data-ok]');
-  await has('文案已通过');
 
   await open('/psychology-studio-templates', '1 · 火柴人剧情');
   await has('等待制作的新画风');
-  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 1);
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 2);
   await shot('templates');
+  await press('[data-tab="16:9"]');
+  await has('横版待做');
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('可出片')).length), 2);
+  await shot('templates-wide');
 
   await open('/psychology-studio-scripts', 'Hit 1');
-  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['每日待确认', '视频文案', '视频模板', 'YouTube 长视频', '选题库']);
+  assert.deepEqual(await page.$$eval('.lb-row h2', (heads) => heads.map((el) => el.textContent)), ['Hit 2', 'Hit 1'], 'the most played hit comes first');
+  await has('250 万');
+  await shot('copy');
+  await press('[data-tab=long]');
+  await has('还没有长视频文案');
+  await press('[data-tab=short]');
+  await has('Hit 1');
+  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['爆款监控', '视频文案', '视频模板', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
   await page.type('dialog [name=narration]', NARRATION);
@@ -83,6 +94,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await press('.lb-row [data-do=film]');
   await page.waitForSelector('dialog [value="16:9"]');
   await shot('film');
+  await press('dialog [value="16:9"]');
   await press('dialog [data-submit]');
   await has('已排队 2 条视频');
   await has('出片电脑没有在线');

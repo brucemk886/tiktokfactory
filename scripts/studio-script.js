@@ -18,10 +18,41 @@ function moments(value, out = []) {
   return out;
 }
 
+const isColor = (value) => value === undefined || value === null || value === '' || /^#[0-9a-f]{6}$/i.test(value);
+
+/** Checks for templates whose shots hold `actors` and `items` (paper theatre). */
+function theatreProblem(shot, template) {
+  const places = new Set(Object.keys(template.places).flatMap((key) => key.split('/').map((name) => name.trim())));
+  const list = (value) => (Array.isArray(value) ? value : []);
+  if (shot.set !== undefined && !Object.hasOwn(template.sets, shot.set)) return `用了模板没有的场景 ${shot.set}`;
+  for (const actor of list(shot.actors)) {
+    if (!actor?.id) return '有角色没写 id';
+    if (!places.has(actor.place)) return `用了模板没有的位置 ${actor.place}`;
+    for (const step of [actor, ...list(actor.do)]) {
+      if (step !== actor && step?.at === undefined) return `的角色 ${actor.id} 有动作没写时间 at`;
+      if (step.eyes !== undefined && !template.eyes.includes(step.eyes)) return `用了模板没有的表情 ${step.eyes}`;
+      if (step.arms !== undefined && !template.arms.includes(step.arms)) return `用了模板没有的手势 ${step.arms}`;
+      if (step.go !== undefined && !places.has(step.go)) return `用了模板没有的位置 ${step.go}`;
+    }
+  }
+  for (const item of list(shot.items)) {
+    if (!Object.hasOwn(template.icons, item?.icon)) return `用了模板没有的图标 ${item?.icon}`;
+    if (item.at === undefined) return `的图标 ${item.icon} 没写时间 at`;
+    if (!isColor(item.color)) return `的颜色 ${item.color} 应写成 #RRGGBB`;
+  }
+  if (list(shot.items).filter((item) => item.icon !== 'yarn').length > 5) return '的图标超过 5 张';
+  if (shot.phrases !== undefined && spokenWords(list(shot.phrases).join(' ')).map(plain).join(' ') !== spokenWords(shot.say).map(plain).join(' ')) return '的字幕断句 phrases 和旁白对不上';
+  return '';
+}
+
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
   const shots = board?.shots;
   if (!Array.isArray(shots) || !shots.length) return '还没有分镜';
+  if (template?.icons) {
+    const colors = [board.accent, ...Object.values(board.cast || {}).flatMap((who) => [who?.color, who?.knit])];
+    if (!colors.every(isColor)) return '角色颜色应写成 #RRGGBB';
+  }
   const text = spokenWords(narration).map(plain), said = [];
   for (const [index, shot] of shots.entries()) {
     const where = `第 ${index + 1} 个镜头`;
@@ -37,6 +68,8 @@ export function boardProblem(board, narration, template) {
     for (const prop of Array.isArray(shot.props) ? shot.props : []) {
       if (template?.props && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
     }
+    const flaw = template?.icons ? theatreProblem(shot, template) : '';
+    if (flaw) return where + flaw;
     if (template?.poses) {
       const known = new Set([...Object.keys(template.poses.turns), ...template.poses.faces, ...template.poses.bodies]);
       for (const member of Array.isArray(shot.cast) ? shot.cast : []) {

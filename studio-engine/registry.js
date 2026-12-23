@@ -2,11 +2,13 @@
 // template.json. `number` is the number the owner knows the style by. An entry without `sample` is still being made.
 import stickmanStory from './templates/stickman_story/template.json' with { type: 'json' };
 import stickmanStorySample from './templates/stickman_story/sample.json' with { type: 'json' };
+import dollIcons from './templates/doll_icons/template.json' with { type: 'json' };
+import dollIconsSample from './templates/doll_icons/sample.json' with { type: 'json' };
 
 /** `sample` is shown to the writing model as the example to follow. */
 export const STUDIO_TEMPLATES = Object.freeze([
   { ...stickmanStory, number: 1, sample: stickmanStorySample },
-  { id: 'doll-icons', number: 2, code: 'S02', name: '黑底小人偶' },
+  { ...dollIcons, number: 2, sample: dollIconsSample },
   { id: 'red-silhouette', number: 3, code: 'S03', name: '红色剪影' },
   { id: 'emotion-atlas', number: 4, code: 'S04', name: '情绪图鉴' },
   { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人' },

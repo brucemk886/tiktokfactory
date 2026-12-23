@@ -1,0 +1,103 @@
+{
+  "id": "doll-icons",
+  "code": "S02",
+  "name": "纸艺双人小剧场",
+  "description": "彩色剪纸舞台上一高一矮两个角色，每说到一个关键词就从上方垂下一张图标卡片，字幕写在前景纸山上。适合讲友情、依恋、边界这类话题。",
+  "engine": "studio-engine",
+  "ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "audio": [
+    "original",
+    "tts"
+  ],
+  "seconds": [
+    15,
+    180
+  ],
+  "options": {
+    "accent": {
+      "label": "字幕重点色（不填就跟随场景）",
+      "type": "color",
+      "default": ""
+    }
+  },
+  "shot": {
+    "say": "这一段旁白原文，带标点",
+    "phrases": "可选。字幕怎么断句，每句 1–3 个词，*星号* 里的词贴重点色纸条；不写就自动断句",
+    "set": "场景配色，不写就按顺序轮换",
+    "actors": "角色列表：id, place, at 出场时刻（默认镜头开始）, out 离场时刻（沉到纸山后面）, eyes, arms, do:[{at, eyes, arms, go 走到哪个位置, for 走几秒}]",
+    "items": "卡片列表：icon, at 出现时刻, cross 打叉时刻（卡片会歪掉）, label 卡片下方的字, color 卡片底色。位置自动排，一个镜头最多 5 张"
+  },
+  "sets": {
+    "dawn": "橙粉暖色",
+    "mint": "薄荷绿",
+    "lilac": "淡紫",
+    "sunny": "明黄",
+    "rain": "灰蓝，低落的内容用"
+  },
+  "places": {
+    "left / right": "两人分站两边",
+    "nearleft / nearright": "靠近",
+    "farleft / farright": "更远",
+    "pairleft / pairright": "站在一起（横版偏左）",
+    "solo": "单人",
+    "expert": "专家"
+  },
+  "cast": "a 蓝色高个、b 橙色矮个是默认角色。可改 shape: tall|round，color，knit 毛衣色，top: tuft|leaf|cap|grey，outfit:'coat' 眼镜加领结",
+  "eyes": [
+    "open",
+    "closed",
+    "happy",
+    "sad"
+  ],
+  "arms": [
+    "down",
+    "up",
+    "wave",
+    "reach",
+    "hold",
+    "think",
+    "hug",
+    "shrug"
+  ],
+  "icons": {
+    "yarn": "特殊：两人手里牵一根红毛线，不占卡片位置；text 挂一个小牌",
+    "photo": "两人合照；love 加爱心",
+    "heart": "爱心",
+    "hourglass": "沙漏：时间、忙",
+    "moons": "月相：过了好几个月",
+    "sun": "太阳：每天",
+    "calendar": "日历；fill 秒数后逐格打勾",
+    "mute": "静音：沉默",
+    "dice": "骰子：偶然",
+    "mug": "两杯咖啡：见面",
+    "gem": "宝石：稀有",
+    "rulebook": "规则书",
+    "phone": "手机",
+    "phone_msg": "没回的消息",
+    "phone_missed": "未接来电",
+    "house": "房子",
+    "plug_join": "插头接上插座：重新连上；join 秒后接通",
+    "bubble": "对话泡；text 文字",
+    "awkward": "尴尬脸",
+    "weight": "砝码：负担；text 上面的字",
+    "tag": "名词牌：text 大字，sub 小字",
+    "chain": "链环：纽带",
+    "anchor": "船锚：信任",
+    "gear": "齿轮：维护",
+    "umbrella": "雨伞：安全",
+    "compass": "乱转的指南针：怀疑",
+    "bell": "数字往上跳的提醒",
+    "storm": "雨云：低谷",
+    "trophy": "奖杯",
+    "key": "钥匙：理解",
+    "roots": "树和根：根基",
+    "eye": "眼睛",
+    "question": "问号",
+    "shield": "盾牌",
+    "drop": "汗滴",
+    "check": "对勾"
+  }
+}
