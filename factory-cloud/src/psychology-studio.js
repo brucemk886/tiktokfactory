@@ -4,6 +4,7 @@ import { cancelJob, enqueueJob } from './jobs.js';
 import { handleVideoHitVideos } from './psychology-video-hit-videos.js';
 import { guard, videoHitUser } from './psychology-video-hits.js';
 import { assetPin } from './psychology-video-hit-cleanup.js';
+import { serveWorkerMedia, studioLibrary, syncListening } from './studio-library.js';
 import {
   STUDIO_INTERACTION_ORIGINS,
   STUDIO_LAYOUTS,
@@ -67,251 +68,6 @@ export const STUDIO_CARD_LIBRARY = Object.freeze([
   { id: 'life-reset', label: '重启人生 · Reset Life', url: `${CARD_HOST}life-reset.webp`, tags: ['life', 'reset', 'second-chance', 'regret', 'subconscious'] },
   { id: 'life-friends', label: '家人挚友 · Family', url: `${CARD_HOST}life-friends.webp`, tags: ['life', 'family', 'dinner', 'home', 'human_nature'] },
   { id: 'life-truth', label: '人生使命 · Purpose', url: `${CARD_HOST}life-truth.webp`, tags: ['life', 'personality', 'purpose', 'meaning', 'mission'] },
-]);
-
-export const DEFAULT_TEMPLATES = Object.freeze([
-  // ==================== 5 HORIZONTAL YOUTUBE 16:9 TEMPLATES ====================
-  {
-    builtinKey: 'h01-yt-score-quiz',
-    name: 'H01 · YT 3图隐藏积分连测（16:9 横版）',
-    description: '平台原生 · 广告分成主力：规则开场 → 3 张无字竖图+倒计时 → 翻 1/2/3 隐藏分 → 末尾分段结果（支持 6 图高点击封面预览）。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_score_quiz',
-    theme: 'warm_linen',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'ad_revenue',
-      badgeText: 'PERSONALITY QUIZ',
-      hookSec: 2.5,
-      countdownSec: 6.0,
-      revealSec: 2.8,
-      ctaSec: 4.2,
-      cardRadius: 18,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'POINTS',
-      fontStyle: 'serif',
-      ctaOverride: 'Comment your total score & result below ✨',
-    },
-  },
-  {
-    builtinKey: 'h02-yt-this-or-that',
-    name: 'H02 · YT This or That 审美二选一（16:9 横版）',
-    description: '平台原生 · 起号/分成双适：左右超大高清双图 + 居中 OR 徽章 + 0算分解压连刷，批产速度最快。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_this_or_that',
-    theme: 'cream_editorial',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'growth',
-      badgeText: 'THIS OR THAT',
-      hookSec: 2.2,
-      countdownSec: 5.0,
-      revealSec: 2.6,
-      ctaSec: 3.0,
-      cardRadius: 20,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'OR',
-      fontStyle: 'editorial',
-      ctaOverride: 'Left or Right? Drop your picks in the comments ✨',
-    },
-  },
-  {
-    builtinKey: 'h03-yt-linen-quiz',
-    name: 'H03 · YT 4~6格多图直觉解读（16:9 横版）',
-    description: '平台原生 · 广告分成：暖亚麻纸底同屏 4~6 张复古标签氛围卡 + 聚光灯逐项心理点评，适合单题深讲与多题连播。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_linen_quiz',
-    theme: 'warm_linen',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'ad_revenue',
-      badgeText: 'PERSONALITY QUIZ',
-      hookSec: 2.4,
-      countdownSec: 5.0,
-      revealSec: 3.2,
-      ctaSec: 3.0,
-      cardRadius: 16,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'YOUR PICK',
-      fontStyle: 'serif',
-      ctaOverride: 'Comment your pick below — next question coming up',
-    },
-  },
-  {
-    builtinKey: 'h04-yt-ranked-reveal',
-    name: 'H04 · YT 深度榜单/心理拆解（16:9 横版）',
-    description: '平台原生 · 高 RPM 分成：杂志风倒数排名（#04 → #01），左侧视觉锚点大图 + 右侧心理洞察条，适合职场/红旗/吸引力深度盘点。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_ranked_reveal',
-    theme: 'dark_gold',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'ad_revenue',
-      badgeText: 'PSYCHOLOGY RANKING',
-      hookSec: 2.4,
-      countdownSec: 4.5,
-      revealSec: 3.8,
-      ctaSec: 3.4,
-      cardRadius: 18,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'TOP',
-      fontStyle: 'editorial',
-      ctaOverride: 'Which rank described you best? Subscribe for more ✨',
-    },
-  },
-  {
-    builtinKey: 'h05-yt-card-cut',
-    name: 'H05 · YT 沉浸式人生卡牌淘汰（16:9 横版）',
-    description: '网站同款交互 · 独立站引流/分成：横屏复刻 DeepPersonaAI 卡牌台，5张电影感卡牌展开 → 逐张敲章 CUT 淘汰 → 终局保留牌导流完整版。',
-    platform: 'youtube_long',
-    ratio: '16:9',
-    layout: 'yt_card_cut',
-    theme: 'dark_gold',
-    config: {
-      interactionOrigin: 'website',
-      monetizationGoal: 'site_traffic',
-      badgeText: 'LIFE CUT CHALLENGE',
-      hookSec: 2.4,
-      countdownSec: 5.0,
-      revealSec: 3.2,
-      ctaSec: 3.6,
-      cardRadius: 18,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'CUT',
-      fontStyle: 'editorial',
-      ctaOverride: 'Finish all 10 cards & unlock your profile → DeepPersonaAI',
-    },
-  },
-  // ==================== 5 VERTICAL TIKTOK / SHORTS 9:16 TEMPLATES ====================
-  {
-    builtinKey: 'v01-grid-elimination',
-    name: 'V01 · 竖版四宫格连续淘汰（TikTok 9:16）',
-    description: '网站同款交互 · 引流/起号主力：复刻 DeepPersonaAI Love Cut，2×2 卡片 + 3s 倒计时 + 红色 CUT 敲章淘汰 + 新卡入场。',
-    platform: 'tiktok',
-    ratio: '9:16',
-    layout: 'grid_elimination',
-    theme: 'dark_gold',
-    config: {
-      interactionOrigin: 'website',
-      monetizationGoal: 'site_traffic',
-      badgeText: 'ONE HAS TO GO',
-      hookSec: 2.2,
-      countdownSec: 3.5,
-      revealSec: 3.2,
-      ctaSec: 3.0,
-      cardRadius: 16,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'CUT',
-      fontStyle: 'editorial',
-      ctaOverride: '',
-    },
-  },
-  {
-    builtinKey: 'v02-versus-duel',
-    name: 'V02 · 竖版上下极限二选一（TikTok / Shorts 9:16）',
-    description: '平台原生 · 极速起号：上下双图满屏对撞 + 居中脉冲 VS 徽章 + 扎心反转代价，15 秒强争议拉评论破千粉。',
-    platform: 'tiktok',
-    ratio: '9:16',
-    layout: 'versus_duel',
-    theme: 'midnight_mood',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'growth',
-      badgeText: 'IMPOSSIBLE CHOICE',
-      hookSec: 2.0,
-      countdownSec: 3.5,
-      revealSec: 4.0,
-      ctaSec: 2.8,
-      cardRadius: 14,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'VS',
-      fontStyle: 'bold_sans',
-      ctaOverride: '',
-    },
-  },
-  {
-    builtinKey: 'v03-pick-card-reveal',
-    name: 'V03 · 竖版四图第一眼潜意识（TikTok / Shorts 9:16）',
-    description: '平台原生 · 起号/引流：01–04 编号四图秒选 + 3秒心跳倒计时 + 逐张放大扎心解读，强拉暂停与重播率。',
-    platform: 'youtube_shorts',
-    ratio: '9:16',
-    layout: 'pick_card_reveal',
-    theme: 'cream_editorial',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'growth',
-      badgeText: 'SUBCONSCIOUS TEST',
-      hookSec: 2.0,
-      countdownSec: 3.5,
-      revealSec: 2.6,
-      ctaSec: 2.6,
-      cardRadius: 16,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'PICKED',
-      fontStyle: 'editorial',
-      ctaOverride: 'Pause on your number — did it call you out?',
-    },
-  },
-  {
-    builtinKey: 'v04-vertical-midform-quiz',
-    name: 'V04 · 竖版 61s+ 中视频多轮连测（TikTok 9:16）',
-    description: '平台原生 · TikTok 61s+ 广告分成专用：6 轮连续 3 图隐藏积分测试 + 末尾总分原型揭晓，实渲自动稳过 62 秒 Creator Rewards 门槛。',
-    platform: 'tiktok',
-    ratio: '9:16',
-    layout: 'vertical_midform_quiz',
-    theme: 'warm_linen',
-    config: {
-      interactionOrigin: 'native',
-      monetizationGoal: 'ad_revenue',
-      badgeText: '60s SCORE QUIZ',
-      hookSec: 2.6,
-      countdownSec: 5.5,
-      revealSec: 2.8,
-      ctaSec: 4.0,
-      cardRadius: 16,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'PTS',
-      fontStyle: 'serif',
-      ctaOverride: 'Comment your total score & follow for Part 2 ✨',
-    },
-  },
-  {
-    builtinKey: 'v05-budget-auction-card',
-    name: 'V05 · 竖版 100万预算拍卖/依恋卡（TikTok 9:16）',
-    description: '网站同款交互 · 独立站引流主力：1:1 对齐 DeepPersonaAI 交互，顶部 $1,000,000 实时扣减预算槽 + 标价/情境卡勾选锁定 + 强钩子导流。',
-    platform: 'tiktok',
-    ratio: '9:16',
-    layout: 'budget_auction_card',
-    theme: 'midnight_mood',
-    config: {
-      interactionOrigin: 'website',
-      monetizationGoal: 'site_traffic',
-      badgeText: '$1,000,000 LIFE AUCTION',
-      hookSec: 2.2,
-      countdownSec: 3.8,
-      revealSec: 3.2,
-      ctaSec: 3.4,
-      cardRadius: 18,
-      showProgressBar: true,
-      showTickSound: true,
-      stampText: 'CLAIMED',
-      fontStyle: 'editorial',
-      ctaOverride: 'Try the full $1M budget challenge → link in bio ✨',
-    },
-  },
 ]);
 
 export const YT_VIRAL_TOPICS = Object.freeze([
@@ -719,64 +475,11 @@ export async function ensureStudioSeeded(db, ownerId) {
 
   const stamp = now();
   const stmts = [];
-  const existingTemplates = await db
-    .prepare('SELECT id, builtin_key, is_builtin FROM psychology_studio_templates WHERE owner_id = ? AND deleted_at = 0')
-    .bind(ownerId)
-    .all();
-  const existingRows = existingTemplates.results || [];
   const existingTopics = await db
     .prepare('SELECT title FROM psychology_studio_topics WHERE owner_id = ? AND deleted_at = 0')
     .bind(ownerId)
     .all();
   const existingTopicTitles = new Set((existingTopics.results || []).map((r) => r.title));
-
-  // Sync the 5 horizontal (H01–H05) + 5 vertical (V01–V05) built-in templates cleanly while preserving custom templates
-  const legacyBuiltinMap = {
-    't01-grid-elimination': 'v01-grid-elimination',
-    't02-versus-duel': 'v02-versus-duel',
-    't03-yt-linen-quiz': 'h03-yt-linen-quiz',
-    't04-pick-card-reveal': 'v03-pick-card-reveal',
-  };
-  const builtinByKey = new Map();
-  for (const row of existingRows) {
-    if (!row.is_builtin) continue;
-    const normalizedKey = legacyBuiltinMap[row.builtin_key] || row.builtin_key;
-    builtinByKey.set(normalizedKey, row.id);
-  }
-  DEFAULT_TEMPLATES.forEach((tpl, idx) => {
-    const ts = stamp - idx * 1000;
-    const matchId = builtinByKey.get(tpl.builtinKey);
-    if (matchId) {
-      stmts.push(
-        db.prepare(`
-          UPDATE psychology_studio_templates
-          SET name = ?, description = ?, platform = ?, ratio = ?, layout = ?, theme = ?, config_json = ?, builtin_key = ?, updated_at = ?
-          WHERE id = ? AND owner_id = ?
-        `).bind(tpl.name, tpl.description, tpl.platform, tpl.ratio, tpl.layout, tpl.theme, JSON.stringify(tpl.config), tpl.builtinKey, ts, matchId, ownerId)
-      );
-    } else {
-      stmts.push(
-        db.prepare(`
-          INSERT INTO psychology_studio_templates
-            (id, owner_id, name, description, platform, ratio, layout, theme, config_json, is_builtin, builtin_key, enabled, created_at, updated_at, deleted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, ?, ?, 0)
-        `).bind(
-          `tpl-${crypto.randomUUID().slice(0, 12)}`,
-          ownerId,
-          tpl.name,
-          tpl.description,
-          tpl.platform,
-          tpl.ratio,
-          tpl.layout,
-          tpl.theme,
-          JSON.stringify(tpl.config),
-          tpl.builtinKey,
-          ts,
-          ts,
-        )
-      );
-    }
-  });
 
   // Seed topics for fresh accounts, or append new v2/v3 showcase topics on upgrade without restoring deleted items
   const upgradeTopics = [...YT_VIRAL_TOPICS, ...V3_EXTRA_TOPICS];
@@ -1007,8 +710,9 @@ function buildRenderCaption(topic, tpl, monetizationGoal, ctaText) {
   return `${topic.hookEn}\n\n${ctaText}\n\n${tags}`.slice(0, 2000);
 }
 
-export async function syncStudioRenderFromJob(db, job) {
+export async function syncStudioRenderFromJob(db, job, heard) {
   if (!job || job.type !== 'psychology-studio-render') return;
+  await syncListening(db, job, heard);
   try {
     const existing = await db.prepare('SELECT id, status, video_asset_id FROM psychology_studio_renders WHERE job_id = ?').bind(job.id).first();
     if (!existing) return;
@@ -1133,6 +837,7 @@ export async function tickStudioPlans(env) {
 }
 
 export async function handlePsychologyStudio(request, env, url, session) {
+  if (url.pathname.startsWith('/api/worker/studio-media/')) return serveWorkerMedia(request, env, url);
   if (url.pathname.startsWith('/api/worker/studio-card-image/') || url.pathname.startsWith('/api/psychology-studio/card-images/')) {
     if(request.method!=='GET') assertSameOrigin(request,url);
     return (await import('./studio-variant-images.js')).handleStudioVariantImages(request,env,url,session);
@@ -1153,6 +858,10 @@ export async function handlePsychologyStudio(request, env, url, session) {
 
   if (/^\/(workflow|versions|plans|series|episodes)(\/|$)/.test(sub)) {
     return (await import('./studio-workflow.js')).studioWorkflow(request,env,url,session.user,sub,studioBank,formatRenderRow);
+  }
+
+  if (sub.startsWith('/library/')) {
+    return studioLibrary(request, env, url, session.user, sub.slice('/library'.length), formatRenderRow, await getWorkerStatusSummary(db));
   }
 
   // Bootstrap: seed defaults once, return full studio catalog + user records + recent renders

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import skia
 
+from core.timing import align
+
 FPS = 30
 film = None
 
@@ -49,8 +51,11 @@ def main():
     script = json.loads(Path(args.script).read_text('utf-8'))
     words = json.loads(Path(args.words).read_text('utf-8'))
     duration = probe_duration(args.ffprobe, args.audio)
-    setup = (script, words, duration, args.ratio)
-    _open(*setup)  # Report script errors before any worker starts.
+    try:
+        setup = (script, align(script['shots'], words), duration, args.ratio)
+        _open(*setup)  # Report script errors before any worker starts.
+    except (ValueError, KeyError) as error:
+        sys.exit(f'script error: {error}')
     if args.stills is not None:
         folder = Path(args.out)
         folder.mkdir(parents=True, exist_ok=True)

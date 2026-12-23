@@ -6,12 +6,12 @@ import { fixture } from './psychology-cloud-test-fixture.js';
 import { canAccessPath } from './sidebar.js';
 import { claimTypeFilter } from './jobs.js';
 import {
-  DEFAULT_TEMPLATES,
   DEFAULT_TOPICS,
   STUDIO_API_BASE,
   handlePsychologyStudio,
   handleStudioWorkerUpload,
 } from './psychology-studio.js';
+import { seedLegacyTemplates } from './studio-legacy-templates.fixture.js';
 import { buildStudioStoryboard } from '../../scripts/psychology-studio-storyboard.js';
 
 const ORIGIN = 'https://factory.test';
@@ -62,7 +62,7 @@ test('psychology-studio enforces admin-only module access and page routes', asyn
   assert.equal(crossSite.status, 403);
 });
 
-test('bootstrap seeds curated topics and templates once and respects deletions', async (t) => {
+test('bootstrap seeds curated topics once and respects deletions', async (t) => {
   const { env } = await fixture(t);
   const call = makeCall(env);
 
@@ -70,23 +70,7 @@ test('bootstrap seeds curated topics and templates once and respects deletions',
   assert.equal(res1.status, 200);
   const data1 = await res1.json();
   assert.equal(data1.topics.length, DEFAULT_TOPICS.length);
-  assert.equal(data1.templates.length, DEFAULT_TEMPLATES.length);
-  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '16:9').length, 5);
-  assert.equal(data1.templates.filter((tpl) => tpl.ratio === '9:16').length, 5);
-  for (const layout of [
-    'yt_score_quiz',
-    'yt_this_or_that',
-    'yt_linen_quiz',
-    'yt_ranked_reveal',
-    'yt_card_cut',
-    'grid_elimination',
-    'versus_duel',
-    'pick_card_reveal',
-    'vertical_midform_quiz',
-    'budget_auction_card',
-  ]) {
-    assert.ok(data1.templates.some((tpl) => tpl.layout === layout), `missing layout ${layout}`);
-  }
+  assert.equal(data1.templates.length, 0);
   assert.equal(data1.monetizationGoals.length, 3);
   assert.equal(data1.interactionOrigins.length, 2);
   assert.ok(data1.cardLibrary.length >= 20);
@@ -105,6 +89,7 @@ test('bootstrap seeds curated topics and templates once and respects deletions',
 test('topic and template CRUD works end-to-end with validation and builtin protection', async (t) => {
   const { env } = await fixture(t);
   const call = makeCall(env);
+  await seedLegacyTemplates(env.DB);
   const boot = await (await call('/bootstrap')).json();
 
   // Create custom topic
@@ -214,31 +199,6 @@ test('AI topic generation parses structured JSON and auto-attaches card images',
   assert.ok(data.topics[0].options[0].imageUrl.startsWith('https://'));
 });
 
-test('v1 accounts seamlessly upgrade to 5 vertical + 5 horizontal builtins while preserving custom templates', async (t) => {
-  const { env, sqlite } = await fixture(t);
-  const nowMs = Date.now();
-  sqlite.prepare(`
-    INSERT INTO psychology_studio_templates
-      (id, owner_id, name, description, platform, ratio, layout, theme, config_json, is_builtin, builtin_key, enabled, created_at, updated_at, deleted_at)
-    VALUES
-      ('old-b1', 'admin', 'Old T01', '', 'tiktok', '9:16', 'grid_elimination', 'dark_gold', '{}', 1, 't01-grid-elimination', 1, ?, ?, 0),
-      ('old-b3', 'admin', 'Old T03', '', 'youtube_long', '16:9', 'yt_linen_quiz', 'warm_linen', '{}', 1, 't03-yt-linen-quiz', 1, ?, ?, 0),
-      ('user-c1', 'admin', 'My Custom', '', 'tiktok', '9:16', 'versus_duel', 'midnight_mood', '{}', 0, '', 1, ?, ?, 0)
-  `).run(nowMs, nowMs, nowMs, nowMs, nowMs, nowMs);
-
-  const call = makeCall(env);
-  const res = await call('/bootstrap');
-  assert.equal(res.status, 200);
-  const data = await res.json();
-  const builtins = data.templates.filter((tpl) => tpl.isBuiltin);
-  const customs = data.templates.filter((tpl) => !tpl.isBuiltin);
-  assert.equal(builtins.length, 10);
-  assert.equal(builtins.filter((tpl) => tpl.ratio === '16:9').length, 5);
-  assert.equal(builtins.filter((tpl) => tpl.ratio === '9:16').length, 5);
-  assert.equal(customs.length, 1);
-  assert.equal(customs[0].id, 'user-c1');
-});
-
 test('V04 TikTok midform storyboard crosses 61s Creator Rewards threshold and render queue ingests MP4 into Material Library', async (t) => {
   const { env, sqlite } = await fixture(t);
   const r2Store = new Map();
@@ -271,6 +231,7 @@ test('V04 TikTok midform storyboard crosses 61s Creator Rewards threshold and re
     .run(JSON.stringify(['psychology-studio', 'psychology-video-hits', 'youtube', 'psychology-publish']));
 
   const call = makeCall(env, { ...ADMIN, sidebarModules: ['psychology-studio', 'psychology-video-hits'] });
+  await seedLegacyTemplates(env.DB);
   const boot = await (await call('/bootstrap')).json();
   const v04 = boot.templates.find((tpl) => tpl.layout === 'vertical_midform_quiz');
   const topic = boot.topics[0];
@@ -283,7 +244,7 @@ test('V04 TikTok midform storyboard crosses 61s Creator Rewards threshold and re
   // Worker claim filter blocks older workers without psychologyStudioRender capability
   const oldFilter = claimTypeFilter({ workerId: 'old-w' });
   assert.match(oldFilter.sql, /psychology-studio-render/);
-  const newFilter = claimTypeFilter({ workerId: 'new-w', psychologyStudioRender: true });
+  const newFilter = claimTypeFilter({ workerId: 'new-w', psychologyStudioRender: true, studioEngine: true });
   assert.doesNotMatch(newFilter.sql, /psychology-studio-render/);
 
   // Enqueue MP4 render via API
@@ -346,6 +307,7 @@ test('psychology-studio frontend HTML includes required console stylesheets and 
 
 test('topic previews select compatible enabled templates and prioritize the chosen platform', async (t) => {
   const { env } = await fixture(t);
+  await seedLegacyTemplates(env.DB);
   const { topics, templates, layouts } = await (await makeCall(env)('/bootstrap')).json();
   const { runInNewContext } = await import('node:vm');
   const window = {};
@@ -368,6 +330,7 @@ test('topic previews select compatible enabled templates and prioritize the chos
 
 test('a two-card YouTube duel renders one round without adding unrelated cards', async (t) => {
   const { env } = await fixture(t);
+  await seedLegacyTemplates(env.DB);
   const { topics, templates } = await (await makeCall(env)('/bootstrap')).json();
   const pair = topics.find(t => t.gameplay === 'versus' && t.options.length === 2);
   const tpl = templates.find(t => t.layout === 'yt_this_or_that');

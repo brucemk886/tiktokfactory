@@ -146,7 +146,7 @@ async function laneLoop(context, lane) {
     try {
       claimed = await request(context, "/api/worker/claim", {
         method: "POST",
-        body: { psychologyStudioRender: true, psychologyVideoCleanup:true, psychologyVideoRemix:true, psychologyVideoTransfer:true, psychologyPublishRetry: true, psychologyBatchUpload: typeof context.uploadOfficialAsset === "function", workerId: context.workerId, lane: lane.name, assignedOnly: context.settings.assignedOnly === true, ...lane.claim }
+        body: { psychologyStudioRender: true, studioEngine: true, psychologyVideoCleanup:true, psychologyVideoRemix:true, psychologyVideoTransfer:true, psychologyPublishRetry: true, psychologyBatchUpload: typeof context.uploadOfficialAsset === "function", workerId: context.workerId, lane: lane.name, assignedOnly: context.settings.assignedOnly === true, ...lane.claim }
       });
     } catch (error) {
       console.error(`拉单失败（${lane.name}）：`, error.message || error);

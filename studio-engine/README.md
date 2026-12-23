@@ -45,5 +45,6 @@ Keep text out of the top 150 px and bottom 340 px in 9:16, where the TikTok inte
 - Moments are written against the words, never as absolute seconds, so a script works with any voice: `"@guy"`, `"@guy#2"` (second
   time it is said in this shot), `"@guy+0.2"`, `"@start"`, `"@end-0.3"`, `"+1.2"` (seconds after the shot starts).
 - `words.json` is `[{"text": "why", "start": 0.12, "end": 0.38}]`, in seconds and in order, for both kinds of audio.
+  `render.py` aligns it with the narration first, so a word that was recognised or tokenised differently still gets a time.
 
 Stick-figure positions are metres: x = 0 is the centre, a person is about 1.8 m tall, and z is the height above the floor.

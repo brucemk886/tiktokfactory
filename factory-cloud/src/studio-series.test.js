@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { seedLegacyTemplates } from './studio-legacy-templates.fixture.js';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { fixture } from './psychology-cloud-test-fixture.js';
@@ -31,6 +32,7 @@ async function setup(t) {
       assert.equal(res.status, 201, await res.clone().text());
     }
   };
+  await seedLegacyTemplates(env.DB);
   const { topics, templates } = await call('/bootstrap');
   const love = topics.find(x => x.title.includes('只能保留一项'));
   const tpl = layout => templates.find(x => x.layout === layout).id;

@@ -1,5 +1,6 @@
 import {handlePsychologyReceivingReport} from './psychology-receiving-report.js';
 import {handlePsychologyStudio} from './psychology-studio.js';
+import {STUDIO_MEDIA_UPLOAD,handleStudioMediaUpload} from './studio-library.js';
 import {handlePsychologyBenchmarks} from './psychology-benchmarks.js';
 import {handlePsychologyOneReport} from './psychology-one-report.js';
 import {handleVideoHitCleanup,collectVideoHitAssets} from './psychology-video-hit-cleanup.js';
@@ -76,6 +77,7 @@ export default {
       if (authResponse) return authResponse;
 
       if(url.pathname.startsWith('/api/integrations/psychology/video-hits/videos/')) return await handleVideoHitVideos(request,env,url,null);
+      if(url.pathname.startsWith(STUDIO_MEDIA_UPLOAD)) return await handleStudioMediaUpload(request,env,url);
       if(url.pathname.startsWith('/api/integrations/psychology/video-hits/assets/')) return await handleVideoHitAssets(request,env,url,null);
       if (url.pathname === '/api/v1/factory/remake-image') {
         const { authenticate } = await import('./factory-api.js');

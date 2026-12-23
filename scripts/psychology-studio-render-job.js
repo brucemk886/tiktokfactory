@@ -1,4 +1,4 @@
-// Local Remotion MP4 Renderer for Psychology Studio (supports all 10 H01-H05 + V01-V05 templates).
+// Local Remotion MP4 Renderer for Psychology Studio (quiz layouts, long episodes and studio-engine films).
 // Invoked automatically by scripts/factory-cloud-worker.js OR directly via CLI:
 //   node scripts/psychology-studio-render-job.js <payload.json> <job.json>
 import crypto from 'node:crypto';
@@ -9,6 +9,7 @@ import { readConfig } from './video-core.js';
 import { resolveStorageDirs } from './storage-paths.js';
 import { generateStudioSoundtrackWav } from './psychology-studio-audio.js';
 import { renderEpisode } from './psychology-episode-render.js';
+import { listen, renderFilm } from './psychology-film-render.js';
 
 const root = process.cwd();
 const payloadPath = process.argv[2];
@@ -131,6 +132,17 @@ function probeVideo(filePath) {
 
 async function main() {
   const spec = payload.spec;
+  const progress = (value) => patchJob({ status: 'running', ...value });
+  if (spec?.kind === 'listen') {
+    const heard = await listen({ spec, root, jobDir, config, patch: progress });
+    fs.rmSync(jobDir, { recursive: true, force: true });
+    return patchJob({ status: 'done', percent: 100, message: `识别到 ${heard.words.length} 个词`, heard, results: [] });
+  }
+  if (spec?.kind === 'film') {
+    const name = `${safeId}-${spec.ratio === '16:9' ? '16x9' : '9x16'}.mp4`, output = path.join(studioOutDir, name);
+    await renderFilm({ spec, root, workDir, jobDir, outputPath: output, ffmpeg: findBinary('ffmpeg'), ffprobe: findBinary('ffprobe'), config, patch: progress });
+    return finish(output, name);
+  }
   if (spec?.kind === 'episode') {
     const assetDir = path.join(jobDir, 'public');
     fs.mkdirSync(assetDir, { recursive: true });

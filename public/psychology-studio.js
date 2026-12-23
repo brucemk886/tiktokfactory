@@ -1806,7 +1806,7 @@
     $("#psPageTitle").textContent = isTemplates ? "视频模板" : "心理学选题库";
     $("#psPageLead").textContent = isTemplates
       ? "调试画面、玩法和节奏。版本创建时保存模板快照，后续改动不影响已有草稿。"
-      : "选题保留核心问题和备选卡片。为不同渠道创建版本，分别换图、改脚本和出片。";
+      : "选题保留核心问题和备选卡片，供 YouTube 长视频组稿。短视频请从“视频文案”出片。";
 
     $("#psTopicsActions").hidden = isTemplates;
     $("#psTemplatesActions").hidden = !isTemplates;
@@ -2499,6 +2499,8 @@
       const data = await apiFetch("/bootstrap");
       state.topics = data.topics || [];
       state.templates = data.templates || [];
+      // Without quiz templates a topic cannot be filmed directly; it still feeds the long YouTube episodes.
+      document.body.classList.toggle("no-quiz-templates", !state.templates.length);
       state.renders = data.renders || [];
       state.workerStatus = data.workerStatus || null;
       state.categories = data.categories || [];

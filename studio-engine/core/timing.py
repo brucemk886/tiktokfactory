@@ -5,6 +5,8 @@ shot, "@guy#2" its second occurrence, "@guy+0.2" a little later, "@end" the end 
 shot starts. The same script therefore works with an original soundtrack and with any generated voice.
 """
 import re
+import unicodedata
+from difflib import SequenceMatcher
 
 ANCHOR = re.compile(r"^@(.+?)(?:#(\d+))?([+-]\d+(?:\.\d+)?)?$")
 SHIFT = re.compile(r"^\+\d+(?:\.\d+)?$")
@@ -13,7 +15,40 @@ DEFAULT_LEAD = 0.08
 
 
 def plain(word):
-    return re.sub(r"[^a-z0-9']", '', word.lower().replace('\u2019', "'"))
+    folded = unicodedata.normalize('NFKD', word.lower().replace('\u2019', "'"))
+    return ''.join(c for c in folded if c.isalnum() or c == "'")
+
+
+def align(shots, words):
+    """Times for the written words of all shots, taken from what was heard.
+
+    Speech recognition and voice engines write some words differently ("2" for "two", "every one" for "everyone"). Words that
+    agree keep their times; a stretch that differs is shared out between its written words by length.
+    """
+    written = [w for shot in shots for w in shot['say'].split() if plain(w)]
+    heard = [w for w in words if plain(w['text'])]
+    a, b = [plain(w) for w in written], [plain(w['text']) for w in heard]
+    if a == b:
+        return heard
+    matcher = SequenceMatcher(None, a, b, autojunk=False)
+    if not b or matcher.ratio() < 0.6:
+        raise ValueError(f'the narration is not what the soundtrack says ({round(matcher.ratio() * 100)}% of the words agree)')
+    out = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == 'equal':
+            out += heard[j1:j2]
+            continue
+        if i1 == i2:
+            continue  # Heard but not written: nothing to time.
+        start = heard[j1]['start'] if j1 < j2 else heard[j1 - 1]['end'] if j1 else 0.0
+        end = heard[j2 - 1]['end'] if j1 < j2 else heard[j1]['start'] if j1 < len(heard) else heard[-1]['end']
+        end = max(end, start + 0.05 * (i2 - i1))
+        sizes = [len(w) for w in a[i1:i2]]
+        at, step = start, (end - start) / sum(sizes)
+        for text, size in zip(written[i1:i2], sizes):
+            out.append({'text': text, 'start': round(at, 3), 'end': round(at + step * size, 3)})
+            at += step * size
+    return out
 
 
 def resolve(value, words, start, end, where):

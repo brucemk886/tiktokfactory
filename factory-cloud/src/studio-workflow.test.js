@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { seedLegacyTemplates } from './studio-legacy-templates.fixture.js';
 import assert from 'node:assert/strict';
 import {fixture} from './psychology-cloud-test-fixture.js';
 import {handlePsychologyStudio, tickStudioPlans} from './psychology-studio.js';
@@ -26,6 +27,7 @@ async function setup(t) {
     assert.equal(res.status,expected,path + ' ' + (result.error || ''));
     return result;
   }
+  await seedLegacyTemplates(env.DB);
   const {topics} = await call('/bootstrap');
   const topic = topics.find(x=>x.status==='ready' && x.options.length>=4);
   assert.ok(topic);
