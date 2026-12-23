@@ -53,6 +53,7 @@ async function setup(t) {
 }
 
 test('the engine sample passes the same checks as a stored storyboard', () => {
+  for (const template of STUDIO_TEMPLATES.filter((item) => item.sample && item.id !== 'emotion-atlas')) assert.ok(template.guide.length > 5, `${template.id} tells a writer how to direct`);
   for (const template of STUDIO_TEMPLATES.filter((item) => item.sample)) {
     assert.equal(boardProblem(template.sample, template.sample.shots.map((shot) => shot.say).join(' '), template), '');
   }
