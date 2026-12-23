@@ -8,8 +8,6 @@ export function createCodexSdkModelProvider({ CodexClass, codexPath, root }) {
         ...(model ? { model } : {}),
         ...(reasoningEffort ? { modelReasoningEffort: reasoningEffort } : {}),
         workingDirectory: root,
-        // Read-only and without approvals, so a folder outside Git (remixes run in an empty one) is fine.
-        skipGitRepoCheck: true,
         sandboxMode: "read-only",
         approvalPolicy: "never",
         networkAccessEnabled: false,

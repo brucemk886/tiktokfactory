@@ -10,7 +10,6 @@ import { resolveStorageDirs } from './storage-paths.js';
 import { generateStudioSoundtrackWav } from './psychology-studio-audio.js';
 import { renderEpisode } from './psychology-episode-render.js';
 import { listen, renderFilm } from './psychology-film-render.js';
-import { writeRemix } from './studio-remix-writer.js';
 
 const root = process.cwd();
 const payloadPath = process.argv[2];
@@ -138,11 +137,6 @@ async function main() {
     const heard = await listen({ spec, root, jobDir, config, patch: progress });
     fs.rmSync(jobDir, { recursive: true, force: true });
     return patchJob({ status: 'done', percent: 100, message: `识别到 ${heard.words.length} 个词`, heard, results: [] });
-  }
-  if (spec?.kind === 'remix') {
-    const remix = await writeRemix({ spec, dir: jobDir, config, patch: progress });
-    fs.rmSync(jobDir, { recursive: true, force: true });
-    return patchJob({ status: 'done', percent: 100, message: `写好 ${remix.items.length} 条二创`, remix, results: [] });
   }
   if (spec?.kind === 'film') {
     const name = `${safeId}-${spec.ratio === '16:9' ? '16x9' : '9x16'}.mp4`, output = path.join(studioOutDir, name);

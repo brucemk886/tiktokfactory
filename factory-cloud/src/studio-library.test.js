@@ -266,54 +266,43 @@ test('the unified API reaches the library with receipts', async (t) => {
   assert.equal((await run('studio.boards.write', { id: made.id, template: 'stickman-story', body: { board: BOARD } }, crypto.randomUUID())).problem, '');
   assert.equal((await run('studio.renders.create', { body: { items: [{ scriptId: made.id, template: 'stickman-story', ratios: ['9:16'] }] } }, crypto.randomUUID())).created.length, 1);
   assert.equal((await run('studio.templates.list')).templates.length, 9);
+
+  await run('studio.remixes.create', { body: { scriptIds: [made.id] } }, crypto.randomUUID());
+  const { remix } = await run('studio.remixes.claim', { body: {} }, crypto.randomUUID());
+  assert.equal((await run('studio.remixes.finish', { id: remix.id, body: { items: [REMIX] } }, crypto.randomUUID())).scriptIds.length, 1);
 });
 
 const REMIX = { title: 'She stopped asking', narration: 'One quiet evening her questions simply ended. No anger, no speeches, only peace. That silence cost you everything you thought was yours.', caption: 'Silence says it all. #psychology' };
 
-test('the PC writes a remix as a new text and the original stays', async (t) => {
-  const { call, claim, worker, sqlite } = await setup(t);
+test('any AI claims a remix, and the original stays', async (t) => {
+  const { call, sqlite } = await setup(t);
   const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION, templateHint: 'stickman-story', audio: { voice: 'af_heart' } });
-  const asked = await call('/remixes', { scriptIds: [id], depth: 'same', count: 1, note: '女生视角' });
-  assert.equal(asked.created.length, 1);
+  assert.equal((await call('/remixes', { scriptIds: [id], depth: 'same', count: 1, note: '女生视角' })).created.length, 1);
   assert.deepEqual((await call('/remixes', { scriptIds: [id] })).skipped, [id], 'one request at a time');
-  assert.equal((await claim()).job, null, 'an older worker leaves remixes alone');
-  assert.equal((await call('/remixes/claim', { writer: 'gpt' })).remix, null, 'the PC\'s work is not handed out twice');
-  const { job } = await claim({ studioRemix: true });
-  assert.equal(job.payload.spec.kind, 'remix');
-  assert.match(job.payload.spec.prompt, /女生视角/);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM factory_jobs').get().n, 0, 'the PC has no part in it');
+  const { remix } = await call('/remixes/claim', {});
+  assert.equal(remix.narration, NARRATION);
+  assert.match(remix.prompt, /女生视角/);
   assert.equal((await call('/scripts/' + id)).script.remixes.status, 'writing');
-  await worker(`/api/worker/jobs/${job.id}/complete`, { message: 'ok', result: { remix: { writer: 'claude', items: [REMIX] } } });
+  assert.equal((await call('/remixes/claim', {})).remix, null);
+  sqlite.prepare('UPDATE psychology_studio_remixes SET claimed_at=1').run();
+  assert.equal((await call('/remixes/claim', { writer: 'gemini' })).remix.id, remix.id, 'an abandoned claim is free again');
+  assert.match((await call(`/remixes/${remix.id}/finish`, { items: [{ title: 'Copy', narration: `${NARRATION} ${NARRATION} ${NARRATION}` }] })).error, /太像/);
+  assert.equal((await call(`/remixes/${remix.id}/finish`, { items: [REMIX] })).scriptIds.length, 1);
+  assert.equal((await call(`/remixes/${remix.id}/finish`, { items: [REMIX] })).status, 409, 'handed in once');
   const { scripts } = await call('/scripts?remixOf=' + id);
-  assert.equal(scripts.length, 1);
   assert.deepEqual([scripts[0].title, scripts[0].audio.mode, scripts[0].audio.voice, scripts[0].templateHint, scripts[0].problem], [REMIX.title, 'tts', 'af_heart', 'stickman-story', '']);
   assert.deepEqual(scripts[0].remixOf, { id, title: 'Pulling away' });
   const { script } = await call('/scripts/' + id);
   assert.deepEqual([script.narration, script.remixes.count, script.remixes.status], [NARRATION, 1, 'done']);
   assert.deepEqual((await call('/scripts?origin=own')).scripts.map((row) => row.id), [id]);
 
-  await call('/remixes', { scriptIds: [id] });
-  const again = (await claim({ studioRemix: true })).job;
-  await worker(`/api/worker/jobs/${again.id}/complete`, { error: '电脑上的 AI 没有写成' });
-  assert.deepEqual((({ status, message }) => [status, message])((await call('/scripts/' + id)).script.remixes), ['failed', '电脑上的 AI 没有写成']);
+  assert.equal((await call(`/scripts/${id}/remix`, { items: [REMIX] })).status, 201, 'an AI may bring a remix along');
+  assert.equal((await call('/scripts?origin=remix')).total, 2);
+  const [again] = (await call('/remixes', { scriptIds: [id] })).created;
+  await call(`/remixes/${again}/finish`, { error: '话题不适合' });
+  assert.deepEqual((({ status, message }) => [status, message])((await call('/scripts/' + id)).script.remixes), ['failed', '话题不适合']);
   await call('/remixes', { scriptIds: [id] });
   await call(`/scripts/${id}/remove`, { revision: 1 });
-  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM factory_jobs WHERE status='queued'").get().n, 0, 'removing the text cancels its request');
-});
-
-test('an AI claims a remix through the API, or brings one along', async (t) => {
-  const { call, sqlite } = await setup(t);
-  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
-  await call('/remixes', { scriptIds: [id], runner: 'api', count: 1 });
-  const { remix } = await call('/remixes/claim', { writer: 'claude' });
-  assert.equal(remix.narration, NARRATION);
-  assert.match(remix.prompt, /ONE JSON object/);
-  assert.equal((await call('/remixes/claim', { writer: 'gemini' })).remix, null);
-  sqlite.prepare('UPDATE psychology_studio_remixes SET claimed_at=1').run();
-  assert.equal((await call('/remixes/claim', { writer: 'gemini' })).remix.id, remix.id, 'an abandoned claim is free again');
-  assert.equal((await call(`/remixes/${remix.id}/finish`, { writer: 'claude', items: [REMIX] })).status, 409);
-  assert.match((await call(`/remixes/${remix.id}/finish`, { writer: 'gemini', items: [{ title: 'Copy', narration: `${NARRATION} ${NARRATION} ${NARRATION}` }] })).error, /太像/);
-  assert.equal((await call(`/remixes/${remix.id}/finish`, { writer: 'gemini', items: [REMIX] })).scriptIds.length, 1);
-  assert.equal((await call(`/scripts/${id}/remix`, { items: [REMIX] })).status, 201);
-  assert.equal((await call('/scripts?origin=remix')).total, 2);
-  assert.equal((await call('/remixes?status=done')).remixes.length, 1);
+  assert.equal((await call('/remixes/claim', {})).remix, null, 'removing the text withdraws its request');
 });
