@@ -15,3 +15,4 @@
 - Template 3 `red-silhouette` (S03, 9:16 only) is connected. `templates/scene_kit/` is shared drawing code, not a template. `scripts/studio-script.js` checks its moves, tools, effects, symbols and props.
 - The owner's PC reaches the Worker through a US exit, and D1 is in Singapore, so each query in a row costs about 240 ms. `getSession` is one joined query now, and the library reads the renderer's status only for `/renders`. Opening the template page takes 3 consecutive queries instead of 6 (page, navigation excluded).
 - Template 2 `doll-icons` is version 3 (glowing dolls, 9:16 only); its earlier paper look, which also had 16:9, is in Git history. `studio.renders.list` returns `fileUrl`, which the project key can read.
+- Template 4 `emotion-atlas` (S04, 9:16 only) is connected. Each template's storyboard check is chosen in `checkFor` of `scripts/studio-script.js`.

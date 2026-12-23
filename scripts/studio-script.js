@@ -65,6 +65,29 @@ function silhouetteProblem(shot, template) {
   return '';
 }
 
+/** Checks for templates whose shots have a `world`, posed `actors` and free `props` (emotion atlas). */
+function atlasProblem(shot, template) {
+  const list = (value) => (Array.isArray(value) ? value : []), known = (names, value) => value === undefined || names.includes(value);
+  if (!known(template.worlds, shot.world)) return `用了模板没有的背景 ${shot.world}`;
+  for (const [index, item] of [...list(shot.actors), ...list(shot.props)].entries()) {
+    const actor = index < list(shot.actors).length;
+    if (actor && !item?.id) return '有人物没写 id';
+    if (!actor && !Object.hasOwn(template.props, item?.kind)) return `用了模板没有的道具 ${item?.kind}`;
+    if (!known(template.looks, item.look) && actor) return `用了模板没有的人物 ${item.look}`;
+    if (!known(template.looks, item.rider)) return `用了模板没有的人物 ${item.rider}`;
+    if (item.icon && !template.icons.includes(item.icon)) return `用了模板没有的图标 ${item.icon}`;
+    for (const step of [item, ...list(item.do)]) {
+      if (step !== item && step?.at === undefined) return `的${actor ? `人物 ${item.id}` : `道具 ${item.kind}`} 有动作没写时间 at`;
+      if (!known(template.poses, step.pose)) return `用了模板没有的动作 ${step.pose}`;
+      if (!known(template.faces, step.face)) return `用了模板没有的表情 ${step.face}`;
+    }
+  }
+  return '';
+}
+
+/** The check that fits a template, by what its shots are made of. */
+const checkFor = (template) => (template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
+
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
   const shots = board?.shots;
@@ -74,7 +97,7 @@ export function boardProblem(board, narration, template) {
     const colors = [board.accent, ...Object.values(board.cast || {}).flatMap((who) => [who?.color, who?.knit])];
     if (!colors.every(isColor)) return '角色颜色应写成 #RRGGBB';
   }
-  const text = spokenWords(narration).map(plain), said = [];
+  const special = checkFor(template), text = spokenWords(narration).map(plain), said = [];
   for (const [index, shot] of shots.entries()) {
     const where = `第 ${index + 1} 个镜头`;
     if (!shot || typeof shot !== 'object' || Array.isArray(shot)) return `${where}格式无效`;
@@ -87,11 +110,11 @@ export function boardProblem(board, narration, template) {
     const set = shot.set?.name;
     if (set && template?.sets && !template.sets[set]) return `${where}用了模板没有的场景 ${set}`;
     for (const prop of Array.isArray(shot.props) ? shot.props : []) {
-      if (template?.props && !template.moves && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
+      if (!special && template?.props && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
     }
-    const flaw = template?.arms ? theatreProblem(shot, template) : template?.moves ? silhouetteProblem(shot, template) : '';
+    const flaw = special ? special(shot, template) : '';
     if (flaw) return where + flaw;
-    if (template?.poses) {
+    if (template?.poses && !special) {
       const known = new Set([...Object.keys(template.poses.turns), ...template.poses.faces, ...template.poses.bodies]);
       for (const member of Array.isArray(shot.cast) ? shot.cast : []) {
         if (!board.cast?.[member?.who]) return `${where}的人物 ${member?.who} 没有在 cast 里定义`;

@@ -1,5 +1,6 @@
 """心理学模板 S03 以后共用的底层：缓动、画笔、字体、字幕、骨架和镜头时间。这里没有 film.py，所以不是一套模板。"""
 import math
+from functools import lru_cache
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,6 +49,7 @@ def noise(i, seed=0):
 
 
 # ---------- 颜色和画笔 ----------
+@lru_cache(4096)
 def rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
@@ -68,6 +70,7 @@ def light(h, k):
     return mix(h, '#FFFFFF', k)
 
 
+@lru_cache(8192)
 def col(h, a=1.0):
     r, g, b = rgb(h)
     return skia.Color(r, g, b, round(255 * clamp(a)))
