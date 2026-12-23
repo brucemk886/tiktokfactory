@@ -72,7 +72,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await shot('templates');
   await press('[data-tab="16:9"]');
   await has('横版待做');
-  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('可出片')).length), 2);
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('可出片')).length), 1);
   await shot('templates-wide');
 
   await open('/psychology-studio-scripts', 'Hit 1');

@@ -1,4 +1,4 @@
-"""S02 纸艺双人小剧场：两个剪纸角色站在纸山后面，每说到一个关键词就从上方垂下一张图标卡片，字幕写在前景的纸山上。"""
+"""S02 发光人偶：黑底上的发光木偶小人，每说到一个关键词就在头顶弹出一个发光图标，字幕在最上方。"""
 import math
 from types import SimpleNamespace
 
@@ -10,41 +10,34 @@ from core import timing
 from .icons import ICONS, WIDE, cross, rr
 from .kit import clamp, col, draw_text, ease, fill, font, line, parse_marked, pop, text_width, wrap
 
-SIZES = {'9:16': (1080, 1920), '16:9': (1920, 1080)}
-# 每种比例一套构图。ground 是角色被前景纸山挡住的高度；cards 是 1–5 张卡片各自的高度。
+SIZES = {'9:16': (1080, 1920)}
+# ground 是地面高度；rows 是 1–5 个图标各自的中心位置（占画面宽、高的比例）和半径。
 LAYOUT = {
-    '16:9': dict(ground=.735, actor=1.0, card=112, cap_y=.878, cap=122, cap_w=.84, cap_lines=1,
-                 heights={1: (.29,), 2: (.25, .33), 3: (.23, .36, .23), 4: (.22, .37, .22, .37), 5: (.2, .37, .2, .37, .2)},
-                 places={'left': .15, 'right': .85, 'nearleft': .27, 'nearright': .73, 'farleft': .09, 'farright': .91,
-                         'pairleft': .13, 'pairright': .285, 'solo': .17, 'expert': .15}),
-    '9:16': dict(ground=.635, actor=1.12, card=112, cap_y=.745, cap=142, cap_w=.86, cap_lines=2,
-                 heights={1: (.225,), 2: (.19, .25), 3: (.165, .275, .165), 4: (.155, .29, .155, .29), 5: (.15, .29, .15, .29, .15)},
-                 places={'left': .21, 'right': .78, 'nearleft': .29, 'nearright': .7, 'farleft': .13, 'farright': .86,
-                         'pairleft': .29, 'pairright': .7, 'solo': .5, 'expert': .5}),
-}
-# 天空、圆盘、远山、前山、字幕重点色
-SETS = {
-    'dawn': ('#FFDDB8', '#FFB07C', '#F08A72', '#2C4A73', '#FFD25E'),
-    'mint': ('#CDEBDD', '#FFF1BE', '#74C2A9', '#1D5A5C', '#FFD25E'),
-    'lilac': ('#E3D8F8', '#FFD3DE', '#AE95E0', '#46367C', '#FFD25E'),
-    'sunny': ('#FFEDB0', '#FFFBEA', '#FFBE4D', '#A63F2C', '#FFE07A'),
-    'rain': ('#C9D1DD', '#E8ECF2', '#97A4BA', '#434D63', '#B8D8F2'),
+    '9:16': dict(ground=1520, actor=1.2, cap_y=330, cap=168, cap_w=.86,
+                 rows={1: ((.5, .385),), 2: ((.28, .385), (.72, .385)), 3: ((.2, .385), (.5, .385), (.8, .385)),
+                       4: ((.27, .33), (.73, .33), (.27, .462), (.73, .462)),
+                       5: ((.2, .33), (.5, .33), (.8, .33), (.33, .462), (.67, .462))},
+                 size={1: 170, 2: 150, 3: 122, 4: 114, 5: 106},
+                 places={'left': .20, 'right': .785, 'nearleft': .31, 'nearright': .69, 'farleft': .15, 'farright': .835,
+                         'pairleft': .365, 'pairright': .635, 'solo': .5, 'expert': .5}),
 }
 EYES = ('open', 'closed', 'happy', 'sad')
-# 手的位置：离身体边缘的横向距离、高度占身高的比例。in 是朝向另一个人的手。
+MOVES = ('idle', 'bounce', 'shiver', 'nod', 'shake', 'slump', 'lean')
+# 手的位置：离身体边缘的横向距离、高度占身高的比例。inn 是朝向另一个人的手。
 ARMS = {
-    'down': dict(inn=(20, .10), out=(20, .10)),
-    'up': dict(inn=(62, 1.02), out=(62, 1.02)),
-    'wave': dict(inn=(66, .98), out=(20, .10)),
-    'reach': dict(inn=(92, .50), out=(20, .12)),
-    'hold': dict(inn=(66, .36), out=(20, .10)),
-    'think': dict(inn=(-46, .50), out=(20, .12)),
-    'hug': dict(inn=(-70, .30), out=(-70, .34)),
-    'shrug': dict(inn=(72, .44), out=(72, .44)),
+    'down': dict(inn=(16, .22), out=(16, .22)),
+    'up': dict(inn=(56, .98), out=(56, .98)),
+    'wave': dict(inn=(64, .92), out=(16, .22)),
+    'reach': dict(inn=(92, .50), out=(16, .24)),
+    'hold': dict(inn=(62, .38), out=(16, .22)),
+    'point': dict(inn=(66, .86), out=(16, .22)),
+    'think': dict(inn=(-52, .60), out=(16, .24)),
+    'hug': dict(inn=(-78, .34), out=(-70, .42)),
+    'shrug': dict(inn=(62, .52), out=(62, .52)),
 }
 CAST = {
-    'a': dict(shape='tall', color='#4B8DF0', top='tuft', knit='#FFD25E'),
-    'b': dict(shape='round', color='#FF7A5C', top='leaf', knit='#FFE9D2'),
+    'a': dict(shape='tall', color='#8FF0D2', top='tuft'),
+    'b': dict(shape='round', color='#FFA58F', top='leaf'),
 }
 
 
@@ -55,177 +48,109 @@ def shade(h, k):
     return '#' + ''.join(f'{round(x):02X}' for x in v)
 
 
-def hill(W, H, y, amp, seed):
-    """手撕纸山的上边缘。"""
-    p = skia.Path().moveTo(-20, H + 20)
-    for i in range(0, 121):
-        x = W * i / 120
-        n = math.sin(i * .058 + seed) * amp + math.sin(i * .9 + seed * 3) * 1.6 + math.sin(i * 2.3 + seed) * 1.3
-        p.lineTo(x * 1.02 - W * .01, H * y + n)
-    p.lineTo(W + 20, H + 20)
-    p.close()
-    return p
-
-
-def paper(sigma=9, dy=7, a=.30):
-    return skia.Paint(ImageFilter=skia.ImageFilters.DropShadow(0, dy, sigma, sigma, col('#1B1530', a)))
-
-
-def layers(W, H, L, name, fibre):
-    """一套场景的三层纸：天空、远山、前山。只画一次。"""
-    sky, disc, far, front, _ = SETS[name]
-    out = []
-    for part in range(3):
-        s = skia.Surface(W, H)
-        with s as c:
-            if part == 0:
-                c.clear(col(sky))
-                R = min(W, H) * (.40 if W > H else .46)
-                cx, cy = W * .5, H * (.50 if W > H else .40)
-                for r, h in ((1.42, shade(sky, 1.35)), (1.2, shade(disc, 1.45)), (1, disc)):
-                    c.saveLayer(None, paper(14, 5, .13)); c.drawCircle(cx, cy, R * r, fill(h)); c.restore()
-            else:
-                y, amp, seed, h = (L['ground'] - .055, H * .022, 1.1, far) if part == 1 else (L['ground'] + .012, H * .010, 3.6, front)
-                p = hill(W, H, y, amp, seed)
-                c.saveLayer(None, paper(16, -5, .28))
-                c.save(); c.translate(0, -9); c.drawPath(p, fill(shade(h, 1.55))); c.restore()
-                c.drawPath(p, fill(h))
-                c.restore()
-            c.drawImage(fibre, 0, 0, skia.SamplingOptions(), skia.Paint(BlendMode=skia.BlendMode.kSrcATop))
-        out.append(s.makeImageSnapshot())
-    return out
-
-
-def fibre_image(W, H):
-    """纸纹：固定的细颗粒，叠在每层纸上。"""
-    rng = np.random.default_rng(5)
-    n = rng.normal(0, 1, (H, W)) + np.repeat(np.repeat(rng.normal(0, 1, (H // 3 + 1, W // 3 + 1)), 3, 0), 3, 1)[:H, :W]
-    a = np.clip(np.abs(n) * 7, 0, 26).astype(np.uint8)
-    img = np.zeros((H, W, 4), np.uint8)
-    img[..., :3] = np.where(n > 0, a, 0)[..., None]      # 预乘：亮纤维是白色，暗纤维是黑色
-    img[..., 3] = a
-    return skia.Image.fromarray(img.copy(), colorType=skia.kRGBA_8888_ColorType)
-
-
 def body_size(who):
-    return (188, 450) if who['shape'] == 'tall' else (262, 316)
+    """(身体宽, 总高, 头半径横, 头半径竖)"""
+    return (166, 452, 58, 66) if who['shape'] == 'tall' else (226, 356, 74, 64)
 
 
 def hands(who, arms, side):
     """两只手的位置（内侧、外侧）。side=1 表示另一个人在右边。"""
-    w, h = body_size(who)
+    w, h = body_size(who)[:2]
     (ix, iy), (ox, oy) = arms
     return (side * (w / 2 + ix), -h * iy), (-side * (w / 2 + ox), -h * oy)
 
 
-def buddy(c, who, eyes, gaze, t, seed, arms, side):
-    """原点在纸山边缘；身体往下多画一截，被前景挡住。"""
-    w, h = body_size(who)
-    body, dark = who['color'], shade(who['color'], .82)
-    ink = '#1C1B2B'
-    if who['shape'] == 'tall':
-        b = skia.Path().addRRect(rr(-w / 2, -h, w / 2, 190, w / 2))
-        fy, knit_y = -h + 118, -h * .47
-    else:
-        b = skia.Path().moveTo(-w / 2, 190)
-        b.lineTo(-w / 2 - 6, -h * .42)
-        b.cubicTo(-w / 2, -h * .86, -w * .30, -h, 0, -h)
-        b.cubicTo(w * .30, -h, w / 2, -h * .86, w / 2 + 6, -h * .42)
-        b.lineTo(w / 2, 190); b.close()
-        fy, knit_y = -h + 122, -h * .36
-    top = who.get('top')
-    if top == 'tuft':
-        for a, r in ((-34, 48), (0, 60), (34, 48)):
-            c.save(); c.translate(0, -h + 26); c.rotate(a)
-            c.drawRRect(rr(-15, -r - 14, 15, 10, 15), fill(shade(body, .55))); c.restore()
-    elif top == 'leaf':
-        c.drawLine(0, -h + 8, 0, -h - 26, line('#2E7D5B', 9))
-        for s in (-1, 1):
-            c.save(); c.translate(0, -h - 24); c.rotate(s * (38 + 5 * math.sin(t * 2.2 + seed)))
-            c.drawOval(skia.Rect.MakeLTRB(-15, -52, 15, 2), fill('#4DBB85' if s < 0 else '#3BA474')); c.restore()
-    elif top == 'cap':
-        c.drawPath(skia.Path().moveTo(-w * .42, -h + 52).cubicTo(-w * .4, -h - 34, w * .4, -h - 34, w * .42, -h + 52), fill(shade(body, .6)))
-    elif top == 'grey':
-        for s in (-1, 1):
-            for dx, dy, r in ((w * .47, 74, 24), (w * .43, 42, 24), (w * .30, 18, 22)):
-                c.drawCircle(s * dx, -h + dy, r, fill('#EDEAF4'))
-    c.drawPath(b, fill(body))
+def buddy(c, who, eyes, gaze, t, seed, arms, side, tilt=0, slump=0):
+    """木偶小人：悬空的圆头、圆顶身体、两只小圆手。原点在脚底。"""
+    w, h, hx, hy = body_size(who)
+    body, ink = who['color'], '#14151F'
+    neck = -h + hy * 2 + 12                         # 身体顶端
+    coat = who.get('outfit') == 'coat'
+    torso = '#F4F5FA' if coat else body
+    top = 60 if who['shape'] == 'tall' else 96
+    b = skia.Path().moveTo(-w / 2, 0).lineTo(-w / 2, neck + top)
+    b.cubicTo(-w / 2, neck + top * .2, -w * .30, neck, 0, neck)
+    b.cubicTo(w * .30, neck, w / 2, neck + top * .2, w / 2, neck + top)
+    b.lineTo(w / 2, 0); b.close()
+    c.drawPath(b, fill(torso))
     c.save(); c.clipPath(b, doAntiAlias=True)
-    knit = who.get('knit')
-    if knit:
-        c.drawRect(skia.Rect.MakeLTRB(-w, knit_y, w, 200), fill(knit))
-        if who['shape'] == 'tall':
-            for i in range(6):
-                c.drawRect(skia.Rect.MakeLTRB(-w, knit_y + 26 + i * 48, w, knit_y + 46 + i * 48), fill(shade(body, .62)))
-        else:
-            for i in range(4):
-                for j in range(-3, 4):
-                    c.drawCircle(j * 46 + (i % 2) * 23, knit_y + 34 + i * 36, 8, fill(body))
-        c.drawRect(skia.Rect.MakeLTRB(-w, knit_y - 9, w, knit_y + 9), fill(shade(knit, .88)))
-    c.drawRect(skia.Rect.MakeLTRB(w / 2 - 22, -h, w / 2 + 20, 200), fill('#1B1530', .07))
-    c.restore()
-    if who.get('outfit') == 'coat':
-        for s in (-1, 1):
-            c.drawPath(skia.Path().moveTo(0, knit_y + 20).lineTo(s * 32, knit_y + 2).lineTo(s * 32, knit_y + 40).close(), fill('#E8413C'))
-        c.drawCircle(0, knit_y + 21, 8, fill('#B92E2B'))
-    # 手臂
-    for hand, s in zip(hands(who, arms, side), (side, -side)):
-        sh = (s * (w / 2 - 12), -h * (.40 if who['shape'] == 'tall' else .34))
-        dist = math.hypot(hand[0] - sh[0], hand[1] - sh[1])
-        bend = max(0, 150 - dist) * .55 + 12
-        mid = ((sh[0] + hand[0]) / 2 + s * bend, (sh[1] + hand[1]) / 2 + bend * .5)
-        c.drawPath(skia.Path().moveTo(*sh).quadTo(*mid, *hand), line(dark, 34))
-        c.drawCircle(*hand, 22, fill(shade(body, 1.18)))
-    # 脸
-    gx, gy = gaze
-    blink = (t + seed * 1.37) % 3.9
-    lid = 1 - math.sin(clamp(blink / .16) * math.pi) * .94 if blink < .16 else 1
-    for s in (-1, 1):
-        x = s * 35 + gx * .35
-        if eyes in ('closed', 'happy'):
-            d = 13 if eyes == 'closed' else -15
-            c.drawPath(skia.Path().moveTo(x - 17, fy - d * .3).quadTo(x, fy + d, x + 17, fy - d * .3), line(ink, 7))
-        else:
-            c.drawOval(skia.Rect.MakeLTRB(x - 24, fy - 29 * lid, x + 24, fy + 29 * lid), fill('#FFFFFF'))
-            if lid > .5:
-                c.drawCircle(x + gx, fy + gy, 13, fill(ink))
-                c.drawCircle(x + gx + 4, fy + gy - 5, 4, fill('#FFFFFF'))
-            if eyes == 'sad':
-                c.drawLine(x - 18, fy - (50 if s > 0 else 36), x + 18, fy - (36 if s > 0 else 50), line(ink, 7))
-        if who.get('outfit') == 'coat':
-            c.drawCircle(x, fy, 33, line(ink, 6))
-        c.drawOval(skia.Rect.MakeXYWH(s * 66 - 15 if who['shape'] == 'tall' else s * 84 - 17, fy + 26, 32, 19), fill('#FF4F4A', .28))
-    mx, my = gx * .4, fy + 48
-    if eyes == 'happy':
-        m = skia.Path().moveTo(mx - 20, my - 4).quadTo(mx, my + 2, mx + 20, my - 4).cubicTo(mx + 18, my + 26, mx - 18, my + 26, mx - 20, my - 4)
-        c.drawPath(m, fill('#7A2230')); c.drawPath(m, line('#7A2230', 4))
-    elif eyes == 'sad':
-        c.drawPath(skia.Path().moveTo(mx - 15, my + 9).quadTo(mx, my - 7, mx + 15, my + 9), line(ink, 6.5))
+    if coat:
+        c.drawPath(skia.Path().moveTo(-34, neck - 4).lineTo(0, neck + 92).lineTo(34, neck - 4).close(), fill(shade(body, .55)))
+        c.drawLine(0, neck + 92, 0, 0, line('#A9ADC2', 5))
+        c.drawRRect(rr(26, neck + 120, 62, neck + 128, 4), fill('#A9ADC2'))
+        c.drawLine(38, neck + 104, 38, neck + 122, line('#FF8E9C', 6))
+        for y in (0, 48):
+            c.drawCircle(-16, neck + 128 + y, 6, fill('#A9ADC2'))
+    elif who['shape'] == 'tall':                    # 高个子胸前一条斜挎带，矮个子一个肚兜圆
+        c.drawLine(-w * .5, neck + 30, w * .5, neck + 190, line(shade(body, .62), 15))
+        c.drawCircle(w * .10, neck + 126, 15, fill(shade(body, 1.65)))
     else:
-        c.drawPath(skia.Path().moveTo(mx - 14, my - 2).quadTo(mx, my + 11, mx + 14, my - 2), line(ink, 6.5))
+        c.drawOval(skia.Rect.MakeLTRB(-w * .30, neck + 82, w * .30, neck + 82 + 128), fill(shade(body, 1.55)))
+    c.restore()
+    for hand, s in zip(hands(who, arms, side), (side, -side)):
+        sx, sy = s * (w / 2 - 14), neck + top * .72 + 14
+        reach = math.hypot(hand[0] - sx, hand[1] - sy)
+        out = s * max(0, 150 - reach) * .30
+        arm = skia.Path().moveTo(sx, sy).quadTo((sx + hand[0]) / 2 + out, (sy + hand[1]) / 2 + max(0, 130 - reach) * .3, *hand)
+        c.drawPath(arm, line('#0A0B10', 36)); c.drawPath(arm, line(torso, 25))
+        c.drawCircle(*hand, 20, fill(shade(body, 1.4)))
+    # 头
+    c.save(); c.translate(0, -h + hy + slump * 16); c.rotate(tilt)
+    kind = who.get('top')
+    if kind == 'tuft':
+        for a, r in ((-30, 26), (2, 36), (34, 24)):
+            c.save(); c.rotate(a + 5 * math.sin(t * 2.6 + seed)); c.drawLine(0, -hy + 6, 0, -hy - r, line(body, 15)); c.restore()
+    elif kind == 'leaf':
+        c.drawLine(0, -hy + 4, 0, -hy - 22, line('#7BE39A', 8))
+        for s in (-1, 1):
+            c.save(); c.translate(0, -hy - 20); c.rotate(s * (48 + 9 * math.sin(t * 2.4 + seed)))
+            c.drawOval(skia.Rect.MakeLTRB(-12, -42, 12, 2), fill('#7BE39A')); c.restore()
+    elif kind == 'grey':
+        for s in (-1, 1):
+            for dx, dy, r in ((.94, .02, 17), (.86, -.36, 17), (.62, -.68, 16)):
+                c.drawCircle(s * hx * dx, hy * dy, r, fill('#E9EAF4'))
+    c.drawOval(skia.Rect.MakeLTRB(-hx, -hy, hx, hy), fill(body))
+    gx, gy = gaze
+    blink = (t + seed * 1.37) % 3.1
+    lid = 1 - math.sin(clamp(blink / .17) * math.pi) * .92 if blink < .17 else 1
+    gap = 23 if who['shape'] == 'tall' else 29
+    for s in (-1, 1):
+        x, y = s * gap + gx, gy - 2
+        if eyes == 'closed':
+            c.drawLine(x - 12, y, x + 12, y, line(ink, 6))
+        elif eyes == 'happy':
+            c.drawPath(skia.Path().moveTo(x - 13, y + 6).quadTo(x, y - 14, x + 13, y + 6), line(ink, 6.5))
+        else:
+            c.drawOval(skia.Rect.MakeLTRB(x - 9.5, y - 14 * lid, x + 9.5, y + 14 * lid), fill(ink))
+            if eyes == 'sad':
+                c.drawLine(x - 12 * s - 3 * s, y - 27, x + 12 * s, y - 19, line(ink, 5.5))
+        if coat:
+            c.drawCircle(x, y, 20, line(ink, 5))
+    if coat:
+        c.drawLine(gx - 4, gy - 2, gx + 4, gy - 2, line(ink, 5))
+    c.restore()
 
 
 def build(script, words, duration):
     """分镜 → 带秒数的场景和字幕。"""
     shots = script['shots']
     scenes, captions = [], []
+    places = LAYOUT['9:16']['places']
     for i, (data, (spoken, start, end)) in enumerate(zip(shots, timing.split(shots, words, duration)), 1):
         where = f'shot {i}'
-        body = {k: v for k, v in data.items() if k not in ('say', 'phrases', 'lead')}
+        body = {k: v for k, v in data.items() if k not in ('say', 'phrases', 'lead', 'set')}
         sc = dict(timing.resolve(body, spoken, start, end, where), start=start, end=end)
         for a in sc.get('actors', []):
             a.setdefault('at', start)
-            if a.get('place') not in LAYOUT['9:16']['places']:
+            if a.get('place') not in places:
                 raise ValueError(f'{where}: unknown place {a.get("place")}')
             for d in a.get('do', []):
-                if d.get('eyes', 'open') not in EYES or d.get('arms', 'down') not in ARMS or d.get('go', 'left') not in LAYOUT['9:16']['places']:
+                if (d.get('eyes', 'open') not in EYES or d.get('arms', 'down') not in ARMS
+                        or d.get('go', 'left') not in places or d.get('move', 'idle') not in MOVES):
                     raise ValueError(f'{where}: unknown action {d}')
         for it in sc.get('items', []):
             if it['icon'] != 'yarn' and it['icon'] not in ICONS:
                 raise ValueError(f'{where}: unknown icon {it["icon"]}')
-        sc.setdefault('set', list(SETS)[(i - 1) % len(SETS)])
-        if sc['set'] not in SETS:
-            raise ValueError(f'{where}: unknown set {sc["set"]}')
         scenes.append(sc)
         captions += phrase_captions(data.get('phrases') or auto_phrases(spoken), spoken, where)
     for a, b in zip(captions, captions[1:] + [{'start': duration + 1}]):
@@ -265,245 +190,304 @@ class Film:
         self.W, self.H = SIZES[ratio]
         self.layout = SimpleNamespace(width=self.W, height=self.H)
         self.L = LAYOUT[ratio]
-        self.accent = script.get('accent')
+        self.accent = script.get('accent') or '#FFFFFF'
         self.cast = {**CAST, **{k: {**CAST.get(k, CAST['a']), **v} for k, v in script.get('cast', {}).items()}}
         self.scenes, self.caps = build(script, words, duration)
-        fibre = fibre_image(self.W, self.H)
-        self.sets = {n: layers(self.W, self.H, self.L, n, fibre) for n in {s['set'] for s in self.scenes}}
         self.cache = {}
-        for sc in self.scenes:
+        self.stage = self.backdrop()
+        n = np.random.default_rng(3).integers(0, 5, (self.H, self.W), np.uint8)
+        self.grain = skia.Image.fromarray(np.dstack([n, n, n, np.full_like(n, 255)]), colorType=skia.kRGBA_8888_ColorType)
+        for i, sc in enumerate(self.scenes):
             self.arrange(sc)
+            prev = {a['id']: a for a in self.scenes[i - 1].get('actors', [])} if i else {}
+            for a in sc.get('actors', []):           # 上个镜头还在场的人不重新出场，从原地走到新位置
+                p = prev.get(a['id'])
+                a['_from'] = p if p and p.get('out') is None and a['at'] < sc['start'] + .3 else None
+            now = {a['id'] for a in sc.get('actors', []) if a['_from']}
+            if i:
+                self.scenes[i - 1]['_stay'] = now
+        self.scenes[-1]['_stay'] = set()
+        for sc in self.scenes:
+            for a in sc.get('actors', []):
+                a['_sc'] = sc
 
-    # ----- 排版 -----
+    def backdrop(self):
+        """近黑的背景和一块灰色椭圆地面。"""
+        s = skia.Surface(self.W, self.H)
+        with s as c:
+            c.clear(col('#030305'))
+            c.drawRect(skia.Rect.MakeWH(self.W, self.H), skia.Paint(Dither=True, Shader=skia.GradientShader.MakeRadial(
+                (self.W / 2, self.H * .5), self.H * .52, [col('#0E1017'), col('#030305')])))
+            g = self.L['ground']
+            c.drawOval(skia.Rect.MakeLTRB(-90, g - 62, self.W + 90, g + 62), fill('#26262B'))
+        return s.makeImageSnapshot()
+
     def arrange(self, sc):
-        """卡片在角色之间的空处自动排开，高低错落；yarn 不占位置。"""
-        cards = [i for i in sc.get('items', []) if i['icon'] != 'yarn']
-        wide = self.W > self.H
-        lo, hi = .06, .94
-        if wide:
-            xs = [self.L['places'][a['place']] for a in sc.get('actors', [])]
-            xs += [self.L['places'][d['go']] for a in sc.get('actors', []) for d in a.get('do', []) if d.get('go')]
-            lo = max([x for x in xs if x < .5], default=.0) + .085
-            hi = min([x for x in xs if x > .5], default=1.0) - .085
-        size = self.L['card'] * sc.get('card', 1)
-        want = [2 * size * WIDE.get(i['icon'], 1) + 44 for i in cards]
-        room, need = (hi - lo) * self.W, sum(want) + 12 * (len(want) - 1)
-        if wide and room < need < .9 * self.W:      # 两人靠得近时，卡片可以越到头顶上方
-            mid = clamp((lo + hi) / 2, .05 + need / self.W / 2, .95 - need / self.W / 2)
-            lo, room = mid - need / self.W / 2, need
-        gap = min(70 if wide else 60, max(0, (room - sum(want)) / max(1, len(cards))))
-        # 竖版放不下一排时，靠高低两层错开，允许左右间距小于卡宽
-        squeeze = min(1, room / sum(want)) if cards else 1
-        x = lo * self.W + (room - sum(want) * squeeze - gap * (len(cards) - 1)) / 2
-        hs = self.L['heights'].get(len(cards), self.L['heights'][5])
-        sc['_cards'] = []
-        for n, (it, w) in enumerate(zip(cards, want)):
-            x += w * squeeze / 2
-            sc['_cards'].append((it, x, self.H * hs[n % len(hs)], size))
-            x += w * squeeze / 2 + gap
+        """图标按出现顺序放进固定的格子，格子数看这个镜头一共有几个图标。"""
+        icons = [i for i in sc.get('items', []) if i['icon'] != 'yarn']
+        n = min(5, len(icons))
+        sc['_icons'] = []
+        for k, it in enumerate(icons):
+            x, y = self.L['rows'][n][k % n]
+            if n > 3 and y > .4 and len(sc.get('actors', [])) > 1:      # 两边都站人时，下面一排往中间收，不碰到头
+                x = .5 + (.115 if x > .5 else -.115)
+            sc['_icons'].append((it, it.get('x', x) * self.W, it.get('y', y) * self.H, self.L['size'][n] * it.get('size', 1)))
 
     # ----- 角色 -----
     def pose(self, sc, a, t):
-        """角色此刻的位置、手势、表情。"""
+        """角色此刻的位置、手势、表情和身体动作。"""
         L = self.L
         x, arms, eyes = L['places'][a['place']], ARMS[a.get('arms', 'down')], a.get('eyes', 'open')
-        cur = [*arms['inn'], *arms['out']]
+        cur, name, move, since = [*arms['inn'], *arms['out']], a.get('arms', 'down'), a.get('move', 'idle'), sc['start']
+        step = lean = 0
+
+        def walk(x0, x1, at, T):
+            nonlocal step, lean
+            k = ease((t - at) / T)
+            if 0 < k < 1:
+                n = max(2, round(abs(x1 - x0) * 14))
+                step = abs(math.sin((t - at) / T * math.pi * n)) * 22
+                lean = (1 if x1 > x0 else -1) * 5 * math.sin(k * math.pi)
+            return x0 + (x1 - x0) * k
+        if a.get('_from'):
+            x0, _, arms0, eyes0, *_ = self.pose(a['_from']['_sc'], a['_from'], sc['start'])
+            if abs(x0 - x) > .01:
+                x = walk(x0, x, sc['start'], .45)
+            k = ease((t - sc['start']) / .25)
+            cur = [p + (q - p) * k for p, q in zip([*arms0[0], *arms0[1]], cur)]
         steps = [d for d in a.get('do', []) if d['at'] <= t]
         yarn = next((i for i in sc.get('items', []) if i['icon'] == 'yarn'), None)
         if yarn and yarn['at'] - .12 <= t:
             steps = sorted(steps + [{'at': yarn['at'] - .12, 'arms': 'hold'}], key=lambda d: d['at'])
-        step = 0
         for d in steps:
             eyes = d.get('eyes', eyes)
+            if d.get('move'):
+                move, since = d['move'], d['at']
             if d.get('arms'):
-                k = ease((t - d['at']) / .22)
+                k = pop((t - d['at']) / .3)
                 n = ARMS[d['arms']]
                 cur = [p + (q - p) * k for p, q in zip(cur, [*n['inn'], *n['out']])]
+                name, since = d['arms'], d['at']
             if d.get('go'):
-                T = d.get('for', .5)
-                k = ease((t - d['at']) / T)
-                x += (L['places'][d['go']] - x) * k
-                if 0 < k < 1:
-                    step = abs(math.sin((t - d['at']) / T * math.pi * 3)) * 16
-        return x, step, ((cur[0], cur[1]), (cur[2], cur[3])), eyes
+                x = walk(x, L['places'][d['go']], d['at'], d.get('for', .5))
+        # 手势自己会动
+        s = math.sin
+        u = t - since
+        if name == 'wave':
+            cur[0] += 24 * s(u * 13)
+        elif name == 'up':
+            cur[1] += .05 * s(u * 11); cur[3] += .05 * s(u * 11 + .6)
+        elif name == 'point':
+            cur[0] += 9 * s(u * 7); cur[1] += .02 * s(u * 7)
+        elif name == 'think':
+            cur[1] += .018 * s(u * 6)
+        elif name == 'shrug':
+            cur[1] += .035 * s(u * 5); cur[3] += .035 * s(u * 5)
+        elif name == 'hug':
+            cur[1] += .012 * s(u * 3); cur[3] += .012 * s(u * 3)
+        elif name == 'hold':
+            cur[1] += .02 * s(t * 2.4)
+        else:
+            cur[1] += .014 * s(t * 2.1); cur[3] += .014 * s(t * 2.1 + 1)
+        return x, step, ((cur[0], cur[1]), (cur[2], cur[3])), eyes, move, u, lean
 
     def stand(self, sc, a, t):
-        """(角色, x, y, 缩放, 朝向, 手势, 表情)；还没出场或已离场返回 None。"""
-        u = t - a['at']
-        if u < 0 or (a.get('out') is not None and t > a['out'] + .5):
+        """这个角色此刻怎么站；还没出场或已离场返回 None。"""
+        u = 9 if a.get('_from') else t - a['at']
+        if u < 0 or (a.get('out') is not None and t > a['out'] + .7):
             return None
-        who = self.cast[a['id']] if a['id'] in self.cast else CAST['a']
-        x, step, arms, eyes = self.pose(sc, a, t)
-        s = self.L['actor'] * who.get('scale', 1)
-        rise = 1 - pop(u / .24)
-        if a.get('out') is not None:
-            rise = max(rise, ease((t - a['out']) / .45) * 1.25)
-        h = body_size(who)[1]
+        who = self.cast.get(a['id'], CAST['a'])
+        x, step, arms, eyes, move, mu, lean = self.pose(sc, a, t)
         others = [self.L['places'][o['place']] for o in sc['actors'] if o is not a]
-        side = 1 if (others and others[0] > self.L['places'][a['place']]) or (not others and self.L['places'][a['place']] < .55) else -1
-        return who, x * self.W, self.H * self.L['ground'] + (rise * (h + 60) - step) * s, s, side, arms, eyes
+        me = self.L['places'][a['place']]
+        side = 1 if (others and others[0] > me) or (not others and me < .55) else -1
+        alpha = ease(u / .2)
+        if a.get('out') is not None:                 # 离场：转身越走越淡
+            k = clamp((t - a['out']) / .7)
+            alpha *= 1 - ease(k)
+            x += (.16 if me > .5 else -.16) * ease(k)
+            step = max(step, abs(math.sin(k * math.pi * 3)) * 20 if 0 < k < 1 else 0)
+        jump = math.sin(mu * 6.2) ** 2 * 46 if move == 'bounce' else 0
+        return SimpleNamespace(who=who, x=x * self.W, y=self.L['ground'] + 8 - (step + jump), s=self.L['actor'] * who.get('scale', 1),
+                               grow=pop(u / .28), side=side, arms=arms, eyes=eyes, move=move, mu=mu, lean=lean, alpha=alpha, jump=jump)
 
     def actor(self, c, sc, a, t):
-        st = self.stand(sc, a, t)
-        if not st:
+        p = self.stand(sc, a, t)
+        if not p:
             return
-        who, x, y, s, side, arms, eyes = st
         seed = sum(map(ord, a['id']))
-        gx, gy = 6 * side, 0
-        for it, ix, iy, _ in sc['_cards']:
+        h = body_size(p.who)[1] * p.s
+        gx, gy = 7 * p.side, 0
+        nod = 0
+        for it, ix, iy, _ in sc['_icons']:           # 眼睛跟着新出现的图标
             if t > it['at']:
                 k = ease((t - it['at']) / .18)
-                dx, dy = ix - x, iy - (y - body_size(who)[1] * .75 * s)
+                dx, dy = ix - p.x, iy - (p.y - h * .85)
                 n = math.hypot(dx, dy) or 1
-                gx += (10 * dx / n - gx) * k
-                gy += (12 * dy / n - gy) * k
-        nod = sum(math.sin(clamp((t - e[0]['at']) / .3) * math.pi) for e in sc['_cards'])
-        br = math.sin(t * 2.2 + seed)
+                gx += (13 * dx / n - gx) * k
+                gy += (11 * dy / n - gy) * k
+                nod += math.sin(clamp((t - it['at']) / .3) * math.pi)
+        s = math.sin
+        rot, dx, sq, tilt, slump = 1.6 * s(t * 1.5 + seed) + p.lean, 0, 0, 3.2 * s(t * 1.1 + seed * 2), 0
+        if p.move == 'shiver':
+            dx = 4 * s(t * 47)
+        elif p.move == 'nod':
+            tilt += p.side * 7 * abs(s(p.mu * 5)); slump = .5 * abs(s(p.mu * 5))
+        elif p.move == 'shake':
+            gx += 12 * s(p.mu * 9); tilt += 5 * s(p.mu * 9)
+        elif p.move == 'slump':
+            slump = ease(p.mu / .4) * 1.1; tilt += p.side * 9 * ease(p.mu / .4); sq = .05 * ease(p.mu / .4)
+        elif p.move == 'lean':
+            rot += p.side * (6 + 2 * s(p.mu * 3)) * ease(p.mu / .4)
+        elif p.move == 'bounce':
+            sq = .06 * (1 - ease(p.jump / 24)) * ease(p.mu / .2)
+        br = s(t * 2.4 + seed)
+        # 脚下一小片同色的光
+        r = 190 * p.s
+        c.save(); c.translate(p.x, self.L['ground'] + 6); c.scale(1, .2)
+        c.drawCircle(0, 0, r, skia.Paint(Shader=skia.GradientShader.MakeRadial((0, 0), r, [col(p.who['color'], .34 * p.alpha), col(p.who['color'], 0)])))
+        c.restore()
         c.save()
-        c.translate(x, y); c.rotate(1.3 * math.sin(t * 1.3 + seed)); c.scale(s, s)
-        c.scale(1 + .008 * br + .02 * nod, 1 - .008 * br - .025 * nod)
-        c.saveLayer(skia.Rect.MakeLTRB(-280, -600, 280, 220), paper())
-        buddy(c, who, eyes, (gx, gy), t, seed, arms, side)
-        c.restore(); c.restore()
+        c.translate(p.x + dx, p.y); c.rotate(rot); c.scale(p.s, p.s * p.grow)
+        c.scale(1 + .010 * br + .03 * nod + sq, 1 - .010 * br - .035 * nod - sq)
+        if p.alpha < 1:
+            c.saveLayerAlpha(None, round(255 * p.alpha))
+        buddy(c, p.who, p.eyes, (gx, gy), t, seed, p.arms, p.side, tilt, slump)
+        if p.alpha < 1:
+            c.restore()
+        c.restore()
 
     def yarn(self, c, sc, it, t):
-        """两只手之间的红毛线：先抽出来，再随两人距离绷紧或下垂。"""
+        """两只手之间的发光红线：先抽出来，再随两人距离绷紧或下垂。"""
         ends = [self.stand(sc, a, t) for a in sc['actors'][:2]]
         if t < it['at'] or len(ends) < 2 or None in ends:
             return
         pts = []
-        for who, x, y, s, side, arms, _ in ends:
-            hx, hy = hands(who, arms, side)[0]
-            pts.append((x + hx * s, y + hy * s))
+        for p in ends:
+            hx, hy = hands(p.who, p.arms, p.side)[0]
+            pts.append((p.x + hx * p.s, p.y + hy * p.s))
         (x0, y0), (x1, y1) = pts
         k = ease((t - it['at']) / .35)
         d = abs(x1 - x0) / self.W
-        sag = min(self.H * .07, abs(x1 - x0) * clamp(.42 - d * .5, .05, .3)) * (1 + .05 * math.sin(t * 2.4))
+        sag = min(130, abs(x1 - x0) * clamp(.42 - d * .5, .05, .3)) * (1 + .08 * math.sin(t * 2.4))
+        wob = 9 * math.exp(-1.6 * max(0, t - it['at'] - .3)) + 2
+        q = lambda v: (x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + sag * 4 * v * (1 - v) + wob * math.sin(v * math.pi * 3) * math.sin(t * 14))
         p = skia.Path().moveTo(x0, y0)
         for i in range(1, 41):
-            q = i / 40 * k
-            p.lineTo(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q + sag * 4 * q * (1 - q) + 2.5 * math.sin(q * 60))
-        c.saveLayer(None, paper(5, 6, .28)); c.drawPath(p, line('#E8322E', 11)); c.restore()
-        if k >= 1 and it.get('text'):
-            f = font('LilitaOne-Regular', 40)
-            w = f.measureText(it['text'])
-            c.save(); c.translate((x0 + x1) / 2, (y0 + y1) / 2 + sag); c.rotate(2 * math.sin(t * 2))
-            c.drawRRect(rr(-w / 2 - 20, -4, w / 2 + 20, 58, 8), fill('#FFFDF6')); c.drawString(it['text'], -w / 2, 41, f, fill('#1C1B2B')); c.restore()
+            p.lineTo(*q(i / 40 * k))
+        c.drawPath(p, line('#FF6B78', 10))
+        if k >= 1:                                  # 一个光点沿着线来回跑
+            c.drawCircle(*q(.5 - .5 * math.cos(t * 3)), 13, fill('#FFE1E4'))
 
-    # ----- 卡片 -----
-    def card(self, c, n, entry, t):
-        it, x, y, C = entry
+    # ----- 图标 -----
+    def icon(self, c, n, entry, t):
+        it, x, y, R = entry
         u = t - it['at']
         if u < 0:
             return
-        fn, bg = ICONS[it['icon']]
-        bg = it.get('color') or bg
-        half = C * WIDE.get(it['icon'], 1)
-        k = 1 - pop(u / .26)
-        sign = 1 if n % 2 else -1
-        swing = sign * (5 * math.exp(-3.2 * u) * math.cos(8 * u) + .5 * math.sin(t * 1.5 + n))
-        off = it.get('cross')
-        x_u = t - off if off is not None else -1
-        tilt = 0
-        if x_u > .12:                       # 打叉后一根线松掉，卡片歪着挂
-            q = x_u - .12
-            tilt = sign * 11 * (1 - math.exp(-5 * q) * math.cos(12 * q))
+        if it.get('out') is not None and t > it['out']:
+            k = 1 - ease((t - it['out']) / .2)
+        else:
+            k = pop(u / .3)
+        if k <= 0:
+            return
+        fn = ICONS[it['icon']][0]
+        x_u = t - it['cross'] if it.get('cross') is not None else -1
+        dim = 1 - .45 * ease(x_u / .2)
+        z = R / 60 / max(1, WIDE.get(it['icon'], 1) * .72)
         c.save()
-        c.translate(x, 0); c.rotate(swing); c.translate(0, y - k * (y + C * 1.4))
-        hole = half * .62
-        c.save(); c.translate(-sign * hole, -C * .84); c.rotate(tilt); c.translate(sign * hole, C * .84)
-        for s in (-1, 1):
-            if s == -sign or x_u <= .12:
-                c.drawLine(s * hole, -C * .84, s * hole, -C * .84 - self.H, line('#FFFDF6', 4))
-        c.saveLayer(skia.Rect.MakeLTRB(-half - 60, -C - 60, half + 60, C + 70), paper(10, 9, .32))
-        c.drawRRect(rr(-half, -C, half, C, 20), fill('#FFFDF6'))
-        c.drawRRect(rr(-half + 9, -C + 9, half - 9, C - 9, 13), fill(bg))
-        c.save(); c.clipRRect(rr(-half + 9, -C + 9, half - 9, C - 9, 13), doAntiAlias=True)
-        c.translate(0, C * .06 - (C * .11 if it.get('label') else 0))
-        z = C / (68 if not it.get('label') else 78)
-        c.scale(z, z)
-        fn(c, {**it, 'u': u, 't': t}); c.restore()
+        c.translate(x + (7 * math.sin(x_u * 60) * (1 - x_u / .25) if 0 < x_u < .25 else 0), y + 9 * math.sin(t * 1.9 + n * 1.7))
+        c.rotate(2.2 * math.sin(t * 1.4 + n * 2) + 10 * math.exp(-5 * u) * math.sin(u * 16)); c.scale(z * k, z * k)
+        c.save()
+        if dim < 1:
+            c.saveLayerAlpha(None, round(255 * dim))
         if it.get('label'):
-            f = font('LilitaOne-Regular', C * .27)
-            w = f.measureText(it['label'])
-            if w > half * 1.75:
-                f.setSize(f.getSize() * half * 1.75 / w); w = half * 1.75
-            c.drawRect(skia.Rect.MakeLTRB(-half + 9, C * .60, half - 9, C - 9), fill('#FFFDF6'))
-            c.drawString(it['label'], -w / 2, C * .84, f, fill('#1C1B2B'))
+            c.translate(0, -12)
+        fn(c, {**it, 'u': u, 't': t})
+        if it.get('label'):
+            f = font('BebasNeue-Regular', 30)
+            f_w = f.measureText(it['label'])
+            c.drawString(it['label'], -f_w / 2, 78, f, fill('#FFFFFF'))
+        if dim < 1:
+            c.restore()
         c.restore()
-        for s in (-1, 1):
-            c.drawCircle(s * hole, -C * .84, 5, fill('#1C1B2B', .55))
         if x_u >= 0:
-            c.save(); c.scale(C / 72, C / 72); cross(c, x_u); c.restore()
-        c.restore(); c.restore()
+            cross(c, x_u, 54)
+        c.restore()
 
     # ----- 字幕 -----
-    def caption(self, c, t, accent):
+    def caption(self, c, t):
         cur = next((q for q in self.caps if q['start'] <= t < q['end']), None)
         if not cur:
             return
-        W, H, L = self.W, self.H, self.L
-        key = (cur['start'], accent)
-        h = int(L['cap'] * 1.7 * L['cap_lines']) + 60
+        W, L, key = self.W, self.L, cur['start']
+        h = 560
         if key not in self.cache:
-            words = parse_marked(cur['text'])
-            size = L['cap']
-            f = font('LilitaOne-Regular', size)
-            lines, w = wrap(words, f, 0, W * L['cap_w'], L['cap_lines'])
+            words, size = parse_marked(cur['text']), L['cap']
+            f = font('BebasNeue-Regular', size)
+            lines, w = wrap(words, f, 3, W * L['cap_w'], 2)
             if w > W * L['cap_w']:
                 size *= W * L['cap_w'] / w
                 f.setSize(size)
-            sp = f.measureText(' ') + size * .06
+            sp = f.measureText(' ') + 6
             sf = skia.Surface(W, h)
             with sf as q:
-                q.translate(W / 2, h / 2)
-                for i, ws in enumerate(lines):
-                    x = -(sum(text_width(s, f) for s, _ in ws) + sp * (len(ws) - 1)) / 2
-                    y = (i - (len(lines) - 1) / 2) * size * 1.18 + size * .34
-                    for s, hot in ws:
-                        sw = text_width(s, f)
-                        if hot:                     # 重点词写在一条撕下来的彩纸上
-                            q.save(); q.translate(x + sw / 2, y - size * .33); q.rotate(-1.6)
-                            q.saveLayer(None, paper(6, 5, .35))
-                            q.drawRRect(rr(-sw / 2 - size * .13, -size * .52, sw / 2 + size * .13, size * .52, 7), fill(accent)); q.restore()
-                            draw_text(q, s, -sw / 2, size * .33, f, fill('#1C1B2B')); q.restore()
-                        else:
-                            draw_text(q, s, x, y, f, fill('#FFFDF6'))
-                        x += sw + sp
+                def text(paint):
+                    for i, ws in enumerate(lines):
+                        x = W / 2 - (sum(text_width(s, f, 3) for s, _ in ws) + sp * (len(ws) - 1)) / 2
+                        y = h / 2 + (i - (len(lines) - 1) / 2) * size * .92 + size * .35
+                        for s, hot in ws:
+                            draw_text(q, s, x, y, f, paint(self.accent if hot else '#FFFFFF'), 3)
+                            x += text_width(s, f, 3) + sp
+                for sigma, a in ((42, .42), (13, .5)):
+                    q.saveLayer(None, skia.Paint(ImageFilter=skia.ImageFilters.Blur(sigma, sigma), Alphaf=a))
+                    text(fill); q.restore()
+                text(fill)
             self.cache[key] = sf.makeImageSnapshot()
-        k = ease((t - cur['start']) / .09)
-        c.save(); c.translate(W / 2, H * L['cap_y'] + 10 * (1 - k)); c.scale(.96 + .04 * k, .96 + .04 * k)
-        c.drawImage(self.cache[key], -W / 2, -h / 2, skia.SamplingOptions(skia.FilterMode.kLinear))
+        k = ease((t - cur['start']) / .12)
+        c.save(); c.translate(W / 2, L['cap_y']); c.scale(.93 + .07 * k, .93 + .07 * k)
+        c.drawImage(self.cache[key], -W / 2, -h / 2, skia.SamplingOptions(skia.FilterMode.kLinear), skia.Paint(Alphaf=.35 + .65 * k))
         c.restore()
+
+    def content(self, c, sc, t, stay=()):
+        for i, e in enumerate(sc['_icons']):
+            self.icon(c, i, e, t)
+        for a in sc.get('actors', []):
+            if a['id'] not in stay:
+                self.actor(c, sc, a, t)
+        if not stay:
+            for it in sc.get('items', []):
+                if it['icon'] == 'yarn':
+                    self.yarn(c, sc, it, t)
 
     def at(self, t):
         t += 1e-4       # 帧时间和分镜时间相等时算作已开始
         n = max(i for i, s in enumerate(self.scenes) if s['start'] <= t)
         sc = self.scenes[n]
-        surface = skia.Surface(self.W, self.H)
+        W, H = self.W, self.H
+        rec = skia.PictureRecorder()
+        r = rec.beginRecording(skia.Rect.MakeWH(W, H))
+        u = (t - sc['start']) / .2
+        if n and u < 1:                              # 上个镜头里不留下的东西淡出
+            old = self.scenes[n - 1]
+            r.saveLayerAlpha(None, round(255 * (1 - ease(u))))
+            self.content(r, old, t, old['_stay'])
+            r.restore()
+        self.content(r, sc, t)
+        pic = rec.finishRecordingAsPicture()
+        small = skia.Surface(W // 4, H // 4)         # 发光：整层缩小、模糊，再加亮叠回去
+        with small as q:
+            q.scale(.25, .25); q.drawPicture(pic)
+        glow = small.makeImageSnapshot()
+        surface = skia.Surface(W, H)
         c = surface.getCanvas()
-        sky, far, front = self.sets[sc['set']]
-        u = (t - sc['start']) / .3
-        moving = n > 0 and u < 1 and self.scenes[n - 1]['set'] != sc['set']
-        slide = [0, 0]
-        if moving:                          # 换场：新的纸山从下面升起来
-            old = self.sets[self.scenes[n - 1]['set']]
-            for layer in old:
-                c.drawImage(layer, 0, 0)
-            c.drawImage(sky, 0, 0, skia.SamplingOptions(), skia.Paint(Alphaf=ease(u / .6)))
-            slide = [(1 - ease(u / .8)) * self.H * .42, (1 - ease((u - .15) / .85)) * self.H * .34]
-        else:
-            c.drawImage(sky, 0, 0)
-        for i, e in enumerate(sc['_cards']):
-            self.card(c, i, e, t)
-        c.drawImage(far, 0, slide[0])
-        for a in sc.get('actors', []):
-            self.actor(c, sc, a, t)
-        for it in sc.get('items', []):
-            if it['icon'] == 'yarn':
-                self.yarn(c, sc, it, t)
-        if moving:                          # 旧的前山先垫着，字幕始终有深色底
-            c.drawImage(old[2], 0, 0)
-        c.drawImage(front, 0, slide[1])
-        self.caption(c, t, self.accent or SETS[sc['set']][4])
+        c.drawImage(self.stage, 0, 0)
+        lin = skia.SamplingOptions(skia.FilterMode.kLinear)
+        c.save(); c.scale(4, 4)
+        for sigma, a in ((14, .40), (4, .34)):
+            c.drawImage(glow, 0, 0, lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(sigma, sigma), Alphaf=a, BlendMode=skia.BlendMode.kPlus))
+        c.restore()
+        c.drawPicture(pic)
+        self.caption(c, t)
+        c.drawImage(self.grain, 0, 0, skia.SamplingOptions(), skia.Paint(BlendMode=skia.BlendMode.kPlus))
         return surface.makeImageSnapshot()

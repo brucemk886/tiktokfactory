@@ -320,9 +320,9 @@ def pop_soft(u):
 def photo(c, p):
     """两个角色的合照。"""
     c.drawRect(skia.Rect.MakeLTRB(-50, -46, 50, 50), fill('#FFFDF6'))
-    c.drawRect(skia.Rect.MakeLTRB(-42, -38, 42, 28), fill('#FFD98A'))
+    c.drawRect(skia.Rect.MakeLTRB(-42, -38, 42, 28), fill('#2B3560'))
     c.save(); c.clipRect(skia.Rect.MakeLTRB(-42, -38, 42, 28), doAntiAlias=True)
-    c.drawRRect(rr(-31, -22, -3, 60, 14), fill('#4B8DF0'))
+    c.drawRRect(rr(-31, -22, -3, 60, 14), fill('#3FCFA8'))
     c.drawOval(skia.Rect.MakeLTRB(-3, -6, 35, 60), fill('#FF7A5C'))
     for x, y in ((-22, -6), (-12, -6), (10, 9), (21, 9)):
         c.drawCircle(x, y, 2.4, fill(INK))
@@ -434,7 +434,8 @@ def bell(c, p):
 
 def roots(c, p):
     """剖面里的树：地上长叶，地下扎根。"""
-    c.drawRect(skia.Rect.MakeLTRB(-62, 6, 62, 62), fill('#8A5A44'))
+    soil = skia.Path().moveTo(-60, 6).lineTo(60, 6).cubicTo(60, 44, 34, 62, 0, 62).cubicTo(-34, 62, -60, 44, -60, 6)
+    c.drawPath(soil, fill('#7A4E3B'))
     k, g = pop_soft(p['u'] / .3), ease((p['u'] - .2) / .5)
     c.drawLine(0, 8, 0, 8 - 26 * k, line('#5E3B2C', 9))
     for x, y, r, h in ((-20, -26, 17, '#3FAF7F'), (20, -26, 17, '#3FAF7F'), (0, -36, 23, '#63CF9B')):
@@ -442,6 +443,48 @@ def roots(c, p):
     if g:
         for x, y in ((-46, 24), (-26, 44), (0, 50), (26, 44), (46, 24)):
             c.drawPath(skia.Path().moveTo(0, 8).quadTo(x * .3 * g, 8 + y * .7 * g, x * g, 8 + y * g), line('#FFD9A8', 5))
+
+
+def brain(c, p):
+    """大脑，轻轻鼓动。"""
+    s = 1 + .04 * math.sin(p['t'] * 5); c.scale(s, s)
+    for x, y, r in ((-22, -20, 24), (4, -28, 23), (28, -12, 21), (30, 12, 18), (-30, 6, 21), (-10, 16, 24), (14, 18, 20)):
+        c.drawCircle(x, y, r, fill('#FF9FB2'))
+    c.drawPath(skia.Path().moveTo(6, 30).quadTo(16, 38, 14, 50), line('#FF9FB2', 13))
+    for q in (((-40, -8), (-22, -22), (-30, 6)), ((-12, -42), (-4, -20), (14, -34)), ((2, -4), (20, -14), (40, 0)), ((-22, 26), (-6, 8), (12, 22))):
+        c.drawPath(skia.Path().moveTo(*q[0]).quadTo(*q[1], *q[2]), line('#C95F7C', 5))
+
+
+def football(c, p):
+    """橄榄球：看比赛。"""
+    c.rotate(-32 + 10 * math.sin(p['t'] * 4)); b = skia.Path().moveTo(-50, 0).quadTo(0, -54, 50, 0).quadTo(0, 54, -50, 0).close()
+    c.drawPath(b, fill('#C26B3C')); c.drawLine(-20, 0, 20, 0, line(WHITE, 5))
+    for x in (-14, -5, 5, 14):
+        c.drawLine(x, -8, x, 8, line(WHITE, 5))
+    for x in (-34, 34):
+        c.drawLine(x, -15, x, 15, line(WHITE, 5))
+
+
+def pedals(c, p):
+    """油门和刹车：刹车被死死踩住。"""
+    k = .5 + .5 * math.sin(p['t'] * 7)
+    for x, h, n, d in ((-26, CORAL, 'BRAKE', 8), (26, MINT, 'GAS', 8 * k)):
+        c.drawLine(x, -48, x, -20 + d, line(SLATE, 8)); c.drawRRect(rr(x - 21, -24 + d, x + 21, 30 + d, 8), fill(h)); f = font('Inter-Black', 11 if n == 'BRAKE' else 15); w = f.measureText(n); c.drawString(n, x - w / 2, 8 + d, f, fill(INK))
+
+
+def alarm(c, p):
+    """警报灯；at 之后安静下来。"""
+    on = not p.get('at') or p['t'] < p['at']; h = CORAL if on else MINT
+    if on:
+        for a in (-60, -30, 0, 30, 60):
+            c.save(); c.rotate(a); c.drawLine(0, -44, 0, -44 - 9 * (.5 + .5 * math.sin(p['t'] * 14)) - 2, line(h, 6)); c.restore()
+    c.drawPath(skia.Path().moveTo(-27, 24).lineTo(-27, -6).cubicTo(-27, -42, 27, -42, 27, -6).lineTo(27, 24).close(), fill(h)); c.drawRRect(rr(-38, 24, 38, 42, 7), fill(SLATE)); c.drawPath(skia.Path().moveTo(-14, 8).lineTo(-14, -4).quadTo(-13, -18, -2, -20), line(WHITE, 5))
+
+
+def gauge(c, p):
+    """血压表：指针往红区顶。"""
+    c.drawArc(skia.Rect.MakeLTRB(-46, -36, 46, 56), 180, 110, False, line(MINT, 11)); c.drawArc(skia.Rect.MakeLTRB(-46, -36, 46, 56), 296, 64, False, line(CORAL, 11))
+    a = math.radians(-70 + 130 * ease(p['u'] / .7) + 5 * math.sin(p['t'] * 16)); c.drawLine(0, 10, 36 * math.sin(a), 10 - 36 * math.cos(a), line(WHITE, 7)); c.drawCircle(0, 10, 9, fill(WHITE)); c.drawPath(skia.Path().moveTo(-34, 38).lineTo(-14, 38).lineTo(-6, 26).lineTo(6, 48).lineTo(12, 38).lineTo(34, 38), line(CORAL, 5))
 
 
 def tag(c, p):
@@ -466,7 +509,7 @@ def cross(c, u, size=50):
         if k:
             x = skia.Path().moveTo(-size * s, -size)
             x.quadTo(-size * s * .1 + 5, -size * .1 - 5, (-size + 2 * size * k) * s, -size + 2 * size * k)
-            c.drawPath(x, line('#E8322E', 13))
+            c.drawPath(x, line('#FF5F74', 9))
 
 
 # 图标 → 卡片底色
@@ -475,6 +518,7 @@ ICONS = {photo: '#FFF1D6', hourglass: '#2F7F86', mute: '#5B4B8A', dice: '#2F4B6E
          awkward: '#5B4B8A', weight: '#8E3F4A', tag: '#FFFDF6', chain: '#2E6B57', anchor: '#2C5F8A', gear: '#5B4B8A', umbrella: '#33507A',
          phone_msg: '#2F7F86', phone_missed: '#8E3F4A', compass: '#2E6B57', bell: '#5B4B8A', heart: '#FFF1D6', storm: '#3C4F78',
          trophy: '#7A3E63', key: '#24584A', roots: '#BFE6F2', calendar: '#4A4FA3', eye: '#2F4B6E', question: '#2F4B6E',
+         brain: '#5B4B8A', football: '#24584A', pedals: '#33406B', alarm: '#5B4B8A', gauge: '#2F4B6E',
          shield: '#24584A', drop: '#33406B', check: '#24584A'}
 ICONS = {f.__name__: (f, h) for f, h in ICONS.items()}
 WIDE = {'plug_join': 2.0, 'tag': 1.75}       # 比方卡更宽的卡片

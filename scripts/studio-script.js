@@ -20,11 +20,11 @@ function moments(value, out = []) {
 
 const isColor = (value) => value === undefined || value === null || value === '' || /^#[0-9a-f]{6}$/i.test(value);
 
-/** Checks for templates whose shots hold `actors` and `items` (paper theatre). */
+/** Checks for templates whose shots hold `actors` and `items` (paper theatre, dolls). */
 function theatreProblem(shot, template) {
   const places = new Set(Object.keys(template.places).flatMap((key) => key.split('/').map((name) => name.trim())));
   const list = (value) => (Array.isArray(value) ? value : []);
-  if (shot.set !== undefined && !Object.hasOwn(template.sets, shot.set)) return `用了模板没有的场景 ${shot.set}`;
+  if (template.sets && shot.set !== undefined && !Object.hasOwn(template.sets, shot.set)) return `用了模板没有的场景 ${shot.set}`;
   for (const actor of list(shot.actors)) {
     if (!actor?.id) return '有角色没写 id';
     if (!places.has(actor.place)) return `用了模板没有的位置 ${actor.place}`;
@@ -32,6 +32,7 @@ function theatreProblem(shot, template) {
       if (step !== actor && step?.at === undefined) return `的角色 ${actor.id} 有动作没写时间 at`;
       if (step.eyes !== undefined && !template.eyes.includes(step.eyes)) return `用了模板没有的表情 ${step.eyes}`;
       if (step.arms !== undefined && !template.arms.includes(step.arms)) return `用了模板没有的手势 ${step.arms}`;
+      if (step.move && template.moves && !Object.hasOwn(template.moves, step.move)) return `用了模板没有的动作 ${step.move}`;
       if (step.go !== undefined && !places.has(step.go)) return `用了模板没有的位置 ${step.go}`;
     }
   }

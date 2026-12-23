@@ -307,5 +307,56 @@ def calm(c, p):
     c.drawPath(trim(skia.Path().addCircle(0, 0, 168), ease(p['u'] / 1.2)), line(p['ink'], W))
 
 
+def brain(c, p):
+    """侧脸里装着大脑，一圈圈思路在里面跑。"""
+    ink, t = p['ink'], p['t']; c.drawPath(_head(-20, 0), line(ink, W)); s = 1 + .03 * math.sin(t * 4); c.save(); c.translate(-6, -70); c.scale(s, s)
+    q = smooth([(-108, 20), (-120, -40), (-70, -92), (-10, -96), (52, -96), (108, -58), (116, 4), (74, 48), (10, 44), (-50, 60)], True); c.drawPath(q, line(ink, 12)); c.save(); c.clipPath(q, doAntiAlias=True)
+    for i in range(5):
+        c.drawPath(smooth([(-130 + k * 30, -84 + i * 34 + 14 * math.sin(k * 1.5 + i * 1.7 + t * 1.6)) for k in range(10)]), line(ink, 9))
+    c.restore(); c.restore()
+
+
+def tear(c, p):
+    """一只大眼睛，泪水越积越满，最后掉下来。"""
+    ink, t = p['ink'], p['t']; e = skia.Path().moveTo(-230, -40).cubicTo(-120, -190, 120, -190, 230, -40).cubicTo(120, 80, -120, 80, -230, -40).close(); c.drawPath(e, line(ink, W))
+    c.save(); c.clipPath(e, doAntiAlias=True); c.drawCircle(10 * math.sin(t), -56, 78, line(ink, 14)); c.drawCircle(10 * math.sin(t), -56, 34, fill(ink)); y = 40 - 60 * ease(p['u'] / 2.0)
+    w = skia.Path().moveTo(-260, 120).lineTo(-260, y); [w.lineTo(x, y + 8 * math.sin(x * .03 + t * 4)) for x in range(-260, 261, 20)]; w.lineTo(260, 120).close(); c.drawPath(w, fill(ink, .75)); c.restore()
+    for i in range(5):
+        a = math.radians(-150 + i * 30); c.drawLine(math.cos(a) * 210, -30 + math.sin(a) * 150, math.cos(a) * 262, -30 + math.sin(a) * 200, line(ink, 11))
+    k = (t * .55) % 1; y = 40 + 190 * k * k; c.drawPath(skia.Path().moveTo(110, y - 46).cubicTo(120, y - 16, 146, y, 146, y + 24).cubicTo(146, y + 66, 74, y + 66, 74, y + 24).cubicTo(74, y, 100, y - 16, 110, y - 46).close(), fill(ink, math.sin(k * math.pi)))
+
+
+def pedals(c, p):
+    """一只脚踩油门，一只脚踩刹车。"""
+    ink, t = p['ink'], p['t']
+    for x, n, d in ((-120, 'STOP', 26), (120, 'GO', 26 * (.5 + .5 * math.sin(t * 6)))):
+        c.drawLine(x, -230, x, -110 + d, line(ink, W)); c.drawRRect(rr(x - 86, -116 + d, x + 86, 120 + d, 26), line(ink, W)); text(c, n, x, 24 + d, font('Outfit-SemiBold', 58), fill(ink))
+        for i in range(3):
+            c.drawLine(x - 50, 58 + i * 20 + d, x + 50, 58 + i * 20 + d, line(ink, 7))
+
+
+def football(c, p):
+    """橄榄球旋转着飞过来。"""
+    ink, t = p['ink'], p['t']; c.save(); c.translate(0, -20 + 16 * math.sin(t * 2)); c.rotate(-28 + 12 * math.sin(t * 2.4)); c.drawPath(skia.Path().moveTo(-230, 0).quadTo(0, -230, 230, 0).quadTo(0, 230, -230, 0).close(), line(ink, W)); c.drawLine(-90, 0, 90, 0, line(ink, 13))
+    for x in (-60, -20, 20, 60):
+        c.drawLine(x, -28, x, 28, line(ink, 13))
+    for x in (-150, 150):
+        c.drawPath(skia.Path().moveTo(x, -72).quadTo(x + (18 if x > 0 else -18), 0, x, 72), line(ink, 13))
+    c.restore()
+
+
+def alarm(c, p):
+    """警报灯乱闪；at 之后安静下来。"""
+    ink, t = p['ink'], p['t']; q = 1 - _k(p, .5); c.drawPath(skia.Path().moveTo(-110, 120).lineTo(-110, -20).cubicTo(-110, -170, 110, -170, 110, -20).lineTo(110, 120).close(), line(ink, W)); c.drawRRect(rr(-160, 120, 160, 180, 18), fill(ink)); c.drawCircle(0, 10, 34 + 8 * math.sin(t * 12) * q, fill(ink)); c.drawLine(0, 40, 0, 110, line(ink, 13))
+    for i in range(7):
+        a = math.radians(-180 + i * 30); r = 190 + 20 * math.sin(t * 14 + i); c.drawLine(math.cos(a) * r, -10 + math.sin(a) * r, math.cos(a) * (r + 64), -10 + math.sin(a) * (r + 64), line(ink, 13, q))
+
+
+def heartbeat(c, p):
+    """越跳越快的心，后面拖着心电线。"""
+    ink, t = p['ink'], p['t']; b = 1 + .07 * max(0, math.sin(t * 9)) ** 2; c.save(); c.translate(0, -60); c.scale(3.6 * b, 3.6 * b); c.drawPath(heart_path(1), line(ink, W / 3.6)); c.restore()
+    pts = [(x, 190 - 90 * math.exp(-(((x + t * 260) % 230 - 90) / 14) ** 2) + 50 * math.exp(-(((x + t * 260) % 230 - 122) / 14) ** 2)) for x in range(-300, 301, 6)]; c.drawPath(smooth(pts), line(ink, 11))
+
+
 SYMBOLS = {f.__name__: f for f in (crowd, giant_walk, giant_wave, giant_fight, giant_loom, giant_haul, giant_calm, swears, unplugged, arrows, frozen, fuel, hands, cassette, ear, wall, bandaid,
-                                   lifebuoy, spiral, scale, puzzle, stars, stopsign, doorhead, calm)}
+                                   lifebuoy, spiral, scale, puzzle, stars, stopsign, doorhead, calm, brain, tear, pedals, football, alarm, heartbeat)}

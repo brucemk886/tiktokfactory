@@ -68,11 +68,11 @@ test('the engine sample passes the same checks as a stored storyboard', () => {
   assert.match(flaw((shot) => { shot.props = [{ type: 'laser' }]; }), /道具 laser/);
 });
 
-test('a paper theatre storyboard is checked against the names its template offers', () => {
+test('a doll storyboard is checked against the names its template offers', () => {
   const template = STUDIO_TEMPLATES.find((item) => item.id === 'doll-icons'), text = template.sample.shots.map((shot) => shot.say).join(' ');
   const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots[0], board); return boardProblem(board, text, template); };
-  assert.equal(flaw((shot) => { delete shot.phrases; delete shot.set; }), '');
-  assert.match(flaw((shot) => { shot.set = 'moon'; }), /场景 moon/);
+  assert.equal(flaw((shot) => { delete shot.phrases; }), '');
+  assert.match(flaw((shot) => { shot.actors[0].move = 'fly'; }), /动作 fly/);
   assert.match(flaw((shot) => { shot.actors[0].place = 'roof'; }), /位置 roof/);
   assert.match(flaw((shot) => { shot.actors[0].arms = 'fly'; }), /手势 fly/);
   assert.match(flaw((shot) => { shot.actors[1].do[0].eyes = 'laser'; }), /表情 laser/);
@@ -99,7 +99,7 @@ test('the ten old templates are gone and the library lists the new ones', async 
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16', '16:9']], [3, 'red-silhouette', ['9:16']]]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']]]);
   assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
   assert.equal(templates[0].sample, undefined);
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
