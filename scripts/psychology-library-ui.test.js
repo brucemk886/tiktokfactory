@@ -116,20 +116,36 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await has('出片电脑没有在线');
   await has('排队中');
   await shot('scripts');
-  await press('.lb-item [data-do=view]');
-  await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('火柴人剧情 分镜 2 个镜头'));
-  await press('dialog [data-do=board]');
-  await page.waitForFunction(() => document.querySelector('dialog [name=board]')?.value.includes('pulls'));
-  await shot('board');
-  await page.$eval('dialog [name=board]', (el) => { el.value = el.value.replace('He pulls away.', 'He runs away.'); });
+  assert.equal(await page.evaluate(() => document.body.innerText.includes('分镜')), false);
+
+  // A remix is asked for on the page, written elsewhere, and then offered as a version when filming.
+  const api = async (sub, body) => { const url = new URL(origin + '/api/psychology-studio/library' + sub); return (await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify(body) }), env, url, { user })).json(); };
+  const on = (title, selector) => page.evaluate((name, inner) => [...document.querySelectorAll('.lb-item')].find((row) => row.querySelector('strong').textContent === name).querySelector(inner).click(), title, selector);
+  await on('Hit 1', '[data-do=remix]');
+  await page.select('dialog [name=runner]', 'api');
+  await shot('remix');
   await press('dialog [data-submit]');
-  await has('还不能出片');
+  await has('二创排队中');
+  const { remix } = await api('/remixes/claim', { writer: 'gpt' });
+  await api(`/remixes/${remix.id}/finish`, { writer: 'gpt', items: [{ title: 'Fresh take', narration: 'One quiet evening her questions simply ended. No anger, no speeches, only peace. That silence cost you everything.' }] });
+  await open('/psychology-studio-scripts', '有 1 条二创');
+  await shot('remixed');
+  await on('Hit 1', '[data-do=film]');
+  await page.waitForSelector('dialog [data-version="16:9"]');
+  const chosen = (ratio) => page.$eval(`dialog [data-version="${ratio}"]`, (el) => el.selectedOptions[0].textContent);
+  assert.match(await chosen('9:16'), /^原版/);
+  assert.equal(await chosen('16:9'), '二创：Fresh take');
+  await shot('versions');
+  await press('dialog [data-close]');
+  await press('[data-remixes]');
+  await titles(['Fresh take']);
+  await has('二创，来自《Hit 1》');
   for (let i = 0; i < 9; i += 1) { const url = new URL(origin + '/api/psychology-studio/library/scripts'); await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify({ title: 'Extra ' + i, narration: NARRATION }) }), env, url, { user }); }
-  await open('/psychology-studio-scripts', '共 12 条');
+  await open('/psychology-studio-scripts', '共 13 条');
   assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
   await shot('page');
   await press('.lb-pager [data-page="2"]');
-  await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
 
   // The topic bank still opens now that the old quiz templates are gone.

@@ -6,6 +6,7 @@ import { videoHitUser } from './psychology-video-hits.js';
 import { KOKORO_VOICES } from '../../scripts/kokoro-voices.js';
 import { boardProblem, spokenWords } from '../../scripts/studio-script.js';
 import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
+import { studioRemixes, syncRemix } from './studio-remix.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -18,15 +19,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VOICES = KOKORO_VOICES.filter((voice) => voice.language.startsWith('en')).map(({ id, name, gender, language }) => ({ id, name, gender, language }));
 const PAGE = 30, DAY = 24 * 60 * 60 * 1000;
 
-function check(ok, message = '参数无效', statusCode = 400) {
+export function check(ok, message = '参数无效', statusCode = 400) {
   if (!ok) throw Object.assign(new Error(message), { statusCode });
 }
-const q = (db, sql, ...args) => db.prepare(sql).bind(...args);
-const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+export const q = (db, sql, ...args) => db.prepare(sql).bind(...args);
+export const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const count = (value) => Math.max(0, Math.round(Number(value) || 0));
 const usable = (template) => Boolean(template?.sample);
 const templateFor = (id) => STUDIO_TEMPLATES.find((item) => item.id === id);
-const newId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
+export const newId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
 
 function webUrl(value) {
   const text = String(value || '').trim();
@@ -73,7 +74,8 @@ function formatScript(row, boards = [], full = false) {
     id: row.id, title: row.title, language: row.language, narration: row.narration, caption: row.caption,
     audio: { mode: row.audio_mode, voice: row.voice, speed: row.speed }, form: row.form, status: row.status, revision: row.revision,
     mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', hasWords: words.length > 0, listenState: row.listen_state,
-    templateHint: row.template_hint, sourceUrl: row.source_url, source: sourceOf(row), seconds: seconds(row, words), problem: scriptProblem(row, words),
+    templateHint: row.template_hint, sourceUrl: row.source_url, source: sourceOf(row), remixOf: row.remix_of ? { id: row.remix_of, title: row.remix_title } : null,
+    remixes: { count: row.remix_count, status: row.remix_last?.split('|')[0] || '', message: row.remix_last?.slice(row.remix_last.indexOf('|') + 1) || '' }, seconds: seconds(row, words), problem: scriptProblem(row, words),
     boards: boards.map((board) => {
       const data = JSON.parse(board.board_json);
       return { template: board.template, revision: board.revision, shots: data.shots.length, problem: boardProblem(data, row.narration, templateFor(board.template)), ...(full ? { board: data } : {}) };
@@ -82,10 +84,13 @@ function formatScript(row, boards = [], full = false) {
   };
 }
 
-const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.updated_at find_checked FROM psychology_studio_scripts s
+const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.updated_at find_checked,
+  (SELECT title FROM psychology_studio_scripts o WHERE o.id=s.remix_of) remix_title,
+  (SELECT COUNT(*) FROM psychology_studio_scripts n WHERE n.remix_of=s.id AND n.deleted_at=0) remix_count,
+  (SELECT status||'|'||message FROM psychology_studio_remixes x WHERE x.script_id=s.id ORDER BY x.created_at DESC LIMIT 1) remix_last FROM psychology_studio_scripts s
   LEFT JOIN psychology_studio_finds f ON f.owner_id=s.owner_id AND f.external_id=substr(s.source_ref,6)`;
 
-async function scriptRow(db, id, owner) {
+export async function scriptRow(db, id, owner) {
   const row = await q(db, `${SCRIPTS} WHERE s.id=? AND s.owner_id=? AND s.deleted_at=0`, id, owner).first();
   check(row, '文案不存在', 404);
   return row;
@@ -105,7 +110,7 @@ async function ownMedia(db, id, owner) {
 }
 
 /** Applies the editable fields of `body` to a script. Fields that are left out keep their value. */
-async function readScript(db, owner, body, before) {
+export async function readScript(db, owner, body, before) {
   const given = (key, fallback) => (body[key] === undefined ? fallback : body[key]);
   const audio = body.audio || {};
   const row = {
@@ -136,12 +141,12 @@ async function readScript(db, owner, body, before) {
   return row;
 }
 
-const SCRIPT_START = { title: '', language: 'en', narration: '', caption: '', audio_mode: 'tts', voice: 'am_michael', speed: 1, media_id: '', words_json: '[]', template_hint: '', source_url: '', status: 'ready', form: 'short' };
+export const SCRIPT_START = { title: '', language: 'en', narration: '', caption: '', audio_mode: 'tts', voice: 'am_michael', speed: 1, media_id: '', words_json: '[]', template_hint: '', source_url: '', status: 'ready', form: 'short' };
 const SCRIPT_COLUMNS = Object.keys(SCRIPT_START);
 
-function insertScript(db, owner, row, { id, sourceRef = null, stamp }) {
-  return q(db, `INSERT INTO psychology_studio_scripts(id,owner_id,source_ref,created_at,updated_at,${SCRIPT_COLUMNS.join(',')}) VALUES(?,?,?,?,?,${SCRIPT_COLUMNS.map(() => '?').join(',')})`,
-    id, owner, sourceRef, stamp, stamp, ...SCRIPT_COLUMNS.map((key) => row[key]));
+export function insertScript(db, owner, row, { id, sourceRef = null, remixOf = '', stamp }) {
+  return q(db, `INSERT INTO psychology_studio_scripts(id,owner_id,source_ref,remix_of,created_at,updated_at,${SCRIPT_COLUMNS.join(',')}) VALUES(?,?,?,?,?,?,${SCRIPT_COLUMNS.map(() => '?').join(',')})`,
+    id, owner, sourceRef, remixOf, stamp, stamp, ...SCRIPT_COLUMNS.map((key) => row[key]));
 }
 
 function readBoard(template, input) {
@@ -278,8 +283,13 @@ async function startListening(env, user, row) {
   await db.batch([job.statement, q(db, "UPDATE psychology_studio_scripts SET listen_job_id=?,listen_state='running' WHERE id=?", job.id, row.id)]);
 }
 
-/** Follows a transcription job. `heard` arrives once, with the completed job. */
-export async function syncListening(db, job, heard) {
+/** Follows the jobs that change the copy library. Their results arrive once, with the completed job. */
+export async function syncCopyJob(db, job, { heard, remix } = {}) {
+  await syncListening(db, job, heard);
+  await syncRemix(db, job, remix);
+}
+
+async function syncListening(db, job, heard) {
   if (['queued', 'running'].includes(job.status)) return;
   const row = await q(db, "SELECT * FROM psychology_studio_scripts WHERE listen_job_id=? AND listen_state='running'", job.id).first();
   if (!row) return;
@@ -412,6 +422,7 @@ const HIT = (key) => `json_extract(f.stats_json,'$.${key}')`;
 const WORDS = "(length(s.narration)-length(replace(s.narration,' ',''))+1)";
 /** Same length as `seconds`, for filtering in the database. */
 const SPOKEN = `CASE WHEN s.audio_mode='original' AND s.words_json<>'[]' THEN json_extract(s.words_json,'$[#-1].end') ELSE ${WORDS}*0.4/s.speed END`;
+const ORIGINS = { hit: 'f.external_id IS NOT NULL', remix: "s.remix_of<>''", own: "f.external_id IS NULL AND s.remix_of=''" };
 const LENGTHS = { short: [0, 60], medium: [60, 120], long: [120, 1e9] };
 const SORTS = { plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
 const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.status IN (${states}))`;
@@ -426,7 +437,9 @@ async function listScripts(db, owner, params) {
   if (get('language')) only('s.language=?', get('language'));
   if (get('template')) only('s.template_hint=?', get('template') === 'none' ? '' : get('template'));
   if (get('audio')) only('s.audio_mode=?', get('audio'));
-  if (get('origin')) only(get('origin') === 'hit' ? 'f.external_id IS NOT NULL' : 'f.external_id IS NULL');
+  const origin = pick(ORIGINS, 'origin');
+  if (origin) only(origin);
+  if (get('remixOf')) only('s.remix_of=?', get('remixOf'));
   if (count(get('plays'))) only(`${HIT('playCount')}>=?`, count(get('plays')));
   if (count(get('days'))) only(`${HIT('publishedAt')}>=?`, Date.now() - count(get('days')) * DAY);
   const length = pick(LENGTHS, 'length'), film = pick(FILM_STATES, 'film'), sort = pick(SORTS, 'sort');
@@ -474,6 +487,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 
+  if (get && sub === '/remixes') return studioRemixes(env, user, 'GET', sub, url.searchParams);
+
   const one = sub.match(/^\/scripts\/(sc-[0-9a-f-]{36})(?:\/(listen|remove|boards)(?:\/([a-z0-9-]+)(?:\/(generate))?)?)?$/);
   if (get) {
     check(one && !one[2], '接口不存在', 404);
@@ -483,6 +498,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
 
   const body = await readJson(request), stamp = Date.now();
   check(body && typeof body === 'object' && !Array.isArray(body), '请提交 JSON 对象');
+  const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
+  if (remixed) return remixed;
   if (method === 'POST' && sub === '/scripts') {
     const row = await readScript(db, user.id, body, SCRIPT_START), id = newId('sc');
     const boards = Object.entries(body.boards || {}).map(([template, board]) => putBoard(db, id, template, readBoard(templateFor(template), board), stamp));
@@ -517,10 +534,11 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   check(body.revision === row.revision, '其他页面已更新，请刷新后重试', 409);
   if (one[2] === 'remove' && method === 'POST') {
-    const { results } = await q(db, "SELECT job_id FROM psychology_studio_renders WHERE script_id=? AND status='queued'", row.id).all();
+    const { results } = await q(db, "SELECT job_id FROM psychology_studio_renders WHERE script_id=? AND status='queued' UNION ALL SELECT job_id FROM psychology_studio_remixes WHERE script_id=? AND status='waiting' AND job_id<>''", row.id, row.id).all();
     for (const render of results) await cancelJob(db, render.job_id);
     await db.batch([
       q(db, "UPDATE psychology_studio_renders SET status='cancelled',message='文案已删除',updated_at=? WHERE script_id=? AND status='queued'", stamp, row.id),
+      q(db, "UPDATE psychology_studio_remixes SET status='failed',message='文案已删除',updated_at=? WHERE script_id=? AND status IN ('waiting','writing')", stamp, row.id),
       q(db, 'UPDATE psychology_studio_scripts SET deleted_at=?,revision=revision+1 WHERE id=?', stamp, row.id),
     ]);
     return json({ ok: true });

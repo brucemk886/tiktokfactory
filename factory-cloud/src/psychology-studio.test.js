@@ -244,7 +244,7 @@ test('V04 TikTok midform storyboard crosses 61s Creator Rewards threshold and re
   // Worker claim filter blocks older workers without psychologyStudioRender capability
   const oldFilter = claimTypeFilter({ workerId: 'old-w' });
   assert.match(oldFilter.sql, /psychology-studio-render/);
-  const newFilter = claimTypeFilter({ workerId: 'new-w', psychologyStudioRender: true, studioEngine: true });
+  const newFilter = claimTypeFilter({ workerId: 'new-w', psychologyStudioRender: true, studioEngine: true, studioRemix: true });
   assert.doesNotMatch(newFilter.sql, /psychology-studio-render/);
 
   // Enqueue MP4 render via API

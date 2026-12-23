@@ -98,3 +98,9 @@ html body.library-page main .lb-filters select.is-on{border-color:var(--lf-accen
 .library-page .lb-remix h3{margin:0;font-size:13px;color:var(--lf-muted)}
 .library-page .lb-remix .lb-full{max-height:52vh;overflow:auto;padding:14px 16px;border-radius:10px;background:var(--lf-surface-2);font-size:13.5px}
 .library-page .lb-tags a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+html body.library-page main .lb-tags button,html body.library-page dialog .lb-tags button{height:auto!important;min-height:0!important;max-width:260px;padding:2px 8px!important;border:0!important;border-radius:6px;background:#eef6f0!important;box-shadow:none!important;color:#22704a!important;font-size:12px!important;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.library-page .lb-tags>.is-busy:not(.wf-stage){background:#fff5e0;color:#8a5a00}
+.library-page .lb-tags>.is-failed:not(.wf-stage){background:#fdecea;color:#b3352b}
+.library-page .lb-orders{display:grid;gap:8px}
+.library-page .lb-order{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:center}
+html body.library-page main .lb-open{width:100%;justify-content:flex-start!important}
