@@ -99,7 +99,8 @@ class Film(K.Film):
             c.save(); c.translate(y.get('x', 540), GROUND); z = y.get('size', 1.0); c.scale(z, z)
             if al < 1:
                 c.saveLayerAlpha(None, round(255 * al))
-            GROUNDS[y['kind']](c, self.ink, t, t - a)
+            front = y['kind'] in ('cube', 'stool') and any(m.startswith('stool') for p in shot.people for m in [p.base['move'], *(d.get('move', '') for d in p.steps)])
+            GROUNDS[y['kind']](c, mix(BLACK, self.ink, .42) if front else self.ink, t, t - a)      # 正面坐着时凳子暗一档，和腿分开
             if al < 1:
                 c.restore()
             c.restore()

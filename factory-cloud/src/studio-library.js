@@ -478,7 +478,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
     const [{ results }, status] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus()]);
-    return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id })) });
+    return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 

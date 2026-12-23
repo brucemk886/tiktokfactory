@@ -1,0 +1,124 @@
+"""S04 情绪图鉴：深色晕影背景，大头描边的火柴小人，手写体标签，下方两行粗体白字。"""
+import math
+
+import skia
+
+from .. import scene_kit as K
+from ..scene_kit import box, clamp, dark, ease, fill, line, noise, pop, pose_at, radial
+from .icons import ICONS
+from .kid import LOOKS, kid
+from .props import DEFAULTS, HAND, PROPS, label
+
+WORLDS = {'navy': '#24407E', 'plum': '#553066', 'teal': '#1E6470', 'brown': '#6B4630', 'violet': '#47309A', 'green': '#2C6347', 'wine': '#7A2E50', 'slate': '#5B6B90'}
+
+
+class Film(K.Film):
+    LIMIT, CHARS, FADE = 2, 16, .28
+
+    def setup(self):
+        self.captions = K.Caption(self.groups, self.W, 1470, 104, 'TitanOne-Regular', color='#FFFFFF', ink='#FFFFFF', width=.5, dim=0.0, gap=.98, lines=2, stroke='#120E1A', stroke_w=20)
+        self.grain = K.grain_image(self.W, self.H, 9)
+        for s in self.shots:
+            if getattr(s, 'world', 'navy') not in WORLDS:
+                raise ValueError(f'{s.where}: unknown world {s.world}')
+            s.people = [K.Track(a, s.start, x=540, y=1290, size=1.0, look='you', pose='stand', face='calm', gray=0.0, turn=1, gx=0.0, gy=0.0) for a in getattr(s, 'actors', [])]
+            for a in getattr(s, 'actors', []):
+                if a.get('look', 'you') not in LOOKS:
+                    raise ValueError(f'{s.where}: unknown look {a["look"]}')
+                for d in [a, *a.get('do', [])]:
+                    if d.get('pose', 'stand') not in K.POSES and d['pose'] not in K.WALKS:
+                        raise ValueError(f'{s.where}: unknown pose {d["pose"]}')
+            s.things = []
+            for p in getattr(s, 'props', []):
+                if p['kind'] not in PROPS or (p.get('icon') and p['icon'] not in ICONS):
+                    raise ValueError(f'{s.where}: unknown prop or icon {p}')
+                s.things.append(K.Track(p, s.start, x=540, y=760, size=1.0, alpha=1.0, **DEFAULTS.get(p['kind'], {})))
+            s.lens = K.Track({'at': s.start, **getattr(s, 'camera', {})}, s.start, x=540, y=800, zoom=1.0)
+
+    @staticmethod
+    def blink(t, seed):
+        u = (t + seed * 1.7) % 3.4
+        return 1 - math.sin(u / .16 * math.pi) * .95 if u < .16 else 1.0
+
+    def back(self, name):
+        h = WORLDS[name]
+
+        def paint(c):
+            c.drawRect(box(0, 0, self.W, self.H), radial((540, 860), 1150, [(0, h, 1), (.5, dark(h, .42), 1), (1, dark(h, .80), 1)]))
+            for i in range(60):
+                c.drawCircle(noise(i, 12) * self.W, noise(i, 11) * self.H, 1.4 + 2.2 * noise(i, 13), fill('#FFFFFF', .30 * noise(i, 14)))
+        return self.cached(('back', name), self.W, self.H, paint)
+
+    def draw(self, c, shot, t):
+        c.drawImage(self.back(getattr(shot, 'world', 'navy')), 0, 0)
+        if getattr(shot, 'dim', 0):
+            c.drawColor(K.col('#050710', shot.dim))
+        L = shot.lens.state(t)
+        z = L.zoom * (1 + .035 * clamp((t - shot.start) / max(1, shot.end - shot.start)))
+        c.save()
+        c.translate(540, 800); c.scale(z, z); c.translate(-L.x, -L.y)
+        for p in shot.things:
+            if not p.data.get('front'):
+                self.thing(c, p, t)
+        for a in shot.people:
+            s = a.state(t)
+            if s:
+                self.person(c, a, s, t)
+        for p in shot.things:
+            if p.data.get('front'):
+                self.thing(c, p, t)
+        c.restore()
+        if getattr(shot, 'shade', 0):
+            c.drawRect(box(0, 1250, self.W, self.H), K.linear((0, 1250), (0, 1420), [(0, '#0C0912', 0), (1, '#0C0912', shot.shade)]))
+        note = getattr(shot, 'note', '')
+        if note:
+            at = getattr(shot, 'noteAt', shot.start + .15)
+            k = pop((t - at) / .25)
+            if t > at:
+                c.save(); c.translate(540, 292); c.scale(.7 + .3 * k, .7 + .3 * k); label(c, note, 0, 62, width=860); c.restore()
+
+    def thing(self, c, p, t):
+        s = p.state(t)
+        if not s:
+            return
+        c.save()
+        c.translate(s.x, s.y); c.scale(s.size, s.size)
+        a = clamp(s.enter * 2.5) * (1 - s.leave) if p.data.get('at') is not None or p.out else 1
+        if s.__dict__.get('burst'):
+            a = 1
+        a *= s.alpha
+        if a < 1:
+            c.saveLayerAlpha(None, round(255 * a))
+        PROPS[p.data['kind']](c, s, t, self)
+        if a < 1:
+            c.restore()
+        c.restore()
+
+    def person(self, c, a, s, t):
+        now, k, before = a.base['pose'], 1, None
+        for d in a.steps:
+            if t >= d['at'] and 'pose' in d:
+                before, now, k = now, d['pose'], ease((t - d['at']) / .28)
+        p = pose_at(now, t, a.seed)
+        if before and k < 1:
+            p = K.blend(pose_at(before, t, a.seed), p, k)
+        late = a.data.get('at') is not None
+        c.save()
+        c.translate(s.x, s.y + (40 * (1 - ease(s.enter)) if late else 0)); c.scale(s.size, s.size)
+        al = (clamp(s.enter * 2) if late else 1) * (1 - s.leave) * s.__dict__.get('alpha', 1)
+        c.drawOval(K.oval(0, 6, 130, 18), fill('#000000', .28 * al))
+        if al < 1:
+            c.saveLayerAlpha(None, round(255 * al))
+        if s.__dict__.get('since', 9) < .28:
+            b = math.sin(s.since / .28 * math.pi) * .035
+            c.scale(1 - b, 1 + b)
+        kid(c, p, s.look, s.face, t, s.turn, s.gray, a.blink(t), (s.gx, s.gy))
+        if al < 1:
+            c.restore()
+        c.restore()
+
+    def overlay(self, c, t):
+        n = max(i for i, s in enumerate(self.shots) if s.start <= t)
+        if getattr(self.shots[n], 'caption', True):
+            self.captions.draw(c, t)
+        c.drawImage(self.grain, 0, 0)

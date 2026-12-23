@@ -68,11 +68,11 @@ test('the engine sample passes the same checks as a stored storyboard', () => {
   assert.match(flaw((shot) => { shot.props = [{ type: 'laser' }]; }), /道具 laser/);
 });
 
-test('a paper theatre storyboard is checked against the names its template offers', () => {
+test('a doll storyboard is checked against the names its template offers', () => {
   const template = STUDIO_TEMPLATES.find((item) => item.id === 'doll-icons'), text = template.sample.shots.map((shot) => shot.say).join(' ');
   const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots[0], board); return boardProblem(board, text, template); };
-  assert.equal(flaw((shot) => { delete shot.phrases; delete shot.set; }), '');
-  assert.match(flaw((shot) => { shot.set = 'moon'; }), /场景 moon/);
+  assert.equal(flaw((shot) => { delete shot.phrases; }), '');
+  assert.match(flaw((shot) => { shot.actors[0].move = 'fly'; }), /动作 fly/);
   assert.match(flaw((shot) => { shot.actors[0].place = 'roof'; }), /位置 roof/);
   assert.match(flaw((shot) => { shot.actors[0].arms = 'fly'; }), /手势 fly/);
   assert.match(flaw((shot) => { shot.actors[1].do[0].eyes = 'laser'; }), /表情 laser/);
@@ -94,12 +94,24 @@ test('a silhouette storyboard is checked against the names its template offers',
   assert.match(flaw((shot, board) => { board.ink = 'red'; }), /RRGGBB/);
 });
 
+test('an emotion atlas storyboard is checked against the names its template offers', () => {
+  const template = STUDIO_TEMPLATES.find((item) => item.id === 'emotion-atlas'), narration = template.sample.shots.map((shot) => shot.say).join(' ');
+  const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots[4]); return boardProblem(board, narration, template); };
+  assert.equal(flaw(() => {}), '');
+  assert.match(flaw((shot) => { shot.world = 'moon'; }), /背景 moon/);
+  assert.match(flaw((shot) => { shot.actors[0].look = 'bob'; }), /人物 bob/);
+  assert.match(flaw((shot) => { shot.actors[0].do[0].pose = 'fly'; }), /动作 fly/);
+  assert.match(flaw((shot) => { shot.actors[0].face = 'laser'; }), /表情 laser/);
+  assert.match(flaw((shot) => { shot.props[0].kind = 'boat'; }), /道具 boat/);
+  assert.match(flaw((shot) => { shot.props[0].icon = 'boat'; }), /图标 boat/);
+});
+
 test('the ten old templates are gone and the library lists the new ones', async (t) => {
   const { send, call } = await setup(t);
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16', '16:9']], [3, 'red-silhouette', ['9:16']]]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']]]);
   assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
   assert.equal(templates[0].sample, undefined);
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));

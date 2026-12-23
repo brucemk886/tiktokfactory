@@ -1,0 +1,1160 @@
+{
+ "schema": "studio-script/1",
+ "template": "emotion-atlas",
+ "title": "Sonder: every feeling you can't name",
+ "language": "en",
+ "audio": {
+  "mode": "original"
+ },
+ "shots": [
+  {
+   "say": "Every feeling you can't name, explained.",
+   "world": "navy",
+   "caption": false,
+   "actors": [],
+   "props": [
+    {
+     "kind": "title",
+     "y": 330,
+     "lines": [
+      "Every Feeling You Can't",
+      "Name, Explained"
+     ],
+     "burst": true,
+     "at": "@start+0.03"
+    },
+    {
+     "kind": "panel",
+     "x": 290,
+     "y": 800,
+     "scene": "window",
+     "label": "Sonder",
+     "hue": "#2F4FB0",
+     "pose": "reach",
+     "face": "wow",
+     "burst": true,
+     "at": "@start+0.06"
+    },
+    {
+     "kind": "panel",
+     "x": 790,
+     "y": 800,
+     "scene": "hall",
+     "label": "Kenopsia",
+     "hue": "#1F7A6E",
+     "pose": "hold",
+     "face": "sad",
+     "burst": true,
+     "at": "@start+0.16"
+    },
+    {
+     "kind": "panel",
+     "x": 290,
+     "y": 1310,
+     "scene": "cactus",
+     "label": "Monachopsis",
+     "hue": "#A0356E",
+     "pose": "shrug",
+     "face": "worry",
+     "burst": true,
+     "at": "@start+0.26"
+    },
+    {
+     "kind": "panel",
+     "x": 790,
+     "y": 1310,
+     "scene": "map",
+     "label": "Onism",
+     "hue": "#9A5A22",
+     "pose": "think",
+     "face": "calm",
+     "burst": true,
+     "at": "@start+0.36"
+    }
+   ]
+  },
+  {
+   "say": "Sonder.",
+   "world": "navy",
+   "caption": false,
+   "fade": 0.2,
+   "lead": 0.18,
+   "actors": [],
+   "props": [
+    {
+     "kind": "title",
+     "y": 330,
+     "lines": [
+      "Every Feeling You Can't",
+      "Name, Explained"
+     ],
+     "alpha": 0.07
+    },
+    {
+     "kind": "panel",
+     "x": 290,
+     "y": 800,
+     "scene": "window",
+     "label": "Sonder",
+     "hue": "#2F4FB0",
+     "pose": "reach",
+     "face": "wow",
+     "alpha": 0.07
+    },
+    {
+     "kind": "panel",
+     "x": 790,
+     "y": 800,
+     "scene": "hall",
+     "label": "Kenopsia",
+     "hue": "#1F7A6E",
+     "pose": "hold",
+     "face": "sad",
+     "alpha": 0.07
+    },
+    {
+     "kind": "panel",
+     "x": 290,
+     "y": 1310,
+     "scene": "cactus",
+     "label": "Monachopsis",
+     "hue": "#A0356E",
+     "pose": "shrug",
+     "face": "worry",
+     "alpha": 0.07
+    },
+    {
+     "kind": "panel",
+     "x": 790,
+     "y": 1310,
+     "scene": "map",
+     "label": "Onism",
+     "hue": "#9A5A22",
+     "pose": "think",
+     "face": "calm",
+     "alpha": 0.07
+    },
+    {
+     "kind": "panel",
+     "x": 540,
+     "y": 840,
+     "scene": "window",
+     "label": "Sonder",
+     "hue": "#2F4FB0",
+     "pose": "reach",
+     "face": "wow",
+     "burst": true,
+     "at": "@start",
+     "size": 1.62,
+     "labelAt": "@start+0.2"
+    }
+   ],
+   "dim": 0.62
+  },
+  {
+   "say": "You're stuck in traffic,",
+   "world": "plum",
+   "note": "stuck in traffic",
+   "noteAt": "@stuck",
+   "actors": [],
+   "props": [
+    {
+     "kind": "city",
+     "y": 860
+    },
+    {
+     "kind": "road",
+     "y": 930
+    },
+    {
+     "kind": "car",
+     "id": "b0",
+     "shape": "mini",
+     "hue": "#5A5470",
+     "x": 90,
+     "y": 938,
+     "size": 0.4,
+     "far": true,
+     "brake": 0.8,
+     "do": [
+      {
+       "at": "@stuck",
+       "for": 0.7,
+       "x": 116
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "b1",
+     "shape": "taxi",
+     "hue": "#5A5470",
+     "x": 380,
+     "y": 938,
+     "size": 0.4,
+     "far": true,
+     "brake": 0.8,
+     "do": [
+      {
+       "at": "@stuck",
+       "for": 0.7,
+       "x": 406
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "b2",
+     "shape": "mini",
+     "hue": "#5A5470",
+     "x": 670,
+     "y": 938,
+     "size": 0.4,
+     "far": true,
+     "brake": 0.8,
+     "do": [
+      {
+       "at": "@stuck",
+       "for": 0.7,
+       "x": 696
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "b3",
+     "shape": "van",
+     "hue": "#5A5470",
+     "x": 960,
+     "y": 938,
+     "size": 0.4,
+     "far": true,
+     "brake": 0.8,
+     "do": [
+      {
+       "at": "@stuck",
+       "for": 0.7,
+       "x": 986
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "f0",
+     "shape": "taxi",
+     "hue": "#F6B93B",
+     "x": -50,
+     "y": 1110,
+     "size": 0.84,
+     "rider": "gus",
+     "face": "flat",
+     "brake": 1,
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.6,
+       "x": -6
+      },
+      {
+       "at": "@traffic",
+       "for": 0.5,
+       "x": 20
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "f1",
+     "shape": "mini",
+     "hue": "#4E9FE0",
+     "x": 480,
+     "y": 1110,
+     "size": 0.84,
+     "rider": "mei",
+     "face": "flat",
+     "brake": 1,
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.6,
+       "x": 524
+      },
+      {
+       "at": "@traffic",
+       "for": 0.5,
+       "x": 550
+      }
+     ]
+    },
+    {
+     "kind": "car",
+     "id": "f2",
+     "shape": "mini",
+     "hue": "#E4576B",
+     "x": 1010,
+     "y": 1110,
+     "size": 0.84,
+     "rider": "nova",
+     "face": "flat",
+     "brake": 1,
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.6,
+       "x": 1054
+      },
+      {
+       "at": "@traffic",
+       "for": 0.5,
+       "x": 1080
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "you look at the car next to you, a stranger singing badly to the radio,",
+   "world": "plum",
+   "note": "the car next to you",
+   "noteAt": "@car",
+   "actors": [],
+   "props": [
+    {
+     "kind": "city",
+     "y": 860
+    },
+    {
+     "kind": "road",
+     "y": 930
+    },
+    {
+     "kind": "car",
+     "id": "v",
+     "shape": "van",
+     "hue": "#3FAF9C",
+     "x": 500,
+     "y": 1180,
+     "size": 1.12,
+     "rider": "nova",
+     "notes": 1,
+     "do": [
+      {
+       "at": "@start",
+       "for": 3.5,
+       "x": 590
+      },
+      {
+       "at": "@singing",
+       "face": "sing"
+      }
+     ]
+    },
+    {
+     "kind": "mirror",
+     "x": 300,
+     "y": 540,
+     "at": "@look",
+     "size": 0.92,
+     "look": 0.9,
+     "do": [
+      {
+       "at": "@singing",
+       "face": "wow"
+      }
+     ]
+    },
+    {
+     "kind": "tagline",
+     "text": "a stranger",
+     "x": 800,
+     "y": 650,
+     "dx": -130,
+     "dy": 290,
+     "at": "@stranger"
+    }
+   ]
+  },
+  {
+   "say": "and suddenly it hits you.",
+   "world": "slate",
+   "note": "suddenly, it hits you",
+   "actors": [
+    {
+     "id": "you",
+     "size": 2.6,
+     "y": 2200,
+     "face": "flat",
+     "do": [
+      {
+       "at": "@hits",
+       "face": "wow",
+       "pose": "oh",
+       "size": 2.75
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "shock",
+     "at": "@hits",
+     "y": 760
+    }
+   ]
+  },
+  {
+   "say": "They have a whole life, a family, a favorite song, a secret they've never told anyone, a bad day they're trying to get through, just like you.",
+   "world": "brown",
+   "note": "they have a whole life",
+   "actors": [
+    {
+     "id": "nova",
+     "look": "nova",
+     "y": 1300,
+     "face": "calm",
+     "do": [
+      {
+       "at": "@family",
+       "face": "happy",
+       "pose": "hooray"
+      },
+      {
+       "at": "@favorite",
+       "pose": "hips"
+      },
+      {
+       "at": "@secret",
+       "face": "smug",
+       "pose": "stop"
+      },
+      {
+       "at": "@bad",
+       "face": "sad",
+       "pose": "slump"
+      },
+      {
+       "at": "@just",
+       "x": 360,
+       "for": 0.5,
+       "face": "calm",
+       "pose": "stand"
+      },
+      {
+       "at": "@you",
+       "face": "happy",
+       "pose": "hello"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "at": "@just",
+     "x": 730,
+     "y": 1300,
+     "turn": -1,
+     "pose": "hello",
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "kind": "card",
+     "icon": "family",
+     "label": "a family",
+     "x": 200,
+     "y": 560,
+     "at": "@family",
+     "hue": "#2C3568",
+     "out": "@just",
+     "size": 1.12
+    },
+    {
+     "kind": "card",
+     "icon": "record",
+     "label": "a favorite song",
+     "x": 880,
+     "y": 560,
+     "at": "@favorite",
+     "hue": "#5A2C68",
+     "out": "@just",
+     "size": 1.12
+    },
+    {
+     "kind": "card",
+     "icon": "lock",
+     "label": "a secret",
+     "x": 190,
+     "y": 930,
+     "at": "@secret",
+     "hue": "#2C5C68",
+     "out": "@just",
+     "size": 1.12
+    },
+    {
+     "kind": "card",
+     "icon": "rain",
+     "label": "a bad day",
+     "x": 890,
+     "y": 930,
+     "at": "@bad",
+     "hue": "#3A4A60",
+     "out": "@just",
+     "size": 1.12
+    }
+   ]
+  },
+  {
+   "say": "That feeling has a name, Sonder.",
+   "world": "navy",
+   "note": "that feeling has a name",
+   "actors": [
+    {
+     "id": "you",
+     "y": 1300,
+     "face": "calm",
+     "pose": "think",
+     "do": [
+      {
+       "at": "@sonder",
+       "face": "happy",
+       "pose": "hooray"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "ribbon",
+     "text": "sonder",
+     "sub": "(noun)",
+     "y": 560,
+     "at": "@sonder"
+    }
+   ]
+  },
+  {
+   "say": "The realization that every random person you pass is living a life as full and complicated as your own.",
+   "world": "teal",
+   "note": "every random person you pass",
+   "shade": 0.55,
+   "actors": [],
+   "props": [
+    {
+     "kind": "crossing",
+     "y": 990
+    }
+   ]
+  },
+  {
+   "say": "The word was invented by writer John Koenig for the Dictionary of Obscure Sorrows,",
+   "world": "brown",
+   "note": "invented by writer John Koenig",
+   "actors": [
+    {
+     "id": "john",
+     "look": "gus",
+     "x": 330,
+     "y": 1330,
+     "pose": "push",
+     "face": "calm",
+     "do": [
+      {
+       "at": "@dictionary",
+       "face": "happy",
+       "pose": "hooray"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "typewriter",
+     "x": 560,
+     "y": 930,
+     "size": 0.86,
+     "front": true
+    },
+    {
+     "kind": "tome",
+     "x": 790,
+     "y": 600,
+     "size": 0.95,
+     "at": "@dictionary",
+     "lines": [
+      "The",
+      "Dictionary",
+      "of Obscure",
+      "Sorrows"
+     ]
+    }
+   ]
+  },
+  {
+   "say": "but the feeling is ancient.",
+   "world": "violet",
+   "note": "the feeling is ancient",
+   "actors": [
+    {
+     "id": "a1",
+     "look": "lia",
+     "x": 235,
+     "y": 1290,
+     "size": 0.86,
+     "pose": "reach",
+     "face": "wow",
+     "gy": -0.8
+    },
+    {
+     "id": "a2",
+     "look": "omar",
+     "x": 850,
+     "y": 1290,
+     "size": 0.86,
+     "turn": -1,
+     "pose": "point_up",
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "kind": "stars_people",
+     "y": 560,
+     "at": "@feeling"
+    },
+    {
+     "kind": "campfire",
+     "y": 1190
+    }
+   ]
+  },
+  {
+   "say": "Your brain is built to put you at the center.",
+   "world": "navy",
+   "note": "you, at the center",
+   "actors": [
+    {
+     "id": "you",
+     "y": 1290,
+     "face": "calm",
+     "do": [
+      {
+       "at": "@center",
+       "face": "laugh",
+       "pose": "arms_out",
+       "size": 1.12
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "orbit_back",
+     "y": 880
+    },
+    {
+     "kind": "orbit_front",
+     "y": 880,
+     "front": true
+    }
+   ]
+  },
+  {
+   "say": "Everyone else becomes background, extras in your movie.",
+   "world": "navy",
+   "fade": 0.05,
+   "note": "extras in your movie",
+   "noteAt": "@extras",
+   "actors": [
+    {
+     "id": "you",
+     "y": 1290,
+     "size": 1.12,
+     "face": "laugh",
+     "pose": "arms_out",
+     "do": [
+      {
+       "at": "@movie",
+       "pose": "hooray"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "orbit_back",
+     "y": 880,
+     "do": [
+      {
+       "at": "@becomes",
+       "for": 0.8,
+       "gray": 1
+      }
+     ]
+    },
+    {
+     "kind": "orbit_front",
+     "y": 880,
+     "front": true,
+     "do": [
+      {
+       "at": "@becomes",
+       "for": 0.8,
+       "gray": 1
+      }
+     ]
+    },
+    {
+     "kind": "frame",
+     "y": 860,
+     "at": "@extras",
+     "text": "YOUR MOVIE",
+     "front": true
+    }
+   ]
+  },
+  {
+   "say": "Then, for a second. The camera flips.",
+   "world": "plum",
+   "note": "the camera flips",
+   "noteAt": "@camera",
+   "actors": [
+    {
+     "id": "you",
+     "x": 270,
+     "y": 1300,
+     "pose": "hooray",
+     "face": "laugh",
+     "do": [
+      {
+       "at": "@flips",
+       "gray": 1,
+       "face": "flat",
+       "pose": "stand",
+       "for": 0.4
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "look": "mei",
+     "x": 810,
+     "y": 1300,
+     "gray": 1,
+     "face": "flat",
+     "do": [
+      {
+       "at": "@flips",
+       "gray": 0,
+       "face": "laugh",
+       "pose": "hooray",
+       "for": 0.4
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "camera",
+     "y": 560,
+     "aim": -1.0,
+     "size": 1.1,
+     "do": [
+      {
+       "at": "@flips-0.1",
+       "for": 0.5,
+       "aim": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "And here's the strange part.",
+   "world": "violet",
+   "note": "here's the strange part",
+   "actors": [
+    {
+     "id": "you",
+     "y": 1700,
+     "size": 1.75,
+     "face": "flat",
+     "pose": "think",
+     "gx": -0.8,
+     "do": [
+      {
+       "at": "@strange",
+       "gx": 0.9,
+       "face": "worry",
+       "for": 0.3
+      }
+     ]
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "Right now, you're an extra in thousands of other people's lives.",
+   "world": "navy",
+   "note": "you're an extra",
+   "shade": 0.9,
+   "actors": [],
+   "props": [
+    {
+     "kind": "tower",
+     "y": 760,
+     "zoom": 3.3,
+     "extra": 1,
+     "x": -285,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@thousands-0.35",
+       "for": 1.5,
+       "zoom": 0.86,
+       "x": 540
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "The person behind you in a coffee line.",
+   "world": "brown",
+   "note": "the person behind you in line",
+   "actors": [
+    {
+     "id": "o1",
+     "look": "finn",
+     "x": 590,
+     "y": 1300,
+     "size": 0.86,
+     "pose": "reach",
+     "face": "happy",
+     "gx": 0.6
+    },
+    {
+     "id": "o2",
+     "look": "rosa",
+     "x": 370,
+     "y": 1300,
+     "size": 0.86,
+     "face": "calm",
+     "gx": 0.6
+    },
+    {
+     "id": "you",
+     "x": 140,
+     "y": 1300,
+     "size": 0.86,
+     "gray": 1,
+     "face": "flat",
+     "do": [
+      {
+       "at": "@behind",
+       "gray": 0,
+       "pose": "hello",
+       "face": "happy"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "cafe",
+     "y": 980,
+     "x": 560
+    }
+   ]
+  },
+  {
+   "say": "The face in the background of a stranger's vacation photo.",
+   "world": "teal",
+   "camera": {
+    "do": [
+     {
+      "at": "@photo-0.7",
+      "for": 1.0,
+      "x": 640,
+      "y": 850,
+      "zoom": 1.5
+     }
+    ]
+   },
+   "shade": 0.7,
+   "note": "a stranger's vacation photo",
+   "noteAt": "@stranger's",
+   "actors": [],
+   "props": [
+    {
+     "kind": "selfie",
+     "y": 790,
+     "mark": "@background"
+    }
+   ]
+  },
+  {
+   "say": "Someone might remember you forever, and you'll never even know their name.",
+   "world": "wine",
+   "note": "someone might remember you",
+   "actors": [
+    {
+     "id": "you",
+     "x": 230,
+     "y": 1300,
+     "size": 0.92,
+     "turn": -1,
+     "pose": "walk",
+     "do": [
+      {
+       "at": "@forever",
+       "for": 2.4,
+       "x": -240
+      }
+     ]
+    },
+    {
+     "id": "some",
+     "look": "omar",
+     "x": 680,
+     "y": 1300,
+     "size": 1.05,
+     "gx": -0.8,
+     "do": [
+      {
+       "at": "@remember",
+       "face": "happy",
+       "pose": "hello"
+      },
+      {
+       "at": "@you'll",
+       "pose": "stand",
+       "face": "calm"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "thought",
+     "x": 740,
+     "y": 540,
+     "at": "@remember",
+     "size": 1.0
+    },
+    {
+     "kind": "tag",
+     "x": 690,
+     "y": 1020,
+     "at": "@you'll",
+     "size": 0.9,
+     "front": true
+    }
+   ]
+  },
+  {
+   "say": "You're the main character. But so is everyone else.",
+   "world": "violet",
+   "note": "you're the main character",
+   "actors": [
+    {
+     "id": "nova",
+     "look": "nova",
+     "x": 170,
+     "y": 1240,
+     "size": 0.74,
+     "gray": 1,
+     "face": "flat",
+     "at": "@but+0.00",
+     "do": [
+      {
+       "at": "@everyone+0.00",
+       "gray": 0,
+       "face": "laugh",
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "id": "finn",
+     "look": "finn",
+     "x": 355,
+     "y": 1240,
+     "size": 0.74,
+     "gray": 1,
+     "face": "flat",
+     "at": "@but+0.08",
+     "do": [
+      {
+       "at": "@everyone+0.10",
+       "gray": 0,
+       "face": "laugh",
+       "pose": "hello"
+      }
+     ]
+    },
+    {
+     "id": "mei",
+     "look": "mei",
+     "x": 725,
+     "y": 1240,
+     "size": 0.74,
+     "gray": 1,
+     "face": "flat",
+     "at": "@but+0.16",
+     "do": [
+      {
+       "at": "@everyone+0.20",
+       "gray": 0,
+       "face": "laugh",
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "id": "lia",
+     "look": "lia",
+     "x": 910,
+     "y": 1240,
+     "size": 0.74,
+     "gray": 1,
+     "face": "flat",
+     "at": "@but+0.24",
+     "do": [
+      {
+       "at": "@everyone+0.30",
+       "gray": 0,
+       "face": "laugh",
+       "pose": "hello"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "y": 1300,
+     "size": 1.15,
+     "pose": "hips",
+     "face": "happy",
+     "do": [
+      {
+       "at": "@main",
+       "pose": "hooray",
+       "face": "laugh"
+      },
+      {
+       "at": "@but",
+       "size": 0.86,
+       "for": 0.5
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "spot",
+     "y": 1300,
+     "at": "@main"
+    },
+    {
+     "kind": "spot",
+     "x": 170,
+     "y": 1240,
+     "size": 0.8,
+     "at": "@everyone+0.00"
+    },
+    {
+     "kind": "spot",
+     "x": 355,
+     "y": 1240,
+     "size": 0.8,
+     "at": "@everyone+0.10"
+    },
+    {
+     "kind": "spot",
+     "x": 725,
+     "y": 1240,
+     "size": 0.8,
+     "at": "@everyone+0.20"
+    },
+    {
+     "kind": "spot",
+     "x": 910,
+     "y": 1240,
+     "size": 0.8,
+     "at": "@everyone+0.30"
+    },
+    {
+     "kind": "badge",
+     "id": "me",
+     "y": 430,
+     "at": "@main",
+     "do": [
+      {
+       "at": "@but",
+       "y": 620,
+       "for": 0.5
+      }
+     ]
+    },
+    {
+     "kind": "badge",
+     "id": "nova",
+     "x": 170,
+     "y": 660,
+     "size": 0.8,
+     "at": "@everyone+0.00"
+    },
+    {
+     "kind": "badge",
+     "id": "finn",
+     "x": 355,
+     "y": 660,
+     "size": 0.8,
+     "at": "@everyone+0.10"
+    },
+    {
+     "kind": "badge",
+     "id": "mei",
+     "x": 725,
+     "y": 660,
+     "size": 0.8,
+     "at": "@everyone+0.20"
+    },
+    {
+     "kind": "badge",
+     "id": "lia",
+     "x": 910,
+     "y": 660,
+     "size": 0.8,
+     "at": "@everyone+0.30"
+    }
+   ]
+  },
+  {
+   "say": "And you'll only ever see one of the stories. One of the stories.",
+   "world": "navy",
+   "shade": 0.92,
+   "note": "only one of the stories",
+   "noteAt": "@one",
+   "actors": [],
+   "props": [
+    {
+     "kind": "tower",
+     "y": 760,
+     "zoom": 3.4,
+     "do": [
+      {
+       "at": "@only",
+       "for": 2.2,
+       "zoom": 0.72
+      },
+      {
+       "at": "@one#2",
+       "for": 1.4,
+       "zoom": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,120 +1,126 @@
 {
-  "id": "red-silhouette",
-  "code": "S03",
-  "name": "单色剪影",
-  "description": "纯黑底，前面是一种亮色的发光剪影火柴人，身后是同色的暗影巨人或图标，上方小字逐词变色。适合讲内耗、防御、情绪疲惫这类话题。",
-  "engine": "studio-engine",
-  "ratios": [
-    "9:16"
-  ],
-  "audio": [
-    "original",
-    "tts"
-  ],
-  "seconds": [
-    15,
-    180
-  ],
-  "options": {
-    "ink": {
-      "label": "剪影颜色",
-      "type": "color",
-      "default": "#FF8A1F"
-    },
-    "watermark": {
-      "label": "左下角署名",
-      "type": "text",
-      "default": ""
-    }
+ "id": "red-silhouette",
+ "code": "S03",
+ "name": "单色剪影",
+ "description": "纯黑底，前面是一种亮色的发光剪影火柴人，身后是同色的暗影巨人或图标，上方小字逐词变色。适合讲内耗、防御、情绪疲惫这类话题。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  15,
+  180
+ ],
+ "options": {
+  "ink": {
+   "label": "剪影颜色",
+   "type": "color",
+   "default": "#FF8A1F"
   },
-  "shot": {
-    "say": "这一段旁白原文，带标点",
-    "stress": "可选。需要单独成句强调的词",
-    "actors": "人物：id, place 或 x, move 动作, face(sad|laugh|空), look(空|hat|dress|tie|smiley), tool, fx, turn(1 右,-1 左), size, at, out, do:[{at, for, move, face, tool, fx, x}]。动作是连续循环的",
-    "symbols": "身后的暗影：icon, start, end, at 变化时刻, x, y, size",
-    "props": "地面道具：kind, x, start, end, size"
-  },
-  "places": {
-    "left / center / right": "左中右",
-    "midleft / midright": "略偏一侧"
-  },
-  "moves": {
-    "sit": "side",
-    "sit_droop": "side",
-    "head_hands": "side",
-    "walk": "side",
-    "trudge": "side",
-    "fight": "side",
-    "loom": "side",
-    "brace": "side",
-    "lunge": "side",
-    "inspect": "side",
-    "haul": "side",
-    "droop": "front",
-    "stand": "front",
-    "think": "front",
-    "cheek": "front",
-    "shiver": "front",
-    "cover": "front",
-    "wave": "front",
-    "hips": "front",
-    "guffaw": "front",
-    "giggle": "front",
-    "nudge": "front",
-    "pray": "front",
-    "stool": "front",
-    "stool_palm": "front",
-    "stool_slump": "front",
-    "sway_book": "front"
-  },
-  "fx": [
-    "steam",
-    "scribble",
-    "question",
-    "ache",
-    "sweat"
-  ],
-  "tools": {
-    "lid": "举在头顶的大锅盖，扎满了箭，每挨一下就往下一沉。",
-    "magnifier": "",
-    "book": "",
-    "rock": ""
-  },
-  "props": {
-    "cube": "方墩。",
-    "stool": "梯形矮凳。",
-    "chair": "正面的高脚凳。",
-    "flames": "手绘的火苗把人围住。",
-    "hatch": "身后发抖的斜线。",
-    "clouds": "一圈空白的念头云，慢慢变形。",
-    "bed": "床上翻来覆去的人。toss 双手乱挥，still 枕着手冒念头。",
-    "bed_still": "躺着想事情。"
-  },
-  "icons": {
-    "crowd": "背后一群人边推搡边哄笑，其中一个笑弯了腰。",
-    "giant_walk": "巨大的影子若无其事地走开。",
-    "giant_wave": "戴着笑脸、打着领带的影子在挥手。",
-    "giant_fight": "影子挥着拳头，火气越来越大。",
-    "giant_loom": "影子俯下身，整个压过来。",
-    "giant_haul": "影子抱着大石头，一步一步往前挪。",
-    "giant_calm": "安静站着的影子，向外散着波纹。",
-    "swears": "难听的话变成气泡，一个个冒出来。",
-    "unplugged": "拔掉的插头：没电了。",
-    "arrows": "箭雨落下来，在伞面上弹开。",
-    "frozen": "脑袋里结冰：麻木。",
-    "fuel": "油表指针掉到 E。",
-    "hands": "深夜里，影子般的手慢慢伸过来。",
-    "cassette": "磁带倒回去重放。",
-    "ear": "竖起耳朵分辨语气里的真假。",
-    "wall": "城墙的砖一块块往下掉。",
-    "bandaid": "贴着创可贴的心，还在跳。",
-    "lifebuoy": "救生圈：大脑只想活下来。",
-    "spiral": "脑袋里的念头越转越深。",
-    "scale": "天平慢慢沉下去。",
-    "puzzle": "脑袋里的拼图自己拼好。",
-    "stars": "零散的点连成一个重复的图案。",
-    "stopsign": "八角牌：到此为止。",
-    "doorhead": "脑袋上有一扇门，评论被弹出去；at 之后门关上。",
-    "calm": "安静的光从人身后散开。"
+  "watermark": {
+   "label": "左下角署名",
+   "type": "text",
+   "default": ""
   }
+ },
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "stress": "可选。需要单独成句强调的词",
+  "actors": "人物：id, place 或 x, move 动作, face(sad|laugh|空), look(空|hat|dress|tie|smiley), tool, fx, turn(1 右,-1 左), size, at, out, do:[{at, for, move, face, tool, fx, x}]。动作是连续循环的",
+  "symbols": "身后的暗影：icon, start, end, at 变化时刻, x, y, size",
+  "props": "地面道具：kind, x, start, end, size"
+ },
+ "places": {
+  "left / center / right": "左中右",
+  "midleft / midright": "略偏一侧"
+ },
+ "moves": {
+  "sit": "side",
+  "sit_droop": "side",
+  "head_hands": "side",
+  "walk": "side",
+  "trudge": "side",
+  "fight": "side",
+  "loom": "side",
+  "brace": "side",
+  "lunge": "side",
+  "inspect": "side",
+  "haul": "side",
+  "droop": "front",
+  "stand": "front",
+  "think": "front",
+  "cheek": "front",
+  "shiver": "front",
+  "cover": "front",
+  "wave": "front",
+  "hips": "front",
+  "guffaw": "front",
+  "giggle": "front",
+  "nudge": "front",
+  "pray": "front",
+  "stool": "front",
+  "stool_palm": "front",
+  "stool_slump": "front",
+  "sway_book": "front"
+ },
+ "fx": [
+  "steam",
+  "scribble",
+  "question",
+  "ache",
+  "sweat"
+ ],
+ "tools": {
+  "lid": "举在头顶的大锅盖，扎满了箭，每挨一下就往下一沉。",
+  "magnifier": "",
+  "book": "",
+  "rock": ""
+ },
+ "props": {
+  "cube": "方墩。",
+  "stool": "梯形矮凳。",
+  "chair": "正面的高脚凳。",
+  "flames": "手绘的火苗把人围住。",
+  "hatch": "身后发抖的斜线。",
+  "clouds": "一圈空白的念头云，慢慢变形。",
+  "bed": "床上翻来覆去的人。toss 双手乱挥，still 枕着手冒念头。",
+  "bed_still": "躺着想事情。"
+ },
+ "icons": {
+  "crowd": "背后一群人边推搡边哄笑，其中一个笑弯了腰。",
+  "giant_walk": "巨大的影子若无其事地走开。",
+  "giant_wave": "戴着笑脸、打着领带的影子在挥手。",
+  "giant_fight": "影子挥着拳头，火气越来越大。",
+  "giant_loom": "影子俯下身，整个压过来。",
+  "giant_haul": "影子抱着大石头，一步一步往前挪。",
+  "giant_calm": "安静站着的影子，向外散着波纹。",
+  "swears": "难听的话变成气泡，一个个冒出来。",
+  "unplugged": "拔掉的插头：没电了。",
+  "arrows": "箭雨落下来，在伞面上弹开。",
+  "frozen": "脑袋里结冰：麻木。",
+  "fuel": "油表指针掉到 E。",
+  "hands": "深夜里，影子般的手慢慢伸过来。",
+  "cassette": "磁带倒回去重放。",
+  "ear": "竖起耳朵分辨语气里的真假。",
+  "wall": "城墙的砖一块块往下掉。",
+  "bandaid": "贴着创可贴的心，还在跳。",
+  "lifebuoy": "救生圈：大脑只想活下来。",
+  "spiral": "脑袋里的念头越转越深。",
+  "scale": "天平慢慢沉下去。",
+  "puzzle": "脑袋里的拼图自己拼好。",
+  "stars": "零散的点连成一个重复的图案。",
+  "stopsign": "八角牌：到此为止。",
+  "doorhead": "脑袋上有一扇门，评论被弹出去；at 之后门关上。",
+  "calm": "安静的光从人身后散开。",
+  "brain": "侧脸里的大脑",
+  "tear": "含着泪的大眼睛",
+  "pedals": "油门和刹车",
+  "football": "橄榄球",
+  "alarm": "警报灯；at 之后安静",
+  "heartbeat": "加速的心跳和心电线"
+ }
 }
