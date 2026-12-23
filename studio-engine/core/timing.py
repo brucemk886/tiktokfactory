@@ -1,0 +1,65 @@
+"""Places the shots of a script on the soundtrack.
+
+Every moment in a script is written against the narration, not the clock: "@guy" is the start of the word "guy" in this
+shot, "@guy#2" its second occurrence, "@guy+0.2" a little later, "@end" the end of the shot and "+1.2" seconds after the
+shot starts. The same script therefore works with an original soundtrack and with any generated voice.
+"""
+import re
+
+ANCHOR = re.compile(r"^@(.+?)(?:#(\d+))?([+-]\d+(?:\.\d+)?)?$")
+SHIFT = re.compile(r"^\+\d+(?:\.\d+)?$")
+LITERAL_KEYS = {'text', 'name', 'sub', 'label', 'lines', 'sign', 'clock', 'time'}
+DEFAULT_LEAD = 0.08
+
+
+def plain(word):
+    return re.sub(r"[^a-z0-9']", '', word.lower().replace('\u2019', "'"))
+
+
+def resolve(value, words, start, end, where):
+    if isinstance(value, dict):
+        return {k: v if k in LITERAL_KEYS else resolve(v, words, start, end, where) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve(v, words, start, end, where) for v in value]
+    if not isinstance(value, str):
+        return value
+    if SHIFT.match(value):
+        return start + float(value)
+    match = ANCHOR.match(value)
+    if not match:
+        return value
+    name, nth, shift = match.group(1), int(match.group(2) or 1), float(match.group(3) or 0)
+    if name == 'end':
+        return end + shift
+    if name == 'start':
+        return start + shift
+    hits = [w for w in words if plain(w['text']) == plain(name)]
+    if len(hits) < nth:
+        raise ValueError(f'{where}: the narration of this shot has no word "{name}"' + (f' number {nth}' if nth > 1 else ''))
+    return hits[nth - 1]['start'] + shift
+
+
+def split(shots, words, duration):
+    """Cuts the soundtrack into shots. Returns [(spoken words, start, end)], one entry per shot.
+
+    `words`: [{text, start, end}] in seconds for the whole soundtrack, in order. A shot starts `lead` seconds before its first word.
+    """
+    spans, at = [], 0
+    for index, data in enumerate(shots):
+        written = [w for w in data['say'].split() if plain(w)]
+        if not written:
+            raise ValueError(f'shot {index + 1}: every shot needs narration')
+        heard = words[at:at + len(written)]
+        if [plain(w['text']) for w in heard] != [plain(w) for w in written]:
+            raise ValueError(f'shot {index + 1}: narration does not match the soundtrack near "{" ".join(w["text"] for w in heard[:6])}"')
+        # The written narration supplies the punctuation that speech recognition leaves out.
+        spans.append([dict(w, stop=text[-1] in '.,?!;:') for w, text in zip(heard, written)])
+        at += len(written)
+    if at != len(words):
+        raise ValueError(f'the soundtrack has {len(words) - at} words after the last shot')
+    starts = [0.0] + [max(0.0, spans[i][0]['start'] - shots[i].get('lead', DEFAULT_LEAD)) for i in range(1, len(shots))]
+    ends = starts[1:] + [duration]
+    for index, (start, end) in enumerate(zip(starts, ends)):
+        if end - start < 0.3:
+            raise ValueError(f'shot {index + 1} is shorter than 0.3 seconds')
+    return list(zip(spans, starts, ends))

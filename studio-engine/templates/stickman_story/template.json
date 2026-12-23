@@ -1,0 +1,57 @@
+{
+  "id": "stickman-story",
+  "code": "S01",
+  "name": "火柴人剧情",
+  "description": "黑底暖光的火柴人小剧场，把一段关系心理讲成有对白、有道具的故事。",
+  "engine": "studio-engine",
+  "ratios": ["9:16", "16:9"],
+  "audio": ["original", "tts"],
+  "seconds": [15, 180],
+  "options": {
+    "accent": {"label": "强调色", "type": "color", "default": "#FF5C4D"}
+  },
+  "sets": {
+    "street": "公交站街景。night 夜晚；sign 站牌文字；bus {doorX, arrive 进站时刻, open 开门时刻, door:'open' 已开门, window:true 露出车窗（人物用 in:'window'）}",
+    "hall": "走廊，左侧有门。doorX 门的位置；open 开门时刻",
+    "bedroom": "卧室。side:'right' 暖灯床（人物朝左），side:'left' 冷光床（人物朝右）；clock 床头钟文字。lit 设为 0",
+    "chess": "棋桌。table 桌子左端 x；move 走棋时刻",
+    "lounge": "客厅沙发和城市夜景。lit 约 0.45",
+    "void": "只有聚光灯，适合内心戏和比喻"
+  },
+  "poses": {
+    "turns": {">": "朝右", "<": "朝左", "^": "朝前"},
+    "faces": ["neutral", "smile", "happy", "love", "sad", "worry", "angry", "smug", "shock", "flat", "talk", "calm"],
+    "bodies": ["stand", "hips", "cross", "cheer", "shrug", "reachR", "reachL", "holdR", "holdL", "stopR", "stopL", "thinkR", "thinkL", "pleadR", "pleadL", "pushR", "pushL", "phoneR", "phoneL", "pointR", "pointL", "waveR", "waveL", "hugR", "hugL", "tetherR", "slump", "headache", "sitR", "sitL", "sitreach", "sitback", "sithigh", "sitphoneR", "sitphoneL"]
+  },
+  "looks": "skirt 裙子和蝴蝶结颜色（有它即女生）；scarf 围巾颜色；hat: beanie | cap | glasses；hatColor",
+  "props": {
+    "title": "开头标题：start, end, label, lines[2]",
+    "bubble": "对话气泡：who, text, start, typed 打完字, end",
+    "bang": "头边的 ! 或 ?：who, text, start, end",
+    "term": "红色术语标签：text, start",
+    "icon": "圆形图标：icon(ring|gift|bulb|heart|flame|eye|power), x, z, start, end, cross 打叉时刻, in:'thought'",
+    "hearts": "头顶冒爱心：who, start, end",
+    "heart": "单个跳动爱心：start，x/z 加 in:'thought'，或 on:'panel'",
+    "brokenheart": "碎心：who, start",
+    "bigheart": "霓虹大爱心裂开：x, z, start, breaks",
+    "sparkle": "得意闪光：who, start",
+    "notes": "音符：who, start",
+    "rage": "怒气线：who, start",
+    "crown": "影子头上的王冠：start（镜头要有 shadow）",
+    "lock": "牵手处的锁：between[左,右], start, end",
+    "rope": "画外拉来的绳子：who, start, tight 拉紧, slack, loosens",
+    "tether": "两人之间的绳子：from, to, cut 断开",
+    "ripple": "红色波纹：x, z, start",
+    "piece": "手举棋子（chess）：who, start",
+    "phone": "手里的手机：who, hand(L|R)",
+    "chat": "聊天窗口：name, sub, text, start, out:true 表示自己发出, sent",
+    "note": "通知横幅：name, time, text, start",
+    "clock": "跳动的时钟：times[{at, text, sub}]",
+    "comments": "评论框打字发送：text, start, typed, sent",
+    "story": "动态页面：name, seen（人物用 in:'story'）",
+    "reel": "短视频分享页：names[8], share, open, row, pick, zoom",
+    "thought": "想法泡泡：who, x, z, side(left|right 横版放哪边), start（人物和图标用 in:'thought'）",
+    "dots": "想法里的省略号：start, end",
+    "bigcross": "给整个想法打叉：start"
+  }
+}
