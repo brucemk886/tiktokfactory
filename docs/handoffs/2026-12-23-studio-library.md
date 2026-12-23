@@ -17,7 +17,7 @@ Turn the psychology center into a factory: a library of video templates and a li
 
 ## Files changed
 
-`studio-engine/`, `factory-cloud/src/studio-library.js`, migration `0107_studio_library.sql`, `scripts/studio-script.js`, `scripts/psychology-film-render.js`, `public/psychology-library.*`; small changes in `psychology-studio.js`, `jobs.js`, `factory-api*.js`, `index.js`, `sidebar.js`, `pages.js`, `public/access.js`, `public/hub.js`, the worker and its render job.
+`studio-engine/`, `factory-cloud/src/studio-library.js`, migration `0108_studio_library.sql`, `scripts/studio-script.js`, `scripts/psychology-film-render.js`, `public/psychology-library.*`; small changes in `psychology-studio.js`, `jobs.js`, `factory-api*.js`, `index.js`, `sidebar.js`, `pages.js`, `public/access.js`, `public/hub.js`, the worker and its render job.
 
 ## Tests performed
 
