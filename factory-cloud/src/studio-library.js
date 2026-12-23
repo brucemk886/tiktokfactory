@@ -16,7 +16,7 @@ const LINK_LIFE = 24 * 60 * 60 * 1000;
 const RATIOS = { '9:16': { platform: 'tiktok', width: 1080, height: 1920 }, '16:9': { platform: 'youtube_long', width: 1920, height: 1080 } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VOICES = KOKORO_VOICES.filter((voice) => voice.language.startsWith('en')).map(({ id, name, gender, language }) => ({ id, name, gender, language }));
-const PAGE = 30;
+const PAGE = 30, DAY = 24 * 60 * 60 * 1000;
 
 function check(ok, message = '参数无效', statusCode = 400) {
   if (!ok) throw Object.assign(new Error(message), { statusCode });
@@ -406,6 +406,46 @@ async function listFinds(db, owner, url) {
   });
 }
 
+// ---- Browsing the copy library ----
+
+const HIT = (key) => `json_extract(f.stats_json,'$.${key}')`;
+const WORDS = "(length(s.narration)-length(replace(s.narration,' ',''))+1)";
+/** Same length as `seconds`, for filtering in the database. */
+const SPOKEN = `CASE WHEN s.audio_mode='original' AND s.words_json<>'[]' THEN json_extract(s.words_json,'$[#-1].end') ELSE ${WORDS}*0.4/s.speed END`;
+const LENGTHS = { short: [0, 60], medium: [60, 120], long: [120, 1e9] };
+const SORTS = { plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
+const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.status IN (${states}))`;
+const FILM_STATES = { none: `NOT ${FILMED("'queued','running','done'")}`, busy: FILMED("'queued','running'"), done: FILMED("'done'") };
+
+async function listScripts(db, owner, params) {
+  const get = (key) => line(params.get(key), 80), where = ['s.owner_id=?', 's.deleted_at=0'], args = [owner];
+  const only = (sql, ...values) => { where.push(sql); args.push(...values); };
+  const pick = (table, key) => { const value = get(key); check(!value || Object.hasOwn(table, value), `${key} 无效`); return table[value]; };
+  if (get('status')) only('s.status=?', get('status'));
+  if (get('q')) only("instr(lower(s.title||' '||s.narration||' '||coalesce(f.account_name,'')),?)>0", get('q').toLowerCase());
+  if (get('language')) only('s.language=?', get('language'));
+  if (get('template')) only('s.template_hint=?', get('template') === 'none' ? '' : get('template'));
+  if (get('audio')) only('s.audio_mode=?', get('audio'));
+  if (get('origin')) only(get('origin') === 'hit' ? 'f.external_id IS NOT NULL' : 'f.external_id IS NULL');
+  if (count(get('plays'))) only(`${HIT('playCount')}>=?`, count(get('plays')));
+  if (count(get('days'))) only(`${HIT('publishedAt')}>=?`, Date.now() - count(get('days')) * DAY);
+  const length = pick(LENGTHS, 'length'), film = pick(FILM_STATES, 'film'), sort = pick(SORTS, 'sort');
+  if (length) only(`${SPOKEN}>? AND ${SPOKEN}<=?`, ...length);
+  if (film) only(film);
+  const form = get('form'), matching = [...where], matchingArgs = [...args];
+  if (form) only('s.form=?', form);
+  const size = Math.min(50, count(get('pageSize')) || PAGE), page = Math.max(1, count(get('page')));
+  const joined = 'FROM psychology_studio_scripts s LEFT JOIN psychology_studio_finds f ON f.owner_id=s.owner_id AND f.external_id=substr(s.source_ref,6)';
+  const [{ results }, forms, languages] = await Promise.all([
+    q(db, `${SCRIPTS} WHERE ${where.join(' AND ')} ORDER BY ${sort ? sort + ',' : ''}s.updated_at DESC,s.id LIMIT ? OFFSET ?`, ...args, size, (page - 1) * size).all(),
+    q(db, `SELECT s.form,COUNT(*) n ${joined} WHERE ${matching.join(' AND ')} GROUP BY s.form`, ...matchingArgs).all(),
+    q(db, 'SELECT DISTINCT language FROM psychology_studio_scripts WHERE owner_id=? AND deleted_at=0 ORDER BY language', owner).all(),
+  ]);
+  const totals = { short: 0, long: 0, ...Object.fromEntries(forms.results.map((row) => [row.form, row.n])) };
+  const boards = await boardsOf(db, results.map((row) => row.id));
+  return json({ page, pageSize: size, total: form ? totals[form] || 0 : totals.short + totals.long, totals, languages: languages.results.map((row) => row.language), scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
+}
+
 // ---- Routes ----
 
 /** `sub` is the path after /api/psychology-studio/library. The caller has checked the user and the origin. */
@@ -427,17 +467,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });
   }
-  if (get && sub === '/scripts') {
-    const page = Math.max(1, count(url.searchParams.get('page'))), text = line(url.searchParams.get('q'), 80).toLowerCase(), status = url.searchParams.get('status') || '', form = url.searchParams.get('form') || '';
-    const where = "s.owner_id=? AND s.deleted_at=0 AND (?='' OR s.status=?) AND (?='' OR s.form=?) AND (?='' OR instr(lower(s.title||' '||s.narration),?)>0)", args = [user.id, status, status, form, form, text, text];
-    const order = url.searchParams.get('sort') === 'plays' ? "json_extract(f.stats_json,'$.playCount') DESC,s.updated_at DESC" : 's.updated_at DESC';
-    const [{ results }, total] = await Promise.all([
-      q(db, `${SCRIPTS} WHERE ${where} ORDER BY ${order},s.id LIMIT ? OFFSET ?`, ...args, PAGE, (page - 1) * PAGE).all(),
-      q(db, `SELECT COUNT(*) n FROM psychology_studio_scripts s WHERE ${where}`, ...args).first(),
-    ]);
-    const boards = await boardsOf(db, results.map((row) => row.id));
-    return json({ page, pageSize: PAGE, total: total.n, scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
-  }
+  if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
     const { results } = await q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all();
     return json({ workerStatus, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id })) });

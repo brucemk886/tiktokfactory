@@ -43,7 +43,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const origin = 'http://127.0.0.1:' + server.address().port;
   const find = (id, more) => ({ externalId: id, videoUrl: 'https://www.tiktok.com/@x/video/' + id, title: 'Hit ' + id, accountName: 'x', playCount: 1230000, likeCount: 45600, commentCount: 789, shareCount: 3210, publishedAt: new Date(2026, 11, 20, 9, 30).getTime(), durationSec: 40, language: 'en', transcript: NARRATION, reason: '一天破百万', ...more });
   const finds = new URL(origin + '/api/psychology-studio/library/finds');
-  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { template: 'stickman-story' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
+  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { likeCount: 90000, template: 'stickman-story' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
 
   const { default: puppeteer } = await import('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
@@ -76,13 +76,29 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await shot('templates-wide');
 
   await open('/psychology-studio-scripts', 'Hit 1');
-  assert.deepEqual(await page.$$eval('.lb-row h2', (heads) => heads.map((el) => el.textContent)), ['Hit 2', 'Hit 1'], 'the most played hit comes first');
+  assert.deepEqual(await page.$$eval('.lb-words strong', (heads) => heads.map((el) => el.textContent)), ['Hit 2', 'Hit 1'], 'the most played hit comes first');
   await has('250 万');
   await shot('copy');
   await press('[data-tab=long]');
   await has('还没有长视频文案');
   await press('[data-tab=short]');
   await has('Hit 1');
+  const titles = (expected) => page.waitForFunction((want) => JSON.stringify([...document.querySelectorAll('.lb-words strong')].map((el) => el.textContent)) === want, { timeout: 8000 }, JSON.stringify(expected));
+  await page.select('[data-filter=plays]', '2000000');
+  await titles(['Hit 2']);
+  assert.equal(new URL(page.url()).searchParams.get('plays'), '2000000');
+  await page.reload();
+  await titles(['Hit 2']);
+  await page.select('[data-filter=template]', 'stickman-story');
+  await has('没有符合条件的文案');
+  await press('[data-reset]');
+  await titles(['Hit 2', 'Hit 1']);
+  await press('[data-sort=likes]');
+  await titles(['Hit 1', 'Hit 2']);
+  await press('.lb-item [data-do=view]');
+  await page.waitForSelector('dialog.lb-detail');
+  await shot('detail');
+  await press('dialog [data-close]');
   assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['爆款监控', '视频文案', '视频模板', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
@@ -91,21 +107,29 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await shot('new');
   await press('dialog [data-submit]');
   await has('A new one');
-  await press('.lb-row [data-do=film]');
+  await press('.lb-item [data-do=film]');
   await page.waitForSelector('dialog [value="16:9"]');
   await shot('film');
   await press('dialog [value="16:9"]');
   await press('dialog [data-submit]');
   await has('已排队 2 条视频');
   await has('出片电脑没有在线');
-  await has('火柴人剧情 分镜 2 个镜头');
+  await has('排队中');
   await shot('scripts');
-  await press('.lb-row [data-do=board]');
+  await press('.lb-item [data-do=view]');
+  await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('火柴人剧情 分镜 2 个镜头'));
+  await press('dialog [data-do=board]');
   await page.waitForFunction(() => document.querySelector('dialog [name=board]')?.value.includes('pulls'));
   await shot('board');
   await page.$eval('dialog [name=board]', (el) => { el.value = el.value.replace('He pulls away.', 'He runs away.'); });
   await press('dialog [data-submit]');
   await has('还不能出片');
+  for (let i = 0; i < 9; i += 1) { const url = new URL(origin + '/api/psychology-studio/library/scripts'); await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify({ title: 'Extra ' + i, narration: NARRATION }) }), env, url, { user }); }
+  await open('/psychology-studio-scripts', '共 12 条');
+  assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
+  await shot('page');
+  await press('.lb-pager [data-page="2"]');
+  await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 2);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
 
   // The topic bank still opens now that the old quiz templates are gone.

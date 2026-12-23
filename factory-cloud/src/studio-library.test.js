@@ -220,6 +220,31 @@ test('daily finds fill the copy library and ask once about each new style', asyn
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM psychology_studio_scripts').get().n, 4);
 });
 
+test('the copy library is filtered, sorted and paged', async (t) => {
+  const { call } = await setup(t), day = 24 * 60 * 60 * 1000;
+  const find = (externalId, more) => ({ externalId, videoUrl: 'https://www.tiktok.com/@x/video/' + externalId, title: 'Hit ' + externalId, accountName: 'mind', language: 'en', transcript: NARRATION, words: WORDS, ...more });
+  await call('/finds', { items: [
+    find('1', { playCount: 1000000, likeCount: 9, publishedAt: Date.now() - day, template: 'stickman-story' }),
+    find('2', { playCount: 3000000, likeCount: 5, publishedAt: Date.now() - 6 * day, language: 'es' }),
+  ] });
+  await call('/scripts', { title: 'Mine', narration: 'word '.repeat(200), form: 'long' });
+  const titles = async (query) => (await call('/scripts?' + query)).scripts.map((row) => row.title);
+  assert.deepEqual(await titles('sort=plays'), ['Hit 2', 'Hit 1', 'Mine']);
+  assert.deepEqual(await titles('sort=likes&form=short'), ['Hit 1', 'Hit 2']);
+  assert.deepEqual(await titles('plays=2000000'), ['Hit 2']);
+  assert.deepEqual(await titles('days=3'), ['Hit 1']);
+  assert.deepEqual(await titles('language=es'), ['Hit 2']);
+  assert.deepEqual(await titles('template=stickman-story'), ['Hit 1']);
+  assert.deepEqual(await titles('origin=own'), ['Mine']);
+  assert.deepEqual(await titles('length=medium'), ['Mine']);
+  assert.deepEqual(await titles('film=done'), []);
+  assert.equal((await titles('film=none')).length, 3);
+  assert.deepEqual(await titles('q=MIND&sort=plays'), ['Hit 2', 'Hit 1'], 'the account is searched too');
+  const page = await call('/scripts?sort=plays&pageSize=2&page=2');
+  assert.deepEqual([page.total, page.pageSize, page.totals, page.languages, page.scripts.length], [3, 2, { short: 2, long: 1 }, ['en', 'es'], 1]);
+  assert.equal((await call('/scripts?length=huge')).status, 400);
+});
+
 test('the unified API reaches the library with receipts', async (t) => {
   const { env } = await setup(t), requestId = crypto.randomUUID();
   const run = async (action, params, id) => (await executeFactoryInput(env, ADMIN, { module: 'psychology', action, params, ...(id ? { requestId: id } : {}) }, ORIGIN)).json();
