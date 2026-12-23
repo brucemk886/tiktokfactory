@@ -6,14 +6,19 @@
 import argparse
 import importlib
 import json
+import os
 import subprocess
 import sys
-from multiprocessing import Pool, cpu_count
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
-import skia
+# Every worker draws on one core. Numpy would otherwise reserve memory for a thread per core in each of them.
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
-from core.timing import align
+import skia  # noqa: E402
+
+from core.timing import align  # noqa: E402
 
 FPS = 30
 film = None
@@ -44,7 +49,7 @@ def main():
     parser.add_argument('--ratio', choices=['9:16', '16:9'], default='9:16')
     parser.add_argument('--out', required=True)
     parser.add_argument('--stills', nargs='*', type=float)
-    parser.add_argument('--jobs', type=int, default=max(1, cpu_count() - 1))
+    parser.add_argument('--jobs', type=int, default=max(1, min(6, (os.cpu_count() or 2) - 1)), help='drawing processes; each needs several hundred MB')
     parser.add_argument('--ffmpeg', default='ffmpeg')
     parser.add_argument('--ffprobe', default='ffprobe')
     args = parser.parse_args()
@@ -67,11 +72,16 @@ def main():
         args.ffmpeg, '-y', '-v', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', str(FPS), '-i', '-', '-i', args.audio,
         '-map', '0:v', '-map', '1:a', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium',
         '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', args.out], stdin=subprocess.PIPE)
-    with Pool(args.jobs, _open, setup) as pool:
-        for done, jpeg in enumerate(pool.imap(_frame, range(total), chunksize=8), 1):
-            encoder.stdin.write(jpeg)
-            if done % 60 == 0 or done == total:
-                print(f'progress {done}/{total}', flush=True)
+    try:
+        # Unlike multiprocessing.Pool, this notices a worker that was killed, for example when memory runs out.
+        with ProcessPoolExecutor(args.jobs, initializer=_open, initargs=setup) as pool:
+            for done, jpeg in enumerate(pool.map(_frame, range(total), chunksize=8), 1):
+                encoder.stdin.write(jpeg)
+                if done % 60 == 0 or done == total:
+                    print(f'progress {done}/{total}', flush=True)
+    except BrokenProcessPool:
+        encoder.kill()
+        sys.exit('a drawing process stopped, probably because memory ran out; close other programs or lower studioJobs')
     encoder.stdin.close()
     if encoder.wait():
         sys.exit('ffmpeg could not encode the video')

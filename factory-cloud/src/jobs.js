@@ -636,7 +636,7 @@ async function handleWorkerApi(request, env, url, ctx) {
         console.error("syncAutoTaskFromJob", error?.message || error);
       });
       if (job.type === "psychology-studio-render") {
-        await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job, rawResult.heard);
+        await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job, rawResult);
       }
       await projectJobException(env.DB, job).catch((error) => {
         console.error("novel-exception-project-job", error?.message || error);
@@ -776,6 +776,7 @@ export function claimTypeFilter(payload = {}) {
   if(payload.psychologyStudioRender!==true)sql += " AND type<>'psychology-studio-render'";
   // Older renderers cannot run the Python studio engine.
   if(payload.studioEngine!==true)sql += " AND NOT (type='psychology-studio-render' AND COALESCE(json_extract(payload_json,'$.spec.kind'),'') IN ('film','listen'))";
+  if(payload.studioRemix!==true)sql += " AND NOT (type='psychology-studio-render' AND COALESCE(json_extract(payload_json,'$.spec.kind'),'')='remix')";
   if(payload.psychologyPublishRetry!==true)sql += " AND type<>'psychology-publish-submit'";
   const binds = [];
   if (types.length) {

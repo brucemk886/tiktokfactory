@@ -1507,7 +1507,7 @@ function saveMarketingRecord(workDir, record) {
   fs.writeFileSync(path.join(outputDir, `${record.id}.json`), JSON.stringify(record, null, 2), "utf8");
 }
 
-function resolveCodexExecutable() {
+export function resolveCodexExecutable() {
   const explicitPath = String(process.env.CODEX_PATH || "").trim();
   if (explicitPath && fs.existsSync(explicitPath)) return explicitPath;
 
