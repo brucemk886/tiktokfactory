@@ -68,12 +68,27 @@ test('the engine sample passes the same checks as a stored storyboard', () => {
   assert.match(flaw((shot) => { shot.props = [{ type: 'laser' }]; }), /道具 laser/);
 });
 
+test('a paper theatre storyboard is checked against the names its template offers', () => {
+  const template = STUDIO_TEMPLATES.find((item) => item.id === 'doll-icons'), text = template.sample.shots.map((shot) => shot.say).join(' ');
+  const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots[0], board); return boardProblem(board, text, template); };
+  assert.equal(flaw((shot) => { delete shot.phrases; delete shot.set; }), '');
+  assert.match(flaw((shot) => { shot.set = 'moon'; }), /场景 moon/);
+  assert.match(flaw((shot) => { shot.actors[0].place = 'roof'; }), /位置 roof/);
+  assert.match(flaw((shot) => { shot.actors[0].arms = 'fly'; }), /手势 fly/);
+  assert.match(flaw((shot) => { shot.actors[1].do[0].eyes = 'laser'; }), /表情 laser/);
+  assert.match(flaw((shot) => { shot.items[0].icon = 'laser'; }), /图标 laser/);
+  assert.match(flaw((shot) => { delete shot.items[0].at; }), /没写时间/);
+  assert.match(flaw((shot) => { shot.items.push({ icon: 'sun', at: '@time' }, { icon: 'gem', at: '@time' }); }), /超过 5 张/);
+  assert.match(flaw((shot) => { shot.phrases.pop(); }), /phrases/);
+  assert.match(flaw((shot, board) => { board.cast.a.color = 'red'; }), /#RRGGBB/);
+});
+
 test('the ten old templates are gone and the library lists the new ones', async (t) => {
   const { send, call } = await setup(t);
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']]]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16', '16:9']]]);
   assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
   assert.equal(templates[0].sample, undefined);
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
@@ -178,11 +193,14 @@ test('daily finds fill the copy library and ask once about each new style', asyn
   const first = await call('/finds', { items: [find('1', { template: 'doll-icons' }), find('2', { style }), find('3', { style, transcript: '' }), find('4'), find('5', { template: 'nope' }), find('6', { language: 'es' })] });
   assert.deepEqual(first.results.map((row) => row.ok), [true, true, true, true, false, true]);
   let list = await call('/finds');
-  assert.deepEqual(list.waiting, { scripts: 4, styles: 1 });
+  assert.deepEqual(list.waiting, { styles: 1 });
   assert.deepEqual(list.finds.filter((row) => row.style).map((row) => row.externalId).sort(), ['2', '3']);
-  const drafts = (await call('/scripts?status=draft')).scripts;
-  assert.equal(drafts.find((row) => row.language === 'es').audio.mode, 'original');
-  assert.equal(drafts.find((row) => row.templateHint === 'doll-icons').title, 'Hit 1');
+  assert.ok(list.lastImportAt > 0);
+  assert.equal((await call('/scripts?status=draft')).total, 0, 'hits need no review');
+  const texts = (await call('/scripts?form=short&sort=plays')).scripts;
+  assert.equal((await call('/scripts?form=long')).total, 0);
+  assert.equal(texts.find((row) => row.language === 'es').audio.mode, 'original');
+  assert.equal(texts.find((row) => row.templateHint === 'doll-icons').title, 'Hit 1');
 
   assert.equal((await call('/styles/paper-cutout', { decision: 'import' })).ok, true);
   assert.deepEqual((await call('/templates')).wanted.map((row) => row.name), ['剪纸']);
@@ -195,7 +213,10 @@ test('daily finds fill the copy library and ask once about each new style', asyn
   list = await call('/finds');
   assert.equal(list.styles[0].decision, 'import');
   assert.equal(list.finds.find((row) => row.externalId === '2').playCount, 2000000);
-  assert.equal((await call('/scripts/' + script.id)).script.title, 'My title');
+  const edited = (await call('/scripts/' + script.id)).script;
+  assert.equal(edited.title, 'My title');
+  assert.deepEqual([edited.source.playCount, edited.source.videoUrl], [2000000, edited.sourceUrl], 'the latest numbers show on the text');
+  assert.equal((await call('/scripts?sort=plays')).scripts[0].id, script.id);
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM psychology_studio_scripts').get().n, 4);
 });
 

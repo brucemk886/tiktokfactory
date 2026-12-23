@@ -1,6 +1,6 @@
 # Current State
 
-- Psychology center is a factory of video templates (`studio-engine/`, Python) and a copy library: any text in any template, 9:16 and 16:9, original audio or free AI voice, plus a daily page to confirm new hits and styles. The ten old quiz templates are removed (0108); series, versions and plans are out of the menu. See docs/handoffs/2026-12-23-studio-library.md.
+- Psychology center is a factory of video templates (`studio-engine/`, Python) and a copy library: any text in any template, 9:16 and 16:9, original audio or free AI voice, plus 爆款监控 (daily hits; their copy is usable at once, only new styles wait for a decision). Copy has short/long tabs and shows the original video's latest numbers; templates have vertical/horizontal tabs. Templates 1 and 2 are ready. The ten old quiz templates are removed (0108); series, versions, plans and YouTube episodes are out of the menu. See docs/handoffs/2026-12-23-studio-library.md and docs/handoffs/2026-12-23-hits-and-copy-tabs.md.
 
 - AI 创作中心 is a separate admin navigation group with six tools. Existing video and image assets feed the official API and video-only TikTok One forms. See docs/handoffs/2026-12-17-ai-studio.md.
 

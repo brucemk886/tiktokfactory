@@ -32,3 +32,12 @@
 .library-page .lb-pager{display:flex;gap:12px;justify-content:center;align-items:center;font-size:13px}
 .library-page .lb-shot:has(>.lb-wait){height:84px;background:#f3f5fa}
 .library-page .lb-shot .lb-wait{color:var(--lf-muted)}
+.library-page .lb-tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--lf-line)}
+.library-page .lb-tabs button{padding:9px 16px!important;border:0;border-bottom:2px solid transparent;border-radius:0;background:none!important;box-shadow:none!important;color:var(--lf-muted)!important;font-size:14px;font-weight:600;cursor:pointer}
+.library-page .lb-tabs button[aria-pressed=true]{color:var(--lf-accent)!important;border-bottom-color:var(--lf-accent)}
+.library-page .lb-stats{display:flex;gap:6px 22px;flex-wrap:wrap;align-items:flex-end;margin:0;font-size:13px}
+.library-page .lb-stats dt{font-size:12px;color:var(--lf-muted)}
+.library-page .lb-stats dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.library-page .lb-stats a{color:var(--lf-accent);font-weight:600;text-decoration:none}
+.library-page .lb-count{display:inline-block;min-width:20px;padding:1px 6px;box-sizing:border-box;border-radius:999px;background:#d8453b;color:#fff;font-size:12px;text-align:center}
+.library-page .lb-count[hidden]{display:none}

@@ -1,0 +1,674 @@
+{
+ "schema": "studio-script/1",
+ "template": "doll-icons",
+ "title": "If a friendship survives time",
+ "language": "en",
+ "audio": {
+  "mode": "original"
+ },
+ "cast": {
+  "a": {},
+  "b": {},
+  "g1": {
+   "shape": "round",
+   "color": "#A9B0BF",
+   "top": "cap",
+   "knit": "#C6CBD6"
+  },
+  "g2": {
+   "shape": "tall",
+   "color": "#8F98AA",
+   "top": "",
+   "knit": null
+  },
+  "expert": {
+   "shape": "tall",
+   "color": "#9A7BDB",
+   "top": "grey",
+   "knit": "#FFFDF6",
+   "outfit": "coat"
+  }
+ },
+ "shots": [
+  {
+   "say": "If a friendship survives time, distance, and silence, psychology says that is not accidental.",
+   "phrases": [
+    "IF A *FRIENDSHIP*",
+    "SURVIVES *TIME*",
+    "*DISTANCE*",
+    "AND *SILENCE*",
+    "PSYCHOLOGY SAYS THAT",
+    "IS *NOT* ACCIDENTAL"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start-0.2",
+     "place": "left"
+    },
+    {
+     "id": "b",
+     "at": "@start-0.14",
+     "place": "right",
+     "do": [
+      {
+       "at": "@distance",
+       "eyes": "open"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "photo",
+     "at": "@friendship"
+    },
+    {
+     "icon": "hourglass",
+     "at": "@time"
+    },
+    {
+     "icon": "yarn",
+     "at": "@distance+0.06"
+    },
+    {
+     "icon": "mute",
+     "at": "@silence"
+    },
+    {
+     "icon": "dice",
+     "at": "@is+0.1",
+     "cross": "@accidental"
+    }
+   ],
+   "set": "dawn"
+  },
+  {
+   "say": "Most friendships slowly fade the moment people stop seeing each other every day.",
+   "phrases": [
+    "MOST FRIENDSHIPS SLOWLY",
+    "*FADE* THE MOMENT",
+    "PEOPLE *STOP* SEEING",
+    "EACH OTHER",
+    "EVERY DAY"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "g1",
+     "at": "@start+0.04",
+     "place": "nearleft",
+     "eyes": "sad"
+    },
+    {
+     "id": "g2",
+     "at": "@start+0.1",
+     "place": "nearright",
+     "eyes": "sad",
+     "out": "@fade+0.06"
+    }
+   ],
+   "items": [
+    {
+     "icon": "mug",
+     "at": "@seeing",
+     "cross": "@seeing+0.2"
+    },
+    {
+     "icon": "sun",
+     "at": "@every+0.04"
+    }
+   ],
+   "set": "rain"
+  },
+  {
+   "say": "Yet a rare few seem to play by completely different rules.",
+   "phrases": [
+    "YET A *RARE*",
+    "*FEW* SEEM TO",
+    "PLAY BY COMPLETELY",
+    "*DIFFERENT* RULES"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.03",
+     "place": "pairleft",
+     "do": [
+      {
+       "at": "@rare",
+       "eyes": "happy",
+       "arms": "up"
+      },
+      {
+       "at": "@play",
+       "eyes": "open",
+       "arms": "down"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@start+0.1",
+     "place": "pairright",
+     "do": [
+      {
+       "at": "@rare",
+       "eyes": "happy",
+       "arms": "up"
+      },
+      {
+       "at": "@play",
+       "eyes": "open",
+       "arms": "down"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "gem",
+     "at": "@rare"
+    },
+    {
+     "icon": "rulebook",
+     "at": "@play+0.06",
+     "label": "OUR RULES"
+    }
+   ],
+   "set": "sunny"
+  },
+  {
+   "say": "You can go months without texting, live entirely separate lives,",
+   "phrases": [
+    "YOU CAN GO",
+    "*MONTHS* WITHOUT TEXTING",
+    "LIVE ENTIRELY",
+    "*SEPARATE* LIVES"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.04",
+     "place": "left",
+     "do": [
+      {
+       "at": "@entirely",
+       "go": "farleft"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@start+0.1",
+     "place": "right",
+     "do": [
+      {
+       "at": "@entirely",
+       "go": "farright"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "moons",
+     "at": "@months+0.04"
+    },
+    {
+     "icon": "phone",
+     "at": "@without",
+     "cross": "@without+0.2"
+    },
+    {
+     "icon": "house",
+     "at": "@separate+0.03",
+     "label": "MINE"
+    },
+    {
+     "icon": "house",
+     "at": "@separate+0.2",
+     "label": "YOURS",
+     "color": "#F7C7A6"
+    }
+   ],
+   "set": "lilac"
+  },
+  {
+   "say": "and still pick up right where you left off the second you talk again.",
+   "phrases": [
+    "AND STILL PICK",
+    "UP *RIGHT* WHERE",
+    "YOU LEFT OFF",
+    "THE SECOND YOU",
+    "*TALK* AGAIN"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.07",
+     "place": "left",
+     "do": [
+      {
+       "at": "@pick",
+       "go": "nearleft"
+      },
+      {
+       "at": "@talk+0.07",
+       "eyes": "happy",
+       "arms": "wave"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@start+0.13",
+     "place": "right",
+     "do": [
+      {
+       "at": "@pick",
+       "go": "nearright"
+      },
+      {
+       "at": "@talk+0.2",
+       "eyes": "happy",
+       "arms": "wave"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "plug_join",
+     "at": "@pick",
+     "join": 1.0
+    },
+    {
+     "icon": "bubble",
+     "at": "@talk+0.07"
+    }
+   ],
+   "set": "mint"
+  },
+  {
+   "say": "There is no awkwardness, no guilt, and no need to apologize for being busy.",
+   "phrases": [
+    "THERE IS",
+    "NO *AWKWARDNESS*",
+    "NO *GUILT*",
+    "AND NO NEED",
+    "TO *APOLOGIZE* FOR",
+    "BEING *BUSY*"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.03",
+     "place": "left",
+     "eyes": "closed"
+    },
+    {
+     "id": "b",
+     "at": "@start+0.1",
+     "place": "right",
+     "eyes": "closed",
+     "do": [
+      {
+       "at": "@apologize",
+       "arms": "shrug"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "awkward",
+     "at": "@awkwardness",
+     "cross": "@awkwardness+0.28"
+    },
+    {
+     "icon": "weight",
+     "at": "@guilt",
+     "cross": "@guilt+0.27"
+    },
+    {
+     "icon": "bubble",
+     "at": "@apologize",
+     "cross": "@apologize+0.15",
+     "text": "SORRY",
+     "color": "#2F7F86"
+    },
+    {
+     "icon": "hourglass",
+     "at": "@busy"
+    }
+   ],
+   "set": "dawn"
+  },
+  {
+   "say": "Experts call this secure attachment, a bond built on deep trust rather than constant maintenance.",
+   "phrases": [
+    "EXPERTS CALL THIS",
+    "*SECURE* ATTACHMENT",
+    "A *BOND* BUILT",
+    "ON *DEEP TRUST*",
+    "RATHER THAN",
+    "*CONSTANT* MAINTENANCE"
+   ],
+   "lead": 0.04,
+   "actors": [
+    {
+     "id": "expert",
+     "at": "@start+0.07",
+     "place": "expert",
+     "do": [
+      {
+       "at": "@secure",
+       "arms": "wave"
+      },
+      {
+       "at": "@bond",
+       "arms": "think"
+      },
+      {
+       "at": "@constant",
+       "arms": "shrug"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "tag",
+     "at": "@secure+0.06",
+     "text": "Secure attachment"
+    },
+    {
+     "icon": "chain",
+     "at": "@bond",
+     "label": "BOND"
+    },
+    {
+     "icon": "anchor",
+     "at": "@trust",
+     "label": "DEEP TRUST"
+    },
+    {
+     "icon": "gear",
+     "at": "@constant+0.13",
+     "cross": "@constant+0.4"
+    }
+   ],
+   "set": "lilac"
+  },
+  {
+   "say": "When you feel truly safe in a friendship, an unanswered text or a missed call never makes you doubt where you stand.",
+   "phrases": [
+    "WHEN YOU FEEL",
+    "TRULY *SAFE* IN",
+    "A FRIENDSHIP",
+    "AN *UNANSWERED* TEXT",
+    "OR A *MISSED*",
+    "CALL *NEVER* MAKES",
+    "YOU *DOUBT* WHERE",
+    "YOU STAND"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.06",
+     "place": "solo",
+     "eyes": "closed",
+     "arms": "hug"
+    }
+   ],
+   "items": [
+    {
+     "icon": "umbrella",
+     "at": "@safe"
+    },
+    {
+     "icon": "phone_msg",
+     "at": "@unanswered"
+    },
+    {
+     "icon": "phone_missed",
+     "at": "@missed"
+    },
+    {
+     "icon": "compass",
+     "at": "@doubt",
+     "cross": "@where+0.03"
+    }
+   ],
+   "set": "rain"
+  },
+  {
+   "say": "You don't need daily check-ins to prove the other person still cares.",
+   "phrases": [
+    "YOU *DON'T* NEED",
+    "DAILY CHECK-INS TO",
+    "*PROVE* THE OTHER",
+    "PERSON STILL *CARES*"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.03",
+     "place": "left",
+     "do": [
+      {
+       "at": "@daily",
+       "arms": "shrug"
+      },
+      {
+       "at": "@cares",
+       "arms": "down",
+       "eyes": "happy"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@other",
+     "place": "right",
+     "do": [
+      {
+       "at": "@cares",
+       "eyes": "happy",
+       "arms": "hug"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "bell",
+     "at": "@daily+0.03",
+     "cross": "@checkins+0.33"
+    },
+    {
+     "icon": "heart",
+     "at": "@cares"
+    }
+   ],
+   "set": "sunny"
+  },
+  {
+   "say": "Think about the people who have seen you at your lowest, celebrated your smallest wins, and understood parts of you nobody else ever could.",
+   "phrases": [
+    "THINK ABOUT THE",
+    "PEOPLE WHO HAVE",
+    "SEEN YOU AT",
+    "YOUR *LOWEST*",
+    "*CELEBRATED* YOUR",
+    "SMALLEST *WINS*",
+    "AND *UNDERSTOOD* PARTS",
+    "OF YOU *NOBODY*",
+    "ELSE EVER COULD"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.07",
+     "place": "left",
+     "arms": "think",
+     "do": [
+      {
+       "at": "@lowest",
+       "eyes": "sad",
+       "arms": "down"
+      },
+      {
+       "at": "@wins",
+       "eyes": "happy",
+       "arms": "up"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@people",
+     "place": "right",
+     "do": [
+      {
+       "at": "@wins",
+       "eyes": "happy",
+       "arms": "up"
+      },
+      {
+       "at": "@parts",
+       "arms": "down"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "storm",
+     "at": "@lowest"
+    },
+    {
+     "icon": "trophy",
+     "at": "@wins"
+    },
+    {
+     "icon": "key",
+     "at": "@parts"
+    }
+   ],
+   "set": "mint"
+  },
+  {
+   "say": "Even when life pulls you in opposite directions, those shared roots never disappear because",
+   "phrases": [
+    "EVEN WHEN LIFE",
+    "PULLS YOU IN",
+    "*OPPOSITE* DIRECTIONS",
+    "THOSE SHARED *ROOTS*",
+    "*NEVER* DISAPPEAR BECAUSE"
+   ],
+   "lead": 0,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.03",
+     "place": "nearleft",
+     "do": [
+      {
+       "at": "@opposite+0.03",
+       "go": "farleft",
+       "for": 0.7
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@start+0.1",
+     "place": "nearright",
+     "do": [
+      {
+       "at": "@opposite+0.13",
+       "go": "farright",
+       "for": 0.7
+      },
+      {
+       "at": "@disappear+0.03",
+       "eyes": "happy"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "yarn",
+     "at": "@pulls"
+    },
+    {
+     "icon": "roots",
+     "at": "@roots"
+    }
+   ],
+   "set": "dawn"
+  },
+  {
+   "say": "distance only changed how often you saw them, never what they meant to you.",
+   "phrases": [
+    "*DISTANCE* ONLY CHANGED",
+    "HOW *OFTEN* YOU",
+    "SAW THEM",
+    "*NEVER* WHAT THEY",
+    "*MEANT* TO YOU"
+   ],
+   "lead": 0.27,
+   "actors": [
+    {
+     "id": "a",
+     "at": "@start+0.07",
+     "place": "farleft",
+     "do": [
+      {
+       "at": "@meant+0.04",
+       "eyes": "happy"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "at": "@start+0.12",
+     "place": "farright",
+     "do": [
+      {
+       "at": "@meant+0.04",
+       "eyes": "happy"
+      }
+     ]
+    }
+   ],
+   "items": [
+    {
+     "icon": "yarn",
+     "at": "@distance+0.03"
+    },
+    {
+     "icon": "calendar",
+     "at": "@often"
+    },
+    {
+     "icon": "photo",
+     "at": "@meant+0.04",
+     "love": true
+    }
+   ],
+   "set": "mint"
+  }
+ ]
+}

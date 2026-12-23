@@ -61,13 +61,19 @@ function scriptProblem(row, words) {
   return row.narration ? '' : '还没有文案';
 }
 
+/** The hit a text came from, with the numbers of the monitor's latest visit. */
+function sourceOf(row) {
+  if (!row.find_stats) return null;
+  return { videoUrl: row.find_url, accountName: row.find_account, ...JSON.parse(row.find_stats), checkedAt: row.find_checked };
+}
+
 function formatScript(row, boards = [], full = false) {
   const words = JSON.parse(row.words_json);
   return {
     id: row.id, title: row.title, language: row.language, narration: row.narration, caption: row.caption,
-    audio: { mode: row.audio_mode, voice: row.voice, speed: row.speed }, status: row.status, revision: row.revision,
+    audio: { mode: row.audio_mode, voice: row.voice, speed: row.speed }, form: row.form, status: row.status, revision: row.revision,
     mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', hasWords: words.length > 0, listenState: row.listen_state,
-    templateHint: row.template_hint, sourceUrl: row.source_url, seconds: seconds(row, words), problem: scriptProblem(row, words),
+    templateHint: row.template_hint, sourceUrl: row.source_url, source: sourceOf(row), seconds: seconds(row, words), problem: scriptProblem(row, words),
     boards: boards.map((board) => {
       const data = JSON.parse(board.board_json);
       return { template: board.template, revision: board.revision, shots: data.shots.length, problem: boardProblem(data, row.narration, templateFor(board.template)), ...(full ? { board: data } : {}) };
@@ -76,8 +82,11 @@ function formatScript(row, boards = [], full = false) {
   };
 }
 
+const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.updated_at find_checked FROM psychology_studio_scripts s
+  LEFT JOIN psychology_studio_finds f ON f.owner_id=s.owner_id AND f.external_id=substr(s.source_ref,6)`;
+
 async function scriptRow(db, id, owner) {
-  const row = await q(db, 'SELECT * FROM psychology_studio_scripts WHERE id=? AND owner_id=? AND deleted_at=0', id, owner).first();
+  const row = await q(db, `${SCRIPTS} WHERE s.id=? AND s.owner_id=? AND s.deleted_at=0`, id, owner).first();
   check(row, '文案不存在', 404);
   return row;
 }
@@ -112,6 +121,7 @@ async function readScript(db, owner, body, before) {
     template_hint: templateFor(given('templateHint', before.template_hint))?.id || '',
     source_url: webUrl(given('sourceUrl', before.source_url)),
     status: given('status', before.status),
+    form: given('form', before.form),
   };
   // Another recording: the old word times do not belong to it.
   if (row.media_id !== before.media_id && body.words === undefined) row.words_json = '[]';
@@ -119,13 +129,14 @@ async function readScript(db, owner, body, before) {
   check(VOICES.some((voice) => voice.id === row.voice), '没有这个配音音色');
   check(row.speed >= 0.7 && row.speed <= 1.4, '语速应在 0.7–1.4 之间');
   check(['draft', 'ready'].includes(row.status), '状态只能是 draft 或 ready');
+  check(['short', 'long'].includes(row.form), 'form 只能是 short 或 long');
   if (!row.narration) row.narration = JSON.parse(row.words_json).map((word) => word.text).join(' ');
   if (!row.title) row.title = line(row.narration, 60);
   check(row.title, '请填写标题或文案');
   return row;
 }
 
-const SCRIPT_START = { title: '', language: 'en', narration: '', caption: '', audio_mode: 'tts', voice: 'am_michael', speed: 1, media_id: '', words_json: '[]', template_hint: '', source_url: '', status: 'ready' };
+const SCRIPT_START = { title: '', language: 'en', narration: '', caption: '', audio_mode: 'tts', voice: 'am_michael', speed: 1, media_id: '', words_json: '[]', template_hint: '', source_url: '', status: 'ready', form: 'short' };
 const SCRIPT_COLUMNS = Object.keys(SCRIPT_START);
 
 function insertScript(db, owner, row, { id, sourceRef = null, stamp }) {
@@ -354,12 +365,12 @@ async function importFinds(env, user, body) {
         const words = item.words === undefined ? undefined : cleanWords(item.words);
         if (!known) {
           scriptId = newId('sc');
-          const row = await readScript(db, user.id, { title: line(item.title, 120) || line(narration, 60), language: item.language, narration, mediaId, words, templateHint: template, sourceUrl: videoUrl, status: 'draft', audio: { mode: mediaId || line(item.language, 12).toLowerCase() !== 'en' ? 'original' : 'tts' } }, SCRIPT_START);
+          const row = await readScript(db, user.id, { title: line(item.title, 120) || line(narration, 60), language: item.language, narration, mediaId, words, templateHint: template, sourceUrl: videoUrl, audio: { mode: mediaId || line(item.language, 12).toLowerCase() !== 'en' ? 'original' : 'tts' } }, SCRIPT_START);
           statements.push(insertScript(db, user.id, row, { id: scriptId, sourceRef, stamp }));
         } else {
           // Only fill gaps: the text may have been edited or removed since.
           scriptId = known.id;
-          if (!known.media_id && mediaId) statements.push(q(db, "UPDATE psychology_studio_scripts SET media_id=?,audio_mode=CASE WHEN status='draft' THEN 'original' ELSE audio_mode END,revision=revision+1 WHERE id=?", mediaId, known.id));
+          if (!known.media_id && mediaId) statements.push(q(db, "UPDATE psychology_studio_scripts SET media_id=?,audio_mode=CASE WHEN revision=1 THEN 'original' ELSE audio_mode END,revision=revision+1 WHERE id=?", mediaId, known.id));
           if (known.words_json === '[]' && words?.length) statements.push(q(db, 'UPDATE psychology_studio_scripts SET words_json=?,revision=revision+1 WHERE id=?', JSON.stringify(words), known.id));
         }
       }
@@ -380,14 +391,15 @@ async function importFinds(env, user, body) {
 
 async function listFinds(db, owner, url) {
   const from = count(url.searchParams.get('from')), to = count(url.searchParams.get('to')) || 8.64e15;
-  const [finds, styles, drafts] = await Promise.all([
+  const [finds, styles, last] = await Promise.all([
     q(db, `SELECT f.*,s.status script_status,s.deleted_at script_deleted FROM psychology_studio_finds f LEFT JOIN psychology_studio_scripts s ON s.id=f.script_id
-      WHERE f.owner_id=? AND ((f.created_at>=? AND f.created_at<?) OR f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending')) ORDER BY f.created_at DESC LIMIT 300`, owner, from, to, owner).all(),
+      WHERE f.owner_id=? AND ((f.created_at>=? AND f.created_at<?) OR f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending')) ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to, owner).all(),
     q(db, 'SELECT * FROM psychology_studio_styles WHERE owner_id=? ORDER BY created_at DESC LIMIT 200', owner).all(),
-    q(db, "SELECT COUNT(*) n FROM psychology_studio_scripts WHERE owner_id=? AND deleted_at=0 AND status='draft'", owner).first(),
+    q(db, 'SELECT MAX(updated_at) at FROM psychology_studio_finds WHERE owner_id=?', owner).first(),
   ]);
   return json({
-    waiting: { scripts: drafts.n, styles: styles.results.filter((style) => style.decision === 'pending' && !templateFor(style.style_key)).length },
+    lastImportAt: last.at || 0,
+    waiting: { styles: styles.results.filter((style) => style.decision === 'pending' && !templateFor(style.style_key)).length },
     styles: styles.results.map((style) => ({ key: style.style_key, name: style.name, reason: style.reason, decision: style.decision, decidedAt: style.decided_at, createdAt: style.created_at, ready: usable(templateFor(style.style_key)) })),
     finds: finds.results.map((row) => ({ externalId: row.external_id, videoUrl: row.video_url, title: row.title, accountName: row.account_name, ...JSON.parse(row.stats_json), reason: row.reason,
       template: row.template, style: row.style_key, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', scriptId: row.script_deleted ? '' : row.script_id, scriptStatus: row.script_deleted ? '' : row.script_status || '', createdAt: row.created_at })),
@@ -416,11 +428,12 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     });
   }
   if (get && sub === '/scripts') {
-    const page = Math.max(1, count(url.searchParams.get('page'))), text = line(url.searchParams.get('q'), 80).toLowerCase(), status = url.searchParams.get('status') || '';
-    const where = "owner_id=? AND deleted_at=0 AND (?='' OR status=?) AND (?='' OR instr(lower(title||' '||narration),?)>0)", args = [user.id, status, status, text, text];
+    const page = Math.max(1, count(url.searchParams.get('page'))), text = line(url.searchParams.get('q'), 80).toLowerCase(), status = url.searchParams.get('status') || '', form = url.searchParams.get('form') || '';
+    const where = "s.owner_id=? AND s.deleted_at=0 AND (?='' OR s.status=?) AND (?='' OR s.form=?) AND (?='' OR instr(lower(s.title||' '||s.narration),?)>0)", args = [user.id, status, status, form, form, text, text];
+    const order = url.searchParams.get('sort') === 'plays' ? "json_extract(f.stats_json,'$.playCount') DESC,s.updated_at DESC" : 's.updated_at DESC';
     const [{ results }, total] = await Promise.all([
-      q(db, `SELECT * FROM psychology_studio_scripts WHERE ${where} ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, ...args, PAGE, (page - 1) * PAGE).all(),
-      q(db, `SELECT COUNT(*) n FROM psychology_studio_scripts WHERE ${where}`, ...args).first(),
+      q(db, `${SCRIPTS} WHERE ${where} ORDER BY ${order},s.id LIMIT ? OFFSET ?`, ...args, PAGE, (page - 1) * PAGE).all(),
+      q(db, `SELECT COUNT(*) n FROM psychology_studio_scripts s WHERE ${where}`, ...args).first(),
     ]);
     const boards = await boardsOf(db, results.map((row) => row.id));
     return json({ page, pageSize: PAGE, total: total.n, scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
