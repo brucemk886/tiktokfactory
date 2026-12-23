@@ -1,6 +1,6 @@
 # Current State
 
-- 心理学中心以选题库为起点，10 套视频模板生成 TikTok、YouTube Shorts、YouTube 横版的独立创作版本。运营计划定时创建待审草稿，审核后出片到素材库，确认发布并按专属链接复盘独立站转化。详见 docs/handoffs/2026-12-21-studio-workflow.md 和 docs/handoffs/2026-12-21-psychology-studio.md。
+- Psychology center is a factory of video templates (`studio-engine/`, Python) and a copy library: any text in any template, 9:16 and 16:9, original audio or free AI voice, plus a daily page to confirm new hits and styles. The ten old quiz templates are removed (0108); series, versions and plans are out of the menu. See docs/handoffs/2026-12-23-studio-library.md.
 
 - AI 创作中心 is a separate admin navigation group with six tools. Existing video and image assets feed the official API and video-only TikTok One forms. See docs/handoffs/2026-12-17-ai-studio.md.
 
@@ -329,3 +329,5 @@ Updated: 2026-09-24
 - The photo style pool is now twenty emotion/relationship-oriented designs: seven preferred originals retained, thirteen replaced. Archived IDs preserve historical jobs; new photo batches randomly draw from the active twenty styles. Account/group fixed allocation is paused. See `docs/handoffs/2026-09-22-emotional-photo-styles.md`.
 
 - Psychology photo style testing now defaults to independent random draws per post, including new requests from older group-mode pages. Saved job styles and analytics snapshots remain immutable across retries; the binding UI is replaced with a random-test explanation. See `docs/handoffs/2026-09-22-random-photo-styles.md`.
+
+- Psychology Studio has two production lines: reviewed-once TikTok series that refill their own stock, and narrated YouTube episodes with an editable script. See `docs/handoffs/2026-12-21-production-lines.md`.

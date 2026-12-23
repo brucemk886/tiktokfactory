@@ -56,3 +56,6 @@ signal-desk-logo-512.png
 
 # Standalone subtitle tool is kept local only
 subtitle-tool/
+
+# Python
+__pycache__/

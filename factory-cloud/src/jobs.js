@@ -530,11 +530,16 @@ async function handleWorkerApi(request, env, url, ctx) {
       return json({ job: null });
     }
     const workerCopy = workerJob({ ...job, status: 'running' });
-    if (job.type === 'psychology-studio-render' && workerCopy.payload.spec?.versionId) {
-      const render = await env.DB.prepare('SELECT owner_id FROM psychology_studio_renders WHERE job_id=?').bind(job.id).first();
+    const studioKind = job.type === 'psychology-studio-render' ? workerCopy.payload.spec?.kind || '' : '';
+    if (studioKind === 'episode' || (job.type === 'psychology-studio-render' && (workerCopy.payload.spec?.versionId || workerCopy.payload.spec?.mediaId))) {
+      const render = await env.DB.prepare('SELECT owner_id FROM psychology_studio_renders WHERE job_id=?1 UNION ALL SELECT owner_id FROM psychology_studio_scripts WHERE listen_job_id=?1').bind(job.id).first();
       try {
+        if (!render) throw Object.assign(new Error('任务对应的文案已不存在'), {statusCode:409});
+        if (['film','listen'].includes(studioKind)) workerCopy.payload = await (await import('./studio-library.js')).prepareFilmPayload(env,render.owner_id,workerCopy.payload);
+        else {
         const {prepareStudioPayload} = await import('./studio-variant-images.js');
         workerCopy.payload = await prepareStudioPayload(env,render.owner_id,workerCopy.payload);
+        }
       } catch (error) {
         if (![400,409].includes(error.statusCode)) throw error;
         const fail = await env.DB.prepare("UPDATE factory_jobs SET status='failed',error=?,updated_at=? WHERE id=? AND status='queued'").bind(error.message,now(),job.id).run();
@@ -631,7 +636,7 @@ async function handleWorkerApi(request, env, url, ctx) {
         console.error("syncAutoTaskFromJob", error?.message || error);
       });
       if (job.type === "psychology-studio-render") {
-        await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job);
+        await (await import('./psychology-studio.js')).syncStudioRenderFromJob(env.DB, job, rawResult.heard);
       }
       await projectJobException(env.DB, job).catch((error) => {
         console.error("novel-exception-project-job", error?.message || error);
@@ -769,6 +774,8 @@ export function claimTypeFilter(payload = {}) {
   if(payload.psychologyVideoRemix!==true)sql += " AND type<>'psychology-video-remix'";
   if(payload.psychologyVideoTransfer!==true)sql += " AND type NOT IN ('psychology-selected-video','psychology-video-archive')";
   if(payload.psychologyStudioRender!==true)sql += " AND type<>'psychology-studio-render'";
+  // Older renderers cannot run the Python studio engine.
+  if(payload.studioEngine!==true)sql += " AND NOT (type='psychology-studio-render' AND COALESCE(json_extract(payload_json,'$.spec.kind'),'') IN ('film','listen'))";
   if(payload.psychologyPublishRetry!==true)sql += " AND type<>'psychology-publish-submit'";
   const binds = [];
   if (types.length) {

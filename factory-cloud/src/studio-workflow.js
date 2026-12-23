@@ -4,6 +4,8 @@ import {isStudioImageUrl,prepareStudioImages} from './studio-variant-images.js';
 import {buildStudioStoryboard, getGoalMeta} from '../../scripts/psychology-studio-storyboard.js';
 import {videoHitUser} from './psychology-video-hits.js';
 import {prepareQueuedJob} from './jobs.js';
+import {studioSeries} from './studio-series.js';
+import {studioEpisodes} from './studio-episodes.js';
 
 const query = (db, sql, ...values) => db.prepare(sql).bind(...values);
 const check = (ok,message,statusCode=400) => {if(!ok) throw Object.assign(Error(message),{statusCode});};
@@ -158,7 +160,7 @@ function updateDraft(v,b) {
   return v;
 }
 
-async function renderVersion(env,user,row) {
+async function renderVersion(env,user,row,seriesSource='') {
   const db=env.DB, owner=user.id, v=JSON.parse(row.draft_json);
   if(row.render_id) return json({renderId:row.render_id});
   const valid=await query(db,`SELECT t.id FROM psychology_studio_topics t JOIN psychology_studio_templates m ON m.owner_id=t.owner_id
@@ -173,7 +175,7 @@ async function renderVersion(env,user,row) {
   const {tpl,topics,sb}=compile(v);
   const [width,height]=tpl.ratio==='16:9'?[1920,1080]:[1080,1920];
   const renderId='psr-'+v.id.slice(2);
-  const goal=getGoalMeta(v.goal);
+  const goal={...getGoalMeta(v.goal),...(seriesSource?{importSource:seriesSource}:{})};
   const spec={schema:'psychology-studio-render-v2',renderId,versionId:v.id,
     monetizationGoal:v.goal,interactionOrigin:tpl.config.interactionOrigin||'native',importSource:goal.importSource,
     platform:v.platform,ratio:tpl.ratio,resolution:{width,height,fps:30},template:tpl,topic:topics[0],storyboard:sb};
@@ -213,6 +215,9 @@ async function buildPlan(env,owner,config,loadBank) {
   const topics=pickTopics(bank,config,hist);
   return compose(bank,topics,config,hist,sites);
 }
+const seriesKit=loadBank=>studioSeries({loadBank,compose,history,sitesFor,planStatements,compile,renderVersion});
+export const runSeries=(env,loadBank)=>seriesKit(loadBank).tick(env);
+
 export async function runDuePlans(env,loadBank,stamp=Date.now()){
   const db=env.DB;
   const due=await query(db,`SELECT p.* FROM psychology_studio_plans p JOIN factory_users u ON u.id=p.owner_id
@@ -238,6 +243,8 @@ export async function runDuePlans(env,loadBank,stamp=Date.now()){
 
 export async function studioWorkflow(request,env,url,user,sub,loadBank,formatRender){
   const db=env.DB,owner=user.id,stamp=Date.now();
+  if(/^\/episodes(\/|$)/.test(sub)) return studioEpisodes(request,env,user,sub,loadBank,formatRender);
+  if(/^\/series(\/|$)/.test(sub)) return seriesKit(loadBank).handle(request,env,user,sub,formatRender);
   if(request.method==='GET' && sub==='/workflow'){
     const stats=(await query(db,`SELECT topic_id,COUNT(*) n,SUM(render_id='') drafts FROM psychology_studio_versions
       WHERE owner_id=? AND deleted_at=0 GROUP BY topic_id`,owner).all()).results;
@@ -251,7 +258,7 @@ export async function studioWorkflow(request,env,url,user,sub,loadBank,formatRen
     const offset=Math.max(0,parseInt(url.searchParams.get('offset'),10)||0);
     const rows=await query(db,`SELECT v.draft_json,v.render_id,v.revision,v.plan_id,r.*,v.created_at AS version_created
       FROM psychology_studio_versions v LEFT JOIN psychology_studio_renders r ON r.owner_id=v.owner_id AND r.id=v.render_id
-      WHERE v.owner_id=? AND v.deleted_at=0 AND (?='' OR v.topic_id=?) AND (?='' OR v.platform=?)
+      WHERE v.owner_id=? AND v.deleted_at=0 AND v.series_id='' AND (?='' OR v.topic_id=?) AND (?='' OR v.platform=?)
       AND (?='' OR (?='draft' AND v.render_id='') OR (?='render' AND v.render_id!='') OR r.status=?)
       ORDER BY v.created_at DESC,v.id DESC LIMIT 25 OFFSET ?`,owner,selected,selected,platform,platform,stage,stage,stage,stage,offset).all();
     return json({more:rows.results.length>24,items:rows.results.slice(0,24).map(r=>({...viewVersion(r,formatRender),createdAt:r.version_created}))});

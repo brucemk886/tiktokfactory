@@ -1,0 +1,2122 @@
+{
+ "schema": "studio-script/1",
+ "template": "stickman-story",
+ "title": "Why he won't let you go",
+ "language": "en",
+ "audio": {
+  "mode": "original"
+ },
+ "cast": {
+  "boy": {},
+  "girl": {
+   "skirt": "#FF5C4D"
+  },
+  "guy": {
+   "hat": "beanie",
+   "hatColor": "#2FB5A3"
+  },
+  "pal1": {
+   "hat": "glasses",
+   "skirt": "#5FA8A0"
+  },
+  "pal2": {
+   "hat": "beanie",
+   "hatColor": "#8E7CC3",
+   "skirt": "#8E7CC3"
+  },
+  "mini": {},
+  "mgirl": {
+   "skirt": "#FF5C4D"
+  }
+ },
+ "shots": [
+  {
+   "say": "why a man refuses to let you go,",
+   "lead": 0.0,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 1.092,
+     "arrive": "@man+0.05"
+    }
+   },
+   "zoom": 0.903,
+   "push": 0.05,
+   "lit": 1.05,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -1.484,
+     "do": [
+      [
+       "@start",
+       "> smile stand"
+      ],
+      [
+       "@start",
+       "",
+       {
+        "to": -0.371,
+        "for": 0.8
+       }
+      ],
+      [
+       "@refuses+0.13",
+       "talk"
+      ],
+      [
+       "@refuses+0.33",
+       "reachR worry",
+       {
+        "for": 0.2
+       }
+      ],
+      [
+       "@go+0.22",
+       "stand shock",
+       {
+        "for": 0.2
+       }
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.0,
+     "do": [
+      [
+       "@start",
+       "> smile stand"
+      ],
+      [
+       "@start",
+       "",
+       {
+        "to": 0.536,
+        "for": 0.8
+       }
+      ],
+      [
+       "@refuses+0.33",
+       "< flat"
+      ],
+      [
+       "@to-0.08",
+       "shock holdL",
+       {
+        "for": 0.16,
+        "lean": 6
+       }
+      ],
+      [
+       "@go+0.05",
+       "sad reachR",
+       {
+        "for": 0.15
+       }
+      ],
+      [
+       "@go+0.20",
+       "stand worry",
+       {
+        "for": 0.2
+       }
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "title",
+     "start": "@why+0.08",
+     "end": "@go+0.32",
+     "label": "PSYCHOLOGY",
+     "lines": [
+      "WHY HE WON'T",
+      "LET YOU GO"
+     ]
+    },
+    {
+     "type": "bubble",
+     "who": "boy",
+     "text": "Wait, don't go!",
+     "start": "@refuses+0.15",
+     "typed": "@refuses+0.48",
+     "end": "@go+0.32"
+    },
+    {
+     "type": "bang",
+     "who": "girl",
+     "text": "!",
+     "start": "@to",
+     "end": "@go+0.20"
+    }
+   ]
+  },
+  {
+   "say": "even when he doesn't want a relationship.",
+   "lead": 0.0,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 0.9
+    }
+   },
+   "zoom": 1.097,
+   "pan": -0.044,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.577,
+     "do": [
+      [
+       "@start",
+       "> worry stand"
+      ],
+      [
+       "@even+0.32",
+       "neutral"
+      ],
+      [
+       "@doesn't",
+       "shrug shock"
+      ],
+      [
+       "@relationship+0.22",
+       "flat talk holdR"
+      ],
+      [
+       "@relationship+0.57",
+       "smug"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.645,
+     "do": [
+      [
+       "@start",
+       "< neutral stand"
+      ],
+      [
+       "@even+0.20",
+       "talk pleadL"
+      ],
+      [
+       "@doesn't+0.05",
+       "smile"
+      ],
+      [
+       "@relationship+0.12",
+       "stand worry"
+      ],
+      [
+       "@relationship+0.47",
+       "sad"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "bubble",
+     "who": "girl",
+     "text": "So... what are we?",
+     "start": "@even+0.20",
+     "typed": "@he+0.05",
+     "end": "@relationship+0.19"
+    },
+    {
+     "type": "bubble",
+     "who": "boy",
+     "text": "Let's not label it.",
+     "start": "@relationship+0.23",
+     "typed": "@relationship+0.47",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "he won't give you the title, the effort, or the clarity.",
+   "lead": 0.0,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 1.092
+    }
+   },
+   "zoom": 0.903,
+   "push": 0.05,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.618,
+     "do": [
+      [
+       "@start",
+       "> smug stand"
+      ],
+      [
+       "@title+0.22",
+       "flat"
+      ],
+      [
+       "@the#2-0.05",
+       "shrug worry"
+      ],
+      [
+       "@effort+0.12",
+       "cheer happy"
+      ],
+      [
+       "@the#3-0.08",
+       "shrug smile"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.66,
+     "do": [
+      [
+       "@start",
+       "< sad stand"
+      ],
+      [
+       "@give-0.03",
+       "cross angry"
+      ],
+      [
+       "@the#2-0.05",
+       "reachL shock"
+      ],
+      [
+       "@or+0.07",
+       "stand sad"
+      ],
+      [
+       "@clarity+0.17",
+       "worry"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "bubble",
+     "who": "boy",
+     "text": "Let's not label it.",
+     "start": "@start",
+     "typed": "@start",
+     "end": "@you+0.03"
+    },
+    {
+     "type": "icon",
+     "icon": "ring",
+     "x": -0.701,
+     "z": 2.469,
+     "start": "@the+0.02",
+     "end": "@end",
+     "cross": "@title+0.19"
+    },
+    {
+     "type": "icon",
+     "icon": "gift",
+     "x": 0.041,
+     "z": 2.614,
+     "start": "@the#2+0.08",
+     "end": "@end",
+     "cross": "@effort+0.09"
+    },
+    {
+     "type": "icon",
+     "icon": "bulb",
+     "x": 0.783,
+     "z": 2.469,
+     "start": "@the#3",
+     "end": "@end",
+     "cross": "@clarity+0.19"
+    },
+    {
+     "type": "bang",
+     "who": "boy",
+     "text": "?",
+     "start": "@the#3-0.08",
+     "end": "@clarity+0.77"
+    }
+   ]
+  },
+  {
+   "say": "yet the second you start pulling away, he comes right back.",
+   "lead": -0.07,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 0.954
+    }
+   },
+   "zoom": 1.034,
+   "light": -0.864,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.252,
+     "do": [
+      [
+       "@start",
+       "< sad stand"
+      ],
+      [
+       "@second+0.17",
+       "> sad"
+      ],
+      [
+       "@second+0.22",
+       "",
+       {
+        "to": 0.828,
+        "for": 1.1
+       }
+      ],
+      [
+       "@away+0.23",
+       "< worry stand"
+      ],
+      [
+       "@right+0.05",
+       "shock hugL",
+       {
+        "for": 0.25
+       }
+      ],
+      [
+       "@back+0.17",
+       "love",
+       {
+        "x": 0.612
+       }
+      ]
+     ]
+    },
+    {
+     "who": "boy",
+     "x": -1.08,
+     "do": [
+      [
+       "@start",
+       "> smug stand"
+      ],
+      [
+       "@start-0.02",
+       "shock reachR",
+       {
+        "for": 0.18
+       }
+      ],
+      [
+       "@away+0.33",
+       "worry stand"
+      ],
+      [
+       "@he-0.08",
+       "",
+       {
+        "to": -0.036,
+        "for": 0.62
+       }
+      ],
+      [
+       "@right+0.05",
+       "smile hugR",
+       {
+        "for": 0.2
+       }
+      ],
+      [
+       "@back+0.12",
+       "love",
+       {
+        "x": 0.018
+       }
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "bang",
+     "who": "boy",
+     "text": "!",
+     "start": "@start+0.03",
+     "end": "@away+0.33"
+    },
+    {
+     "type": "bubble",
+     "who": "boy",
+     "text": "Hey... I miss you.",
+     "start": "@comes-0.03",
+     "typed": "@right+0.10",
+     "end": "@end"
+    },
+    {
+     "type": "hearts",
+     "who": "boy",
+     "start": "@back+0.17",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "most women think he's just confused.",
+   "lead": 0.1,
+   "set": {
+    "name": "lounge"
+   },
+   "zoom": 0.841,
+   "lit": 0.45,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "pal1",
+     "x": -1.151,
+     "do": [
+      [
+       "@start",
+       "> neutral stand"
+      ],
+      [
+       "@confused+0.07",
+       "cross flat"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": -0.044,
+     "do": [
+      [
+       "@start",
+       "> worry phoneR"
+      ],
+      [
+       "@confused+0.07",
+       "sad"
+      ]
+     ]
+    },
+    {
+     "who": "pal2",
+     "x": 1.062,
+     "do": [
+      [
+       "@start",
+       "< neutral stand"
+      ],
+      [
+       "@he's+0.05",
+       "talk holdL"
+      ],
+      [
+       "@confused+0.27",
+       "smile"
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "R"
+    },
+    {
+     "type": "chat",
+     "start": "@most-0.05",
+     "name": "Liam",
+     "sub": "online",
+     "text": "I don't know what I want..."
+    },
+    {
+     "type": "bubble",
+     "who": "pal2",
+     "text": "Give him time!",
+     "start": "@he's+0.05",
+     "typed": "@confused+0.12",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "according to psychology, he knows exactly what he's doing.",
+   "lead": 0.07,
+   "set": {
+    "name": "chess",
+    "table": -0.232,
+    "move": "@he+0.07"
+   },
+   "zoom": 0.914,
+   "light": 0.163,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.652,
+     "do": [
+      [
+       "@start",
+       "> smug sitR"
+      ],
+      [
+       "@psychology+0.67",
+       "sitreach"
+      ],
+      [
+       "@exactly+0.42",
+       "sitR smug"
+      ],
+      [
+       "@doing-0.08",
+       "sitback smug"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "ripple",
+     "x": 0.228,
+     "z": 0.9,
+     "start": "@exactly+0.42"
+    }
+   ]
+  },
+  {
+   "say": "it's called endowment effect.",
+   "lead": 0.03,
+   "set": {
+    "name": "chess",
+    "table": -0.104
+   },
+   "zoom": 1.138,
+   "push": 0.05,
+   "drop": 85,
+   "light": 0.196,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.622,
+     "do": [
+      [
+       "@start",
+       "> smug sitR"
+      ],
+      [
+       "@it's+0.07",
+       "sithigh smug",
+       {
+        "for": 0.3
+       }
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "piece",
+     "who": "boy",
+     "start": "@called-0.08"
+    },
+    {
+     "type": "term",
+     "start": "@called+0.12",
+     "text": "ENDOWMENT EFFECT"
+    }
+   ]
+  },
+  {
+   "say": "once a man feels like you're his,",
+   "lead": 0.1,
+   "set": {
+    "name": "hall",
+    "doorX": -2.75
+   },
+   "zoom": 1.0,
+   "lit": 0.6,
+   "light": -0.074,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.447,
+     "do": [
+      [
+       "@start",
+       "< smile stand"
+      ],
+      [
+       "@man+0.05",
+       "holdL"
+      ],
+      [
+       "@like+0.02",
+       "love"
+      ]
+     ]
+    },
+    {
+     "who": "boy",
+     "x": -0.521,
+     "do": [
+      [
+       "@start",
+       "> neutral stand"
+      ],
+      [
+       "@man+0.05",
+       "holdR smile"
+      ],
+      [
+       "@his-0.03",
+       "smug"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "sparkle",
+     "who": "boy",
+     "start": "@his-0.03"
+    }
+   ]
+  },
+  {
+   "say": "ego refuses to lose access to you,",
+   "lead": 0.07,
+   "set": {
+    "name": "hall",
+    "doorX": -2.538
+   },
+   "zoom": 1.138,
+   "push": 0.05,
+   "lit": 0.6,
+   "light": 0.327,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.851,
+     "do": [
+      [
+       "@start",
+       "< smile holdL"
+      ],
+      [
+       "@access+0.27",
+       "worry"
+      ]
+     ]
+    },
+    {
+     "who": "boy",
+     "x": -0.098,
+     "do": [
+      [
+       "@start",
+       "> smug holdR"
+      ],
+      [
+       "@access-0.03",
+       "smug"
+      ]
+     ]
+    }
+   ],
+   "shadow": {
+    "x": -1.015,
+    "start": "@start"
+   },
+   "props": [
+    {
+     "type": "crown",
+     "start": "@ego+0.23"
+    },
+    {
+     "type": "lock",
+     "between": [
+      "boy",
+      "girl"
+     ],
+     "start": "@lose-0.10",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "even if he isn't ready to love you properly.",
+   "lead": 0.03,
+   "set": {
+    "name": "hall",
+    "doorX": -2.75
+   },
+   "zoom": 1.0,
+   "lit": 0.6,
+   "light": -0.074,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.335,
+     "do": [
+      [
+       "@start",
+       "< talk holdL"
+      ],
+      [
+       "@if",
+       "love"
+      ],
+      [
+       "@love-0.05",
+       "stand worry",
+       {
+        "x": 0.41
+       }
+      ],
+      [
+       "@properly+0.03",
+       "sad"
+      ]
+     ]
+    },
+    {
+     "who": "boy",
+     "x": -0.521,
+     "do": [
+      [
+       "@start",
+       "> smug holdR"
+      ],
+      [
+       "@isn't+0.03",
+       "worry"
+      ],
+      [
+       "@love-0.05",
+       "^ flat thinkR"
+      ],
+      [
+       "@you-0.03",
+       "worry"
+      ]
+     ]
+    }
+   ],
+   "shadow": {
+    "x": -1.49,
+    "end": "@start"
+   },
+   "props": [
+    {
+     "type": "lock",
+     "between": [
+      "boy",
+      "girl"
+     ],
+     "start": "@start",
+     "end": "@if-0.10"
+    },
+    {
+     "type": "bubble",
+     "who": "girl",
+     "text": "I love you.",
+     "start": "@even+0.07",
+     "typed": "@if",
+     "end": "@love-0.10"
+    },
+    {
+     "type": "bubble",
+     "who": "boy",
+     "text": "...Thanks, but...",
+     "start": "@love-0.05",
+     "typed": "@properly-0.07",
+     "end": "@end"
+    },
+    {
+     "type": "brokenheart",
+     "who": "girl",
+     "start": "@love+0.10"
+    }
+   ]
+  },
+  {
+   "say": "keeping you on standby is the safest deal on earth.",
+   "lead": 0.03,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 0.903,
+   "push": 0.05,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": -0.247,
+     "do": [
+      [
+       "@start",
+       "< flat sitphoneL"
+      ],
+      [
+       "@on+0.10",
+       "neutral"
+      ],
+      [
+       "@standby+0.43",
+       "worry"
+      ],
+      [
+       "@deal+0.03",
+       "sad"
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "rope",
+     "who": "girl",
+     "start": "@start"
+    },
+    {
+     "type": "clock",
+     "times": [
+      {
+       "at": "@start",
+       "text": "9:02",
+       "sub": "PM"
+      },
+      {
+       "at": "@standby+0.03",
+       "text": "10:47",
+       "sub": "PM"
+      },
+      {
+       "at": "@safest",
+       "text": "11:58",
+       "sub": "PM"
+      },
+      {
+       "at": "@on#2+0.12",
+       "text": "1:14",
+       "sub": "AM"
+      }
+     ]
+    },
+    {
+     "type": "icon",
+     "icon": "power",
+     "x": -0.268,
+     "z": 1.934,
+     "start": "@standby+0.03",
+     "end": "@end",
+     "size": 50
+    }
+   ]
+  },
+  {
+   "say": "he gets your loyalty, your warmth,",
+   "lead": 0.08,
+   "set": {
+    "name": "hall",
+    "doorX": -2.692
+   },
+   "zoom": 1.034,
+   "lit": 0.7,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.54,
+     "do": [
+      [
+       "@start",
+       "> smug stand"
+      ],
+      [
+       "@loyalty",
+       "hips smug"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.54,
+     "do": [
+      [
+       "@start",
+       "< smile pleadL"
+      ],
+      [
+       "@loyalty+0.60",
+       "happy"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "icon",
+     "icon": "heart",
+     "x": -1.044,
+     "z": 2.157,
+     "start": "@loyalty",
+     "end": "@end"
+    },
+    {
+     "type": "icon",
+     "icon": "flame",
+     "x": -0.558,
+     "z": 2.229,
+     "start": "@warmth",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "and your attention, without ever risking his freedom.",
+   "lead": 0.02,
+   "set": {
+    "name": "hall",
+    "open": "@risking+0.17",
+    "doorX": -2.101
+   },
+   "zoom": 0.879,
+   "lit": 0.7,
+   "light": 0.424,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.127,
+     "do": [
+      [
+       "@start",
+       "> smug hips"
+      ],
+      [
+       "@attention+0.38",
+       "< smug stand"
+      ],
+      [
+       "@attention+0.43",
+       "",
+       {
+        "to": -0.635,
+        "for": 0.65
+       }
+      ],
+      [
+       "@ever+0.27",
+       "> smile"
+      ],
+      [
+       "@risking+0.17",
+       "< smug reachL",
+       {
+        "for": 0.25
+       }
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.889,
+     "do": [
+      [
+       "@start",
+       "< smile pleadL"
+      ],
+      [
+       "@attention+0.43",
+       "worry stand"
+      ],
+      [
+       "@his-0.03",
+       "sad"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "icon",
+     "icon": "heart",
+     "x": -0.678,
+     "z": 2.114,
+     "start": "@start",
+     "end": "@end"
+    },
+    {
+     "type": "icon",
+     "icon": "flame",
+     "x": -0.148,
+     "z": 2.262,
+     "start": "@start",
+     "end": "@end"
+    },
+    {
+     "type": "icon",
+     "icon": "eye",
+     "x": 0.381,
+     "z": 2.114,
+     "start": "@attention-0.02",
+     "end": "@end"
+    },
+    {
+     "type": "bang",
+     "who": "girl",
+     "text": "?",
+     "start": "@his+0.07",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "in his head, it's simple.",
+   "lead": 0.07,
+   "set": {
+    "name": "void"
+   },
+   "zoom": 1.138,
+   "drop": 115,
+   "light": -0.196,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.196,
+     "do": [
+      [
+       "@start",
+       "^ smug stand"
+      ],
+      [
+       "@his+0.15",
+       "> thinkR smile"
+      ],
+      [
+       "@simple+0.30",
+       "stand smug"
+      ]
+     ]
+    },
+    {
+     "who": "mini",
+     "x": -0.425,
+     "in": "thought",
+     "scale": 0.42,
+     "z": 2.26,
+     "do": [
+      [
+       "@start",
+       "> neutral stand"
+      ],
+      [
+       "@simple+0.05",
+       "holdR"
+      ]
+     ],
+     "enter": "@it's-0.10"
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "thought",
+     "who": "boy",
+     "side": "right",
+     "x": -0.033,
+     "z": 2.669,
+     "w": 1.113,
+     "h": 0.733,
+     "start": "@his+0.10"
+    },
+    {
+     "type": "dots",
+     "start": "@his+0.15",
+     "end": "@it's-0.10"
+    },
+    {
+     "type": "icon",
+     "icon": "ring",
+     "x": 0.295,
+     "z": 2.669,
+     "start": "@it's",
+     "end": "@end",
+     "in": "thought",
+     "size": 50
+    }
+   ]
+  },
+  {
+   "say": "I don't wanna commit right now,",
+   "lead": 0.03,
+   "set": {
+    "name": "void"
+   },
+   "zoom": 0.903,
+   "drop": 55,
+   "light": -0.247,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.206,
+     "do": [
+      [
+       "@start",
+       "> smile stand"
+      ],
+      [
+       "@commit-0.08",
+       "cross smug"
+      ]
+     ]
+    },
+    {
+     "who": "mini",
+     "x": -0.412,
+     "in": "thought",
+     "scale": 0.45,
+     "z": 2.33,
+     "do": [
+      [
+       "@start",
+       "> neutral stand"
+      ],
+      [
+       "@commit-0.08",
+       "pointR angry"
+      ]
+     ]
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "thought",
+     "who": "boy",
+     "side": "right",
+     "x": -0.041,
+     "z": 2.865,
+     "w": 1.237,
+     "h": 0.882,
+     "start": "@start"
+    },
+    {
+     "type": "icon",
+     "icon": "ring",
+     "x": 0.412,
+     "z": 2.865,
+     "start": "@start",
+     "end": "@end",
+     "cross": "@commit+0.02",
+     "in": "thought",
+     "size": 50
+    }
+   ]
+  },
+  {
+   "say": "but I definitely don't want another man having her either.",
+   "lead": -0.03,
+   "set": {
+    "name": "void"
+   },
+   "zoom": 1.138,
+   "push": 0.02,
+   "drop": 115,
+   "light": -0.229,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.229,
+     "do": [
+      [
+       "@start",
+       "^ smile stand"
+      ],
+      [
+       "@don't",
+       "worry"
+      ],
+      [
+       "@want+0.05",
+       "angry"
+      ],
+      [
+       "@her",
+       "reachR",
+       {
+        "for": 0.2
+       }
+      ],
+      [
+       "@either+0.30",
+       "holdR"
+      ]
+     ]
+    },
+    {
+     "who": "mgirl",
+     "x": -0.655,
+     "in": "thought",
+     "scale": 0.42,
+     "z": 2.26,
+     "do": [
+      [
+       "@start",
+       "> smile stand"
+      ],
+      [
+       "@don't-0.05",
+       "",
+       {
+        "to": -0.393,
+        "for": 0.6
+       }
+      ],
+      [
+       "@man-0.02",
+       "reachR love",
+       {
+        "for": 0.25
+       }
+      ]
+     ]
+    },
+    {
+     "who": "mini",
+     "x": 0.524,
+     "in": "thought",
+     "scale": 0.42,
+     "z": 2.26,
+     "look": {
+      "hat": "cap",
+      "hatColor": "#2FB5A3"
+     },
+     "do": [
+      [
+       "@start",
+       "< smile stand"
+      ],
+      [
+       "@don't-0.05",
+       "",
+       {
+        "to": 0.262,
+        "for": 0.6
+       }
+      ],
+      [
+       "@man-0.02",
+       "reachL happy",
+       {
+        "for": 0.25
+       }
+      ]
+     ]
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "thought",
+     "who": "boy",
+     "side": "right",
+     "x": -0.065,
+     "z": 2.669,
+     "w": 1.113,
+     "h": 0.733,
+     "start": "@start"
+    },
+    {
+     "type": "heart",
+     "in": "thought",
+     "x": -0.065,
+     "z": 2.937,
+     "start": "@man+0.03"
+    },
+    {
+     "type": "bigcross",
+     "start": "@her"
+    },
+    {
+     "type": "bang",
+     "who": "boy",
+     "text": "!",
+     "start": "@don't+0.05",
+     "end": "@man+0.03"
+    },
+    {
+     "type": "rage",
+     "who": "boy",
+     "start": "@man-0.07"
+    }
+   ]
+  },
+  {
+   "say": "so the moment he senses you detaching,",
+   "lead": 0.03,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 0.983,
+   "push": 0.05,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.038,
+     "do": [
+      [
+       "@start",
+       "< smile sitphoneL"
+      ],
+      [
+       "@senses+0.17",
+       "happy",
+       {
+        "head": 6
+       }
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "rope",
+     "who": "girl",
+     "start": "@start",
+     "slack": true,
+     "loosens": "@he+0.03"
+    },
+    {
+     "type": "notes",
+     "who": "girl",
+     "start": "@senses+0.17"
+    }
+   ]
+  },
+  {
+   "say": "he sends a late night text, or",
+   "lead": 0.0,
+   "set": {
+    "name": "bedroom",
+    "side": "left"
+   },
+   "zoom": 0.983,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.303,
+     "do": [
+      [
+       "@start",
+       "> smug sitphoneR"
+      ],
+      [
+       "@text-0.07",
+       "smug"
+      ]
+     ]
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "phone",
+     "who": "boy",
+     "hand": "R"
+    },
+    {
+     "type": "chat",
+     "start": "@start",
+     "name": "Mia",
+     "sub": "last seen 3 days ago",
+     "text": "hey stranger",
+     "out": true,
+     "sent": "@late-0.08"
+    }
+   ]
+  },
+  {
+   "say": "gives you just enough hope to pull you right back in.",
+   "lead": 0.02,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 0.983,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.038,
+     "do": [
+      [
+       "@start",
+       "< shock sitphoneL"
+      ],
+      [
+       "@just+0.08",
+       "worry"
+      ],
+      [
+       "@hope+0.03",
+       "smile"
+      ],
+      [
+       "@you#2+0.07",
+       "love",
+       {
+        "for": 0.2,
+        "lean": -9
+       }
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "rope",
+     "who": "girl",
+     "start": "@start",
+     "tight": "@you#2+0.07"
+    },
+    {
+     "type": "note",
+     "start": "@gives+0.08",
+     "name": "Liam",
+     "time": "2:13 AM",
+     "text": "miss you :)"
+    },
+    {
+     "type": "heart",
+     "on": "panel",
+     "start": "@just+0.23"
+    },
+    {
+     "type": "hearts",
+     "who": "girl",
+     "start": "@you#2+0.07",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "want proof he's still keeping you in his orbit?",
+   "lead": 0.07,
+   "set": {
+    "name": "void"
+   },
+   "zoom": 0.983,
+   "push": 0.02,
+   "drop": 15,
+   "light": -0.038,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.038,
+     "do": [
+      [
+       "@start",
+       "^ smile stand"
+      ],
+      [
+       "@proof+0.18",
+       "hips smug"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": -0.038,
+     "do": [
+      [
+       "@start",
+       "> flat stand"
+      ]
+     ],
+     "orbit": {
+      "x": -0.038
+     }
+    }
+   ],
+   "props": []
+  },
+  {
+   "say": "tap share on any reel.",
+   "lead": 0.1,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 0.903,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.082,
+     "do": [
+      [
+       "@start",
+       "< smile sitphoneL"
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "reel",
+     "names": [
+      "Liam",
+      "Zoe",
+      "Maya",
+      "Leo",
+      "Grace",
+      "Owen",
+      "Ruby",
+      "Max"
+     ],
+     "share": "@share-0.03"
+    }
+   ]
+  },
+  {
+   "say": "open Instagram Direct, and look at the top names.",
+   "lead": 0.02,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 1.172,
+   "lit": 0,
+   "drop": 105,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.191,
+     "do": [
+      [
+       "@start",
+       "< neutral sitphoneL"
+      ],
+      [
+       "@look-0.05",
+       "worry"
+      ],
+      [
+       "@names+0.03",
+       "smile"
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "reel",
+     "names": [
+      "Liam",
+      "Zoe",
+      "Maya",
+      "Leo",
+      "Grace",
+      "Owen",
+      "Ruby",
+      "Max"
+     ],
+     "open": true,
+     "zoom": 1.22,
+     "row": "@the-0.07"
+    }
+   ]
+  },
+  {
+   "say": "if he's still right there,",
+   "lead": 0.08,
+   "set": {
+    "name": "bedroom"
+   },
+   "zoom": 0.903,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "girl",
+     "x": 0.082,
+     "do": [
+      [
+       "@start",
+       "< worry sitphoneL"
+      ],
+      [
+       "@right+0.05",
+       "shock"
+      ]
+     ]
+    }
+   ],
+   "panel": "left",
+   "props": [
+    {
+     "type": "phone",
+     "who": "girl",
+     "hand": "L"
+    },
+    {
+     "type": "reel",
+     "names": [
+      "Liam",
+      "Zoe",
+      "Maya",
+      "Leo",
+      "Grace",
+      "Owen",
+      "Ruby",
+      "Max"
+     ],
+     "open": true,
+     "row": "@start-1",
+     "pick": "@still-0.08"
+    }
+   ]
+  },
+  {
+   "say": "he's quietly checking if you're still waiting.",
+   "lead": 0.05,
+   "set": {
+    "name": "bedroom",
+    "side": "left"
+   },
+   "zoom": 0.983,
+   "lit": 0,
+   "light": 0.0,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.303,
+     "do": [
+      [
+       "@start",
+       "> smug sitphoneR"
+      ],
+      [
+       "@still-0.07",
+       "smug"
+      ]
+     ]
+    },
+    {
+     "who": "mgirl",
+     "x": -0.038,
+     "in": "story",
+     "scale": 0.56,
+     "z": 1.82,
+     "do": [
+      [
+       "@start",
+       "< neutral phoneL"
+      ],
+      [
+       "@still-0.07",
+       "worry"
+      ]
+     ]
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "phone",
+     "who": "boy",
+     "hand": "R"
+    },
+    {
+     "type": "story",
+     "name": "Mia",
+     "seen": "@quietly+0.23"
+    }
+   ]
+  },
+  {
+   "say": "he isn't holding on because he loves you,",
+   "lead": 0.1,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 0.987,
+     "arrive": "@on-0.07"
+    }
+   },
+   "zoom": 1.0,
+   "light": -0.223,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.633,
+     "do": [
+      [
+       "@start",
+       "> smug tetherR"
+      ],
+      [
+       "@because+0.10",
+       "flat"
+      ],
+      [
+       "@you-0.07",
+       "worry"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.633,
+     "do": [
+      [
+       "@start",
+       "< sad stand"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "tether",
+     "from": "boy",
+     "to": "girl"
+    },
+    {
+     "type": "bigheart",
+     "x": -0.614,
+     "z": 2.101,
+     "start": "@he+0.05",
+     "breaks": "@because-0.05"
+    }
+   ]
+  },
+  {
+   "say": "he's holding on because he's scared to watch you",
+   "lead": 0.02,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 1.145,
+     "open": "@he's+0.13"
+    }
+   },
+   "zoom": 0.862,
+   "light": -0.821,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -1.166,
+     "do": [
+      [
+       "@start",
+       "> flat tetherR"
+      ],
+      [
+       "@on-0.08",
+       "shock"
+      ],
+      [
+       "@scared-0.03",
+       "worry tetherR",
+       {
+        "lean": 7
+       }
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": 0.0,
+     "do": [
+      [
+       "@start",
+       "< sad stand"
+      ],
+      [
+       "@he's#2+0.07",
+       "> worry"
+      ]
+     ]
+    },
+    {
+     "who": "guy",
+     "x": 1.145,
+     "do": [
+      [
+       "@start",
+       "^ smile stand"
+      ],
+      [
+       "@he's#2+0.07",
+       "smile"
+      ]
+     ],
+     "enter": "@holding-0.08"
+    }
+   ],
+   "props": [
+    {
+     "type": "tether",
+     "from": "boy",
+     "to": "girl"
+    },
+    {
+     "type": "bang",
+     "who": "boy",
+     "text": "!",
+     "start": "@on-0.03",
+     "end": "@he's#2+0.07"
+    }
+   ]
+  },
+  {
+   "say": "give that loyalty to someone who will actually choose you.",
+   "lead": 0.0,
+   "set": {
+    "name": "street",
+    "bus": {
+     "doorX": 0.987,
+     "door": "open"
+    }
+   },
+   "zoom": 1.0,
+   "light": -0.931,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -1.341,
+     "do": [
+      [
+       "@start",
+       "> worry tetherR"
+      ],
+      [
+       "@actually+0.15",
+       "shock"
+      ],
+      [
+       "@choose-0.07",
+       "sad stand"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": -0.074,
+     "do": [
+      [
+       "@start",
+       "> worry stand"
+      ],
+      [
+       "@to+0.07",
+       "smile"
+      ],
+      [
+       "@actually",
+       "happy reachR",
+       {
+        "for": 0.25
+       }
+      ],
+      [
+       "@choose-0.07",
+       "",
+       {
+        "to": 0.596,
+        "for": 0.7
+       }
+      ],
+      [
+       "@you+0.27",
+       "holdR happy"
+      ]
+     ]
+    },
+    {
+     "who": "guy",
+     "x": 1.117,
+     "do": [
+      [
+       "@start",
+       "< smile reachL",
+       {
+        "shL": -50
+       }
+      ],
+      [
+       "@actually",
+       "happy"
+      ],
+      [
+       "@you+0.27",
+       "holdL"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "tether",
+     "from": "boy",
+     "to": "girl",
+     "cut": "@actually+0.15"
+    }
+   ]
+  },
+  {
+   "say": "if you're dealing with a guy like this right now,",
+   "lead": 0.08,
+   "set": {
+    "name": "street",
+    "night": true,
+    "bus": {
+     "doorX": 1.145,
+     "window": true
+    }
+   },
+   "zoom": 0.862,
+   "lit": 0.8,
+   "light": -0.821,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -1.037,
+     "do": [
+      [
+       "@start",
+       "> sad slump"
+      ],
+      [
+       "@like+0.07",
+       "^ sad"
+      ]
+     ]
+    },
+    {
+     "who": "girl",
+     "x": -0.302,
+     "in": "window",
+     "scale": 0.8,
+     "z": 0.55,
+     "do": [
+      [
+       "@start",
+       "> happy stand"
+      ]
+     ]
+    },
+    {
+     "who": "guy",
+     "x": 0.259,
+     "in": "window",
+     "scale": 0.8,
+     "z": 0.55,
+     "do": [
+      [
+       "@start",
+       "< happy stand"
+      ]
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "hearts",
+     "who": "guy",
+     "start": "@right-0.07",
+     "end": "@end"
+    }
+   ]
+  },
+  {
+   "say": "comment your story below.",
+   "lead": 0.03,
+   "set": {
+    "name": "street",
+    "night": true,
+    "bus": {
+     "doorX": 0.987
+    }
+   },
+   "zoom": 1.0,
+   "lit": 0.6,
+   "fade": 0.15,
+   "light": -0.223,
+   "cast": [
+    {
+     "who": "boy",
+     "x": -0.372,
+     "do": [
+      [
+       "@start",
+       "^ sad stand"
+      ],
+      [
+       "@your-0.03",
+       "> sad slump"
+      ]
+     ]
+    }
+   ],
+   "panel": "right",
+   "props": [
+    {
+     "type": "comments",
+     "text": "Same thing happened to me...",
+     "start": "@start",
+     "typed": "@below-0.02",
+     "sent": "@below+0.08"
+    }
+   ]
+  }
+ ]
+}

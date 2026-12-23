@@ -1,4 +1,4 @@
-// Local Remotion MP4 Renderer for Psychology Studio (supports all 10 H01-H05 + V01-V05 templates).
+// Local Remotion MP4 Renderer for Psychology Studio (quiz layouts, long episodes and studio-engine films).
 // Invoked automatically by scripts/factory-cloud-worker.js OR directly via CLI:
 //   node scripts/psychology-studio-render-job.js <payload.json> <job.json>
 import crypto from 'node:crypto';
@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { readConfig } from './video-core.js';
 import { resolveStorageDirs } from './storage-paths.js';
 import { generateStudioSoundtrackWav } from './psychology-studio-audio.js';
+import { renderEpisode } from './psychology-episode-render.js';
+import { listen, renderFilm } from './psychology-film-render.js';
 
 const root = process.cwd();
 const payloadPath = process.argv[2];
@@ -130,6 +132,26 @@ function probeVideo(filePath) {
 
 async function main() {
   const spec = payload.spec;
+  const progress = (value) => patchJob({ status: 'running', ...value });
+  if (spec?.kind === 'listen') {
+    const heard = await listen({ spec, root, jobDir, config, patch: progress });
+    fs.rmSync(jobDir, { recursive: true, force: true });
+    return patchJob({ status: 'done', percent: 100, message: `识别到 ${heard.words.length} 个词`, heard, results: [] });
+  }
+  if (spec?.kind === 'film') {
+    const name = `${safeId}-${spec.ratio === '16:9' ? '16x9' : '9x16'}.mp4`, output = path.join(studioOutDir, name);
+    await renderFilm({ spec, root, workDir, jobDir, outputPath: output, ffmpeg: findBinary('ffmpeg'), ffprobe: findBinary('ffprobe'), config, patch: progress });
+    return finish(output, name);
+  }
+  if (spec?.kind === 'episode') {
+    const assetDir = path.join(jobDir, 'public');
+    fs.mkdirSync(assetDir, { recursive: true });
+    const name = `${safeId}-episode-16x9.mp4`, output = path.join(studioOutDir, name);
+    await renderEpisode({ spec, root, workDir, assetDir, outputPath: output, ffmpeg: findBinary('ffmpeg'), config,
+      localize: (value) => localizeSpecImages(value, assetDir, new Map()), patch: (value) => patchJob({ status: 'running', ...value }),
+      remotion: (composition, file, props, quality) => runRemotion(composition, file, props, assetDir, quality) });
+    return finish(output, name);
+  }
   if (!spec || !spec.storyboard?.beats?.length) {
     throw new Error('缺少有效的心理学渲染配置 spec.storyboard.beats');
   }
@@ -160,36 +182,23 @@ async function main() {
   const outFileName = `${safeId}-${layoutTag}-${ratioTag}.mp4`;
   const outputPath = path.join(studioOutDir, outFileName);
 
+  patchJob({ status: 'running', percent: 42, message: `Remotion 正在渲染 ${localizedSpec.resolution?.width || 1080}×${localizedSpec.resolution?.height || 1920} MP4…` });
+  runRemotion('PsychologyStudioVideo', outputPath, propsPath, assetDir, ['--crf', '20']);
+  finish(outputPath, outFileName);
+}
+
+function runRemotion(composition, outputPath, propsPath, assetDir, quality) {
   const remotionCli = path.join(root, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
   if (!fs.existsSync(remotionCli)) throw new Error('Remotion CLI 不存在，请先运行 npm install');
+  const args = [remotionCli, 'render', path.join(root, 'remotion', 'index.jsx'), composition, outputPath,
+    '--props=' + propsPath, '--public-dir=' + assetDir, '--overwrite', '--codec', 'h264', ...quality, '--concurrency', '2'];
+  const chromePath = [process.env.REMOTION_CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((file) => file && fs.existsSync(file));
+  if (chromePath) args.push('--browser-executable', chromePath);
+  const renderProc = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 20 * 1024 * 1024 });
+  if (renderProc.status !== 0) throw new Error(`Remotion 渲染失败: ${String(renderProc.stderr || renderProc.stdout || '').slice(-1500)}`);
+}
 
-  const args = [
-    remotionCli,
-    'render',
-    path.join(root, 'remotion', 'index.jsx'),
-    'PsychologyStudioVideo',
-    outputPath,
-    '--props=' + propsPath,
-    '--public-dir=' + assetDir,
-    '--overwrite',
-    '--codec', 'h264',
-    '--crf', '20',
-    '--concurrency', '2',
-  ];
-  const chromePath = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-  if (fs.existsSync(chromePath)) args.push('--browser-executable', chromePath);
-
-  patchJob({ status: 'running', percent: 42, message: `Remotion 正在渲染 ${localizedSpec.resolution?.width || 1080}×${localizedSpec.resolution?.height || 1920} MP4…` });
-  const renderProc = spawnSync(process.execPath, args, {
-    cwd: root,
-    encoding: 'utf8',
-    windowsHide: true,
-    maxBuffer: 20 * 1024 * 1024,
-  });
-  if (renderProc.status !== 0) {
-    throw new Error(`Remotion 渲染失败: ${String(renderProc.stderr || renderProc.stdout || '').slice(-1500)}`);
-  }
-
+function finish(outputPath, outFileName) {
   patchJob({ status: 'running', percent: 84, message: '正在校验 MP4 视频流与音频流…' });
   const meta = probeVideo(outputPath);
   const stat = fs.statSync(outputPath);

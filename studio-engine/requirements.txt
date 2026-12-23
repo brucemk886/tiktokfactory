@@ -1,0 +1,2 @@
+skia-python>=138
+numpy

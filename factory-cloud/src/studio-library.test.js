@@ -1,0 +1,212 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { fixture } from './psychology-cloud-test-fixture.js';
+import { handleJobs } from './jobs.js';
+import { handlePsychologyStudio } from './psychology-studio.js';
+import { prepareFilmPayload } from './studio-library.js';
+import { executeFactoryInput } from './factory-api.js';
+import { boardProblem } from '../../scripts/studio-script.js';
+import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
+
+const ORIGIN = 'https://factory.test';
+const ADMIN = { id: 'admin', username: 'admin', role: 'admin', sidebarModules: ['psychology-studio', 'psychology-video-hits'] };
+const stickman = STUDIO_TEMPLATES[0];
+const NARRATION = 'He pulls away. She waits for him.';
+const BOARD = { cast: { boy: {}, girl: { skirt: '#FF5C4D' } }, shots: [
+  { say: 'He pulls away.', set: { name: 'hall' }, cast: [{ who: 'boy', do: [['@pulls', '> sad reachR']] }] },
+  { say: 'She waits for him.', set: { name: 'street' }, cast: [{ who: 'girl', do: [['@waits+0.2', '< worry stand']] }] },
+] };
+const WORDS = NARRATION.split(' ').map((text, i) => ({ text, start: i * 0.4, end: i * 0.4 + 0.3 }));
+
+async function setup(t) {
+  const { env, db, sqlite } = await fixture(t);
+  sqlite.prepare('UPDATE factory_users SET sidebar_modules_json=? WHERE id=?').run(JSON.stringify(ADMIN.sidebarModules), ADMIN.id);
+  const files = new Map();
+  env.ARCHIVE = {
+    async put(key, stream) { files.set(key, Buffer.from(await new Response(stream).arrayBuffer())); },
+    async get(key) { const body = files.get(key); return body ? { body, size: body.length } : null; },
+  };
+  const send = async (path, method, body, headers = {}, actor = ADMIN) => {
+    const url = new URL(ORIGIN + path);
+    const request = new Request(url, { method, headers, ...(body === undefined ? {} : { body: body instanceof Uint8Array ? body : JSON.stringify(body) }) });
+    try { return await handlePsychologyStudio(request, env, url, actor && { user: actor }); }
+    catch (error) { if (!error.statusCode) throw error; return Response.json({ error: error.message }, { status: error.statusCode }); }
+  };
+  const call = async (path, body, method = body === undefined ? 'GET' : 'POST') => {
+    const response = await send('/api/psychology-studio/library' + path, method, body);
+    return { status: response.status, ...(await response.json()) };
+  };
+  const upload = async (name = 'source.mp4') => {
+    const id = crypto.randomUUID(), bytes = Buffer.from('pretend video');
+    const response = await send('/api/psychology-studio/library/media/' + id, 'PUT', bytes, { 'X-File-Name': name, 'X-File-Size': String(bytes.length), 'X-Content-SHA256': crypto.createHash('sha256').update(bytes).digest('hex') });
+    assert.equal(response.status, 201);
+    return id;
+  };
+  const worker = async (path, body) => {
+    const url = new URL(ORIGIN + path);
+    const response = await handleJobs(new Request(url, { method: 'POST', headers: { authorization: 'Bearer test-worker', 'x-factory-worker': 'pc' }, body: JSON.stringify(body) }), env, url, null, {});
+    return response.json();
+  };
+  const claim = (more = {}) => worker('/api/worker/claim', { workerId: 'pc', psychologyStudioRender: true, studioEngine: true, ...more });
+  return { env, db, sqlite, send, call, upload, worker, claim };
+}
+
+test('the engine sample passes the same checks as a stored storyboard', () => {
+  for (const template of STUDIO_TEMPLATES.filter((item) => item.sample)) {
+    assert.equal(boardProblem(template.sample, template.sample.shots.map((shot) => shot.say).join(' '), template), '');
+  }
+  assert.equal(new Set(STUDIO_TEMPLATES.map((item) => item.id)).size, STUDIO_TEMPLATES.length);
+  const flaw = (change) => { const board = structuredClone(BOARD); change(board.shots[0], board); return boardProblem(board, NARRATION, stickman); };
+  assert.equal(flaw(() => {}), '');
+  assert.match(flaw((shot) => { shot.say = 'He runs away.'; shot.cast = []; }), /对不上/);
+  assert.match(flaw((shot, board) => { board.shots.pop(); }), /没有覆盖/);
+  assert.match(flaw((shot) => { shot.cast[0].do[0][0] = '@waits'; }), /时间点 @waits/);
+  assert.match(flaw((shot) => { shot.set.name = 'moon'; }), /场景 moon/);
+  assert.match(flaw((shot) => { shot.cast[0].do[0][1] = 'fly'; }), /动作 fly/);
+  assert.match(flaw((shot) => { shot.cast[0].who = 'dog'; }), /人物 dog/);
+  assert.match(flaw((shot) => { shot.props = [{ type: 'laser' }]; }), /道具 laser/);
+});
+
+test('the ten old templates are gone and the library lists the new ones', async (t) => {
+  const { send, call } = await setup(t);
+  const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
+  assert.equal(old.templates.length, 0);
+  const { templates, voices } = await call('/templates');
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']]]);
+  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
+  assert.equal(templates[0].sample, undefined);
+  assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
+  assert.equal((await send('/api/psychology-studio/library/templates', 'GET', undefined, {}, { ...ADMIN, role: 'operator' })).status, 403);
+  assert.equal((await send('/api/psychology-studio/library/scripts', 'POST', {}, { origin: 'https://evil.example' })).status, 403);
+});
+
+test('one text renders vertical and horizontal with an AI voice', async (t) => {
+  const { call, claim, sqlite, worker } = await setup(t);
+  const { id } = await call('/scripts', { title: 'He pulls away', narration: NARRATION, audio: { voice: 'am_adam', speed: 1.1 } });
+  const order = (ratios, template = 'stickman-story') => call('/renders', { items: [{ scriptId: id, template, ratios }] });
+  assert.match((await order(['9:16'])).error, /还没有分镜/);
+  assert.match((await order(['9:16'], 'red-silhouette')).error, /制作中/);
+  const wrong = await call(`/scripts/${id}/boards/stickman-story`, { board: { ...BOARD, shots: BOARD.shots.slice(1) } }, 'PUT');
+  assert.match(wrong.problem, /对不上/);
+  assert.match((await order(['9:16'])).error, /对不上/);
+  assert.deepEqual(await call(`/scripts/${id}/boards/stickman-story`, { board: BOARD }, 'PUT'), { status: 200, ok: true, shots: 2, problem: '' });
+  assert.match((await order(['1:1'])).error, /9:16/);
+  assert.equal((await order(['9:16', '16:9'])).created.length, 2);
+  const again = await order(['9:16', '16:9']);
+  assert.deepEqual([again.status, again.created.length, again.skipped.length], [200, 0, 2]);
+
+  assert.equal((await claim({ studioEngine: false })).job, null, 'an older renderer leaves films alone');
+  const { job } = await claim();
+  assert.equal(job.payload.spec.kind, 'film');
+  assert.deepEqual(job.payload.spec.script.audio, { mode: 'tts', voice: 'am_adam', speed: 1.1 });
+  assert.equal(job.payload.spec.script.shots.length, 2);
+  assert.equal(job.payload.spec.mediaUrl, undefined);
+  await worker(`/api/worker/jobs/${job.id}/progress`, { percent: 40, message: '正在绘制画面 40%' });
+  const { renders } = await call('/renders?scriptId=' + id);
+  assert.deepEqual(renders.map((row) => [row.ratio, row.width, row.platform]).sort(), [['16:9', 1920, 'youtube_long'], ['9:16', 1080, 'tiktok']]);
+  assert.ok(renders.some((row) => row.status === 'running' && row.percent === 40));
+
+  // Removing the text stops what has not started; the running film finishes.
+  assert.equal((await call(`/scripts/${id}/remove`, { revision: 1 })).ok, true);
+  assert.deepEqual(sqlite.prepare('SELECT status FROM psychology_studio_renders ORDER BY status').all().map((row) => row.status), ['cancelled', 'running']);
+  assert.equal((await claim()).job, null);
+});
+
+test('original audio is recognised first and reaches the renderer through a signed link', async (t) => {
+  const { call, upload, claim, worker, send, env } = await setup(t);
+  const mediaId = await upload();
+  const { id } = await call('/scripts', { title: 'From a hit', audio: { mode: 'original' }, mediaId });
+  assert.equal((await call('/scripts/' + id)).script.problem, '正在识别原声文案');
+  const { job } = await claim();
+  assert.equal(job.payload.spec.kind, 'listen');
+  await worker(`/api/worker/jobs/${job.id}/complete`, { percent: 100, message: 'ok', result: { results: [], heard: { language: 'en', words: WORDS } } });
+  const { script } = await call('/scripts/' + id);
+  assert.deepEqual([script.problem, script.narration, script.words.length, script.seconds], ['', NARRATION, 7, 3]);
+
+  await call(`/scripts/${id}/boards/stickman-story`, { board: BOARD }, 'PUT');
+  assert.equal((await call('/renders', { items: [{ scriptId: id, template: 'stickman-story', ratios: ['16:9'] }] })).created.length, 1);
+  const film = (await claim()).job.payload.spec;
+  assert.deepEqual(film.words, WORDS);
+  assert.equal(film.mediaName, 'source.mp4');
+  const link = new URL(film.mediaUrl), read = (search) => send(link.pathname + search, 'GET', undefined, {}, null);
+  assert.equal(Buffer.from(await (await read(link.search)).arrayBuffer()).toString(), 'pretend video');
+  assert.equal((await read(link.search.replace(/sig=./, 'sig=z'))).status, 401);
+  assert.equal((await read('')).status, 401);
+  await assert.rejects(prepareFilmPayload(env, 'someone-else', { spec: { mediaId } }), /已删除/);
+});
+
+test('a failed recognition explains itself and can be repeated', async (t) => {
+  const { call, upload, claim, worker } = await setup(t);
+  const { id } = await call('/scripts', { title: 'Quiet', audio: { mode: 'original' }, mediaId: await upload('a.mp3') });
+  await worker(`/api/worker/jobs/${(await claim()).job.id}/complete`, { error: '找不到 Python：python', result: {} });
+  assert.equal((await call('/scripts/' + id)).script.problem, '找不到 Python：python');
+  assert.equal((await call(`/scripts/${id}/listen`, {})).ok, true);
+  assert.match((await call(`/scripts/${id}/listen`, {})).error, /正在识别/);
+});
+
+test('edits check the revision and an edited text invalidates its storyboard', async (t) => {
+  const { call } = await setup(t);
+  const { id } = await call('/scripts', { narration: NARRATION, boards: { 'stickman-story': BOARD } });
+  const edit = (body) => call('/scripts/' + id, body, 'PATCH');
+  assert.equal((await edit({ revision: 9, title: 'x' })).status, 409);
+  const { script } = await edit({ revision: 1, narration: NARRATION + ' Always.' });
+  assert.match(script.boards[0].problem, /没有覆盖/);
+  assert.match((await edit({ revision: 2, audio: { voice: 'nobody' } })).error, /音色/);
+  assert.match((await edit({ revision: 2, language: 'es' })).script.problem, /只支持英文/);
+  assert.deepEqual((await call('/scripts?q=always')).scripts.map((row) => row.id), [id]);
+  assert.equal((await call('/scripts?status=draft')).total, 0);
+});
+
+test('automatic storyboards are corrected once and never stored broken', async (t) => {
+  const { call, env } = await setup(t);
+  const { id } = await call('/scripts', { narration: NARRATION });
+  const replies = [{ ...BOARD, shots: BOARD.shots.slice(1) }, BOARD], sent = [];
+  env.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return Response.json({ choices: [{ message: { content: '```json\n' + JSON.stringify(replies.shift()) + '\n```' } }] }); };
+  assert.equal((await call(`/scripts/${id}/boards/stickman-story/generate`, {})).problem, '');
+  assert.equal(sent.length, 2);
+  assert.match(sent[1].messages.at(-1).content, /对不上/);
+  replies.push({ shots: [] }, { shots: [] });
+  assert.equal((await call(`/scripts/${id}/boards/stickman-story/generate`, {})).status, 502);
+  assert.equal((await call('/scripts/' + id)).script.boards[0].shots, 2, 'the earlier storyboard stays');
+});
+
+test('daily finds fill the copy library and ask once about each new style', async (t) => {
+  const { call, sqlite } = await setup(t);
+  const find = (externalId, more) => ({ externalId, videoUrl: 'https://www.tiktok.com/@x/video/' + externalId, title: 'Hit ' + externalId, playCount: 1000000, language: 'en', transcript: NARRATION, words: WORDS, ...more });
+  const style = { key: 'paper-cutout', name: '剪纸', reason: '模板库里没有' };
+  const first = await call('/finds', { items: [find('1', { template: 'doll-icons' }), find('2', { style }), find('3', { style, transcript: '' }), find('4'), find('5', { template: 'nope' }), find('6', { language: 'es' })] });
+  assert.deepEqual(first.results.map((row) => row.ok), [true, true, true, true, false, true]);
+  let list = await call('/finds');
+  assert.deepEqual(list.waiting, { scripts: 4, styles: 1 });
+  assert.deepEqual(list.finds.filter((row) => row.style).map((row) => row.externalId).sort(), ['2', '3']);
+  const drafts = (await call('/scripts?status=draft')).scripts;
+  assert.equal(drafts.find((row) => row.language === 'es').audio.mode, 'original');
+  assert.equal(drafts.find((row) => row.templateHint === 'doll-icons').title, 'Hit 1');
+
+  assert.equal((await call('/styles/paper-cutout', { decision: 'import' })).ok, true);
+  assert.deepEqual((await call('/templates')).wanted.map((row) => row.name), ['剪纸']);
+  assert.equal((await call('/styles/other', { decision: 'import' })).status, 404);
+
+  // The monitor sends the same hit again: numbers change, decisions and edited texts do not.
+  const { script } = await call('/scripts/' + first.results[1].scriptId);
+  await call('/scripts/' + script.id, { revision: script.revision, title: 'My title', status: 'ready' }, 'PATCH');
+  await call('/finds', { items: [find('2', { style, playCount: 2000000 })] });
+  list = await call('/finds');
+  assert.equal(list.styles[0].decision, 'import');
+  assert.equal(list.finds.find((row) => row.externalId === '2').playCount, 2000000);
+  assert.equal((await call('/scripts/' + script.id)).script.title, 'My title');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM psychology_studio_scripts').get().n, 4);
+});
+
+test('the unified API reaches the library with receipts', async (t) => {
+  const { env } = await setup(t), requestId = crypto.randomUUID();
+  const run = async (action, params, id) => (await executeFactoryInput(env, ADMIN, { module: 'psychology', action, params, ...(id ? { requestId: id } : {}) }, ORIGIN)).json();
+  const body = { narration: NARRATION, boards: { 'stickman-story': BOARD } };
+  const made = await run('studio.scripts.create', { body }, requestId);
+  assert.deepEqual(await run('studio.scripts.create', { body }, requestId), made);
+  assert.equal((await run('studio.scripts.list', { query: { page: 1 } })).total, 1);
+  assert.equal((await run('studio.boards.write', { id: made.id, template: 'stickman-story', body: { board: BOARD } }, crypto.randomUUID())).problem, '');
+  assert.equal((await run('studio.renders.create', { body: { items: [{ scriptId: made.id, template: 'stickman-story', ratios: ['9:16'] }] } }, crypto.randomUUID())).created.length, 1);
+  assert.equal((await run('studio.templates.list')).templates.length, 9);
+});

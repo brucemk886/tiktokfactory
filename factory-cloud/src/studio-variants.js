@@ -49,12 +49,12 @@ function instructions(layout, topic, cards) {
   const pair = `${cards[0].label} or ${cards[1].label}?`;
   switch (layout) {
     case 'versus_duel':
-      return [pair, 'Pick one before the twist. Would you keep your choice?'];
+      return [pair, 'Pick one. Would you change your mind tomorrow?'];
     case 'yt_this_or_that':
       return [pair, 'Choose one side in each pair. What did you keep coming back to?'];
     case 'grid_elimination':
     case 'yt_card_cut':
-      return ['Which card would you cut first?', 'Make your own cuts, then compare them with the ones on screen.'];
+      return ['Which card would you cut first?', 'Which one would you have saved?'];
     case 'budget_auction_card':
       return topic.category === 'attachment'
         ? [topic.hookEn, 'Pick your first reaction. How might you feel about it tomorrow?']
@@ -73,12 +73,49 @@ function cta(platform, goal, site) {
   if (goal === 'site_traffic') {
     if (platform === 'youtube_long' && site) return 'Try the full quiz via the link in the description.';
     if (platform === 'youtube_shorts') return 'Play your own round at DeepPersonaAI.com.';
-    return 'Try the interactive quiz at DeepPersonaAI.com.';
+    return 'Your turn. What would you keep? DeepPersonaAI.com';
   }
   if (goal === 'ad_revenue') return 'Which choice surprised you most?';
   if (platform === 'youtube_long') return 'What made you decide? Share your reasoning below.';
   if (platform === 'youtube_shorts') return 'Did you change your mind? Tell me why.';
   return 'Drop your pick in the comments.';
+}
+
+// The opening line is on screen with the cards from the first frame, so it goes straight to the choice.
+// Every line is a complete sentence for any card label. Versions rotate through them.
+function openingLine({ layout, platform, topic, cards, source, pair, n }) {
+  const [a, b] = cards.map(card => short(card.label, 48));
+  const at = (lines, shift = 0) => {
+    const usable = lines.filter(line => line && line.length <= 100);
+    return usable[(n - 1 + shift) % usable.length] || short(source, 100);
+  };
+  const shorts = platform === 'youtube_shorts' ? 1 : 0;
+  // Losing only hurts when the cards are things people want. Quizzes about "which one are you" and dealbreaker lists keep their own question.
+  const wanted = ['versus', 'budget_auction'].includes(topic.gameplay) || cards.every(card => globalThis.StudioShortBeats.costOf(card));
+  if (layout === 'versus_duel' && !wanted) {
+    const full = `${source} ${pair}`;
+    return full.length <= 100 ? full : pair;
+  }
+  if (layout === 'versus_duel') {
+    return at([
+      `${a} or ${b}? You lose the other one.`,
+      `You can't have both: ${a} or ${b}.`,
+      `One stays. One goes. ${a} or ${b}?`,
+      `${a} or ${b}. Forever. Go.`,
+    ], shorts);
+  }
+  if (layout === 'grid_elimination' && wanted) {
+    return at([
+      source,
+      'One goes every round. What do you protect?',
+      `${a} goes first. Would you save it?`,
+      'Four cards. You only get to keep one.',
+      'Which one could you actually live without?',
+    ], shorts);
+  }
+  if (platform === 'youtube_long') return at([source, `Play along: ${source}`, `Think it through: ${source}`]);
+  if (layout === 'yt_this_or_that') return pair;
+  return at([source, `Go with your gut: ${source}`, `Lock in your answer: ${source}`], shorts);
 }
 
 export function planVariant({ topic, template, platform, goal, version, angle, site, style }) {
@@ -90,20 +127,10 @@ export function planVariant({ topic, template, platform, goal, version, angle, s
   const cards = selectCards(topic, layout, goal, n);
   const [challenge, rule] = instructions(layout, topic, cards);
   const source = short(topic.hookEn, 140);
-  // Keep the subject of the original choice visible even when the mechanic changes.
-  const duel=['versus_duel','yt_this_or_that'].includes(layout);
+  const duel = ['versus_duel', 'yt_this_or_that'].includes(layout);
   const question = source && !duel ? source : challenge;
   const pair = short(`${cards[0].label} or ${cards[1].label}?`, 98);
-  const openings = {
-    tiktok: ['Quick choice.', 'Go with your gut.', 'No second guesses.'],
-    youtube_shorts: ['Lock in your answer.', 'Predict your last pick.', 'Would you pick twice?'],
-    youtube_long: ['Play along.', 'A choice to explore.', 'Think it through.'],
-  };
-  const prefix = openings[platform][(n - 1) % 3];
-  const baseHook = prefix.length + question.length < 100 ? `${prefix} ${question}` : short(question, 100);
-  const context = source.split(/\s+(?:Pick|Choose|Cut|Keep)\s+/i)[0];
-  const hookEn = duel && topic.options.length>2 && context && context.length+question.length<100
-    ? `${context} ${question}` : baseHook;
+  const hookEn = openingLine({ layout, platform, topic, cards, source: source || question, pair, n });
   const ctaEn = cta(platform, goal, site);
   const decision = question === pair ? source : pair;
   const topics = platform === 'youtube_long' ? [source, rule, ...(duel?[pair]:[])] :

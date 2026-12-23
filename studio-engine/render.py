@@ -1,0 +1,81 @@
+"""Render one stored script to MP4.
+
+    python render.py --script script.json --words words.json --audio voice.wav --ratio 9:16 --out out.mp4
+    python render.py ... --stills 0.5 12.3 --out folder       # a few frames for checking
+"""
+import argparse
+import importlib
+import json
+import subprocess
+import sys
+from multiprocessing import Pool, cpu_count
+from pathlib import Path
+
+import skia
+
+from core.timing import align
+
+FPS = 30
+film = None
+
+
+def _open(script, words, duration, ratio):
+    global film
+    name = script['template'].replace('-', '_')
+    if not name.isidentifier() or not (Path(__file__).parent / 'templates' / name / 'film.py').is_file():
+        sys.exit(f'unknown template {script["template"]}')
+    film = importlib.import_module(f'templates.{name}.film').Film(script, words, duration, ratio)
+
+
+def _frame(index):
+    return bytes(film.at(index / FPS).encodeToData(skia.kJPEG, 96))
+
+
+def probe_duration(ffprobe, path):
+    out = subprocess.run([ffprobe, '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(path)], capture_output=True, text=True, check=True)
+    return float(out.stdout)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--script', required=True)
+    parser.add_argument('--words', required=True, help='[{text,start,end}] for the soundtrack')
+    parser.add_argument('--audio', required=True)
+    parser.add_argument('--ratio', choices=['9:16', '16:9'], default='9:16')
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--stills', nargs='*', type=float)
+    parser.add_argument('--jobs', type=int, default=max(1, cpu_count() - 1))
+    parser.add_argument('--ffmpeg', default='ffmpeg')
+    parser.add_argument('--ffprobe', default='ffprobe')
+    args = parser.parse_args()
+    script = json.loads(Path(args.script).read_text('utf-8'))
+    words = json.loads(Path(args.words).read_text('utf-8'))
+    duration = probe_duration(args.ffprobe, args.audio)
+    try:
+        setup = (script, align(script['shots'], words), duration, args.ratio)
+        _open(*setup)  # Report script errors before any worker starts.
+    except (ValueError, KeyError) as error:
+        sys.exit(f'script error: {error}')
+    if args.stills is not None:
+        folder = Path(args.out)
+        folder.mkdir(parents=True, exist_ok=True)
+        for t in args.stills:
+            (folder / f'{t:06.2f}.jpg').write_bytes(_frame(round(t * FPS)))
+        return
+    total = int(duration * FPS)
+    encoder = subprocess.Popen([
+        args.ffmpeg, '-y', '-v', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', str(FPS), '-i', '-', '-i', args.audio,
+        '-map', '0:v', '-map', '1:a', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium',
+        '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', args.out], stdin=subprocess.PIPE)
+    with Pool(args.jobs, _open, setup) as pool:
+        for done, jpeg in enumerate(pool.imap(_frame, range(total), chunksize=8), 1):
+            encoder.stdin.write(jpeg)
+            if done % 60 == 0 or done == total:
+                print(f'progress {done}/{total}', flush=True)
+    encoder.stdin.close()
+    if encoder.wait():
+        sys.exit('ffmpeg could not encode the video')
+
+
+if __name__ == '__main__':
+    main()

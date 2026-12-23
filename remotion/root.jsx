@@ -3,6 +3,7 @@ import { Composition } from "remotion";
 import { PodcastVideo } from "./podcast-video.jsx";
 import { PsychologyLandscape } from "./psychology-landscape.jsx";
 import { PsychologyStudioVideo } from "./psychology-studio-video.jsx";
+import { PsychologyEpisode } from "./psychology-episode.jsx";
 
 export const RemotionRoot = () => {
   return (
@@ -66,6 +67,16 @@ export const RemotionRoot = () => {
             props,
           };
         }}
+      />
+      <Composition
+        id="PsychologyEpisode"
+        component={PsychologyEpisode}
+        fps={30}
+        width={1920}
+        height={1080}
+        durationInFrames={9000}
+        defaultProps={{ spec: {}, audioSrc: "" }}
+        calculateMetadata={({ props }) => ({ durationInFrames: Math.max(30, Math.ceil((Number(props?.spec?.storyboard?.totalSec) || 300) * 30)), props })}
       />
       <Composition
         id="PsychologyStudioVideo"

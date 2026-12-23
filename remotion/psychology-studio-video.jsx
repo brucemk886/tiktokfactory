@@ -94,6 +94,52 @@ function TopBar({ badgeText, timerText, urgent, accent, textColor, isDark, isHor
   );
 }
 
+// Shared pieces of the vertical short formats (V01, V02).
+function ShortHeadline({ text, font, color, timer, accent }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 22, minHeight: 150 }}>
+      <h1 style={{ flex: 1, margin: 0, fontFamily: font, fontSize: String(text || '').length > 46 ? 54 : 66, lineHeight: 1.12, fontWeight: 900, color, textWrap: 'balance' }}>{text}</h1>
+      {timer ? <span style={{ width: 104, height: 104, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: timer <= 2 ? '#DC2626' : accent, color: '#fff', fontSize: 58, fontWeight: 900 }}>{timer}</span> : <span style={{ width: 104, flexShrink: 0 }} />}
+    </div>
+  );
+}
+
+function PhotoCard({ item, scale, radius, border, font, titleSize, subSize, note, noteLabel, noteIn = 1, badge, pop = 1, cut = 0 }) {
+  return (
+    <div style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: radius, overflow: 'hidden', border: `4px solid ${cut ? '#DC2626' : border}`, transform: `scale(${pop})` }}>
+      <Img src={resolveMediaSrc(item?.imageUrl)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`, filter: cut ? 'grayscale(1) brightness(0.5)' : 'none' }} />
+      <div style={{ position: 'absolute', inset: 'auto 0 0 0', padding: '90px 26px 24px', background: 'linear-gradient(180deg, transparent, rgba(0,0,0,0.9))' }}>
+        <div style={{ fontFamily: font, fontSize: titleSize, lineHeight: 1.05, fontWeight: 900, color: '#fff' }}>{item?.label}</div>
+        {note ? (
+          <div style={{ marginTop: 12, opacity: noteIn, fontSize: 36, lineHeight: 1.25, fontWeight: 700, color: '#fff' }}>
+            {noteLabel ? <span style={{ display: 'block', fontSize: 24, letterSpacing: '0.08em', color: '#FCA5A5', marginBottom: 4 }}>{noteLabel}</span> : null}
+            {note}
+          </div>
+        ) : <div style={{ fontSize: subSize, color: 'rgba(255,255,255,0.86)', marginTop: 6 }}>{item?.sub}</div>}
+      </div>
+      {badge ? <span style={{ position: 'absolute', top: 18, left: 18, padding: '8px 20px', borderRadius: 999, background: '#16A34A', color: '#fff', fontSize: 28, fontWeight: 900 }}>{badge}</span> : null}
+      {cut ? <div style={{ position: 'absolute', top: '42%', left: '50%', transform: `translate(-50%, -50%) rotate(-12deg) scale(${cut})`, padding: '12px 34px', borderRadius: 14, border: '7px solid #EF4444', background: 'rgba(185,28,28,0.94)', color: '#fff', fontSize: 72, fontWeight: 900, letterSpacing: '0.08em' }}>GONE</div> : null}
+    </div>
+  );
+}
+
+function LostRow({ cards = [] }) {
+  return (
+    <div style={{ height: 84, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+      {cards.map((card, i) => (
+        <div key={i} style={{ position: 'relative', width: 84, height: 84, borderRadius: 14, overflow: 'hidden', border: '3px solid #DC2626' }}>
+          <Img src={resolveMediaSrc(card.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'grayscale(1) brightness(0.6)' }} />
+          <div style={{ position: 'absolute', left: '-10%', top: '47%', width: '120%', height: 6, background: '#DC2626', transform: 'rotate(-45deg)' }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShortCta({ text, accent }) {
+  return <div style={{ width: '100%', padding: '22px 26px', borderRadius: 20, background: accent, color: '#111', fontSize: 38, lineHeight: 1.2, fontWeight: 900, textAlign: 'center' }}>{text}</div>;
+}
+
 export const PsychologyStudioVideo = ({
   spec = {},
   audioSrc = '',
@@ -128,7 +174,8 @@ export const PsychologyStudioVideo = ({
   const enterSpring = spring({ frame: localFrame, fps, config: { damping: 16, stiffness: 150, mass: 0.8 } });
   const stampSpring = spring({ frame: localFrame, fps, config: { damping: 11, stiffness: 220, mass: 0.7 } });
   const kbScale = interpolate(localSec, [0, Math.max(1, beat.dur)], [1.0, 1.055], { extrapolateRight: 'clamp' });
-  const pad = isHoriz ? 52 : 48;
+  // TikTok and Shorts cover the top bar, the caption area and the lower right. Keep every word out of them.
+  const pad = isHoriz ? 52 : '150px 48px 360px';
   const trackBg = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(36,27,21,0.1)';
   const softCardBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.88)';
   const cardBorder = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(36,27,21,0.12)';
@@ -607,49 +654,21 @@ export const PsychologyStudioVideo = ({
 
     // 7. V02 Vertical Versus Duel
     if (tpl.layout === 'versus_duel') {
-      const [a, b] = beat.pair || [];
-      const showTwist = beat.type === 'versus_reveal' || beat.type === 'versus_cta';
+      const pair = beat.pair || [];
+      const revealed = beat.type !== 'versus_countdown';
       return (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <TopBar badgeText={badgeText} timerText={isCountdown ? String(remainingInt) : ''} urgent={isCountdown && remainingInt <= 2} accent={theme.accent} textColor={theme.text} isDark={isDark} isHoriz={false} />
-          <h2 style={{ margin: 0, textAlign: 'center', fontFamily: fontHeading, fontSize: 48, lineHeight: 1.16, color: theme.text }}>{beat.topic?.hookEn}</h2>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 22, position: 'relative', minHeight: 0 }}>
-            {[a, b].map((item, idx) => (
-              <div key={idx} style={{ flex: 1, position: 'relative', borderRadius: radius + 4, overflow: 'hidden', border: `3px solid ${cardBorder}` }}>
-                <Img src={resolveMediaSrc(item?.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${kbScale})` }} />
-                <div style={{ position: 'absolute', inset: 'auto 0 0 0', padding: '52px 32px 28px', background: 'linear-gradient(180deg, transparent, rgba(0,0,0,0.88))' }}>
-                  <div style={{ fontFamily: fontHeading, fontSize: 50, fontWeight: 900, color: '#fff' }}>{item?.label}</div>
-                  <div style={{ fontSize: 28, color: 'rgba(255,255,255,0.84)', marginTop: 6 }}>{item?.sub}</div>
-                </div>
-              </div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 22, minHeight: 0 }}>
+          <ShortHeadline text={beat.topic?.hookEn} font={fontHeading} color={theme.text} timer={isCountdown ? remainingInt : 0} accent={theme.accent} />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, position: 'relative', minHeight: 0 }}>
+            {pair.map((item, idx) => (
+              <PhotoCard key={idx} item={item} scale={kbScale} radius={radius + 6} border={cardBorder} font={fontHeading} titleSize={66} subSize={34}
+                note={revealed ? (beat.lossLines ? beat.lossLines[idx] : item?.reveal) : ''} noteLabel={beat.lossLines ? 'IF YOU LOSE IT' : ''} noteIn={enterSpring} />
             ))}
-            <div
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                transform: `translate(-50%, -50%) scale(${0.92 + Math.sin(localSec * 6) * 0.09})`,
-                width: 122,
-                height: 122,
-                borderRadius: '50%',
-                background: theme.accent,
-                color: isDark ? '#111' : '#fff',
-                border: '6px solid #fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 46,
-                fontWeight: 900,
-              }}
-            >
-              {stampText || 'VS'}
-            </div>
+            <div style={{ position: 'absolute', left: '88%', top: '50%', transform: `translate(-50%, -50%) scale(${0.94 + Math.sin(localSec * 6) * 0.07})`, width: 118, height: 118, borderRadius: '50%', background: '#fff', color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 46, fontWeight: 900, boxShadow: '0 10px 34px rgba(0,0,0,0.45)' }}>OR</div>
           </div>
-          {showTwist ? (
-            <div style={{ padding: '24px 28px', borderRadius: 20, background: softCardBg, border: `2px solid ${theme.accent}`, fontSize: 30, lineHeight: 1.4, fontWeight: 700, color: theme.text, textAlign: 'center' }}>
-              {beat.type === 'versus_cta' ? beat.ctaText : (a?.twist || b?.twist || a?.reveal)}
-            </div>
-          ) : null}
+          <div style={{ height: 138, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {beat.type === 'versus_cta' ? <ShortCta text={beat.ctaText} accent={theme.accent} /> : null}
+          </div>
         </div>
       );
     }
@@ -775,72 +794,42 @@ export const PsychologyStudioVideo = ({
       );
     }
 
-    // 10. V01 Default: Grid Elimination (2x2 Love Cut)
-    const cards = beat.cards || [];
-    const cutSet = new Set(beat.cutIndices || []);
-    const winSet = new Set(beat.winnerIndices || []);
+    // 10. V01 Card Cut: one card goes each round until a single one is left.
+    const gone = new Set(beat.cutIndices || []);
+    if (beat.type === 'elim_final') {
+      const kept = beat.survivor || {};
+      return (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 22, minHeight: 0 }}>
+          <ShortHeadline text="Only one left." font={fontHeading} color={theme.text} accent={theme.accent} />
+          <PhotoCard item={kept} scale={kbScale} radius={radius + 6} border={theme.accent} font={fontHeading} titleSize={84} subSize={38} note={kept.reveal} noteIn={enterSpring} pop={0.95 + enterSpring * 0.05} />
+          <LostRow cards={beat.lost} />
+          <ShortCta text={beat.ctaText} accent={theme.accent} />
+        </div>
+      );
+    }
+    // In the last round the two remaining cards take over the screen.
+    const shown = (beat.cards || []).map((card, idx) => ({ card, idx })).filter(({ idx }) => !beat.duel || !gone.has(idx) || idx === beat.cutIndex);
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <TopBar badgeText={badgeText} timerText={isCountdown ? String(remainingInt) : ''} urgent={isCountdown && remainingInt <= 2} accent={theme.accent} textColor={theme.text} isDark={isDark} isHoriz={false} />
-        <h2 style={{ margin: 0, textAlign: 'center', fontFamily: fontHeading, fontSize: 48, lineHeight: 1.15, color: theme.text }}>{beat.topic?.hookEn}</h2>
-        {cfg.showProgressBar !== false ? <ProgressBar pct={isCountdown ? progressPct : 100} accent={theme.accent} trackBg={trackBg} /> : null}
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', gap: 22, minHeight: 0 }}>
-          {cards.slice(0, 4).map((c, idx) => {
-            const isCut = cutSet.has(idx);
-            const isWin = winSet.has(idx);
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 22, minHeight: 0 }}>
+        <ShortHeadline text={beat.duel ? 'Last two. One goes.' : beat.topic?.hookEn} font={fontHeading} color={theme.text} timer={isCountdown ? remainingInt : 0} accent={theme.accent} />
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: beat.duel ? '1fr' : '1fr 1fr', gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, minHeight: 0 }}>
+          {shown.map(({ card, idx }) => {
+            const isCutNow = beat.cutIndex === idx && beat.type === 'elim_cut';
+            // The slot stays as a hole, so the loss remains visible.
+            if (gone.has(idx) && !isCutNow) {
+              return <div key={idx} style={{ borderRadius: radius, border: `4px dashed ${cardBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: theme.muted, fontSize: 40, fontWeight: 900, letterSpacing: '0.12em' }}>GONE</div>;
+            }
             const isNew = beat.newIndex === idx;
             return (
-              <div
-                key={idx}
-                style={{
-                  position: 'relative',
-                  borderRadius: radius,
-                  overflow: 'hidden',
-                  border: `4px solid ${isWin ? theme.accent : isCut ? '#DC2626' : isNew ? '#22C55E' : cardBorder}`,
-                  opacity: isCut ? 0.34 : 1,
-                  filter: isCut ? 'grayscale(0.88)' : 'none',
-                  transform: isNew ? `scale(${0.92 + enterSpring * 0.08})` : 'scale(1)',
-                }}
-              >
-                <Img src={resolveMediaSrc(c.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${kbScale})` }} />
-                {isNew ? (
-                  <span style={{ position: 'absolute', top: 16, left: 16, padding: '8px 18px', borderRadius: 999, background: '#16A34A', color: '#fff', fontSize: 22, fontWeight: 900 }}>
-                    NEW CARD
-                  </span>
-                ) : null}
-                <div style={{ position: 'absolute', inset: 'auto 0 0 0', padding: '44px 20px 20px', background: 'linear-gradient(180deg, transparent, rgba(0,0,0,0.88))' }}>
-                  <div style={{ fontFamily: fontHeading, fontSize: 36, fontWeight: 900, color: '#fff' }}>{c.label}</div>
-                  <div style={{ fontSize: 22, color: 'rgba(255,255,255,0.84)', marginTop: 4 }}>{c.sub}</div>
-                </div>
-                {isCut ? (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '45%',
-                      left: '50%',
-                      transform: `translate(-50%, -50%) rotate(-13deg) scale(${stampSpring})`,
-                      padding: '12px 32px',
-                      borderRadius: 14,
-                      border: '6px solid #EF4444',
-                      background: 'rgba(185,28,28,0.9)',
-                      color: '#fff',
-                      fontSize: 48,
-                      fontWeight: 900,
-                      letterSpacing: '0.14em',
-                    }}
-                  >
-                    {stampText}
-                  </div>
-                ) : null}
-              </div>
+              <PhotoCard key={idx} item={card} scale={kbScale} radius={radius} border={isNew ? '#22C55E' : cardBorder} font={fontHeading} titleSize={beat.duel ? 72 : 48} subSize={beat.duel ? 36 : 28}
+                badge={isNew ? 'NEW' : ''} pop={isNew ? 0.86 + enterSpring * 0.14 : 1} cut={isCutNow ? stampSpring : 0} />
             );
           })}
         </div>
-        {beat.type === 'elim_final' ? (
-          <div style={{ padding: '24px 28px', borderRadius: 20, background: theme.accent, color: isDark ? '#111' : '#fff', fontSize: 30, fontWeight: 900, textAlign: 'center' }}>
-            {beat.ctaText}
-          </div>
-        ) : null}
+        <LostRow cards={beat.lost} />
+        <div style={{ minHeight: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: beat.costLine ? 44 : 36, lineHeight: 1.2, fontWeight: 800, color: beat.costLine ? theme.text : theme.muted, opacity: beat.costLine ? enterSpring : 1 }}>
+          {beat.costLine || `${beat.left} left. Pick what goes.`}
+        </div>
       </div>
     );
   };

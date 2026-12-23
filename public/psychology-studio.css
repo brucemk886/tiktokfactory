@@ -459,3 +459,11 @@
 .ps-v-card.is-picked .ps-v-price-tag { background: #16a34a; }
 .ps-v-card.is-locked { opacity: 0.34; filter: grayscale(0.9); }
 .ps-v-card.is-locked .ps-v-price-tag { background: #475569; }
+
+/* V01/V02 keep clear of TikTok's own top bar, caption and buttons, as in the MP4. */
+.ps-video-canvas.ps-short { padding: 13.5cqw 4.4cqw 33cqw; }
+.ps-v-grid2.is-stacked { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
+.ps-v-cost-bar { margin-top: 1.8cqw; padding: 1.5cqw 2cqw; min-height: 1.3em; font-size: clamp(10px, 4cqw, 14px); font-weight: 800; text-align: center; color: var(--v-text); z-index: 5; flex-shrink: 0; }
+
+/* Topics without quiz templates only feed long episodes. */
+.no-quiz-templates :is([data-act="create"],[data-act="preview"],[data-act="render"],#wfMulti,[data-choose],#psOpenQueueBtn){display:none!important}

@@ -33,7 +33,7 @@ const CORE_BUSINESSES = [
     action: "管理 TikTok 账号"
   },
   {id:"ai-studio",groupId:"ai-studio",href:"/ai-center",index:"04",mark:"collection-play",tone:"tool",title:"AI 创作中心",body:"策划图文与视频、批量生成素材，选择官方 API 或 TikTok One 发布。",action:"开始创作"},
-  {id:"psychology-center",groupId:"psychology-center",href:"/psychology-studio",index:"05",mark:"collection-play",tone:"psy",title:"心理学中心",body:"从长期选题库为 TikTok、Shorts 和 YouTube 横版策划内容，换图、试播并审核出片。",action:"进入选题与模板"}
+  {id:"psychology-center",groupId:"psychology-center",href:"/psychology-studio-scripts",index:"05",mark:"collection-play",tone:"psy",title:"心理学中心",body:"用视频模板库和文案库批量出片，竖版发 TikTok，横版发 YouTube。每天确认新爆款和新画风。",action:"进入心理学工厂"}
 ];
 
 function renderHub(navState) {

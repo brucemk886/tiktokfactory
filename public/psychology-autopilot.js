@@ -334,6 +334,9 @@ function openCreateModal(defaultSource = 'video-hits') {
   load(true, true);
   loadAutopilotImportSources();
 }
+// A short-video series links here with its own import source.
+const linkedImportSource = /[?&]importSource=([a-z0-9-]{1,64})(?:&|$)/.exec(globalThis.location?.search || '')?.[1];
+if (linkedImportSource) { $('#createImportSource').value = linkedImportSource; openCreateModal(); }
 $('#createContentSource')?.addEventListener('change', syncCreateContentSource);
 $('#openCreate').onclick = () => openCreateModal('library');
 $('#openNicheCreate')?.addEventListener('click', () => openCreateModal('video-hits'));
