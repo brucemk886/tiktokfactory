@@ -4,9 +4,12 @@ import math
 import skia
 
 from .. import scene_kit as K
+from . import styles
 from ..scene_kit import box, clamp, dark, ease, fill, line, noise, pop, pose_at, radial
+from ..scene_kit.casts import pack
 from .icons import ICONS
-from .kid import LOOKS, kid
+from .kid import INK, LOOKS, kid
+from .places import SCENES
 from .props import DEFAULTS, HAND, PROPS, label
 
 WORLDS = {'navy': '#24407E', 'plum': '#553066', 'teal': '#1E6470', 'brown': '#6B4630', 'violet': '#47309A', 'green': '#2C6347', 'wine': '#7A2E50', 'slate': '#5B6B90'}
@@ -15,8 +18,16 @@ WORLDS = {'navy': '#24407E', 'plum': '#553066', 'teal': '#1E6470', 'brown': '#6B
 class Film(K.Film):
     LIMIT, CHARS, FADE = 2, 16, .28
 
+    def __init__(self, script, *args, **kw):
+        self.pack = pack(__file__, script)
+        super().__init__(script, *args, **kw)
+
     def setup(self):
-        self.captions = K.Caption(self.groups, self.W, 1470, 104, 'TitanOne-Regular', color='#FFFFFF', ink='#FFFFFF', width=.5, dim=0.0, gap=.98, lines=2, stroke='#120E1A', stroke_w=20)
+        styles.STYLE.update(cast=self.pack['cast'], world=self.pack.get('world'))
+        bare = styles.bare()
+        self.captions = K.Caption(self.groups, self.W, 1470, 104, 'TitanOne-Regular', color=INK if bare else '#FFFFFF', ink=INK if bare else '#FFFFFF', width=.5, dim=0.0, gap=.98, lines=2, stroke='#FFFFFF' if bare else '#120E1A', stroke_w=20)
+        if bare:
+            self.faces()
         self.grain = K.grain_image(self.W, self.H, 9)
         for s in self.shots:
             if getattr(s, 'world', 'navy') not in WORLDS:
@@ -32,8 +43,22 @@ class Film(K.Film):
             for p in getattr(s, 'props', []):
                 if p['kind'] not in PROPS or (p.get('icon') and p['icon'] not in ICONS):
                     raise ValueError(f'{s.where}: unknown prop or icon {p}')
-                s.things.append(K.Track(p, s.start, x=540, y=760, size=1.0, alpha=1.0, **DEFAULTS.get(p['kind'], {})))
+                if p['kind'] == 'place' and p.get('scene', 'home') not in SCENES:
+                    raise ValueError(f'{s.where}: unknown scene {p}')
+                s.things.append(K.Track(p, s.start, **{'x': 540, 'y': 760, 'size': 1.0, 'alpha': 1.0, **DEFAULTS.get(p['kind'], {})}))
             s.lens = K.Track({'at': s.start, **getattr(s, 'camera', {})}, s.start, x=540, y=800, zoom=1.0)
+
+    def faces(self):
+        """白底四宫格里每格换一张脸：没写 look 的格子按名字轮流分人，放大的那一格和原来的格子是同一个人。"""
+        order = list(LOOKS)
+        cells = [p for s in self.shots for p in getattr(s, 'props', []) if p['kind'] == 'panel']
+        free = [k for k in order if k not in {q for p in cells for q in (p.get('look'), p.get('pal'))}]
+        seen = {}
+        for p in cells:
+            if not p.get('look'):
+                p['look'] = seen.setdefault(p.get('label', ''), free[len(seen) % len(free)])
+        for s in self.shots:                                     # 白底上叠化会看出重影，换成很快的一下
+            s.fade = min(getattr(s, 'fade', self.FADE), .1)
 
     @staticmethod
     def blink(t, seed):
@@ -41,6 +66,8 @@ class Film(K.Film):
         return 1 - math.sin(u / .16 * math.pi) * .95 if u < .16 else 1.0
 
     def back(self, name):
+        if styles.bare():
+            return self.cached(('back', name), self.W, self.H, lambda c: styles.back(c, self.W, self.H, name))
         h = WORLDS[name]
 
         def paint(c):
@@ -52,7 +79,7 @@ class Film(K.Film):
     def draw(self, c, shot, t):
         c.drawImage(self.back(getattr(shot, 'world', 'navy')), 0, 0)
         if getattr(shot, 'dim', 0):
-            c.drawColor(K.col('#050710', shot.dim))
+            c.drawColor(K.col('#FFFFFF' if styles.bare() else '#050710', shot.dim))
         L = shot.lens.state(t)
         z = L.zoom * (1 + .035 * clamp((t - shot.start) / max(1, shot.end - shot.start)))
         c.save()
@@ -68,14 +95,14 @@ class Film(K.Film):
             if p.data.get('front'):
                 self.thing(c, p, t)
         c.restore()
-        if getattr(shot, 'shade', 0):
+        if getattr(shot, 'shade', 0) and not styles.bare():
             c.drawRect(box(0, 1250, self.W, self.H), K.linear((0, 1250), (0, 1420), [(0, '#0C0912', 0), (1, '#0C0912', shot.shade)]))
         note = getattr(shot, 'note', '')
         if note:
             at = getattr(shot, 'noteAt', shot.start + .15)
             k = pop((t - at) / .25)
             if t > at:
-                c.save(); c.translate(540, 292); c.scale(.7 + .3 * k, .7 + .3 * k); label(c, note, 0, 62, width=860); c.restore()
+                c.save(); c.translate(540, 292); c.scale(.7 + .3 * k, .7 + .3 * k); label(c, note, 0, 62, styles.SOFT.get(getattr(shot, 'world', 'navy'), '#FFE27A') if styles.bare() else '#FFFFFF', width=860); c.restore()
 
     def thing(self, c, p, t):
         s = p.state(t)
@@ -106,7 +133,7 @@ class Film(K.Film):
         c.save()
         c.translate(s.x, s.y + (40 * (1 - ease(s.enter)) if late else 0)); c.scale(s.size, s.size)
         al = (clamp(s.enter * 2) if late else 1) * (1 - s.leave) * s.__dict__.get('alpha', 1)
-        c.drawOval(K.oval(0, 6, 130, 18), fill('#000000', .28 * al))
+        c.drawOval(K.oval(0, 6, 130, 18), fill('#000000', (.12 if styles.bare() else .28) * al))
         if al < 1:
             c.saveLayerAlpha(None, round(255 * al))
         if s.__dict__.get('since', 9) < .28:

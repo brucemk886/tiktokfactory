@@ -5,6 +5,8 @@ import skia
 
 from ..scene_kit import box, dark, fill, light, line, mix, oval, poly, pose_at, rr, smooth, solve
 
+from . import styles
+
 INK = '#1B1622'
 BONE = '#F4F1EA'
 BODY = dict(torso=158, neck=10, headr=112, uarm=92, farm=86, thigh=112, shin=104, shw=24, hipw=15, foot=14)
@@ -30,6 +32,9 @@ def _filter(sigma, color):
 
 def sticker(c, bounds, paint, black=4.2, white=7.4):
     """贴纸描边：外圈白、内圈黑，再画本体。"""
+    if styles.bare():                                            # 白底上不需要白边
+        paint(c)
+        return
     r = skia.PictureRecorder()
     paint(r.beginRecording(bounds))
     pic = r.finishRecordingAsPicture()
@@ -42,6 +47,9 @@ def sticker(c, bounds, paint, black=4.2, white=7.4):
 
 def head(c, look, face, t, gray=0.0, blink=1.0, gaze=(0, 0)):
     """头中心在原点，半径约 112。"""
+    if styles.bare():
+        styles.head(c, look, face, t, gray, blink, gaze)
+        return
     skin, hair, style, _ = LOOKS[look]
     skin, hair = mix(skin, '#B9B9C2', gray), mix(hair, '#77777F', gray)
     k = line(INK, 6)
@@ -130,6 +138,8 @@ def _face(c, f, t, blink, gaze, gray, beard):
 
 def kid(c, pose, look='you', face='calm', t=0.0, turn=1, gray=0.0, blink=1.0, gaze=(0, 0), outline=True, hold=None):
     """原点在脚下，高约 620。hold 是手里拿的东西 (c, 关节)。"""
+    if styles.bare():
+        return styles.body(c, pose, look, face, t, turn, gray, blink, gaze, hold)
     j = solve(pose, BODY)
     scarf = mix(LOOKS[look][3], '#8A8A92', gray)
     bone = mix(BONE, '#A9A9B2', gray)

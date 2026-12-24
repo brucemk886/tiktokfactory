@@ -66,18 +66,18 @@ class Film(K.Film):
             if t < a or (out and t > out + .3):
                 continue
             al = ease((t - a) / .45 if a > shot.start else 1) * (1 - ease((t - out) / .3) if out else 1)
-            al, top = self.coat(c, 'symbol', None, al)
-            c.save()
-            c.translate(y.get('x', 540), y.get('y', 800) - 14 * k)
+            al, q, done = self.coat(c, 'symbol', None, al)
+            q.save()
+            q.translate(y.get('x', 540), y.get('y', 800) - 14 * k)
             z = y.get('size', 1.0) * (1 + .05 * k)
-            c.scale(z, z)
+            q.scale(z, z)
             if al < 1:
-                c.saveLayerAlpha(None, round(255 * al))
-            SYMBOLS[y['icon']](c, dict(u=t - a, t=t, at=y.get('at'), ink=self.shade, hot=self.ink))
+                q.saveLayerAlpha(None, round(255 * al))
+            SYMBOLS[y['icon']](q, dict(u=t - a, t=t, at=y.get('at'), ink=self.shade, hot=self.ink))
             if al < 1:
-                c.restore()
-            c.restore()
-            c.restoreToCount(top)
+                q.restore()
+            q.restore()
+            done()
         fade = linear((0, 1010), (0, 1240), [(0, BLACK, 0), (1, BLACK, 1)])       # 图标下半截淡进黑里
         fade.setBlendMode(skia.BlendMode.kDstOut)
         c.drawRect(box(0, 1010, self.W, self.H), fade)
@@ -96,20 +96,20 @@ class Film(K.Film):
             view, p = pose(now, t + a.seed, t - since, before, ease((t - since) / turn_for) if before else 1)
             p = dress(p, self.look_of(a.data.get('id')))
             late = a.data.get('at') is not None
-            al, top = self.coat(c, 'person', a.data.get('id'), (s.enter if late else 1) * (1 - s.leave))
-            c.save()
-            c.translate(s.x, GROUND); c.scale(s.size, s.size)
+            al, q, done = self.coat(c, 'person', a.data.get('id'), (s.enter if late else 1) * (1 - s.leave))
+            q.save()
+            q.translate(s.x, GROUND); q.scale(s.size, s.size)
             if al < 1:
-                c.saveLayerAlpha(None, round(255 * al))
+                q.saveLayerAlpha(None, round(255 * al))
             f = HANDS.get(s.tool)
-            c.save(); c.scale(s.turn, 1)
-            j = figure(c, view, p, self.ink, s.look, s.face, t, (lambda c, j: f(c, j, self.ink, t)) if f else None); c.restore()
+            q.save(); q.scale(s.turn, 1)
+            j = figure(q, view, p, self.ink, s.look, s.face, t, (lambda c, j: f(c, j, self.ink, t)) if f else None); q.restore()
             if s.fx:
-                c.save(); c.translate(j['head'][0] * s.turn, j['head'][1]); effect(c, s.fx, self.ink, t); c.restore()
+                q.save(); q.translate(j['head'][0] * s.turn, j['head'][1]); effect(q, s.fx, self.ink, t); q.restore()
             if al < 1:
-                c.restore()
-            c.restore()
-            c.restoreToCount(top)
+                q.restore()
+            q.restore()
+            done()
         self.props(c, shot, t, False)
         c.restore()
 
@@ -119,18 +119,37 @@ class Film(K.Film):
 
     def coat(self, c, part, who, al):
         """换了世界时开一层，收起来时整体换成那个世界的颜色。淡入淡出要放在换色之后，不然半透明会被当成暗色。
-        返回（还要在里面画的透明度，画完恢复到的层数）。"""
-        top = c.getSaveCount()
+        返回（还要在里面画的透明度，往哪张画布上画，画完要调用的收尾）。"""
         if not self.world:
-            return al, top
+            return al, c, lambda: None
         w = worlds.WORLDS[self.world]
         ink = self.look_of(who).get('ink') or w['ink'] if part == 'person' else (w['fire'] if who == 'flames' else w['hot']) if part == 'prop' else w['ink']
         area = box(0, 60, self.W, 1300) if part == 'symbol' else box(0, 560, self.W, GROUND + 60)
-        if al < 1:
-            c.saveLayerAlpha(area, round(255 * al))
-        c.saveLayer(area, worlds.coat(self.world, part, ink))
-        c.clear(K.col(BLACK))
-        return 1, top
+        rec = skia.PictureRecorder()
+        q = rec.beginRecording(box(0, 0, self.W, self.H))
+
+        def done():
+            """先画一张很小的看看东西占多大地方，再只在那一块上换色和描光，省掉空白处的计算。"""
+            pic = rec.finishRecordingAsPicture()
+            tiny = skia.Surface(self.W // 8, self.H // 8)
+            with tiny as d:
+                d.scale(.125, .125); d.drawPicture(pic)
+            a = tiny.makeImageSnapshot().toarray()[..., 3]
+            ys, xs = a.any(1).nonzero()[0], a.any(0).nonzero()[0]
+            if not len(ys):
+                return
+            tight = box(xs[0] * 8 - 56, ys[0] * 8 - 56, xs[-1] * 8 + 64, ys[-1] * 8 + 64)
+            if not tight.intersect(area):
+                return
+            c.save(); c.clipRect(tight)
+            if al < 1:
+                c.saveLayerAlpha(tight, round(255 * al))
+            c.saveLayer(tight, worlds.coat(self.world, part, ink))
+            c.clear(K.col(BLACK)); c.drawPicture(pic); c.restore()
+            if al < 1:
+                c.restore()
+            c.restore()
+        return 1, q, done
 
     def props(self, c, shot, t, behind):
         for y in getattr(shot, 'props', []):
@@ -138,16 +157,16 @@ class Film(K.Film):
             if (y['kind'] in BEHIND) != behind or t < a or (out and t > out + .3):
                 continue
             al = (ease((t - a) / .3) if a > shot.start else 1) * (1 - ease((t - out) / .3) if out else 1)
-            al, top = self.coat(c, *(('person', 'me') if y['kind'].startswith('bed') else ('prop', y['kind'])), al)      # 床上躺着的是主角
-            c.save(); c.translate(y.get('x', 540), GROUND); z = y.get('size', 1.0) * (1.28 if y['kind'] == 'clouds' and body.ME.get('big', 1) > 1.2 else 1); c.scale(z, z)      # 大头小人的念头离头远一点
+            al, q, done = self.coat(c, *(('person', 'me') if y['kind'].startswith('bed') else ('prop', y['kind'])), al)      # 床上躺着的是主角
+            q.save(); q.translate(y.get('x', 540), GROUND); z = y.get('size', 1.0) * (1.28 if y['kind'] == 'clouds' and body.ME.get('big', 1) > 1.2 else 1); q.scale(z, z)      # 大头小人的念头离头远一点
             if al < 1:
-                c.saveLayerAlpha(None, round(255 * al))
+                q.saveLayerAlpha(None, round(255 * al))
             front = y['kind'] in ('cube', 'stool') and any(m.startswith('stool') for p in shot.people for m in [p.base['move'], *(d.get('move', '') for d in p.steps)])
-            GROUNDS[y['kind']](c, mix(BLACK, self.ink, .42) if front else self.ink, t, t - a)      # 正面坐着时凳子暗一档，和腿分开
+            GROUNDS[y['kind']](q, mix(BLACK, self.ink, .42) if front else self.ink, t, t - a)      # 正面坐着时凳子暗一档，和腿分开
             if al < 1:
-                c.restore()
-            c.restoreToCount(top)
-            c.restore()
+                q.restore()
+            q.restore()
+            done()
 
     def transition(self, c, before, shot, t, k):
         """淡出再淡入，中间短暂叠在一起。"""

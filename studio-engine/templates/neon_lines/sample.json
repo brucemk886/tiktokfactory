@@ -1,0 +1,702 @@
+{
+ "schema": "studio-script/1",
+ "template": "neon-lines",
+ "title": "Holding back tears",
+ "language": "en",
+ "audio": {
+  "mode": "tts",
+  "voice": "am_puck"
+ },
+ "shots": [
+  {
+   "say": "Holding back tears because you're tough?",
+   "back": "field",
+   "stress": [
+    "tough?"
+   ],
+   "signs": [
+    {
+     "kind": "nerves",
+     "size": 1.15,
+     "x": 500,
+     "y": 760,
+     "alpha": 0.55
+    },
+    {
+     "kind": "head",
+     "inside": "brain",
+     "tears": 0.0,
+     "size": 1.22,
+     "x": 520,
+     "y": 830,
+     "do": [
+      {
+       "at": "@back",
+       "for": 0.4,
+       "size": 1.3
+      },
+      {
+       "at": "@tears",
+       "for": 0.2,
+       "tears": 1.0
+      },
+      {
+       "at": "@because",
+       "for": 0.3,
+       "inside": "storm",
+       "tears": 0.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Totally healthy? False, champ.",
+   "back": "floor",
+   "people": [
+    {
+     "pose": "hips",
+     "core": "",
+     "do": [
+      {
+       "at": "@healthy?",
+       "pose": "cheer"
+      },
+      {
+       "at": "@false,",
+       "pose": "slump",
+       "core": "knot",
+       "role": "warn"
+      }
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "kind": "check",
+     "at": "@totally",
+     "out": "@false,-0.05",
+     "x": 860,
+     "y": 330,
+     "size": 0.5
+    },
+    {
+     "kind": "check",
+     "at": "@false,",
+     "tick": 0.0,
+     "x": 860,
+     "y": 330,
+     "size": 0.62
+    }
+   ]
+  },
+  {
+   "say": "Everyone heard it growing up.",
+   "back": "floor",
+   "signs": [
+    {
+     "kind": "crowd",
+     "n": 5,
+     "gap": 220,
+     "size": 1.35,
+     "y": 1440
+    }
+   ]
+  },
+  {
+   "say": "Stop crying, or I'll give you something to cry about!",
+   "back": "field",
+   "people": [
+    {
+     "pose": "shield",
+     "x": 290,
+     "y": 1440,
+     "size": 1.15,
+     "do": [
+      {
+       "at": "@cry#1",
+       "pose": "heads",
+       "tears": 1.0
+      }
+     ]
+    },
+    {
+     "id": "mom",
+     "pose": "point",
+     "x": 770,
+     "y": 1440,
+     "size": 1.78,
+     "turn": -1,
+     "role": "warn",
+     "do": [
+      {
+       "at": "@something",
+       "pose": "hips"
+      }
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "kind": "wave",
+     "form": "jagged",
+     "role": "warn",
+     "at": "@stop",
+     "out": "@or",
+     "y": 330,
+     "size": 1.0,
+     "amp": 0.7
+    },
+    {
+     "kind": "bubble",
+     "text": "STOP|CRYING",
+     "role": "warn",
+     "at": "@or",
+     "x": 320,
+     "y": 262,
+     "size": 0.66
+    }
+   ]
+  },
+  {
+   "say": "And your dad: \"Boys don't cry,\" while crying at a football game.",
+   "back": "floor",
+   "people": [
+    {
+     "pose": "stop",
+     "role": "main",
+     "do": [
+      {
+       "at": "@boys",
+       "pose": "cross"
+      },
+      {
+       "at": "@while",
+       "pose": "sitheads",
+       "tears": 1.0,
+       "y": 1640
+      },
+      {
+       "at": "@football",
+       "pose": "cheer",
+       "tears": 1.0,
+       "y": 1480
+      }
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "kind": "football",
+     "at": "@football",
+     "x": 560,
+     "y": 420,
+     "size": 0.72
+    }
+   ]
+  },
+  {
+   "say": "Except, swallowing your feelings isn't just sad.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "body",
+     "glow": "throat",
+     "size": 1.06,
+     "y": 850,
+     "do": [
+      {
+       "at": "@feelings",
+       "glow": "chest"
+      },
+      {
+       "at": "@sad.",
+       "glow": "belly"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "It's also hard work for your body, and the reason is going to surprise you.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "gears",
+     "size": 1.25,
+     "y": 780,
+     "out": "@body,-0.05"
+    },
+    {
+     "kind": "body",
+     "at": "@body,-0.05",
+     "out": "@reason-0.1",
+     "glow": "chest",
+     "hot": "warn",
+     "size": 1.06,
+     "y": 850
+    },
+    {
+     "kind": "brain",
+     "at": "@reason-0.1",
+     "size": 1.15,
+     "y": 780,
+     "do": [
+      {
+       "at": "@surprise",
+       "zap": 1.0,
+       "size": 1.3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "When you hold a feeling in, even if your face looks perfectly calm, the feeling doesn't leave.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "lock",
+     "out": "@even-0.05",
+     "open": 1.0,
+     "size": 1.35,
+     "y": 820,
+     "do": [
+      {
+       "at": "@in,",
+       "for": 0.2,
+       "open": 0.0
+      }
+     ]
+    },
+    {
+     "kind": "head",
+     "at": "@even-0.05",
+     "out": "@feeling#2-0.1",
+     "inside": "calm",
+     "size": 1.25,
+     "x": 520,
+     "y": 830
+    },
+    {
+     "kind": "heart",
+     "at": "@feeling#2-0.1",
+     "cage": 1.0,
+     "size": 1.2,
+     "y": 790
+    }
+   ]
+  },
+  {
+   "say": "Your heart works harder.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "wave",
+     "form": "pulse",
+     "role": "warn",
+     "y": 800,
+     "size": 1.0,
+     "amp": 1.35,
+     "alpha": 0.8
+    },
+    {
+     "kind": "heart",
+     "size": 1.2,
+     "y": 760,
+     "rate": 1.0,
+     "do": [
+      {
+       "at": "@harder.",
+       "rate": 1.0,
+       "size": 1.42
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Your blood vessels tighten.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "vessel",
+     "size": 1.15,
+     "y": 780,
+     "do": [
+      {
+       "at": "@tighten.-0.15",
+       "for": 0.5,
+       "tight": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Your body hits the gas, while your face hits the brake.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "pedals",
+     "size": 1.05,
+     "y": 660,
+     "do": [
+      {
+       "at": "@gas,-0.15",
+       "for": 0.2,
+       "press": 0.5
+      },
+      {
+       "at": "@brake.-0.15",
+       "for": 0.2,
+       "press": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "So, does everyone do it? Pretty much.",
+   "back": "floor",
+   "signs": [
+    {
+     "kind": "crowd",
+     "n": 5,
+     "gap": 215,
+     "pose": "walk",
+     "mine": 2,
+     "heropose": "slump",
+     "hero": "main",
+     "size": 1.38,
+     "y": 1440
+    },
+    {
+     "kind": "neon",
+     "text": "YES",
+     "at": "@pretty",
+     "y": 360,
+     "size": 0.9
+    }
+   ]
+  },
+  {
+   "say": "But there's one thing nobody tells you.",
+   "back": "none",
+   "signs": [
+    {
+     "kind": "tunnel",
+     "out": "@one-0.05"
+    },
+    {
+     "kind": "door",
+     "at": "@one-0.05",
+     "size": 1.25,
+     "y": 800,
+     "shut": 1.0,
+     "do": [
+      {
+       "at": "@nobody",
+       "for": 0.7,
+       "shut": 0.25
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Before we get to it: if you don't like learning something new every day, don't hit follow, and let everyone else enjoy it.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "network",
+     "out": "@don't#1-0.05"
+    },
+    {
+     "kind": "head",
+     "at": "@don't#1-0.05",
+     "out": "@don't#2-0.05",
+     "inside": "gears",
+     "hue": "good",
+     "size": 1.22,
+     "x": 520,
+     "y": 830
+    },
+    {
+     "kind": "neon",
+     "text": "FOLLOW",
+     "at": "@don't#2-0.05",
+     "out": "@let-0.05",
+     "y": 780,
+     "size": 1.0
+    },
+    {
+     "kind": "crowd",
+     "at": "@let-0.05",
+     "role": "alt",
+     "n": 5,
+     "gap": 225,
+     "pose": "cheer",
+     "size": 1.3,
+     "y": 1440
+    }
+   ]
+  },
+  {
+   "say": "Actually, hiding a feeling takes so much brain power, that you remember less of what people just told you.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "head",
+     "inside": "lock",
+     "hue": "warn",
+     "out": "@takes-0.05",
+     "size": 1.25,
+     "x": 520,
+     "y": 830
+    },
+    {
+     "kind": "brain",
+     "at": "@takes-0.05",
+     "out": "@remember-0.1",
+     "size": 1.2,
+     "y": 740,
+     "zap": 1.0
+    },
+    {
+     "kind": "battery",
+     "at": "@power,-0.2",
+     "out": "@remember-0.1",
+     "x": 540,
+     "y": 420,
+     "size": 0.36,
+     "level": 1.0,
+     "do": [
+      {
+       "at": "@power,",
+       "for": 0.7,
+       "level": 0.2
+      }
+     ]
+    },
+    {
+     "kind": "brain",
+     "at": "@remember-0.1",
+     "size": 1.25,
+     "y": 780,
+     "do": [
+      {
+       "at": "@less",
+       "for": 1.2,
+       "drain": 0.85
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "And it's contagious.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "contagion",
+     "size": 0.88,
+     "y": 660,
+     "do": [
+      {
+       "at": "@contagious.-0.1",
+       "for": 0.9,
+       "spread": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "In one study, when one person hid their feelings, the stranger they were talking to had their blood pressure go up too.",
+   "back": "field",
+   "people": [
+    {
+     "id": "a",
+     "pose": "stand",
+     "x": 290,
+     "y": 1440,
+     "size": 1.45,
+     "core": "",
+     "do": [
+      {
+       "at": "@hid",
+       "pose": "selfhug",
+       "core": "knot"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "pose": "hello",
+     "x": 790,
+     "y": 1440,
+     "size": 1.45,
+     "turn": -1,
+     "role": "alt",
+     "at": "@stranger",
+     "do": [
+      {
+       "at": "@talking",
+       "pose": "think"
+      },
+      {
+       "at": "@pressure",
+       "pose": "heads",
+       "core": "heart"
+      }
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "kind": "radar",
+     "out": "@person-0.05",
+     "x": 560,
+     "y": 440,
+     "size": 0.72
+    },
+    {
+     "kind": "gauge",
+     "at": "@blood",
+     "x": 790,
+     "y": 330,
+     "size": 0.52,
+     "level": 0.2,
+     "do": [
+      {
+       "at": "@go",
+       "for": 0.7,
+       "level": 0.95
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "So what works better? Say it.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "spiral",
+     "size": 1.05,
+     "y": 780,
+     "out": "@say-0.05"
+    },
+    {
+     "kind": "head",
+     "at": "@say-0.05",
+     "inside": "wave",
+     "hue": "good",
+     "size": 1.12,
+     "x": 430,
+     "y": 830
+    },
+    {
+     "kind": "neon",
+     "text": "SAY IT",
+     "at": "@it.",
+     "y": 250,
+     "size": 0.62
+    }
+   ]
+  },
+  {
+   "say": "Putting a feeling into words helps calm the alarm in your brain.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "wave",
+     "form": "voice",
+     "role": "good",
+     "out": "@helps-0.05",
+     "y": 780,
+     "size": 1.05
+    },
+    {
+     "kind": "siren",
+     "at": "@helps-0.05",
+     "out": "@in-0.05",
+     "size": 1.2,
+     "y": 800,
+     "do": [
+      {
+       "at": "@alarm",
+       "for": 0.3,
+       "on": 0.0
+      }
+     ]
+    },
+    {
+     "kind": "head",
+     "at": "@in-0.05",
+     "inside": "calm",
+     "size": 1.25,
+     "x": 520,
+     "y": 830
+    }
+   ]
+  },
+  {
+   "say": "So next time your eyes get wet, that's not weakness.",
+   "back": "field",
+   "signs": [
+    {
+     "kind": "eye",
+     "size": 1.2,
+     "y": 760,
+     "do": [
+      {
+       "at": "@wet,-0.1",
+       "for": 0.2,
+       "tears": 1.0
+      }
+     ]
+    },
+    {
+     "kind": "neon",
+     "text": "NOT WEAK",
+     "at": "@not",
+     "y": 330,
+     "size": 0.72
+    }
+   ]
+  },
+  {
+   "say": "That's your body letting go of the brake.",
+   "back": "floor",
+   "people": [
+    {
+     "pose": "slump",
+     "core": "knot",
+     "do": [
+      {
+       "at": "@letting",
+       "pose": "arms_out",
+       "core": "heart"
+      },
+      {
+       "at": "@brake.",
+       "pose": "up"
+      }
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "kind": "rings",
+     "at": "@letting",
+     "role": "good",
+     "y": 720,
+     "size": 0.9,
+     "alpha": 0.55
+    }
+   ]
+  }
+ ]
+}

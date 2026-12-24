@@ -64,3 +64,9 @@
 - A storyboard no longer needs a `cast` for people that the sets dress (`boardProblem` accepts them, and `doubles` for the small figures on a phone screen in template 1).
 - `ink` of template 3 is empty by default: a colour there would override the set.
 - `rank` and `tier` in `registry.js` hold the owner's data ranking of 2026-12-24: main 2, 14, 4; trial 13, 18, 3; paused 1, 5. The template page and the film dialog follow it. A paused template is only offered last; it can still be filmed.
+
+## Follow-up: neon lines, white versions of the emotion atlas
+
+- `neon-lines` (8, trial, 9:16) draws glowing people, brains and waves. Its shots hold `signs` and `people`; `signProblem` in `scripts/studio-script.js` checks them, including values that a sign's `about` lists as `key：a | b`.
+- `emotion-atlas` has four sets; three of them are on white, like most hits of this style.
+- `scene_kit/glow.py` adds the glow on pixel arrays. It reuses its arrays, so one process must not draw two frames at once.

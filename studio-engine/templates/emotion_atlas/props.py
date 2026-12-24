@@ -5,17 +5,29 @@ import skia
 
 from ..scene_kit import (box, clamp, dark, ease, fill, fit, font, heart_path, lerp, light, line, linear, mix, noise, oval, poly, pop, pose_at, radial, rr, smooth, text)
 from .icons import ICONS, bust
+from . import styles
 from .kid import INK, LOOKS, NAMES, head, kid, sticker
+from .places import SCENES, place
 
 HAND, FAT = 'GochiHand-Regular', 'TitanOne-Regular'
 
 
 def glow(c, x, y, r, h, a=.5):
+    if styles.bare():
+        return
     c.drawCircle(x, y, r, radial((x, y), r, [(0, h, a), (.45, h, a * .38), (1, h, 0)]))
+
+
+def day(night, white):
+    """同一处颜色：深色版用 night，白底版用 white。"""
+    return white if styles.bare() else night
 
 
 def frame_box(c, w, h, color, k=1.0):
     """双线边框的小画面。"""
+    if styles.bare():
+        c.drawRRect(rr(-w, -h, w, h, 22), fill(mix(color, '#FFFFFF', .80))); c.drawRRect(rr(-w, -h, w, h, 22), line(INK, 8))
+        return
     c.drawRRect(rr(-w - 10, -h - 10, w + 10, h + 10, 20), fill('#FFFFFF')); c.drawRRect(rr(-w - 5, -h - 5, w + 5, h + 5, 17), fill(INK))
     c.drawRRect(rr(-w, -h, w, h, 13), fill('#FFFFFF')); c.drawRRect(rr(-w + 4, -h + 4, w - 4, h - 4, 10), radial((0, 0), max(w, h) * 1.35, [(0, color, 1), (1, dark(color, .62), 1)]))
 
@@ -23,6 +35,11 @@ def frame_box(c, w, h, color, k=1.0):
 def label(c, s, y, size=46, ink='#FFFFFF', plate=INK, edge='#FFFFFF', width=420):
     f = fit(HAND, size, s, width)
     w = f.measureText(s) / 2 + size * .42
+    if styles.bare():
+        if ink == '#FFFFFF':                                         # 白底上直接写黑字，外面留一圈白
+            text(c, s, 0, y + size * .27, f, line('#FFFFFF', 14)); text(c, s, 0, y + size * .27, f, fill(INK))
+            return
+        ink, plate, edge = INK, ink if plate == INK else plate, INK
     c.drawRRect(rr(-w - 4, y - size * .62 - 4, w + 4, y + size * .62 + 4, size * .7), fill(edge)); c.drawRRect(rr(-w, y - size * .62, w, y + size * .62, size * .66), fill(plate))
     text(c, s, 0, y + size * .27, f, fill(ink))
 
@@ -38,16 +55,29 @@ def burst(s):
 def title(c, s, t, film):
     k = burst(s); c.translate(0, 56); c.scale(k, k); c.translate(0, -56)
     for i, row in enumerate(s.lines):
-        text(c, row, 0, i * 112, fit(HAND, 116, row, 960), fill('#FFFFFF'))
+        text(c, row, 0, i * 112, fit(HAND, 116, row, 960), fill(INK if styles.bare() else '#FFFFFF'))
 
 
 def panel(c, s, t, film):
-    """图鉴里的一格：小人加一个场景。scene: window hall cactus map。burst 弹出，labelAt 名字单独弹出"""
+    """图鉴里的一格：小人加一个场景。scene 可写 window hall cactus map，或 places.py 里的任意通用场景；icon 是右上角的图案，look 是谁，pal 是右边的第二个人。
+    burst 弹出，labelAt 名字单独弹出"""
     k = burst(s); c.scale(k, k)
+    if styles.bare():
+        styles.cell(c, s, t, film.blink(t, s.x), ICONS)
+        name = pop((t - s.labelAt) / .3) if s.labelAt >= 0 else 1
+        if name > 0:
+            c.save(); c.translate(0, 236); c.scale(name, name); text(c, s.label, 0, 18, fit(HAND, 66, s.label, 440), fill(INK)); c.restore()
+        return
     c.save()
     frame_box(c, 214, 190, s.hue)
     c.save(); c.clipRRect(rr(-210, -186, 210, 186, 10), doAntiAlias=True)
-    if s.scene == 'window':
+    if s.scene in SCENES:
+        c.save(); c.translate(0, 150); c.scale(.34, .34); SCENES[s.scene](c, s, t); c.restore()
+        if s.pal:
+            c.save(); c.translate(104, 330); c.scale(.72, .72); kid(c, pose_at(s.palPose, t), s.pal, s.palFace, t, -1, blink=film.blink(t, s.x + 9), gaze=(.9, .1)); c.restore()
+        if s.icon:
+            c.save(); c.translate(134, -106 + 5 * math.sin(t * 2.4)); c.drawCircle(0, 0, 62, fill(INK, .78)); c.drawCircle(0, 0, 62, line('#FFFFFF', 5)); c.scale(.74, .74); ICONS[s.icon](c, t, ''); c.restore()
+    elif s.scene == 'window':
         for i in range(6):
             x, y = 44 + (i % 2) * 78, -128 + (i // 2) * 92
             c.drawRRect(rr(x, y, x + 62, y + 74, 6), fill('#FFD98A' if math.sin(t * .8 + i * 2) > -.5 else '#4A4F86'))
@@ -70,7 +100,7 @@ def panel(c, s, t, film):
             c.drawCircle(x, y, 9, fill('#E4576B')); c.drawPath(poly((x - 8, y + 4), (x + 8, y + 4), (x, y + 22)), fill('#E4576B'))
         c.drawPath(smooth([(-70, 60), (-20, 10), (20, 40), (66, -50)]), line('#4E9FE0', 6)); c.restore()
     c.save(); c.translate(-92, 330); c.scale(.80, .80)
-    kid(c, pose_at(s.pose, t), 'you', s.face, t, blink=film.blink(t, s.x), gaze=(.9, .1)); c.restore()
+    kid(c, pose_at(s.pose, t), s.look, s.face, t, blink=film.blink(t, s.x), gaze=(.9, .1)); c.restore()
     c.restore(); c.restore()
     k = pop((t - s.labelAt) / .3) if s.labelAt >= 0 else 1
     if k > 0:
@@ -79,7 +109,7 @@ def panel(c, s, t, film):
 
 def city(c, s, t, film):
     """远处的桥、山坡和亮着灯的楼。"""
-    for layer, (h, base) in enumerate((('#3A2A5E', 0), ('#291D48', 70))):
+    for layer, (h, base) in enumerate(((day('#3A2A5E', '#DDE4F1'), 0), (day('#291D48', '#C6D1E6'), 70))):
         x, i = -820, 0
         while x < 820:
             w, hh = 84 + 90 * noise(i, layer + 17), 170 + 300 * noise(i, layer + 29)
@@ -94,9 +124,9 @@ def city(c, s, t, film):
 
 
 def road(c, s, t, film):
-    c.drawRect(box(-900, 0, 900, 1200), fill('#1C1626')); c.drawLine(-900, 0, 900, 0, line('#6B5F86', 5))
+    c.drawRect(box(-900, 0, 900, 1200), fill(day('#1C1626', '#ECEEF3'))); c.drawLine(-900, 0, 900, 0, line(day('#6B5F86', INK), 5))
     for i in range(12):
-        c.drawRect(box(-900 + i * 170, 128, -800 + i * 170, 138), fill('#E9E2F2', .75))
+        c.drawRect(box(-900 + i * 170, 128, -800 + i * 170, 138), fill(day('#E9E2F2', '#AEB6C6'), .75))
 
 
 def car(c, s, t, film):
@@ -161,11 +191,11 @@ def card(c, s, t, film):
     """挂着的小画面：图标加一行字。"""
     k = pop(s.enter)
     c.rotate((-3 if s.x < 540 else 3) + 1.5 * math.sin(t * 1.5 + s.seed)); c.scale(k, k)
-    c.drawLine(0, -900, 0, -122, line('#FFFFFF', 3, .4)); frame_box(c, 128, 112, s.hue); c.drawRRect(rr(-16, -140, 16, -104, 5), fill('#E9B872')); c.drawRRect(rr(-16, -140, 16, -104, 5), line(INK, 4))
+    c.drawLine(0, -900, 0, -122, line(INK if styles.bare() else '#FFFFFF', 3, .8 if styles.bare() else .4)); frame_box(c, 128, 112, s.hue); c.drawRRect(rr(-16, -140, 16, -104, 5), fill('#E9B872')); c.drawRRect(rr(-16, -140, 16, -104, 5), line(INK, 4))
     def ic(c):
         c.save(); c.scale(1.35, 1.35); ICONS[s.icon](c, t, ''); c.restore()
     sticker(c, skia.Rect(-120, -110, 120, 110), ic, 3.2, 0)
-    label(c, s.label, 128, 42, width=250)
+    label(c, s.label, 134 if styles.bare() else 128, 56 if styles.bare() else 42, width=270 if styles.bare() else 250)
 
 
 def ribbon(c, s, t, film):
@@ -255,14 +285,14 @@ def stars_people(c, s, t, film):
     for i in range(3):
         x = (i - 1) * 270
         k = clamp(s.u / .35 - i * .35)
-        c.drawCircle(x, -122, 38, line('#FFF3C4', 4, .7 * clamp(k * 2)))
+        c.drawCircle(x, -122, 38, line(day('#FFF3C4', '#D9982A'), 4, .7 * clamp(k * 2)))
         for n, (a, b) in enumerate((((0, -84), (0, 50)), ((0, 50), (-46, 140)), ((0, 50), (46, 140)), ((0, -40), (-135, 10)), ((0, -40), (135, 10)))):
             q = clamp(k * 3 - n * .4)
             if q > 0:
-                c.drawLine(a[0] + x, a[1], lerp(a[0], b[0], q) + x, lerp(a[1], b[1], q), line('#FFF3C4', 4, .6))
+                c.drawLine(a[0] + x, a[1], lerp(a[0], b[0], q) + x, lerp(a[1], b[1], q), line(day('#FFF3C4', '#D9982A'), 4, .6))
         for n, (px, py) in enumerate(man):
             if k * 8 > n:
-                glow(c, px + x, py, 40, '#FFF3C4', .8 + .2 * math.sin(t * 3 + n)); c.drawCircle(px + x, py, 8, fill('#FFFFFF'))
+                glow(c, px + x, py, 40, day('#FFF3C4', '#D9982A'), .8 + .2 * math.sin(t * 3 + n)); c.drawCircle(px + x, py, 8, fill('#FFFFFF'))
 
 
 def orbit(c, s, t, film, front):
@@ -334,10 +364,11 @@ def tower(c, s, t, film):
             i = abs(q * 7 + r * 13)
             mine = q == 0 and r == 0 and not s.extra
             c.save(); c.scale(s.zoom, s.zoom); c.translate(x, y)
-            c.drawRect(box(-W_ / 2, -H_ / 2, W_ / 2, H_ / 2), fill('#2A2140' if (q + r) % 2 else '#2E2447'))
+            c.drawRect(box(-W_ / 2, -H_ / 2, W_ / 2, H_ / 2), fill(day('#2A2140', '#F4EFE6') if (q + r) % 2 else day('#2E2447', '#ECE5D9')))
             lit = clamp((s.u - .1 - noise(i, 3) * .9) / .3) if not mine else 1
             hue = ('#5B4A8C', '#8C5A3C', '#3C7A6E', '#8C3F5C', '#3F5F9C')[i % 5]
-            c.drawRRect(rr(-98, -112, 98, 106, 8), fill('#FFFFFF' if mine else '#B9AFCF')); c.drawRRect(rr(-91, -105, 91, 99, 5), fill(mix('#15101F', '#D98A3C' if mine else hue, lit)))
+            hue = day(hue, light(hue, .62))
+            c.drawRRect(rr(-98, -112, 98, 106, 8), fill(day('#FFFFFF', INK) if mine else day('#B9AFCF', '#8D86A0'))); c.drawRRect(rr(-91, -105, 91, 99, 5), fill(mix(day('#15101F', '#D3DAE6'), '#D98A3C' if mine else hue, lit)))
             if lit > .3:
                 c.save(); c.clipRRect(rr(-91, -105, 91, 99, 5), doAntiAlias=True); glow(c, 0, -90, 190, '#FFE3A8', .5 * lit)
                 c.save(); c.translate(-34 if not mine and s.extra else 0, 160); c.scale(.42, .42)
@@ -436,8 +467,8 @@ def badge(c, s, t, film):
     sticker(c, skia.Rect(-90, -90, 90, 90), lambda c: ICONS['star'](c, t, ''), 3.4, 5)
 
 
-PROPS = {f.__name__: f for f in (title, panel, city, road, car, mirror, tagline, card, ribbon, crossing, typewriter, tome, campfire, stars_people, orbit_back, orbit_front, frame, camera, tower,
+PROPS = {f.__name__: f for f in (place, title, panel, city, road, car, mirror, tagline, card, ribbon, crossing, typewriter, tome, campfire, stars_people, orbit_back, orbit_front, frame, camera, tower,
                                  cafe, selfie, thought, tag, shock, spot, badge)}
-DEFAULTS = {'orbit_back': dict(gray=0.0), 'orbit_front': dict(gray=0.0), 'camera': dict(aim=1.0), 'tower': dict(zoom=1.0, extra=0, pose='hello'), 'title': dict(burst=False), 'car': dict(far=False, brake=0.0, hue='#E4576B', rider='', face='flat', shape='mini'),
+DEFAULTS = {'place': dict(y=1300, scene='home', board='', people=True, work=0.0, alert=1.0), 'orbit_back': dict(gray=0.0), 'orbit_front': dict(gray=0.0), 'camera': dict(aim=1.0), 'tower': dict(zoom=1.0, extra=0, pose='hello'), 'title': dict(burst=False), 'car': dict(far=False, brake=0.0, hue='#E4576B', rider='', face='flat', shape='mini'),
             'mirror': dict(face='flat', look=0.0), 'tagline': dict(dx=0, dy=80, text=''), 'card': dict(hue='#2C3568', label=''), 'tag': dict(sub='hello, my name is', text='???'), 'ribbon': dict(sub=''),
-            'panel': dict(burst=False, labelAt=-1, scene='window', pose='reach', face='wow', hue='#2F4FB0', label='')}
+            'panel': dict(look='you', pal='', palPose='hello', palFace='happy', icon='', board='', people=False, work=1.0, alert=1.0, burst=False, labelAt=-1, scene='window', pose='reach', face='wow', hue='#2F4FB0', label='')}

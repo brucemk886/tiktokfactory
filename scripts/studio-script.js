@@ -113,8 +113,33 @@ function showProblem(shot, template, board) {
   return '';
 }
 
+/** The values that the description of a sign lists for a parameter: "form：sine | jagged | flat". */
+const listed = (about, key) => (about.match(new RegExp(`${key}：([^；。]*\\|[^；。]*)`))?.[1] || '').split('|').map((part) => part.trim().split(' ')[0]).filter(Boolean);
+
+/** Checks for templates whose shots hold drawn `signs` with parameters and posed `people` (neon lines). */
+function signProblem(shot, template) {
+  const list = (value) => (Array.isArray(value) ? value : []);
+  if (![undefined, 'field', 'floor', 'none'].includes(shot.back)) return `用了模板没有的背景 ${shot.back}`;
+  for (const item of [...list(shot.signs), ...list(shot.people)]) {
+    const person = list(shot.people).includes(item), sign = !person && Object.hasOwn(template.signs, item?.kind) && template.signs[item.kind];
+    if (!person && !sign) return `用了模板没有的元素 ${item?.kind}`;
+    const name = person ? '人物' : `元素 ${item.kind}`;
+    for (const step of [item, ...list(item.do)]) {
+      if (step !== item && step?.at === undefined) return `的${name} 有动作没写时间 at`;
+      for (const key of ['role', 'hot', 'hue', 'hero']) if (step[key] !== undefined && !Object.hasOwn(template.roles, step[key])) return `的${name} 用了模板没有的颜色 ${step[key]}`;
+      for (const key of ['pose', 'heropose']) if (step[key] && !template.poses.includes(step[key])) return `用了模板没有的动作 ${step[key]}`;
+      if (person && !['', undefined, 'heart', 'knot', 'alarm'].includes(step.core)) return `的人物胸口用了模板没有的 ${step.core}`;
+      for (const [key, usual] of Object.entries(sign?.params || {})) {
+        const names = typeof usual === 'string' && step[key] !== undefined ? listed(sign.about, key) : [];
+        if (names.length && !names.includes(step[key])) return `的${name} 用了没有的 ${key} ${step[key]}`;
+      }
+    }
+  }
+  return '';
+}
+
 /** The check that fits a template, by what its shots are made of. */
-const checkFor = (template) => (template?.shot?.show ? showProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
+const checkFor = (template) => (template?.shot?.show ? showProblem : template?.roles && template.signs ? signProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
 
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
