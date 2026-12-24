@@ -1,5 +1,7 @@
 # Current State
 
+- Extra Windows computers can draw studio films from a copied folder. They fetch the live engine by themselves. See docs/STUDIO-NODES.md.
+
 - 效果排名 (`/psychology-studio-results`, API `studio.results.list`) ranks films published from the template library by template, opening and characters. See docs/handoffs/2026-12-24-studio-results.md.
 
 - Psychology center is a factory of video templates (`studio-engine/`, Python) and a copy library: any text in any template, 9:16 and 16:9, original audio or free AI voice, fed by daily hits (their copy is usable at once on 视频文案, hits without copy have a tab there, new styles wait for a decision on 视频模板; the separate 爆款监控 page is gone). Copy has short/long tabs and shows the original video's latest numbers; templates have vertical/horizontal tabs. Templates 1–4, 13, 14 and 18 are ready. 1, 2, 3, 13 and 14 rotate through four sets of characters each; `rank`/`tier` in `studio-engine/registry.js` order them by play data. The ten old quiz templates are removed (0108); series, versions, plans and YouTube episodes are out of the menu. See docs/handoffs/2026-12-23-studio-library.md and docs/handoffs/2026-12-23-hits-and-copy-tabs.md. The copy page is a filtered table; remixes are requests that any AI claims and hands in through the API; the factory writes none itself. Storyboards come from KIE at once or from any AI that claims the waiting film: docs/handoffs/2026-12-23-copy-page-and-remixes.md.

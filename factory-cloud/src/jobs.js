@@ -514,6 +514,12 @@ async function handleWorkerApi(request, env, url, ctx) {
   if (method === "POST" && pathname === "/api/worker/claim") {
     const payload = await readJson(request).catch(() => ({}));
     const workerId = String(payload.workerId || request.headers.get("x-factory-worker") || "worker").slice(0, 80);
+    if (payload.studioNode === true) {
+      // A node draws with a copy of the engine. An outdated copy gets no film, only the version to fetch.
+      const engine = await studioBundleVersion(env);
+      if (!engine || payload.studioVersion !== engine) return json({ job: null, studioVersion: engine });
+    }
+    if (payload.studioEngine === true && payload.lane !== "publish") await requeueLostStudioFilms(env.DB);
     const filter = claimTypeFilter(payload);
     const job = await env.DB.prepare(`
       SELECT * FROM factory_jobs WHERE status = 'queued' AND available_at <= ?${filter.sql} ORDER BY created_at LIMIT 1
@@ -561,6 +567,12 @@ async function handleWorkerApi(request, env, url, ctx) {
     return json({ job: workerCopy });
   }
 
+  if (method === "GET" && pathname === "/api/worker/studio-engine") {
+    const bundle = await env.ASSETS?.fetch(new Request(new URL("/studio-node/bundle.json.gz", url)));
+    if (!bundle?.ok) return errorJson("出片程序包还没有随工厂一起部署。", 503);
+    return new Response(bundle.body, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
+  }
+
   const jobMatch = pathname.match(/^\/api\/worker\/jobs\/([^/]+)$/);
   if (method === "GET" && jobMatch) {
     const job = await getJob(env.DB, decodeURIComponent(jobMatch[1]));
@@ -574,6 +586,7 @@ async function handleWorkerApi(request, env, url, ctx) {
     const current = await getJob(env.DB, jobId);
     if (!current) return errorJson("任务不存在。", 404);
     if (isCancelledJob(current)) return json({ ok: true, cancelled: true });
+    if (takenFromStudioNode(current, request)) return json({ ok: true, cancelled: true });
     const body = await readJson(request);
     const stamp = now();
     await env.DB.prepare(`
@@ -602,6 +615,7 @@ async function handleWorkerApi(request, env, url, ctx) {
     const jobId = safeId(decodeURIComponent(completeMatch[1]));
     const current = await getJob(env.DB, jobId);
     if (!current) return errorJson("任务不存在。", 404);
+    if (takenFromStudioNode(current, request)) return json({ ok: true, duplicate: true });
     const psychologyAttempt=isPsychologyPublishAttempt(current)||current.type==='psychology-video-cleanup';
     if(psychologyAttempt && current.status!=='running')return json({ok:true,duplicate:true});
     if(psychologyAttempt && current.worker_id!==request.headers.get('x-factory-worker'))return errorJson('只能由接单工人完成任务。',409);
@@ -743,6 +757,36 @@ export function hasOwnKeys(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0;
 }
 
+// Studio nodes are extra computers that only draw films (scripts/studio-node). Their ids start with this.
+const STUDIO_NODE_PREFIX = "studio-";
+// A node reports every 20 seconds while it works, so this long without a word means it was switched off.
+export const STUDIO_NODE_LOST_MS = 10 * 60 * 1000;
+
+async function studioBundleVersion(env) {
+  const response = await env.ASSETS?.fetch(new Request("https://assets.local/studio-node/version.json"));
+  return response?.ok ? String((await response.json()).version || "") : "";
+}
+
+async function requeueLostStudioFilms(db) {
+  const { results } = await db.prepare(`
+    SELECT * FROM factory_jobs WHERE type = 'psychology-studio-render' AND status = 'running' AND worker_id LIKE '${STUDIO_NODE_PREFIX}%' AND updated_at < ? LIMIT 20
+  `).bind(now() - STUDIO_NODE_LOST_MS).all();
+  for (const job of results || []) {
+    const message = "出片电脑断线，已重新排队";
+    const changed = await db.prepare(`
+      UPDATE factory_jobs SET status = 'queued', worker_id = '', claimed_at = 0, percent = 1, message = ?, updated_at = ?
+      WHERE id = ? AND status = 'running' AND worker_id = ? AND updated_at = ?
+    `).bind(message, now(), job.id, job.worker_id, job.updated_at).run();
+    if (changed.meta?.changes) await (await import('./psychology-studio.js')).syncStudioRenderFromJob(db, { ...job, status: "queued", percent: 1, message });
+  }
+}
+
+// True for a node that comes back after its film was given to another computer.
+function takenFromStudioNode(job, request) {
+  const worker = String(request.headers.get("x-factory-worker") || "");
+  return job.type === "psychology-studio-render" && worker.startsWith(STUDIO_NODE_PREFIX) && worker !== job.worker_id;
+}
+
 const CLAIM_TYPE_LIMIT = 20;
 const OFFICIAL_PUBLISH_TYPE = "official-publish";
 
@@ -776,6 +820,11 @@ export function claimTypeFilter(payload = {}) {
   if(payload.psychologyStudioRender!==true)sql += " AND type<>'psychology-studio-render'";
   // Older renderers cannot run the Python studio engine.
   if(payload.studioEngine!==true)sql += " AND NOT (type='psychology-studio-render' AND COALESCE(json_extract(payload_json,'$.spec.kind'),'') IN ('film','listen'))";
+  // Studio nodes only draw films, and only those with an AI voice when they carry the voice program.
+  if(payload.studioNode===true){
+    sql += " AND type='psychology-studio-render' AND json_extract(payload_json,'$.spec.kind')='film'";
+    if(payload.studioVoice!==true)sql += " AND COALESCE(json_extract(payload_json,'$.spec.script.audio.mode'),'')='original'";
+  }
   if(payload.psychologyPublishRetry!==true)sql += " AND type<>'psychology-publish-submit'";
   const binds = [];
   if (types.length) {
