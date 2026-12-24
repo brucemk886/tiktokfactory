@@ -143,6 +143,17 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', '共 13 条');
   assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
   await shot('page');
+  await on('Extra 8', '[data-do=film]');
+  await page.waitForSelector('dialog [name=writer]');
+  await page.select('dialog [name=writer]', 'wait');
+  assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
+  await shot('waiting-dialog');
+  await press('dialog [data-submit]');
+  await has('等 AI 写画面，写好后自动出片');
+  const { task } = await api('/board-tasks/claim', {});
+  await open('/psychology-studio-scripts', 'AI 在写画面');
+  assert.equal((await api(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
+  await open('/psychology-studio-scripts', '排队中');
   await press('.lb-pager [data-page="2"]');
   await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);

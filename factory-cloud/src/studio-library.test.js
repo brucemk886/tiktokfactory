@@ -319,3 +319,47 @@ test('any AI claims a remix, and the original stays', async (t) => {
   await call(`/scripts/${id}/remove`, { revision: 1 });
   assert.equal((await call('/remixes/claim', {})).remix, null, 'removing the text withdraws its request');
 });
+
+test('a film waits for the storyboard that any AI writes', async (t) => {
+  const { call, sqlite, env } = await setup(t), item = (scriptId, ratios) => ({ scriptId, template: 'stickman-story', ratios });
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
+  const order = (ratios) => call('/renders', { boards: 'wait', items: [item(id, ratios)] });
+  const first = await order(['9:16']);
+  assert.deepEqual([first.status, first.created.length, first.waiting.length], [201, 0, 1]);
+  assert.deepEqual((await order(['16:9'])).waiting, first.waiting, 'one task for both ratios');
+  assert.equal((await call('/scripts?film=busy')).total, 1);
+  assert.equal((await call('/scripts?film=none')).total, 0);
+  const { task } = await call('/board-tasks/claim', { writer: 'gpt' });
+  assert.deepEqual([task.id, task.ratios], [first.waiting[0], ['9:16', '16:9']]);
+  assert.ok(task.prompt.includes(NARRATION) && task.prompt.includes('RULES') && task.prompt.includes('EXAMPLE'));
+  assert.equal((await call('/board-tasks/claim', {})).task, null);
+  assert.equal((await call('/scripts/' + id)).script.boardTask.status, 'writing');
+  const finish = (body, taskId = task.id) => call(`/board-tasks/${taskId}/finish`, body);
+  assert.match((await finish({ board: { ...BOARD, shots: BOARD.shots.slice(1) } })).error, /对不上/);
+  assert.match((await finish({})).error, /shots/);
+  assert.equal((await call('/renders')).renders.length, 0);
+  assert.equal((await finish({ board: BOARD })).created.length, 2);
+  assert.equal((await finish({ board: BOARD })).status, 409, 'handed in once');
+  assert.deepEqual((await call('/renders')).renders.map((row) => row.ratio).sort(), ['16:9', '9:16']);
+
+  // A storyboard written directly also releases the film; a removed text withdraws its task.
+  const second = (await call('/scripts', { narration: NARRATION })).id, third = (await call('/scripts', { narration: NARRATION })).id;
+  await call('/renders', { boards: 'wait', items: [item(second, ['9:16']), item(third, ['9:16'])] });
+  await call(`/scripts/${second}/boards/stickman-story`, { board: BOARD }, 'PUT');
+  assert.equal((await call('/renders?scriptId=' + second)).renders.length, 1);
+  await call(`/scripts/${third}/remove`, { revision: 1 });
+  assert.equal((await call('/board-tasks/claim', {})).task, null);
+
+  // A text that went back to draft meanwhile keeps the storyboard and says why it is not filmed.
+  const fourth = (await call('/scripts', { narration: NARRATION })).id;
+  await call('/renders', { boards: 'wait', items: [item(fourth, ['9:16'])] });
+  await call('/scripts/' + fourth, { revision: 1, status: 'draft' }, 'PATCH');
+  const { task: late } = await call('/board-tasks/claim', {});
+  assert.match((await finish({ board: BOARD }, late.id)).error, /审核/);
+  const { script } = await call('/scripts/' + fourth);
+  assert.equal(script.boardTask.status, 'failed');
+  assert.match(script.boardTask.message, /审核/);
+  assert.equal(script.boards[0].problem, '');
+  assert.equal(env.fetch, undefined);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM psychology_studio_board_tasks WHERE status='done'").get().n, 2);
+});

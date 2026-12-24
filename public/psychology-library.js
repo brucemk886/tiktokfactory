@@ -117,8 +117,8 @@
     $('[name=mode]', dlg).onchange = sync; sync();
   }
 
-  /** Writes missing storyboards one by one, then queues everything that can be filmed. `orders` is [{ script, ratios }]. */
-  async function film(orders, templateId) {
+  /** Queues films. Missing storyboards are written now, one by one, or wait for an AI (`wait`). `orders` is [{ script, ratios }]. */
+  async function film(orders, templateId, wait) {
     const items = [], failed = [];
     working = true;
     for (const [i, { script: s, ratios }] of orders.entries()) {
@@ -126,16 +126,16 @@
       try {
         if (s.status !== 'ready') throw new Error('还是草稿');
         if (s.problem) throw new Error(s.problem);
-        if (!board || board.problem) { say(`正在准备画面 ${i + 1}/${orders.length}：${s.title}`); await api(`/scripts/${s.id}/boards/${templateId}/generate`, {}); }
+        if (!wait && (!board || board.problem)) { say(`正在准备画面 ${i + 1}/${orders.length}：${s.title}`); await api(`/scripts/${s.id}/boards/${templateId}/generate`, {}); }
         items.push({ scriptId: s.id, template: templateId, ratios });
       } catch (error) { failed.push(`《${s.title}》${error.message}`); }
     }
-    let done = { created: [], skipped: [] };
-    try { if (items.length) done = await api('/renders', { items }); } catch (error) { failed.push(error.message); }
+    let done = { created: [], skipped: [], waiting: [] };
+    try { if (items.length) done = await api('/renders', { items, ...(wait ? { boards: 'wait' } : {}) }); } catch (error) { failed.push(error.message); }
     working = false;
     picked.clear();
     await load();
-    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0);
+    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.waiting.length ? `${done.waiting.length} 条文案等 AI 写画面，写好后自动出片。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0);
   }
 
   /** A text with its remixes: the original first, then the remixes from new to old. */
@@ -157,9 +157,13 @@
       const choices = single ? versions.map((v) => [v.id, name(v) + (usable(v) ? '' : ' · 还不能出片')]) : [['original', '用原版'], ['remix', '用二创版，没有二创的用原版']];
       return `<div class="lb-order"><label class="wf-check"><input type="checkbox" value="${id}" ${on ? 'checked' : ''}>${text}</label><select data-version="${id}" aria-label="${text}用哪一版文案">${options(choices, single ? first.id : remix ? 'remix' : 'original')}</select></div>`;
     }).join('');
-    dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, label(t)]), current)}</select></label>
+    const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '等我的 AI 来写（Claude、GPT、Gemini 都可以，不用 KIE）']];
+    const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, label(t)]), current)}</select></label>
       <div class="lb-orders"><span>画幅和文案版本</span>${rows}</div>
-      <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。新文案第一次用某个模板时要先准备画面，每条约 1 分钟，期间不要关闭页面。</small>`, '开始', async (d) => {
+      <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。</small>
+      <label>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
+      <small data-now>写的时候不要关闭页面。已经写过画面的文案会直接出片。</small>
+      <div data-wait><small>AI 从接口领取，交回后自动开始出片，页面可以关闭。已经写过画面的文案会直接出片。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
       const ratios = all('input:checked', d).map((el) => el.value), orders = new Map();
       if (!ratios.length) throw new Error('请至少选一种画幅');
       for (const ratio of ratios) {
@@ -172,9 +176,14 @@
           orders.set(script.id, order);
         }
       }
-      film([...orders.values()], $('[name=template]', d).value); // Progress shows on the page, so the dialog can close.
+      const writer = $('[name=writer]', d).value;
+      localStorage.setItem('lb-writer', writer);
+      film([...orders.values()], $('[name=template]', d).value, writer === 'wait'); // Progress shows on the page, so the dialog can close.
       return '已开始。';
     });
+    const sync = () => { const wait = $('[name=writer]', dlg).value === 'wait'; $('[data-now]', dlg).hidden = wait; $('[data-wait]', dlg).hidden = !wait; };
+    $('[name=writer]', dlg).onchange = sync; sync();
+    copyGuide(dlg, BOARD_GUIDE);
   }
 
   function filmFigure(r) {
@@ -190,12 +199,15 @@
 
   /** One word on where a text stands, newest film first. */
   function stage(s) {
-    const [film] = filmsOf(s);
+    const [film] = filmsOf(s), task = s.boardTask;
     if (s.status === 'draft') return ['', '草稿'];
     if (film?.status === 'running') return ['busy', `出片中 ${film.percent}%`];
     if (film?.status === 'queued') return ['busy', '排队中'];
+    if (task.status === 'waiting') return ['busy', '等 AI 写画面'];
+    if (task.status === 'writing') return ['busy', 'AI 在写画面'];
     if (film?.status === 'done') return ['done', '已出片'];
     if (s.problem) return ['failed', '缺素材'];
+    if (task.status === 'failed' && !(film?.createdAt > task.updatedAt)) return ['failed', '画面没写成'];
     if (film?.status === 'failed') return ['failed', '出片失败'];
     return ['ready', '可出片'];
   }
@@ -241,7 +253,7 @@
     dlg.dataset.id = s.id;
     dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? `<video controls preload="metadata" src="${esc(s.mediaUrl)}"></video>` : '<div class="lb-wait">没有原视频</div>'}</div>
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
-      ${s.source ? stats(s.source) : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
+      ${s.source ? stats(s.source) : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
       <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${mainAction(s)}</footer>`;
     document.body.append(dlg);
@@ -278,7 +290,7 @@
     if (asked !== filter) return; // A newer choice is already loading.
     const pages = Math.max(1, Math.ceil(page.total / PAGE));
     if (filter.page > pages) { setFilter({ page: pages }); return loadScripts(); }
-    const waiting = work.renders.some((r) => ['queued', 'running'].includes(r.status)) || page.scripts.some((s) => s.listenState === 'running' || writing(s));
+    const waiting = work.renders.some((r) => ['queued', 'running'].includes(r.status)) || page.scripts.some((s) => s.listenState === 'running' || writing(s) || ['waiting', 'writing'].includes(s.boardTask.status));
     if (watching()) return waiting;
     scripts = page.scripts; renders = work.renders; total = page.total;
     for (const id of picked) if (!scripts.some((s) => s.id === id)) picked.delete(id);
@@ -287,7 +299,7 @@
     if (spoken.options.length !== page.languages.length + 1) spoken.innerHTML = options([['', '语言'], ...page.languages.map((id) => [id, language(id)])], filter.language);
     const head = (key) => `<th class="lb-num" ${filter.sort === key ? 'aria-sort="descending"' : ''}><button type="button" data-sort="${key}">${SORT[key]}<i aria-hidden="true">${filter.sort === key ? '↓' : '↕'}</i></button></th>`;
     const filtered = filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]);
-    const html = (waiting && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
+    const html = (work.renders.some((r) => ['queued', 'running'].includes(r.status)) && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
       + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${Object.keys(SORT).map(head).join('')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
         : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，爆款监控抓到的文案也会自动放进来。'}</p>`);
     if (html !== shown) list.innerHTML = shown = html; // Unchanged rows keep their loaded pictures.
@@ -296,18 +308,25 @@
   }
 
   const approve = (s) => api('/scripts/' + s.id, { revision: s.revision, status: 'ready' }, 'PATCH');
-  /** What an AI needs to write remixes through the API. The key is not in it: the owner gives that to each AI. */
-  const REMIX_GUIDE = () => `请帮我写心理学短视频的二创文案，通过工厂接口领取和提交。
+  /** What an AI needs to take work through the API. The key is not in it: the owner gives that to each AI. */
+  const guide = (work, name, need, claim, finish, body) => `请帮我写心理学短视频的${work}，通过工厂接口领取和提交。
 接口：POST ${location.origin}/api/v1/factory
 请求头：Authorization: Bearer <我给你的项目密钥>，Content-Type: application/json
 每个请求带一个新的 UUID 作 requestId；重试同一个请求时用原来的。
 
-1. 领取：{"module":"psychology","action":"studio.remixes.claim","params":{"body":{}},"requestId":"UUID"}
-   返回的 remix 里有原文案 narration 和写作要求 prompt。remix 为 null 表示没有要写的，可以停下。
+1. 领取：{"module":"psychology","action":"${claim}","params":{"body":{}},"requestId":"UUID"}
+   返回的 ${name} 里有${need}。${name} 为 null 表示没有要写的，可以停下。
 2. 按 prompt 写好。
-3. 提交：{"module":"psychology","action":"studio.remixes.finish","params":{"id":"remix.id","body":{"items":[{"title":"","narration":"","caption":""}]}},"requestId":"UUID"}
+3. 提交：{"module":"psychology","action":"${finish}","params":{"id":"${name}.id","body":${body}},"requestId":"UUID"}
    被拒绝时按提示修改，换新的 requestId 再交。写不了就把 body 换成 {"error":"原因"}。
-4. 回到第 1 步，直到 remix 为 null。领取后 30 分钟内要提交。`;
+4. 回到第 1 步，直到 ${name} 为 null。领取后 30 分钟内要提交。`;
+  const REMIX_GUIDE = () => guide('二创文案', 'remix', '原文案 narration 和写作要求 prompt', 'studio.remixes.claim', 'studio.remixes.finish', '{"items":[{"title":"","narration":"","caption":""}]}');
+  const BOARD_GUIDE = () => guide('分镜', 'task', '完整的写作要求 prompt，文案、规则和示例都在里面', 'studio.boards.claim', 'studio.boards.finish', '{"board":{…prompt 要求的 JSON 对象…}}');
+  function copyGuide(dlg, text) {
+    $('[data-guide]', dlg).onclick = async (e) => {
+      try { await navigator.clipboard.writeText(text()); e.target.textContent = '已复制'; } catch { $('.wf-note', dlg).textContent = '浏览器不让复制，请到“统一 API”页面看说明。'; }
+    };
+  }
 
   function remixDialog(chosen) {
     const [s] = chosen, single = chosen.length === 1;
@@ -322,9 +341,7 @@
       picked.clear();
       return `已提交 ${done.created.length} 条二创，等 AI 领取${done.skipped.length ? `，${done.skipped.length} 条之前已提交` : ''}。写好后，原文案下面会出现“有几条二创”。`;
     });
-    $('[data-guide]', dlg).onclick = async (e) => {
-      try { await navigator.clipboard.writeText(REMIX_GUIDE()); e.target.textContent = '已复制'; } catch { $('.wf-note', dlg).textContent = '浏览器不让复制，请到“统一 API”页面看说明。'; }
-    };
+    copyGuide(dlg, REMIX_GUIDE);
     return dlg;
   }
 
