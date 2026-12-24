@@ -6,29 +6,6 @@
  "audio": {
   "mode": "original"
  },
- "cast": {
-  "boy": {},
-  "girl": {
-   "skirt": "#FF5C4D"
-  },
-  "guy": {
-   "hat": "beanie",
-   "hatColor": "#2FB5A3"
-  },
-  "pal1": {
-   "hat": "glasses",
-   "skirt": "#5FA8A0"
-  },
-  "pal2": {
-   "hat": "beanie",
-   "hatColor": "#8E7CC3",
-   "skirt": "#8E7CC3"
-  },
-  "mini": {},
-  "mgirl": {
-   "skirt": "#FF5C4D"
-  }
- },
  "shots": [
   {
    "say": "why a man refuses to let you go,",

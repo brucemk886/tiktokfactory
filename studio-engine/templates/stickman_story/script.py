@@ -1,6 +1,7 @@
 """Compiles the shots of a stick-figure script: who stands where and does what, when."""
 from core.timing import resolve, split
 
+from ..scene_kit.casts import pick
 from .rig import Actor
 
 
@@ -55,7 +56,10 @@ class Shot:
 
 
 def build(script, words, duration):
-    looks, built = script['cast'], []
+    chosen, built = pick(__file__, script), []
+    looks = {who: script.get('cast', {}).get(who) or chosen.get(who, {}) for who in {*chosen, *script.get('cast', {})}}
+    for small, who in (('mini', 'boy'), ('mgirl', 'girl')):              # 手机里的小人和本人一样
+        looks[small] = looks.get(small) or looks.get(who, {})
     for index, (data, (spoken, start, end)) in enumerate(zip(script['shots'], split(script['shots'], words, duration))):
         cast = [dict(m, look={**looks[m['who']], **m.get('look', {})}) for m in data.get('cast', [])]
         built.append(Shot(index, dict(data, cast=cast), spoken, start, end))

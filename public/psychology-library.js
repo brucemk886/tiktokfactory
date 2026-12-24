@@ -27,7 +27,10 @@
   const tabs = (name, rows, current) => `<div class="lb-tabs" role="group" aria-label="${name}">${rows.map(([id, text]) => `<button type="button" data-tab="${id}" aria-pressed="${id === current}">${text}</button>`).join('')}</div>`;
   const template = (id) => bank.templates.find((t) => t.id === id);
   const label = (t) => `${t.number} · ${t.name}`;
-  const ready = () => bank.templates.filter((t) => t.ready);
+  const TIERS = { main: '主力', trial: '小量试', paused: '先停用' };
+  /** The best styles by the plays of comparable hits come first. */
+  const ranked = (rows) => [...rows].sort((a, b) => a.rank - b.rank);
+  const ready = () => ranked(bank.templates.filter((t) => t.ready));
   const watching = () => all('video').some((v) => !v.paused) || Boolean($('dialog[open]'));
 
   /** Dialog with one submit action. It stays open, with the reason, when the request fails. */
@@ -155,7 +158,7 @@
   /** TikTok starts with the original soundtrack and YouTube with the newest remix; both can be changed. */
   async function filmDialog(chosen) {
     const families = await Promise.all(chosen.map(versionsOf)), [s] = chosen, single = chosen.length === 1, versions = families[0];
-    const current = [query.get('template'), single && s.templateHint, single && s.boards[0]?.template].find((id) => template(id)?.ready);
+    const current = [query.get('template'), single && template(s.templateHint)?.tier !== 'paused' && s.templateHint, single && s.boards[0]?.template].find((id) => template(id)?.ready);
     const wide = query.has('ratio') ? query.get('ratio') === '16:9' : filter.form === 'long';
     const usable = (v) => v.status === 'ready' && !v.problem, isRemix = (v) => Boolean(v.remixOf);
     const name = (v) => (isRemix(v) ? `二创：${v.title}` : `原版（${v.audio.mode === 'original' ? '原音频' : 'AI 配音'}）`);
@@ -165,7 +168,7 @@
       return `<div class="lb-order"><label class="wf-check"><input type="checkbox" value="${id}" ${on ? 'checked' : ''}>${text}</label><select data-version="${id}" aria-label="${text}用哪一版文案">${options(choices, single ? first.id : remix ? 'remix' : 'original')}</select></div>`;
     }).join('');
     const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '等我的 AI 来写（Claude、GPT、Gemini 都可以，不用 KIE）']];
-    const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, label(t)]), current)}</select></label>
+    const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, `${label(t)}（${TIERS[t.tier]}）`]), current)}</select></label>
       <label data-looks>角色<select name="look"></select></label>
       <div class="lb-orders"><span>画幅和文案版本</span>${rows}</div>
       <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。</small>
@@ -454,11 +457,11 @@
     const card = (t) => {
       const ok = t.ready && t.ratios.includes(ratio), state = ok ? '可出片' : wide ? '横版待做' : '制作中', url = ok && t.previews[ratio];
       return `<article class="lb-card"><div class="lb-shot">${url ? `<video controls preload="metadata" src="${esc(url)}"></video>` : `<div class="lb-wait">${ok ? `出第一条${name}视频后，这里会显示成片` : state}</div>`}</div>
-      <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta">${ok ? `${name} ${ratio} · 原声或 AI 配音` : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
+      <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta"><b class="lb-tier" data-tier="${t.tier}">${TIERS[t.tier]}</b> ${ok ? `${name} ${ratio} · 原声或 AI 配音${t.casts?.length ? ` · ${t.casts.length} 套角色` : ''}` : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
       <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
     };
     const gone = bank.templates.filter((t) => t.hidden);
-    list.innerHTML = `${newStyles()}<div class="lb-grid">${bank.templates.filter((t) => !t.hidden).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
+    list.innerHTML = `${newStyles()}<div class="lb-grid">${ranked(bank.templates.filter((t) => !t.hidden)).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
   }
 
   async function onTemplates(event) {
@@ -487,7 +490,7 @@
 
   const heads = {
     scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。一条文案可以套不同模板，竖版和横版各出一条。'],
-    templates: ['视频模板', '同一套模板分竖版和横版，两种画幅分别构图。'],
+    templates: ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {

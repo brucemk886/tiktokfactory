@@ -15,14 +15,17 @@ import colorPersonalitySample from './templates/color_personality/sample.json' w
 import wireframeData from './templates/wireframe_data/template.json' with { type: 'json' };
 import wireframeDataSample from './templates/wireframe_data/sample.json' with { type: 'json' };
 
-/** `sample` is shown to the writing model as the example to follow. */
+/**
+ * `sample` is shown to the writing model as the example to follow.
+ * `rank` and `tier` (main, trial, paused) follow the plays of hits in each style, counted on 2026-12-24; a paused template can still be filmed.
+ */
 export const STUDIO_TEMPLATES = Object.freeze([
-  { ...stickmanStory, number: 1, sample: stickmanStorySample },
-  { ...dollIcons, number: 2, sample: dollIconsSample },
-  { ...redSilhouette, number: 3, sample: redSilhouetteSample },
-  { ...emotionAtlas, number: 4, sample: emotionAtlasSample },
-  { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人' },
-  { ...datingYou, number: 13, sample: datingYouSample },
-  { ...colorPersonality, number: 14, sample: colorPersonalitySample },
-  { ...wireframeData, number: 18, sample: wireframeDataSample },
+  { ...stickmanStory, number: 1, rank: 7, tier: 'paused', sample: stickmanStorySample },
+  { ...dollIcons, number: 2, rank: 1, tier: 'main', sample: dollIconsSample },
+  { ...redSilhouette, number: 3, rank: 6, tier: 'trial', sample: redSilhouetteSample },
+  { ...emotionAtlas, number: 4, rank: 3, tier: 'main', sample: emotionAtlasSample },
+  { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人', rank: 8, tier: 'paused' },
+  { ...datingYou, number: 13, rank: 4, tier: 'trial', sample: datingYouSample },
+  { ...colorPersonality, number: 14, rank: 2, tier: 'main', sample: colorPersonalitySample },
+  { ...wireframeData, number: 18, rank: 5, tier: 'trial', sample: wireframeDataSample },
 ]);

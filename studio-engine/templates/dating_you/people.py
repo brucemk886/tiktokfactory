@@ -14,8 +14,10 @@ CAST = {                                             # 脚本里的 cast 可以�
     'mia': dict(tall=0, hair='bun', hairColor='#3A2A48', skin='#C98E66', top='tee', color='#F2B93B', bottom='skirt', under='#5B6BB5', blush=1),
     'leo': dict(tall=0, hair='spiky', hairColor='#C8613A', top='hoodie', color='#6FA8DC', bottom='pants', under='#4B4660', blush=1),
 }
-HAIR = ('bob', 'long', 'bun', 'pony', 'swept', 'curly', 'spiky', 'short')
-TOPS = ('knit', 'collar', 'varsity', 'tee', 'hoodie', 'coat')
+HAIR = ('bob', 'long', 'bun', 'pony', 'swept', 'curly', 'spiky', 'short', 'wavy', 'afro', 'braids', 'topknot', 'buzz', 'part', 'quiff', 'locs', 'bald')
+TOPS = ('knit', 'collar', 'varsity', 'tee', 'hoodie', 'coat', 'turtle', 'vest', 'jacket')
+EXTRAS = ('glasses', 'earrings', 'freckles', 'stache')
+HATS = ('', 'cap', 'beanie')
 MOODS = ('smile', 'happy', 'neutral', 'oh', 'sad', 'worry', 'smirk', 'laugh', 'sleep', 'shy')
 # 手的位置：(向外, 向下)，以手臂长为 1，先左手后右手
 POSES = {
@@ -50,12 +52,74 @@ def hair_back(c, R, d, sway):
         b = R * (1.15 if k == 'bob' else 2.5); p = skia.Path().moveTo(-R * 1.02, -R * .3).cubicTo(-R * 1.32, b * .4, -R * 1.28 + sway, b * .9, -R * 1.02 + sway, b).quadTo(sway, b * 1.06, R * 1.02 + sway, b).cubicTo(R * 1.28 + sway, b * .9, R * 1.32, b * .4, R * 1.02, -R * .3).close(); ol(c, p, h)
     elif k == 'pony':
         p = skia.Path().moveTo(-R * .7, -R * .7).cubicTo(-R * 1.9, -R * .8, -R * 1.8 + sway, R * .9, -R * 1.35 + sway * 2, R * 1.4).cubicTo(-R * 1.2, R * .7, -R * 1.1, R * .2, -R * .6, 0).close(); ol(c, p, h)
+    elif k == 'wavy':
+        p = smooth([(-R * .9, -R * .8), (-R * 1.24, -R * .2), (-R * 1.14, R * .4), (-R * 1.42 + sway, R * .9), (-R * 1.2 + sway, R * 1.35), (-R * 1.36 + sway, R * 1.8), (-R * .6 + sway, R * 1.95), (sway, R * 1.8), (R * .6 + sway, R * 1.95), (R * 1.36 + sway, R * 1.8), (R * 1.2 + sway, R * 1.35), (R * 1.42 + sway, R * .9), (R * 1.14, R * .4), (R * 1.24, -R * .2), (R * .9, -R * .8)], True); ol(c, p, h)
+    elif k == 'afro':
+        lumps(c, R, h, [(math.cos(a) * 1.02, -.38 + SIN(a) * .98, .42) for a in (math.radians(20 - i * 24.5) for i in range(10))] + [(0, -.5, 1.0)])
+    elif k == 'braids':
+        for q in (-1, 1):
+            pts = [(q * (1.02 + .05 * i), .30 + .30 * i, .22 - .014 * i) for i in range(5)]; lumps(c, R, h, [(x + sway / R * i * .3, y, r) for i, (x, y, r) in enumerate(pts)]); c.drawCircle(q * R * 1.26 + sway, R * 1.66, 17, fill(d.get('band') or '#F2607D')); c.drawCircle(q * R * 1.26 + sway, R * 1.66, 17, line(INK, 6))
+    elif k == 'topknot':
+        c.drawCircle(R * .06, -R * 1.36, R * .40, fill(h)); c.drawCircle(R * .06, -R * 1.36, R * .40, line(INK, 8)); c.drawArc(oval(R * .06, -R * 1.36, R * .2, R * .2), 180, 230, False, line(light(h, .3), 7))
+    elif k == 'locs':
+        for i in range(7):
+            x = -1.08 + i * .36
+            for w, m in ((46, INK), (32, h)):
+                c.drawPath(smooth([(x * R * .8, -R * .7), (x * R * 1.08, R * .1), (x * R * 1.08 + sway, R * (1.0 if d['tall'] else 1.25))]), line(m, w))
     elif k == 'bun':
         c.drawCircle(-R * .5, -R * 1.02, R * .40, fill(h)); c.drawCircle(-R * .5, -R * 1.02, R * .40, line(INK, 8)); c.drawCircle(R * .5, -R * 1.02, R * .40, fill(h)); c.drawCircle(R * .5, -R * 1.02, R * .40, line(INK, 8))
 
 
+def lumps(c, R, h, pts, hi=None):
+    """一团团连在一起的卷发，只在外圈描边。pts: (x, y, 半径)，以头半径为 1。"""
+    for x, y, r in pts:
+        c.drawCircle(x * R, y * R, r * R + 7, fill(INK))
+    for x, y, r in pts:
+        c.drawCircle(x * R, y * R, r * R, fill(h))
+    for x, y, r in pts[::3] if hi else ():
+        c.drawArc(oval(x * R, y * R, r * R * .55, r * R * .55), 190, 130, False, line(hi, 6))
+
+
+def hat(c, R, d):
+    """棒球帽或毛线帽，压在头发上。"""
+    h = d.get('hatColor', '#E5575B')
+    if d['hat'] == 'cap':
+        ol(c, skia.Path().moveTo(-R * 1.08, -R * .42).cubicTo(-R * 1.1, -R * 1.5, R * 1.1, -R * 1.5, R * 1.08, -R * .42).quadTo(0, -R * .62, -R * 1.08, -R * .42).close(), h); c.drawPath(smooth([(0, -R * 1.22), (R * .04, -R * .9), (0, -R * .56)]), line(dark(h, .2), 6))
+        ol(c, skia.Path().moveTo(-R * .2, -R * .58).quadTo(R * .7, -R * .74, R * 1.46, -R * .34).quadTo(R * .7, -R * .30, -R * .2, -R * .42).close(), dark(h, .12)); c.drawCircle(0, -R * 1.24, 11, fill(INK))
+    else:
+        ol(c, skia.Path().moveTo(-R * 1.06, -R * .42).cubicTo(-R * 1.12, -R * 1.62, R * 1.12, -R * 1.62, R * 1.06, -R * .42).close(), h)
+        for i in range(-3, 4):
+            c.drawLine(i * R * .26, -R * .6, i * R * .18, -R * 1.22, line(dark(h, .15), 5))
+        c.drawRRect(rr(-R * 1.14, -R * .70, R * 1.14, -R * .36, 22), fill(light(h, .22))); c.drawRRect(rr(-R * 1.14, -R * .70, R * 1.14, -R * .36, 22), line(INK, 8)); lumps(c, R, light(h, .45), [(0, -1.42, .19)])
+
+
 def hair_front(c, R, d):
-    h = d['hairColor']; k = d['hair']; hi = light(h, .28)
+    h = d['hairColor']; k = d['hair']; hi = light(h, .28); P = lambda *q: skia.Path().moveTo(q[0] * R, q[1] * R)
+    if k == 'bald':
+        c.drawPath(smooth([(-R * .5, -R * .74), (-R * .2, -R * .86), (R * .1, -R * .88)]), line('#FFFFFF', 11, .55)); return
+    if k in ('wavy', 'braids', 'part'):              # 中分
+        q = .34 if k != 'part' else .10; p = skia.Path().moveTo(-R * 1.05, R * q).cubicTo(-R * 1.24, -R * .7, -R * .7, -R * 1.22, 0, -R * 1.14).cubicTo(R * .7, -R * 1.22, R * 1.24, -R * .7, R * 1.05, R * q).quadTo(R * .98, -R * .08, R * .74, -R * .26).quadTo(R * .30, -R * .42, 0, -R * .90).quadTo(-R * .30, -R * .42, -R * .74, -R * .26).quadTo(-R * .98, -R * .08, -R * 1.05, R * q).close(); ol(c, p, h)
+        for q in (-1, 1):
+            c.drawPath(smooth([(q * R * .16, -R * .98), (q * R * .52, -R * .82), (q * R * .82, -R * .52)]), line(hi, 9))
+        return
+    if k in ('buzz', 'topknot'):                     # 贴头皮的短发，或全部往后梳
+        t = 1.08 if k == 'buzz' else 1.16; p = skia.Path().moveTo(-R * 1.02, R * .04).cubicTo(-R * 1.12, -R * .72, -R * .6, -R * t, 0, -R * t).cubicTo(R * .6, -R * t, R * 1.12, -R * .72, R * 1.02, R * .04).quadTo(R * .92, -R * .30, R * .70, -R * .56).quadTo(0, -R * .74, -R * .70, -R * .56).quadTo(-R * .92, -R * .30, -R * 1.02, R * .04).close(); ol(c, p, h)
+        if k == 'topknot':
+            for q in (-.5, -.1, .34):
+                c.drawPath(smooth([(R * q, -R * .70), (R * q * .7, -R * .94), (R * q * .4, -R * 1.08)]), line(hi, 7, .8))
+        return
+    if k == 'quiff':
+        p = skia.Path().moveTo(-R * 1.02, R * .06).cubicTo(-R * 1.10, -R * .5, -R * 1.0, -R * .8, -R * .84, -R * .92).cubicTo(-R * .9, -R * 1.46, R * .3, -R * 1.72, R * .92, -R * 1.34).cubicTo(R * 1.2, -R * 1.16, R * 1.10, -R * .72, R * 1.02, R * .06).quadTo(R * .94, -R * .30, R * .80, -R * .60).quadTo(0, -R * .70, -R * .78, -R * .56).quadTo(-R * .94, -R * .28, -R * 1.02, R * .06).close(); ol(c, p, h)
+        for q in (0, .22, .44):
+            c.drawPath(smooth([(-R * (.6 - q), -R * .82), (-R * (.3 - q), -R * 1.18), (R * (.3 + q * .7), -R * 1.34)]), line(hi, 7, .8))
+        return
+    if k == 'afro':
+        lumps(c, R, h, [(-.92, -.30, .24), (-.74, -.62, .27), (-.40, -.82, .27), (0, -.90, .27), (.40, -.82, .27), (.74, -.62, .27), (.92, -.30, .24)]); return
+    if k == 'locs':
+        for i, (x, y) in enumerate(((-1.0, .16), (-.80, -.14), (-.52, -.30), (-.20, -.38), (.14, -.38), (.48, -.30), (.78, -.14), (1.0, .16))):
+            for w, m in ((44, INK), (30, h if i % 2 else light(h, .10))):
+                c.drawPath(smooth([(x * R * .30, -R * 1.06), (x * R * .86, -R * .82), (x * R * 1.04, y * R)]), line(m, w))
+        return
     if k in ('bob', 'long', 'bun', 'pony'):          # 刘海
         p = skia.Path().moveTo(-R * 1.06, R * .34).cubicTo(-R * 1.22, -R * .7, -R * .7, -R * 1.18, 0, -R * 1.16).cubicTo(R * .7, -R * 1.18, R * 1.22, -R * .7, R * 1.06, R * .34).quadTo(R * .92, R * .1, R * .84, -R * .20).quadTo(R * .5, -R * .22, R * .18, -R * .58).quadTo(-R * .1, -R * .24, -R * .82, -R * .18).quadTo(-R * .92, R * .1, -R * 1.06, R * .34).close()
         ol(c, p, h); c.drawPath(smooth([(-R * .62, -R * .72), (-R * .3, -R * .92), (R * .08, -R * .95)]), line(hi, 11)); c.drawPath(smooth([(R * .46, -R * .84), (R * .66, -R * .68)]), line(hi, 9))
@@ -105,6 +169,17 @@ def face(c, R, d, mood, lid, look, t, talk):
                 c.drawLine(x + q * w * .95, ey - h * .4, x + q * w * 1.32, ey - h * .66, line(INK, 7))
         by = ey - R * (.36 if man else .42) - (R * .06 if mood in ('oh', 'laugh') else 0); tilt = {'sad': -.09, 'worry': -.11, 'smirk': .05 * q}.get(mood, 0) * R
         c.drawPath(skia.Path().moveTo(x - q * R * .16, by + tilt).quadTo(x, by - R * .06, x + q * R * .17, by - tilt * .6 + R * .02), line(d['hairColor'] if not d.get('band') else dark(d['hairColor'], .2), 13 if man else 8))
+    ex_ = d.get('extra', '')
+    if 'freckles' in ex_:
+        for q in (-1, 1):
+            for dx, dy in ((-.10, .0), (.02, .06), (.13, -.01)):
+                c.drawCircle(q * R * .62 + dx * R, R * (.44 + dy), 4.5, fill(dark(d['skin'], .38)))
+    if 'glasses' in ex_:
+        for q in (-1, 1):
+            x = q * ex + look * R * .08; c.drawCircle(x, ey, R * .30, fill('#FFFFFF', .16)); c.drawCircle(x, ey, R * .30, line(d.get('frame', INK), 9))
+        c.drawLine(-R * .13 + look * R * .08, ey - 3, R * .13 + look * R * .08, ey - 3, line(d.get('frame', INK), 9))
+    if 'stache' in ex_:
+        ol(c, skia.Path().moveTo(0, R * .50).cubicTo(R * .12, R * .44, R * .30, R * .50, R * .36, R * .62).cubicTo(R * .2, R * .62, R * .1, R * .62, 0, R * .57).cubicTo(-R * .1, R * .62, -R * .2, R * .62, -R * .36, R * .62).cubicTo(-R * .30, R * .50, -R * .12, R * .44, 0, R * .50).close(), d['hairColor'], 5)
     c.drawPath(skia.Path().moveTo(look * R * .1, R * .36).quadTo(R * .06 + look * R * .1, R * .43, -R * .01 + look * R * .1, R * .44), line(dark(d['skin'], .28), 6))
     y = R * .66; m = look * R * .06
     if talk:
@@ -120,6 +195,9 @@ def face(c, R, d, mood, lid, look, t, talk):
 
 def person(c, d, pose, before, k, t, seed, mood='smile', turn=1, look=0.0, lid=1.0, walk=0.0, talk=False, lean=0.0, held=None, apron=False):
     d = {'skin': '#FFE4D2', **d}
+    if d.get('body'):
+        from .bodies import BODIES
+        return BODIES[d['body']](c, d, pose, before, k, t, seed, mood, turn, look, lid, walk, talk, lean, held, apron)
     man = d['tall']; R = 142 if man else 134
     leg, hip, sh, neck, sw, aw = (300, 74, 566, 600, 104, 50) if man else (180, 52, 424, 452, 72, 38)
     ph = t * 9 + seed; bob = 4 * SIN(t * 2.3 + seed) + walk * 10 * abs(SIN(ph))
@@ -155,6 +233,14 @@ def person(c, d, pose, before, k, t, seed, mood='smile', turn=1, look=0.0, lid=1
         c.drawLine(0, -sh, 0, 0, line(INK, 7))
         for i in range(4):
             c.drawCircle(24, -sh + 70 + i * 62, 9, fill('#FFD25C'))
+    if k2 == 'vest':
+        c.drawPath(poly((-46, -sh - 40), (46, -sh - 40), (0, -sh + 96)), fill('#FFFFFF')); c.drawPath(poly((-46, -sh - 40), (0, -sh + 96), (46, -sh - 40), close=False), line(INK, 6))
+        for i in range(12):
+            c.drawPath(poly((-150 + i * 30, -sh + 190), (-135 + i * 30, -sh + 172), (-120 + i * 30, -sh + 190), close=False), line(light(top, .45), 7))
+    if k2 == 'jacket':
+        c.drawRect(box(-36, -sh - 30, 36, 0), fill(d.get('inner', '#FFFFFF')))
+        for q in (-1, 1):
+            c.drawLine(q * 38, -sh - 30, q * 38, 0, line(INK, 6)); c.drawPath(poly((q * 38, -sh - 30), (q * 80, -sh + 24), (q * 38, -sh + 80)), fill(light(top, .16))); c.drawPath(poly((q * 38, -sh - 30), (q * 80, -sh + 24), (q * 38, -sh + 80)), line(INK, 5))
     if man and k2 not in ('coat',):
         c.drawRect(box(-200, -leg - 4, 200, -leg + 60), fill(dark(top, .16)))
     if apron:
@@ -163,6 +249,8 @@ def person(c, d, pose, before, k, t, seed, mood='smile', turn=1, look=0.0, lid=1
     if k2 == 'collar' or k2 == 'varsity':
         for q in (-1, 1):
             ol(c, poly((0, -sh + 14), (q * 40, -sh - 34), (q * 60, -sh + 2), (q * 26, -sh + 32)), '#FFFFFF', 6)
+    if k2 == 'turtle':
+        c.drawRRect(rr(-34, -sh - 46, 34, -sh + 4, 14), fill(light(top, .10))); c.drawRRect(rr(-34, -sh - 46, 34, -sh + 4, 14), line(INK, 7))
     if k2 == 'hoodie':
         c.drawPath(smooth([(-54, -sh - 8), (0, -sh + 34), (54, -sh - 8)]), line(INK, 34)); c.drawPath(smooth([(-54, -sh - 8), (0, -sh + 34), (54, -sh - 8)]), line(light(top, .15), 20))
     if d['bottom'] == 'skirt':                       # 背带裙
@@ -170,11 +258,11 @@ def person(c, d, pose, before, k, t, seed, mood='smile', turn=1, look=0.0, lid=1
         p = skia.Path().moveTo(-62, a).lineTo(62, a).quadTo(112, (a + z) / 2, 134 + s, z).quadTo(0, z + 24, -134 + s, z).close(); ol(c, p, un)
         for i in (-2, -1, 0, 1, 2):
             c.drawLine(i * 22, a + 18, i * 46 + s, z, line(dark(un, .20), 5))
-        for q in (-1, 1):
+        for q in (-1, 1) if d.get('straps', 1) else ():
             c.drawLine(q * 36, a, q * 44, -sh - 14, line(INK, 26)); c.drawLine(q * 36, a, q * 44, -sh - 14, line(un, 14)); c.drawCircle(q * 36, a + 4, 8, fill('#FFD25C'))
     L = (236 if man else 172)
     A = POSES[pose]; B = POSES[before] if before else A
-    sleeve = '#FFF6E4' if k2 == 'varsity' else top
+    sleeve = {'varsity': '#FFF6E4', 'vest': '#FFFFFF'}.get(k2, top)
     hands = []
     for i, q in ((0, -1), (1, 1)):
         o, dn = lerp(B[i][0], A[i][0], k), lerp(B[i][1], A[i][1], k)
@@ -209,7 +297,13 @@ def person(c, d, pose, before, k, t, seed, mood='smile', turn=1, look=0.0, lid=1
         if man:
             c.drawCircle(q * R * .99, R * .22, 25, fill(skin)); c.drawCircle(q * R * .99, R * .22, 25, line(INK, 7))
     h = skia.Path().moveTo(0, -R).cubicTo(R * .72, -R, R * 1.03, -R * .5, R, R * .12).cubicTo(R * .96, R * .74, R * .5, R, 0, R).cubicTo(-R * .5, R, -R * .96, R * .74, -R, R * .12).cubicTo(-R * 1.03, -R * .5, -R * .72, -R, 0, -R).close()
-    c.drawPath(h, fill(skin)); c.save(); c.clipPath(h, doAntiAlias=True); face(c, R, d, mood, lid, look, t, talk); c.restore(); c.drawPath(h, line(INK, 8)); hair_front(c, R, d); c.restore()
+    c.drawPath(h, fill(skin)); c.save(); c.clipPath(h, doAntiAlias=True); face(c, R, d, mood, lid, look, t, talk); c.restore(); c.drawPath(h, line(INK, 8)); hair_front(c, R, d)
+    if d.get('hat'):
+        hat(c, R, d)
+    if 'earrings' in d.get('extra', ''):
+        for q in (-1, 1):
+            c.drawCircle(q * R * 1.0, R * .52, 13, fill('#FFD25C')); c.drawCircle(q * R * 1.0, R * .52, 13, line(INK, 5))
+    c.restore()
     for h in high:
         draw(h)
     c.restore()

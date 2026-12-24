@@ -11,6 +11,8 @@ from .figure import figure
 from .layout import LAYOUTS
 from .rig import HEAD_R, solve
 from .script import build
+from . import worlds
+from ..scene_kit.casts import pack
 from .sets import SETS, chess_table, ground, lamp_shade
 
 
@@ -54,6 +56,10 @@ class Film:
         self.shots = build(script, words, duration)
         self.captions = Captions(self.shots, duration, self.accent, **self.layout.caption)
         self._panels = {}
+        chosen = pack(__file__, script)
+        self.world = chosen.get('world')
+        self.giant = chosen['cast'].get('boy') if self.world else None     # 身后的大影子用男主的外形
+        P.DAY[0] = self.world == 'day'
 
     def panel_position(self, shot):
         """Panels hang just above the tallest head in 9:16 and take the free side of the frame in 16:9."""
@@ -90,6 +96,10 @@ class Film:
         self._orbits(shot, t)
         ctx = Context(self, shot, t)
         view = ctx.view
+        if self.world:
+            feet = [(view((a.pose(t)['x'], 0))[0], view.floor, 0.34 * view.ppm) for a in shot.cast if not a.inside and a.pose(t)['opacity'] > 0.5]
+            return worlds.compose(self.world, self.layout.width, self.layout.height, view.floor,
+                                  lambda cv: self._background(cv, ctx, t), lambda cv: self._stage(cv, ctx, t), lambda cv: self._overlay(cv, ctx, t), feet)
         return compose(self.layout.width, self.layout.height, view.floor,
                        lambda cv: self._background(cv, ctx, t), lambda cv: self._stage(cv, ctx, t), lambda cv: self._overlay(cv, ctx, t))
 
@@ -108,11 +118,21 @@ class Film:
 
     def _background(self, cv, ctx, t):
         shot, view = ctx.shot, ctx.view
-        SETS[shot.set['name']](cv, view, shot, t)
+        if self.world:
+            worlds.back(cv, self.world, self.layout.width, self.layout.height, view.floor, shot.set['name'], shot.set.get('night'))
+            with worlds.dressed(self.world):
+                SETS[shot.set['name']](cv, worlds.tinted(view, self.world), shot, t)
+        else:
+            SETS[shot.set['name']](cv, view, shot, t)
         if shot.shadow:
             self._shadow(cv, ctx, t)
-        ground(cv, view)
-        if shot.lit:
+        if self.world:
+            worlds.floor_of(cv, self.world, self.layout.width, self.layout.height, view.floor)
+        else:
+            ground(cv, view)
+        if self.world in ('day', 'board'):
+            pass
+        elif shot.lit:
             spotlight(cv, view, shot.light, (0.52 if shot.set['name'] == 'street' else 0.46) * shot.lit, height=None if shot.set['name'] == 'void' else 3.05)
         else:
             spotlight(cv, view, shot.light, 0.10, '#7F92D8')
@@ -131,6 +151,8 @@ class Film:
 
     def _shadow(self, cv, ctx, t):
         shadow, actor = ctx.shot.shadow, ctx.shot.shadow_actor
+        if self.giant:
+            actor.look = self.giant
         # The ceiling is lower in a wide frame.
         actor.tracks['scale'] = [(0, 1.28 if self.layout.wide else 1.72)]
         alpha = grow(t, shadow['start'], 0.5) if 'start' in shadow else 1.0

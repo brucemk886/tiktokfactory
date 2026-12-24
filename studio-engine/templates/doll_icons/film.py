@@ -7,6 +7,8 @@ import skia
 
 from core import timing
 
+from ..scene_kit.casts import pack, recast
+from . import species
 from .icons import ICONS, WIDE, cross, rr
 from .kit import clamp, col, draw_text, ease, fill, font, line, parse_marked, pop, text_width, wrap
 
@@ -50,6 +52,8 @@ def shade(h, k):
 
 def body_size(who):
     """(身体宽, 总高, 头半径横, 头半径竖)"""
+    if who.get('kind'):
+        return species.SIZES[who['kind']]
     return (166, 452, 58, 66) if who['shape'] == 'tall' else (226, 356, 74, 64)
 
 
@@ -60,8 +64,97 @@ def hands(who, arms, side):
     return (side * (w / 2 + ix), -h * iy), (-side * (w / 2 + ox), -h * oy)
 
 
+def wear(c, kind, w, neck, body, trim):
+    """身上的图案，已经裁在身体里面。"""
+    if kind == 'stripes':
+        for y in range(int(neck) + 70, 0, 58):
+            c.drawLine(-w, y, w, y, line(trim, 24))
+    elif kind == 'dots':
+        for i, y in enumerate(range(int(neck) + 72, 0, 50)):
+            for x in range(-3, 4):
+                c.drawCircle(x * 56 + 28 * (i % 2), y, 11, fill(trim))
+    elif kind == 'overall':
+        c.drawRect(skia.Rect.MakeLTRB(-w, neck + 150, w, 0), fill(trim)); c.drawRRect(rr(-w * .26, neck + 92, w * .26, neck + 170, 12), fill(trim))
+        for s in (-1, 1):
+            c.drawLine(s * w * .20, neck + 100, s * w * .32, neck - 10, line(trim, 15)); c.drawCircle(s * w * .20, neck + 106, 7, fill(shade(body, 1.7)))
+    elif kind == 'vest':
+        for s in (-1, 1):
+            c.drawPath(skia.Path().moveTo(s * w, neck - 10).lineTo(s * 14, neck - 10).lineTo(s * 40, neck + 90).lineTo(s * 30, 0).lineTo(s * w, 0).close(), fill(trim))
+        for y in (112, 158):
+            c.drawCircle(0, neck + y, 7, fill(trim))
+    elif kind == 'tie':
+        c.drawPath(skia.Path().moveTo(-14, neck + 4).lineTo(14, neck + 4).lineTo(8, neck + 32).lineTo(24, neck + 132).lineTo(0, neck + 160).lineTo(-24, neck + 132).lineTo(-8, neck + 32).close(), fill(trim))
+    elif kind == 'heart':
+        y = neck + 128
+        c.drawPath(skia.Path().moveTo(0, y + 36).cubicTo(-62, y - 6, -34, y - 46, 0, y - 16).cubicTo(34, y - 46, 62, y - 6, 0, y + 36).close(), fill(trim))
+    elif kind == 'zigzag':
+        for y in (104, 146):
+            p = skia.Path().moveTo(-w * .7, neck + y)
+            for i in range(1, 12):
+                p.lineTo(-w * .7 + i * 26, neck + y + (24 if i % 2 else 0))
+            c.drawPath(p, line(trim, 12))
+
+
+FRONTS = ('beanie', 'cap', 'bow', 'band', 'fringe', 'flower')
+
+
+def crest(c, kind, hx, hy, body, trim, t, seed, front=False):
+    """头顶的造型：耳朵、触角、发型这类画在头后面，帽子、蝴蝶结这类画在头前面。"""
+    sway = math.sin(t * 2.5 + seed)
+    if front:
+        if kind == 'beanie':
+            c.drawPath(skia.Path().moveTo(-hx * .98, -hy * .36).cubicTo(-hx, -hy * 1.62, hx, -hy * 1.62, hx * .98, -hy * .36).close(), fill(trim)); c.drawRRect(rr(-hx * 1.06, -hy * .62, hx * 1.06, -hy * .30, 11), fill(shade(trim, 1.4))); c.drawCircle(0, -hy * 1.38, 16, fill(shade(trim, 1.4)))
+        elif kind == 'cap':
+            c.drawPath(skia.Path().moveTo(-hx * .98, -hy * .40).cubicTo(-hx, -hy * 1.5, hx, -hy * 1.5, hx * .98, -hy * .40).close(), fill(trim)); c.drawRRect(rr(-hx * .2, -hy * .54, hx * 1.62, -hy * .34, 9), fill(shade(trim, .78))); c.drawCircle(0, -hy * 1.2, 8, fill(shade(trim, 1.4)))
+        elif kind == 'bow':
+            c.save(); c.translate(hx * .46, -hy * .86); c.rotate(22 + 4 * sway)
+            for s in (-1, 1):
+                c.drawPath(skia.Path().moveTo(0, 0).lineTo(s * 40, -24).quadTo(s * 50, 0, s * 40, 24).close(), fill(trim))
+            c.drawCircle(0, 0, 11, fill(shade(trim, 1.4))); c.restore()
+        elif kind == 'band':
+            c.save(); p = skia.Path(); p.addOval(skia.Rect.MakeLTRB(-hx, -hy, hx, hy)); c.clipPath(p, doAntiAlias=True); c.drawLine(-hx, -hy * .52, hx, -hy * .52, line(trim, 17)); c.restore()
+        elif kind == 'fringe':
+            c.drawPath(skia.Path().moveTo(-hx * 1.03, hy * .02).cubicTo(-hx * 1.12, -hy * 1.42, hx * 1.12, -hy * 1.42, hx * 1.03, hy * .02).quadTo(hx * .8, -hy * .44, hx * .3, -hy * .50).quadTo(-hx * .5, -hy * .52, -hx * 1.03, hy * .02).close(), fill(trim))
+        elif kind == 'flower':
+            c.save(); c.translate(-hx * .5, -hy * .84); c.rotate(10 * sway)
+            for i in range(5):
+                c.save(); c.rotate(i * 72); c.drawCircle(0, -15, 12, fill(trim)); c.restore()
+            c.drawCircle(0, 0, 9, fill('#FFE27A')); c.restore()
+        return
+    if kind == 'bunny':
+        for s in (-1, 1):
+            c.save(); c.translate(s * hx * .42, -hy * .78); c.rotate(s * (10 + 5 * sway)); c.drawOval(skia.Rect.MakeLTRB(-18, -92, 18, 14), fill(body)); c.drawOval(skia.Rect.MakeLTRB(-8, -76, 8, -6), fill(trim)); c.restore()
+    elif kind == 'cat':
+        for s in (-1, 1):
+            c.save(); c.scale(s, 1)
+            for q, h in ((1, body), (.52, trim)):
+                p = skia.Path().moveTo(hx * .56 - 28 * q, -hy * .72 + 6 * q).lineTo(hx * .72 + 2 * sway, -hy * .92 - 44 * q).lineTo(hx * .56 + 30 * q, -hy * .52 + 6 * q).close(); pen = line(h, 12 * q); pen.setStyle(skia.Paint.kStrokeAndFill_Style); c.drawPath(p, pen)
+            c.restore()
+    elif kind == 'bear':
+        for s in (-1, 1):
+            c.drawCircle(s * hx * .74, -hy * .78, 25, fill(body)); c.drawCircle(s * hx * .74, -hy * .78, 13, fill(trim))
+    elif kind == 'antenna':
+        for s in (-1, 1):
+            x = s * (30 + 4 * sway); c.drawPath(skia.Path().moveTo(s * 14, -hy + 8).quadTo(s * 14, -hy - 26, x, -hy - 44), line(body, 8)); c.drawCircle(x, -hy - 46, 12, fill(trim))
+    elif kind == 'bun':
+        c.drawCircle(2 * sway, -hy - 16, 30, fill(trim))
+    elif kind == 'puffs':
+        for s in (-1, 1):
+            c.drawCircle(s * hx * .86, -hy * .80, 32 + sway, fill(trim))
+    elif kind == 'curls':
+        for a in range(-100, 101, 25):
+            r = math.radians(a); c.drawCircle(math.sin(r) * hx * .92, -math.cos(r) * hy * .92, 25, fill(trim))
+    elif kind == 'mohawk':
+        for i, a in enumerate((-34, -17, 0, 17, 34)):
+            c.save(); c.rotate(a + 2 * sway); c.drawLine(0, -hy + 8, 0, -hy - (22 if i in (0, 4) else 34 if i != 2 else 42), line(trim, 21)); c.restore()
+    elif kind == 'pony':
+        c.drawPath(skia.Path().moveTo(-hx * .2, -hy * .98).cubicTo(-hx * 1.5, -hy * 1.5, -hx * 1.9 + 5 * sway, -hy * .2, -hx * 1.6 + 7 * sway, hy * .5).cubicTo(-hx * 1.3, hy * .1, -hx * 1.2, -hy * .3, -hx * .7, -hy * .5).close(), fill(trim))
+
+
 def buddy(c, who, eyes, gaze, t, seed, arms, side, tilt=0, slump=0):
     """木偶小人：悬空的圆头、圆顶身体、两只小圆手。原点在脚底。"""
+    if who.get('kind'):
+        return species.creature(c, who, eyes, gaze, t, seed, hands(who, arms, side), tilt, slump)
     w, h, hx, hy = body_size(who)
     body, ink = who['color'], '#14151F'
     neck = -h + hy * 2 + 12                         # 身体顶端
@@ -81,6 +174,8 @@ def buddy(c, who, eyes, gaze, t, seed, arms, side, tilt=0, slump=0):
         c.drawLine(38, neck + 104, 38, neck + 122, line('#FF8E9C', 6))
         for y in (0, 48):
             c.drawCircle(-16, neck + 128 + y, 6, fill('#A9ADC2'))
+    elif who.get('wear'):
+        wear(c, who['wear'], w, neck, body, who.get('trim') or shade(body, .62))
     elif who['shape'] == 'tall':                    # 高个子胸前一条斜挎带，矮个子一个肚兜圆
         c.drawLine(-w * .5, neck + 30, w * .5, neck + 190, line(shade(body, .62), 15))
         c.drawCircle(w * .10, neck + 126, 15, fill(shade(body, 1.65)))
@@ -94,9 +189,12 @@ def buddy(c, who, eyes, gaze, t, seed, arms, side, tilt=0, slump=0):
         arm = skia.Path().moveTo(sx, sy).quadTo((sx + hand[0]) / 2 + out, (sy + hand[1]) / 2 + max(0, 130 - reach) * .3, *hand)
         c.drawPath(arm, line('#0A0B10', 36)); c.drawPath(arm, line(torso, 25))
         c.drawCircle(*hand, 20, fill(shade(body, 1.4)))
+    if who.get('wear') == 'scarf':
+        tail = who.get('trim') or shade(body, .62); c.drawLine(-side * 30, neck + 22, -side * 40, neck + 92, line(shade(tail, .82), 26)); c.drawRRect(rr(-w * .36, neck + 2, w * .36, neck + 38, 18), fill(tail))
     # 头
     c.save(); c.translate(0, -h + hy + slump * 16); c.rotate(tilt)
     kind = who.get('top')
+    crest(c, kind, hx, hy, body, who.get('trim') or shade(body, .62), t, seed)
     if kind == 'tuft':
         for a, r in ((-30, 26), (2, 36), (34, 24)):
             c.save(); c.rotate(a + 5 * math.sin(t * 2.6 + seed)); c.drawLine(0, -hy + 6, 0, -hy - r, line(body, 15)); c.restore()
@@ -109,7 +207,15 @@ def buddy(c, who, eyes, gaze, t, seed, arms, side, tilt=0, slump=0):
         for s in (-1, 1):
             for dx, dy, r in ((.94, .02, 17), (.86, -.36, 17), (.62, -.68, 16)):
                 c.drawCircle(s * hx * dx, hy * dy, r, fill('#E9EAF4'))
-    c.drawOval(skia.Rect.MakeLTRB(-hx, -hy, hx, hy), fill(body))
+    if who.get('head') == 'square':
+        c.drawRRect(rr(-hx, -hy, hx, hy, 34), fill(body))
+    else:
+        c.drawOval(skia.Rect.MakeLTRB(-hx, -hy, hx, hy), fill(body))
+    if kind in FRONTS:
+        crest(c, kind, hx, hy, body, who.get('trim') or shade(body, .62), t, seed, True)
+    if who.get('blush'):
+        for s in (-1, 1):
+            c.drawOval(skia.Rect.MakeLTRB(s * hx * .66 + gaze[0] * .6 - 11, 13, s * hx * .66 + gaze[0] * .6 + 11, 26), fill(who['blush']))
     gx, gy = gaze
     blink = (t + seed * 1.37) % 3.1
     lid = 1 - math.sin(clamp(blink / .17) * math.pi) * .92 if blink < .17 else 1
@@ -191,7 +297,21 @@ class Film:
         self.layout = SimpleNamespace(width=self.W, height=self.H)
         self.L = LAYOUT[ratio]
         self.accent = script.get('accent') or '#FFFFFF'
-        self.cast = {**CAST, **{k: {**CAST.get(k, CAST['a']), **v} for k, v in script.get('cast', {}).items()}}
+        chosen = pack(__file__, script); self.world = chosen.get('world')
+        base = {**CAST, **chosen['cast']}
+        self.L = {**self.L, **{k: v for k, v in chosen.get('layout', {}).items() if k != 'places'}}
+        self.L['places'] = {**self.L['places'], **chosen.get('layout', {}).get('places', {})}
+        if chosen.get('mirror'):
+            self.L['places'] = {k: 1 - v for k, v in self.L['places'].items()}
+        up = chosen.get('layout', {}).get('icons_up', 0); self.L['rows'] = {n: [(x, y - up) for x, y in r] for n, r in self.L['rows'].items()}
+        self.cast = {**base, **{k: {**base.get(k, base['a']), **v} for k, v in script.get('cast', {}).items()}}
+        if chosen.get('world'):
+            used = {a['id'] for s in script['shots'] for a in s.get('actors', [])}
+            self.cast = recast(chosen, script, used | {'a', 'b', 'g1', 'g2'}, ('color', 'scale', 'glasses'))
+        if self.world:
+            self.cast = {k: {**v, 'scale': min(v.get('scale', 1), 1.1)} for k, v in self.cast.items()}      # 再高就碰到字幕了
+        two = [self.cast[k]['color'] for k in 'ab']                         # 合照图标里的两个人跟着角色换颜色
+        self.pair = {} if two == [CAST[k]['color'] for k in 'ab'] else {'pair': [shade(v, .86) for v in two]}
         self.scenes, self.caps = build(script, words, duration)
         self.cache = {}
         self.stage = self.backdrop()
@@ -213,6 +333,8 @@ class Film:
 
     def backdrop(self):
         """近黑的背景和一块灰色椭圆地面。"""
+        if self.world:
+            return species.stage(self.world, self.W, self.H, self.L['ground'])
         s = skia.Surface(self.W, self.H)
         with s as c:
             c.clear(col('#030305'))
@@ -394,23 +516,31 @@ class Film:
         fn = ICONS[it['icon']][0]
         x_u = t - it['cross'] if it.get('cross') is not None else -1
         dim = 1 - .45 * ease(x_u / .2)
-        z = R / 60 / max(1, WIDE.get(it['icon'], 1) * .72)
+        z = R / 60 / max(1, WIDE.get(it['icon'], 1) * .72) * (.80 if self.world else 1)      # 有底托时整体收小，上下两排不碰到
         c.save()
         c.translate(x + (7 * math.sin(x_u * 60) * (1 - x_u / .25) if 0 < x_u < .25 else 0), y + 9 * math.sin(t * 1.9 + n * 1.7))
         c.rotate(2.2 * math.sin(t * 1.4 + n * 2) + 10 * math.exp(-5 * u) * math.sin(u * 16)); c.scale(z * k, z * k)
+        if self.world:
+            species.frame(c, self.world, 60 * max(1, WIDE.get(it['icon'], 1) * .72), t)
         c.save()
+        if self.world and it.get('label'):
+            c.translate(0, 6)
         if dim < 1:
             c.saveLayerAlpha(None, round(255 * dim))
         if it.get('label'):
             c.translate(0, -12)
-        fn(c, {**it, 'u': u, 't': t})
-        if it.get('label'):
+        fn(c, {**it, **self.pair, 'u': u, 't': t})
+        if it.get('label') and not self.world:
             f = font('BebasNeue-Regular', 30)
             f_w = f.measureText(it['label'])
             c.drawString(it['label'], -f_w / 2, 78, f, fill('#FFFFFF'))
         if dim < 1:
             c.restore()
         c.restore()
+        if self.world and it.get('label'):                       # 有底托时标签做成小牌子，压在底托下沿
+            f = font('BebasNeue-Regular', 34); w = f.measureText(it['label']) / 2 + 13
+            y = 60 * max(1, WIDE.get(it['icon'], 1) * .72) * 1.16
+            c.drawRRect(rr(-w, y - 20, w, y + 22, 12), fill('#FFFFFF')); c.drawString(it['label'], 13 - w, y + 13, f, fill('#1B1440'))
         if x_u >= 0:
             cross(c, x_u, 54)
         c.restore()
@@ -482,6 +612,8 @@ class Film:
         surface = skia.Surface(W, H)
         c = surface.getCanvas()
         c.drawImage(self.stage, 0, 0)
+        if self.world:
+            species.drift(c, self.world, W, H, t)
         lin = skia.SamplingOptions(skia.FilterMode.kLinear)
         soft = skia.Surface(W // 4, H // 4)          # 在小图上模糊，再放大，比在全尺寸上模糊快很多
         with soft as q:

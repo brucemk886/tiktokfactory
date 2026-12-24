@@ -5,7 +5,9 @@ import skia
 
 from .. import scene_kit as K
 from ..scene_kit import box, clamp, ease, fill, font, line, linear, noise, pop, pose_at
-from .persona import FACES, LOOKS, persona
+from ..scene_kit.casts import pack
+from . import folk
+from .persona import FACES, FIELDS, LOOKS, persona
 from .props import DEFAULTS, PROPS, ROOMS, heart, iceberg, lake, room
 
 SPECIAL = {'lake': lake, 'iceberg': iceberg}
@@ -32,6 +34,9 @@ class Film(K.Film):
     LIMIT, CHARS, FADE = 4, 24, .24
 
     def setup(self):
+        look = pack(__file__, self.script); self.world = look.get('world')
+        self.folk = {k: {**look['cast'].get(k, {}), **(self.script.get('cast') or {}).get(k, {})} for k in LOOKS}
+        self.looks = {k: tuple({**dict(zip(FIELDS, v)), **{q: n for q, n in self.folk[k].items() if q in FIELDS}}.values()) for k, v in LOOKS.items()}
         for i, s in enumerate(self.shots):
             s.world = getattr(s, 'world', None) or list(ROOMS)[i % len(ROOMS)]
             if s.world not in ROOMS and s.world not in SPECIAL:
@@ -72,12 +77,18 @@ class Film(K.Film):
             SPECIAL[shot.world](c, t, self.W, self.H)
         else:                                        # 房间比画面大一圈
             w, h = int(self.W * 1.3), int(self.H * 1.3)
-            c.drawImage(self.cached(('room', shot.world), w, h, room(shot.world, w, h)), 540 - w / 2, 1960 - h)
+            c.drawImage(self.cached(('room', shot.world), w, h, self.backdrop(shot.world, w, h)), 540 - w / 2, 1960 - h)
         for p in shot.things:
             s = p.state(t, .3, .22)
             if s:
                 self.person(c, p, s, t) if 'who' in p.data else self.thing(c, p, s, t)
         c.restore()
+
+    def backdrop(self, name, w, h):
+        if not self.world:
+            return room(name, w, h)
+        a, b, _, floor, _ = ROOMS[name]
+        return lambda c: folk.ROOMS[self.world](c, w, h, a, b, floor, name)
 
     def thing(self, c, p, s, t):
         c.save(); c.translate(s.x, s.y); c.scale(s.size, s.size)
@@ -109,7 +120,11 @@ class Film(K.Film):
         if s.since < .3:                             # 换动作时轻轻压缩回弹
             b = math.sin(s.since / .3 * math.pi) * .022
             c.scale(1 - b, 1 + b)
-        persona(c, q, p.data['who'], s.face, t, 1 if s.turn >= 0 else -1, s.gray, p.blink(t), (s.gx, s.gy), held(s.hold, t) if s.hold else None)
+        d = self.folk[p.data['who']]
+        if d.get('kind'):
+            folk.draw(c, d, q, s.face, t, 1 if s.turn >= 0 else -1, s.gray, p.blink(t), (s.gx, s.gy), held(s.hold, t) if s.hold else None)
+        else:
+            persona(c, q, self.looks, p.data['who'], s.face, t, 1 if s.turn >= 0 else -1, s.gray, p.blink(t), (s.gx, s.gy), held(s.hold, t) if s.hold else None)
         if a < 1:
             c.restore()
         c.restore()
