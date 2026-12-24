@@ -118,7 +118,7 @@
   }
 
   /** Queues films. Missing storyboards are written now, one by one, or wait for an AI (`wait`). `orders` is [{ script, ratios }]. */
-  async function film(orders, templateId, wait) {
+  async function film(orders, templateId, wait, look) {
     const items = [], failed = [];
     working = true;
     for (const [i, { script: s, ratios }] of orders.entries()) {
@@ -127,7 +127,7 @@
         if (s.status !== 'ready') throw new Error('还是草稿');
         if (s.problem) throw new Error(s.problem);
         if (!wait && (!board || board.problem)) { say(`正在准备画面 ${i + 1}/${orders.length}：${s.title}`); await api(`/scripts/${s.id}/boards/${templateId}/generate`, {}); }
-        items.push({ scriptId: s.id, template: templateId, ratios });
+        items.push({ scriptId: s.id, template: templateId, ratios, ...(look ? { look } : {}) });
       } catch (error) { failed.push(`《${s.title}》${error.message}`); }
     }
     let done = { created: [], skipped: [], waiting: [] };
@@ -159,6 +159,7 @@
     }).join('');
     const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '等我的 AI 来写（Claude、GPT、Gemini 都可以，不用 KIE）']];
     const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, label(t)]), current)}</select></label>
+      <label data-looks>角色<select name="look"></select></label>
       <div class="lb-orders"><span>画幅和文案版本</span>${rows}</div>
       <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。</small>
       <label>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
@@ -178,11 +179,17 @@
       }
       const writer = $('[name=writer]', d).value;
       localStorage.setItem('lb-writer', writer);
-      film([...orders.values()], $('[name=template]', d).value, writer === 'wait'); // Progress shows on the page, so the dialog can close.
+      film([...orders.values()], $('[name=template]', d).value, writer === 'wait', $('[name=look]', d).value); // Progress shows on the page, so the dialog can close.
       return '已开始。';
     });
     const sync = () => { const wait = $('[name=writer]', dlg).value === 'wait'; $('[data-now]', dlg).hidden = wait; $('[data-wait]', dlg).hidden = !wait; };
     $('[name=writer]', dlg).onchange = sync; sync();
+    const cast = () => {
+      const casts = template($('[name=template]', dlg).value)?.casts || [];
+      $('[data-looks]', dlg).hidden = !casts.length;
+      $('[name=look]', dlg).innerHTML = options([['', '自动轮换，选最久没用过的一套'], ...casts.map((look) => [look.id, look.name])], '');
+    };
+    $('[name=template]', dlg).onchange = cast; cast();
     copyGuide(dlg, BOARD_GUIDE);
   }
 

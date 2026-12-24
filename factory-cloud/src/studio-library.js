@@ -163,7 +163,7 @@ export function readBoard(template, input) {
   check(input && typeof input === 'object' && Array.isArray(input.shots), '分镜应包含 shots');
   check(input.shots.length >= 1 && input.shots.length <= 120, '分镜应为 1–120 个镜头');
   // The engine script is assembled at render time; only what belongs to the template is stored.
-  const { schema, template: _, title, language, audio, ...board } = input;
+  const { schema, template: _, title, language, audio, look, ...board } = input;
   check(JSON.stringify(board).length <= 200000, '分镜内容过大');
   return board;
 }
@@ -276,44 +276,66 @@ function publishCaption(row) {
   return (row.caption || `${row.title}\n\n#psychology #psychologyfacts #relationships #selfgrowth`).slice(0, 2000);
 }
 
+/** Chooses the characters of a film: the ones asked for, else those that this template has not shown for the longest time. */
+function lookPicker(db, owner) {
+  const used = new Map();
+  return async (template, asked) => {
+    if (!template.casts?.length) return '';
+    if (asked) return asked;
+    if (!used.has(template.id)) {
+      const { results } = await q(db, "SELECT json_extract(spec_json,'$.look') look,MAX(created_at) at FROM psychology_studio_renders WHERE owner_id=? AND template_id=? AND script_id<>'' GROUP BY look", owner, template.id).all();
+      used.set(template.id, new Map(results.map((row) => [row.look, row.at])));
+    }
+    const last = used.get(template.id), age = (look) => last.get(look.id) || 0;
+    const { id } = template.casts.reduce((best, look) => (age(look) < age(best) ? look : best));
+    last.set(id, Math.max(Date.now(), ...last.values()) + 1); // The next film of the same order gets other characters.
+    return id;
+  };
+}
+
 /** With `boards: 'wait'` a film without a storyboard waits until an AI has written one; otherwise it is refused. */
 export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
   check(items.length >= 1 && items.length <= 20, '每次选择 1–20 条文案');
   await videoHitUser(db, user); // Finished videos go into the publishing library.
-  const plans = [], waits = [];
+  const plans = [], waits = [], pickLook = lookPicker(db, user.id);
   for (const item of items) {
     const row = await scriptRow(db, String(item?.scriptId || ''), user.id), template = templateFor(item.template);
     check(usable(template), '这个模板还在制作中，暂时不能出片');
     const ratios = [...new Set(Array.isArray(item.ratios) ? item.ratios : [])];
     check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
+    const asked = String(item.look || '');
+    check(!asked || template.casts?.some((look) => look.id === asked), '这个模板没有这套角色');
     check(row.status === 'ready', `《${row.title}》还没有审核通过`, 409);
     const words = JSON.parse(row.words_json), problem = scriptProblem(row, words);
     check(!problem, `《${row.title}》${problem}`, 409);
     const board = await q(db, 'SELECT * FROM psychology_studio_boards WHERE script_id=? AND template=?', row.id, template.id).first();
     const data = board && JSON.parse(board.board_json), flaw = boardProblem(data, row.narration, template);
-    if (flaw && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios }); continue; }
+    if (flaw && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked }); continue; }
     check(!flaw, `《${row.title}》${flaw}`, 409);
-    for (const ratio of ratios) plans.push({ row, template, ratio, words, data, version: `${row.revision}.${board.revision}` });
+    for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}` });
   }
   const { results: active } = await q(db, "SELECT script_id,template_id,ratio FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status IN ('queued','running')", user.id).all();
   const busy = new Set(active.map((row) => `${row.script_id} ${row.template_id} ${row.ratio}`));
-  const stamp = Date.now(), statements = [], created = [], skipped = [];
-  for (const { row, template, ratio, words, data, version } of plans) {
+  const stamp = Date.now(), statements = [], created = [], skipped = [], looks = new Map();
+  for (const { row, template, ratio, asked, words, data, version } of plans) {
     const slot = `${row.id} ${template.id} ${ratio}`;
     if (busy.has(slot)) { skipped.push({ scriptId: row.id, template: template.id, ratio }); continue; }
     busy.add(slot);
+    const order = `${row.id} ${template.id}`; // Both ratios of a text show the same characters.
+    if (!looks.has(order)) looks.set(order, await pickLook(template, asked));
+    const look = looks.get(order);
     const id = newId('psf'), { platform, width, height } = RATIOS[ratio], original = row.audio_mode === 'original';
     const source = `psych-studio-${template.code.toLowerCase()}`;
     const spec = {
       schema: 'studio-film-v1', kind: 'film', renderId: id, version, ratio, template: { id: template.id, name: template.name },
-      script: { schema: 'studio-script/1', template: template.id, title: row.title, language: row.language, audio: original ? { mode: 'original' } : { mode: 'tts', voice: row.voice, speed: row.speed }, ...data },
+      script: { schema: 'studio-script/1', template: template.id, title: row.title, language: row.language, audio: original ? { mode: 'original' } : { mode: 'tts', voice: row.voice, speed: row.speed }, ...data, ...(look ? { look } : {}) },
       ...(original ? { mediaId: row.media_id, words } : {}),
     };
     const job = prepareQueuedJob(db, { type: 'psychology-studio-render', title: `${template.name} · ${row.title.slice(0, 40)} (${ratio})`, payload: { renderId: id, importSource: source, spec }, createdBy: user.username });
     statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,percent,message,import_source,created_at,updated_at)
       VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
-      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version }), source, stamp, stamp));
+      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, ...(look ? { look } : {}) }), source, stamp, stamp));
     created.push(id);
   }
   if (statements.length) await db.batch(statements);

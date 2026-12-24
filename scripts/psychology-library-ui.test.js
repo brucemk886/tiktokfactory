@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { fixture } from '../factory-cloud/src/psychology-cloud-test-fixture.js';
 import { handlePsychologyStudio } from '../factory-cloud/src/psychology-studio.js';
 import { publicSidebarModules } from '../factory-cloud/src/sidebar.js';
+import { STUDIO_TEMPLATES } from '../studio-engine/registry.js';
 import { pageFileFor } from '../factory-cloud/src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
@@ -143,8 +144,14 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', '共 13 条');
   assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
   await shot('page');
+  STUDIO_TEMPLATES[0].casts = [{ id: 'red', name: '红衣情侣' }, { id: 'office', name: '上班族' }];
+  t.after(() => { delete STUDIO_TEMPLATES[0].casts; });
+  await page.reload();
+  await has('Extra 8');
   await on('Extra 8', '[data-do=film]');
   await page.waitForSelector('dialog [name=writer]');
+  await page.waitForSelector('dialog [name=look] [value=office]');
+  await page.select('dialog [name=look]', 'office');
   await page.select('dialog [name=writer]', 'wait');
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');
@@ -153,6 +160,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const { task } = await api('/board-tasks/claim', {});
   await open('/psychology-studio-scripts', 'AI 在写画面');
   assert.equal((await api(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
+  assert.equal(JSON.parse(sqlite.prepare('SELECT spec_json FROM psychology_studio_renders ORDER BY rowid DESC LIMIT 1').get().spec_json).look, 'office');
   await open('/psychology-studio-scripts', '排队中');
   await press('.lb-pager [data-page="2"]');
   await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 3);
