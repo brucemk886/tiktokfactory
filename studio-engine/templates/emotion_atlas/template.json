@@ -142,7 +142,7 @@
  ],
  "props": {
   "title": "开头大标题，lines 两行。burst:true 从一个点弹出来",
-  "panel": "图鉴里的一格：小人加一个场景。scene: window hall cactus map。开头四格用 burst:true，at 每格晚 0.1 秒依次弹出；讲到第一个词时另开一个镜头，四格 alpha .07，中间放大一格",
+  "panel": "图鉴里的一格：小人加一个场景。scene 可写通用场景 home bedroom classroom office street stadium body control，或 window hall cactus map；look 是谁，pal 是右边的第二个人（palPose, palFace），icon 是右上角的图案，label 是这一格的名字。",
   "city": "远处的桥、山坡和亮着灯的楼。",
   "road": "",
   "car": "车。shape: van taxi mini；rider 是车里的人。 brake 0–1 亮刹车灯，far:true 远处暗下去的一排",
@@ -166,6 +166,226 @@
   "tag": "胸牌。",
   "shock": "惊叹号和放射线。",
   "spot": "舞台灯带星星招牌。",
-  "badge": "头顶的主角星星。"
- }
+  "badge": "头顶的主角星星。",
+  "place": "通用场景，铺满画面，放在 props 第一个。scene: home 客厅, bedroom 夜里卧室, classroom 教室（board 写黑板字）, office 办公室, street 街上（people false 就没有路人）, stadium 球场, body 身体里的大心脏（work 0–1 吃力程度）, control 大脑控制室（board 写屏幕字，alert 0–1 警报）。board 用 | 换行，每行不超过十个字母，可在 do 里改字"
+ },
+ "guide": [
+  "第一个镜头 0–3 秒内就要有人物、有动作、有第二样东西出现，主体放在画面中间偏大，不要只有一个人站着。",
+  "每 2.5–6 秒换一个镜头。镜头里每 1–2 秒要有一次变化：换动作、换表情，或者新东西出现，时间点对准说到的那个词。",
+  "画面要演出这句话的意思，不要只重复字面。先想“谁在哪里做什么”，再选图标。",
+  "相邻两个镜头不要用同样的构图和背景。同一个图标全片最多出现两次。",
+  "找不到合适的图案时，用人物的动作和表情来演，不要放一个不相关的图标凑数。",
+  "不要为了用上模板的特色画面而硬凑。文案没提到的动物、道具、比喻就不要放，换成人物在真实场景里的动作。",
+  "开头固定用四宫格，不能省：第一个镜头只放一个 title（两行，说清这条视频讲什么）和四个 panel，burst 都写 true，at 依次晚 0.1 秒，位置 x 290 和 790、y 605 和 1062，标题 y 275，size .92，这样不会挡住字幕。四格的内容必须是文案后面真的会讲到的四个点，label 每个不超过四个词。",
+  "第二个镜头把文案最先讲的那一格放大到中间：写 dim .62，标题和四格再写一遍但 alpha .07，中间的 panel 写 x 540、y 800、size 1.62、burst true。第三个镜头用同一个 scene 的 place 铺满画面，像走进这一格。整个开头在 3.5 秒内完成。",
+  "最后一个镜头要有情绪上的收尾，比如抬头、拥抱、放松，不要停在难过的动作上，除非文案就是这样结束的。",
+  "每个镜头先选一个场景：props 第一个写 {kind:\"place\", scene:…}，或用堵车、公寓楼这类专门的场景。只用纯色背景的镜头全片不超过两个。",
+  "一句话里地点变了，就在同一个镜头里换场景：前一个 place 写 out，后一个写 at，早 0.1 秒。",
+  "用了 place 时人物的脚固定在 y 1300，挂图最多一张，放在人物旁边的空处（x 240 或 860，y 560 左右），不要挡住脸、黑板和屏幕。",
+  "讲身体用 scene body，讲大脑和想法用 scene control 并用 board 写几个词，讲道理或知识用 classroom。",
+  "两个人对话时，一个在 x 300 左右朝右，一个在 x 770 左右并写 turn -1。",
+  "相邻镜头不要用同一个 scene，除非故事就在同一个地方继续。"
+ ],
+ "casts": [
+  {
+   "id": "classic",
+   "name": "深色情绪图鉴",
+   "cast": {}
+  },
+  {
+   "id": "marker",
+   "name": "白底线条小人",
+   "world": "white",
+   "cast": {
+    "you": {
+     "kind": "line",
+     "skin": "#F6C9A0",
+     "hair": "wisps",
+     "hairColor": "#2B2430",
+     "top": "#FFFFFF"
+    },
+    "nova": {
+     "kind": "line",
+     "skin": "#FFE2CF",
+     "hair": "long",
+     "hairColor": "#8A4A2E",
+     "wear": "dress",
+     "top": "#F27DA0"
+    },
+    "finn": {
+     "kind": "line",
+     "skin": "#F6C9A0",
+     "hair": "tuft",
+     "hairColor": "#E8873A",
+     "wear": "shirt",
+     "top": "#5AB6E8"
+    },
+    "mei": {
+     "kind": "line",
+     "skin": "#FFE6D2",
+     "hair": "bob",
+     "hairColor": "#26222E",
+     "wear": "dress",
+     "top": "#F5C542"
+    },
+    "omar": {
+     "kind": "line",
+     "skin": "#A9704A",
+     "hair": "curl",
+     "hairColor": "#2A1F1C",
+     "wear": "shirt",
+     "top": "#58B77A"
+    },
+    "rosa": {
+     "kind": "line",
+     "skin": "#EBB184",
+     "hair": "braids",
+     "hairColor": "#4A2C24",
+     "wear": "dress",
+     "top": "#8E6FD8"
+    },
+    "gus": {
+     "kind": "line",
+     "skin": "#F3BE96",
+     "hair": "old",
+     "hairColor": "#C9C9D2",
+     "wear": "shirt",
+     "top": "#7E93B8",
+     "tie": "#E5484D",
+     "glasses": true
+    },
+    "lia": {
+     "kind": "line",
+     "skin": "#FFD9BF",
+     "hair": "cap",
+     "hairColor": "#E5484D",
+     "wear": "shirt",
+     "top": "#FFD35C"
+    }
+   }
+  },
+  {
+   "id": "puffs",
+   "name": "白底彩色圆团",
+   "world": "pastel",
+   "cast": {
+    "you": {
+     "kind": "ball",
+     "color": "#FFD84D",
+     "band": "#FFB43D",
+     "top": "leaf"
+    },
+    "nova": {
+     "kind": "ball",
+     "color": "#FF9CC2",
+     "band": "#FF6FA3",
+     "top": "bow"
+    },
+    "finn": {
+     "kind": "ball",
+     "color": "#7CC8FF",
+     "band": "#4B9FEA",
+     "top": "tuft"
+    },
+    "mei": {
+     "kind": "ball",
+     "color": "#8FE0B0",
+     "band": "#54BF86",
+     "top": "ears"
+    },
+    "omar": {
+     "kind": "ball",
+     "color": "#B79BFF",
+     "band": "#8B6BE8",
+     "top": "horns"
+    },
+    "rosa": {
+     "kind": "ball",
+     "color": "#FF9A73",
+     "band": "#F0693F",
+     "top": "ears"
+    },
+    "gus": {
+     "kind": "ball",
+     "color": "#9AAEC8",
+     "band": "#6D84A6",
+     "top": "tuft",
+     "glasses": true
+    },
+    "lia": {
+     "kind": "ball",
+     "color": "#7FE3E0",
+     "band": "#41BDBB",
+     "top": "leaf"
+    }
+   }
+  },
+  {
+   "id": "critters",
+   "name": "方格本动物同学",
+   "world": "notebook",
+   "cast": {
+    "you": {
+     "kind": "zoo",
+     "animal": "cat",
+     "color": "#F6B25E",
+     "band": "#FFF1D8",
+     "top": "#4E9FE0",
+     "wear": "stripes"
+    },
+    "nova": {
+     "kind": "zoo",
+     "animal": "rabbit",
+     "color": "#FFFFFF",
+     "band": "#FFC4D2",
+     "top": "#F27DA0"
+    },
+    "finn": {
+     "kind": "zoo",
+     "animal": "fox",
+     "color": "#F07A3A",
+     "band": "#FFF3E2",
+     "top": "#3FA66B"
+    },
+    "mei": {
+     "kind": "zoo",
+     "animal": "pig",
+     "color": "#FFB3C1",
+     "band": "#FFD9E0",
+     "top": "#FFD35C"
+    },
+    "omar": {
+     "kind": "zoo",
+     "animal": "bear",
+     "color": "#A9744F",
+     "band": "#E7C39C",
+     "top": "#E5484D",
+     "wear": "stripes"
+    },
+    "rosa": {
+     "kind": "zoo",
+     "animal": "dog",
+     "color": "#E9D3B4",
+     "band": "#FFFFFF",
+     "top": "#9B6BE0"
+    },
+    "gus": {
+     "kind": "zoo",
+     "animal": "owl",
+     "color": "#8C7BA8",
+     "band": "#EFE6F7",
+     "top": "#F1F1F4",
+     "wear": "tie",
+     "glasses": true
+    },
+    "lia": {
+     "kind": "zoo",
+     "animal": "hedgehog",
+     "color": "#F5D7B0",
+     "band": "#8A6248",
+     "top": "#5AC8B0"
+    }
+   }
+  }
+ ]
 }

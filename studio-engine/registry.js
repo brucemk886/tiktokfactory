@@ -8,6 +8,8 @@ import redSilhouette from './templates/red_silhouette/template.json' with { type
 import redSilhouetteSample from './templates/red_silhouette/sample.json' with { type: 'json' };
 import emotionAtlas from './templates/emotion_atlas/template.json' with { type: 'json' };
 import emotionAtlasSample from './templates/emotion_atlas/sample.json' with { type: 'json' };
+import neonLines from './templates/neon_lines/template.json' with { type: 'json' };
+import neonLinesSample from './templates/neon_lines/sample.json' with { type: 'json' };
 import datingYou from './templates/dating_you/template.json' with { type: 'json' };
 import datingYouSample from './templates/dating_you/sample.json' with { type: 'json' };
 import colorPersonality from './templates/color_personality/template.json' with { type: 'json' };
@@ -20,12 +22,13 @@ import wireframeDataSample from './templates/wireframe_data/sample.json' with { 
  * `rank` and `tier` (main, trial, paused) follow the plays of hits in each style, counted on 2026-12-24; a paused template can still be filmed.
  */
 export const STUDIO_TEMPLATES = Object.freeze([
-  { ...stickmanStory, number: 1, rank: 7, tier: 'paused', sample: stickmanStorySample },
+  { ...stickmanStory, number: 1, rank: 8, tier: 'paused', sample: stickmanStorySample },
   { ...dollIcons, number: 2, rank: 1, tier: 'main', sample: dollIconsSample },
-  { ...redSilhouette, number: 3, rank: 6, tier: 'trial', sample: redSilhouetteSample },
+  { ...redSilhouette, number: 3, rank: 7, tier: 'trial', sample: redSilhouetteSample },
   { ...emotionAtlas, number: 4, rank: 3, tier: 'main', sample: emotionAtlasSample },
-  { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人', rank: 8, tier: 'paused' },
-  { ...datingYou, number: 13, rank: 4, tier: 'trial', sample: datingYouSample },
+  { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人', rank: 9, tier: 'paused' },
+  { ...neonLines, number: 8, rank: 4, tier: 'trial', sample: neonLinesSample },
+  { ...datingYou, number: 13, rank: 5, tier: 'trial', sample: datingYouSample },
   { ...colorPersonality, number: 14, rank: 2, tier: 'main', sample: colorPersonalitySample },
-  { ...wireframeData, number: 18, rank: 5, tier: 'trial', sample: wireframeDataSample },
+  { ...wireframeData, number: 18, rank: 6, tier: 'trial', sample: wireframeDataSample },
 ]);

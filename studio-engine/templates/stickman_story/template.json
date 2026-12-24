@@ -134,8 +134,7 @@
   "内心想法用 void 场景加想法泡，深夜和手机用 bedroom，对话和聚会用 lounge。",
   "横版和竖版共用这份分镜，不要靠画面最边上的位置表达意思。"
  ],
- "doubles": ["mini", "mgirl"],
-  "casts": [
+ "casts": [
   {
    "id": "classic",
    "name": "经典白色小人",
@@ -290,5 +289,9 @@
     }
    }
   }
+ ],
+ "doubles": [
+  "mini",
+  "mgirl"
  ]
 }

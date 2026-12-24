@@ -7,6 +7,7 @@ import skia
 
 from core import timing
 
+from ..scene_kit import glow as light
 from ..scene_kit.casts import pack, recast
 from . import species
 from .icons import ICONS, WIDE, cross, rr
@@ -316,7 +317,7 @@ class Film:
         self.cache = {}
         self.stage = self.backdrop()
         n = np.random.default_rng(3).integers(0, 5, (self.H, self.W), np.uint8)
-        self.grain = skia.Image.fromarray(np.dstack([n, n, n, np.full_like(n, 255)]), colorType=skia.kRGBA_8888_ColorType)
+        self.grain = np.dstack([n, n, n, np.zeros_like(n)])
         for i, sc in enumerate(self.scenes):
             self.arrange(sc)
             prev = {a['id']: a for a in self.scenes[i - 1].get('actors', [])} if i else {}
@@ -430,6 +431,11 @@ class Film:
             x += (.16 if me > .5 else -.16) * ease(k)
             step = max(step, abs(math.sin(k * math.pi * 3)) * 20 if 0 < k < 1 else 0)
         jump = math.sin(mu * 6.2) ** 2 * 46 if move == 'bounce' else 0
+        if self.world and a.get('out') is None:      # 新造型比木偶宽，尾巴、菌盖和外侧的手也要留在画面里
+            tail, k = {'puffer': 92, 'shroom': 100}.get(who.get('kind'), 30), self.L['actor'] * who.get('scale', 1)
+            inn, out = ((body_size(who)[0] / 2 + max(tail, hand[0] + 30) + (34 if move == 'lean' else 8)) * k / self.W for hand in arms)
+            left, right = (out, inn) if side > 0 else (inn, out)
+            x = clamp(x, left + .012, 1 - right - .012)
         return SimpleNamespace(who=who, x=x * self.W, y=self.L['ground'] + 8 - (step + jump), s=self.L['actor'] * who.get('scale', 1),
                                grow=pop(u / .28), side=side, arms=arms, eyes=eyes, move=move, mu=mu, lean=lean, alpha=alpha, jump=jump)
 
@@ -609,18 +615,22 @@ class Film:
         with small as q:
             q.scale(.25, .25); q.drawPicture(pic)
         glow = small.makeImageSnapshot()
-        surface = skia.Surface(W, H)
+        px, surface = light.canvas(W, H)
         c = surface.getCanvas()
+        c.clear(skia.ColorBLACK)
         c.drawImage(self.stage, 0, 0)
         if self.world:
             species.drift(c, self.world, W, H, t)
         lin = skia.SamplingOptions(skia.FilterMode.kLinear)
         soft = skia.Surface(W // 4, H // 4)          # 在小图上模糊，再放大，比在全尺寸上模糊快很多
+        wide = skia.Surface(W // 8, H // 8)          # 铺得宽的那层再缩一半，看不出差别
+        with wide as q:
+            q.clear(skia.ColorBLACK); q.drawImageRect(glow, skia.Rect.MakeWH(W // 8, H // 8), lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(7, 7)))
         with soft as q:
-            for sigma, a in ((14, .40), (4, .34)):
-                q.drawImage(glow, 0, 0, lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(sigma, sigma), Alphaf=a, BlendMode=skia.BlendMode.kPlus))
-        c.drawImageRect(soft.makeImageSnapshot(), skia.Rect.MakeWH(W, H), skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(BlendMode=skia.BlendMode.kPlus))
+            q.drawImageRect(wide.makeImageSnapshot(), skia.Rect.MakeWH(W // 4, H // 4), lin, skia.Paint(Alphaf=.40, BlendMode=skia.BlendMode.kPlus))
+            q.drawImage(glow, 0, 0, lin, skia.Paint(ImageFilter=skia.ImageFilters.Blur(4, 4), Alphaf=.34, BlendMode=skia.BlendMode.kPlus))
+        light.lift(px, soft.makeImageSnapshot())
         c.drawPicture(pic)
         self.caption(c, t)
-        c.drawImage(self.grain, 0, 0, skia.SamplingOptions(), skia.Paint(BlendMode=skia.BlendMode.kPlus))
-        return surface.makeImageSnapshot()
+        light.add(px, self.grain)
+        return light.frame(px)

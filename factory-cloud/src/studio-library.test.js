@@ -53,7 +53,7 @@ async function setup(t) {
 }
 
 test('the engine sample passes the same checks as a stored storyboard', () => {
-  for (const template of STUDIO_TEMPLATES.filter((item) => item.sample && item.id !== 'emotion-atlas')) assert.ok(template.guide.length > 5, `${template.id} tells a writer how to direct`);
+  for (const template of STUDIO_TEMPLATES.filter((item) => item.sample)) assert.ok(template.guide.length > 5, `${template.id} tells a writer how to direct`);
   for (const template of STUDIO_TEMPLATES.filter((item) => item.sample)) {
     assert.equal(boardProblem(template.sample, template.sample.shots.map((shot) => shot.say).join(' '), template), '');
   }
@@ -107,6 +107,19 @@ test('an emotion atlas storyboard is checked against the names its template offe
   assert.match(flaw((shot) => { shot.props[0].icon = 'boat'; }), /图标 boat/);
 });
 
+test('a neon storyboard is checked against the names its template offers', () => {
+  const template = STUDIO_TEMPLATES.find((item) => item.id === 'neon-lines'), narration = template.sample.shots.map((shot) => shot.say).join(' ');
+  const flaw = (change) => { const board = structuredClone(template.sample); change(board.shots); return boardProblem(board, narration, template); };
+  assert.equal(flaw(() => {}), '');
+  assert.match(flaw(([shot]) => { shot.back = 'moon'; }), /背景 moon/);
+  assert.match(flaw(([shot]) => { shot.signs[0].kind = 'boat'; }), /元素 boat/);
+  assert.match(flaw(([shot]) => { shot.signs[0].role = 'red'; }), /颜色 red/);
+  assert.match(flaw(([shot]) => { shot.signs[1].do[2].inside = 'cat'; }), /inside cat/);
+  assert.match(flaw(([shot]) => { delete shot.signs[1].do[0].at; }), /没写时间/);
+  assert.match(flaw(([, shot]) => { shot.people[0].do[0].pose = 'fly'; }), /动作 fly/);
+  assert.match(flaw(([, shot]) => { shot.people[0].do[1].core = 'star'; }), /胸口/);
+});
+
 test('templates that list people and props together are checked by name', () => {
   const flaw = (id, change) => {
     const template = STUDIO_TEMPLATES.find((item) => item.id === id), board = structuredClone(template.sample), narration = board.shots.map((shot) => shot.say).join(' ');
@@ -138,11 +151,11 @@ test('the ten old templates are gone and the library lists the new ones', async 
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']]]);
-  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [8, 'neon-lines', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']]]);
+  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 8, 13, 14, 18]);
   assert.equal(templates[0].sample, undefined);
-  assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 13, 18, 3, 1, 5]);
-  for (const number of [1, 2, 3, 13, 14]) {
+  assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 8, 13, 18, 3, 1, 5]);
+  for (const number of [1, 2, 3, 4, 8, 13, 14]) {
     const { casts } = templates.find((item) => item.number === number);
     assert.equal(new Set(casts.map((look) => look.id)).size, 4);
     assert.ok(casts.every((look) => look.name && look.cast));
@@ -321,7 +334,7 @@ test('the unified API reaches the library with receipts', async (t) => {
   assert.equal((await run('studio.scripts.list', { query: { page: 1 } })).total, 1);
   assert.equal((await run('studio.boards.write', { id: made.id, template: 'stickman-story', body: { board: BOARD } }, crypto.randomUUID())).problem, '');
   assert.equal((await run('studio.renders.create', { body: { items: [{ scriptId: made.id, template: 'stickman-story', ratios: ['9:16'] }] } }, crypto.randomUUID())).created.length, 1);
-  assert.equal((await run('studio.templates.list')).templates.length, 8);
+  assert.equal((await run('studio.templates.list')).templates.length, 9);
 
   await run('studio.remixes.create', { body: { scriptIds: [made.id] } }, crypto.randomUUID());
   const { remix } = await run('studio.remixes.claim', { body: {} }, crypto.randomUUID());

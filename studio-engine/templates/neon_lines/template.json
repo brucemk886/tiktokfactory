@@ -1,0 +1,374 @@
+{
+ "id": "neon-lines",
+ "code": "S08",
+ "name": "霓虹线条",
+ "description": "近黑底，发光的霓虹线条画出人、大脑、心脏、神经和波形，屏幕中间一次一个双色大字，镜头一直往前推。适合讲大脑机制、身体反应、注意力、焦虑这类偏科学的心理学话题。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  15,
+  180
+ ],
+ "options": {},
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "stress": "可选。要整个词变色的词",
+  "back": "背景：field 跟随造型的背景 | floor 透视网格地面（人站着、走路时用）| none 只有底色",
+  "signs": "画面元素：kind, x, y（中心；crowd 是脚下地面）, size, tilt, alpha, role 颜色角色, at, out, front, 自己的参数, do:[{at, for, 任意属性}]",
+  "people": "人物：id, pose, x, y（脚的位置）, size, turn(1 右,-1 左), role, core(胸口里亮的东西 heart|knot|alarm), tears(0–1 流泪), at, out, do:[{at, for, 任意属性}]",
+  "camera": "可选。镜头：{x, y, zoom, do:[{at, for, x, y, zoom}]}",
+  "capY": "可选。大字的高度，默认 1240",
+  "caption": "false 时这个镜头不显示大字"
+ },
+ "roles": {
+  "main": "主角和主体",
+  "alt": "第二个人、第二种线",
+  "warn": "压力、警报、错误",
+  "good": "缓解、答案、正确",
+  "dim": "人群、退到后面的东西"
+ },
+ "poses": [
+  "stand",
+  "hips",
+  "cross",
+  "up",
+  "cheer",
+  "shrug",
+  "reach",
+  "point",
+  "stop",
+  "wave",
+  "think",
+  "heads",
+  "facepalm",
+  "slump",
+  "bow",
+  "sit",
+  "sitslump",
+  "sitheads",
+  "sitback",
+  "sitfront",
+  "kneel",
+  "shield",
+  "lotus",
+  "hug",
+  "selfhug",
+  "hold",
+  "phone",
+  "give",
+  "carry",
+  "push",
+  "lie",
+  "fall",
+  "hooray",
+  "hello",
+  "oh",
+  "kneel_up",
+  "sitfront2",
+  "think2",
+  "shield2",
+  "cradle",
+  "haul",
+  "aim",
+  "point_up",
+  "ear",
+  "arms_out",
+  "walk",
+  "run",
+  "trudge"
+ ],
+ "signs": {
+  "brain": {
+   "about": "大脑侧面，亮光沿着沟回走。zap 1 四周放电，drain 0–1 从上往下变暗。",
+   "params": {
+    "role": "main",
+    "zap": 0.0,
+    "drain": 0.0
+   }
+  },
+  "head": {
+   "about": "侧脸，脑袋里有东西。inside：brain | storm | lock | alarm | wave | spiral | gears | battery | calm；hue 里面的颜色；tears 1 流泪；turn 朝向。",
+   "params": {
+    "role": "main",
+    "inside": "brain",
+    "hue": "alt",
+    "tears": 0.0,
+    "turn": 1,
+    "level": 1.0
+   }
+  },
+  "neuron": {
+   "about": "一个神经元，亮点沿着枝条往外跑。zap 1 放电；grow 0–1 枝条长出来。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "zap": 0.0,
+    "grow": 1.0
+   }
+  },
+  "network": {
+   "about": "一整片神经网络，满屏，镜头慢慢往里走，信号在节点之间跳。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "speed": 1.0
+   }
+  },
+  "synapse": {
+   "about": "两个神经末梢之间放电。gap 变大表示断开。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "gap": 1.0
+   }
+  },
+  "nerves": {
+   "about": "从中心炸开的神经，一层层往外亮。",
+   "params": {
+    "role": "main",
+    "hot": "alt"
+   }
+  },
+  "wave": {
+   "about": "横贯画面的波形。form：sine | jagged | voice | pulse 心电 | flat；amp 可以在 do 里变大变小。",
+   "params": {
+    "role": "main",
+    "form": "sine",
+    "amp": 1.0,
+    "speed": 1.0
+   }
+  },
+  "radar": {
+   "about": "雷达：扇形扫过，扫到的点亮起来。",
+   "params": {
+    "role": "main",
+    "hot": "warn"
+   }
+  },
+  "rings": {
+   "about": "一圈圈往外扩的波纹，满屏。",
+   "params": {
+    "role": "main",
+    "n": 7,
+    "speed": 1.0
+   }
+  },
+  "heart": {
+   "about": "大心脏，带血管，一下下跳。rate 心跳快慢，squeeze 0–1 血管被勒紧，cage 1 外面套上笼子。",
+   "params": {
+    "role": "warn",
+    "squeeze": 0.0,
+    "rate": 1.0,
+    "cage": 0.0
+   }
+  },
+  "vessel": {
+   "about": "横着的血管，血细胞流过。tight 0–1 收紧。",
+   "params": {
+    "role": "warn",
+    "tight": 0.0,
+    "speed": 1.0
+   }
+  },
+  "eye": {
+   "about": "一只大眼睛。open 0–1 睁开多少，tears 1 流泪。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "open": 1.0,
+    "tears": 0.0
+   }
+  },
+  "body": {
+   "about": "正面人体，里面亮着一处器官。glow：chest | head | belly | throat；能看见肋骨、脊柱。",
+   "params": {
+    "role": "main",
+    "hot": "warn",
+    "glow": "chest"
+   }
+  },
+  "gears": {
+   "about": "咬合的齿轮。jam 1 卡住发抖。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "jam": 0.0
+   }
+  },
+  "battery": {
+   "about": "电池。level 0–1，低了变红闪烁。",
+   "params": {
+    "level": 1.0
+   }
+  },
+  "gauge": {
+   "about": "仪表盘，指针随 level 0–1 转。text 写在下面。",
+   "params": {
+    "role": "warn",
+    "level": 0.3,
+    "text": ""
+   }
+  },
+  "lock": {
+   "about": "挂锁。open 0–1 打开。",
+   "params": {
+    "role": "good",
+    "open": 0.0
+   }
+  },
+  "chip": {
+   "about": "芯片，四周走线里有信号在跑。",
+   "params": {
+    "role": "main",
+    "hot": "warn"
+   }
+  },
+  "pedals": {
+   "about": "油门和刹车。press：0 都松开，1 一起踩到底。",
+   "params": {
+    "role": "main",
+    "kind2": "gas",
+    "press": 0.0
+   }
+  },
+  "football": {
+   "about": "橄榄球，带飞行尾迹。",
+   "params": {
+    "role": "warn",
+    "spin": 0.0
+   }
+  },
+  "bubble": {
+   "about": "对话气泡，里面一行短字（最多两行，用 | 分开）；cross 1 打叉。",
+   "params": {
+    "role": "alt",
+    "text": "",
+    "hot": "warn",
+    "cross": 0.0
+   }
+  },
+  "neon": {
+   "about": "霓虹灯牌，一行大字（| 换行），像灯管一样慢慢亮起来。",
+   "params": {
+    "role": "good",
+    "text": "",
+    "sub": ""
+   }
+  },
+  "check": {
+   "about": "圆圈里的对勾；tick 0 时是叉。",
+   "params": {
+    "role": "good",
+    "tick": 1.0
+   }
+  },
+  "contagion": {
+   "about": "中间一个人的情绪沿着线传给周围的人。spread 0–1 传到多少。",
+   "params": {
+    "role": "main",
+    "hot": "warn",
+    "n": 6,
+    "spread": 0.0
+   }
+  },
+  "door": {
+   "about": "发光的门，后面透出光。shut 0–1 关上。",
+   "params": {
+    "role": "good",
+    "shut": 0.0
+   }
+  },
+  "siren": {
+   "about": "警报灯，on 1 旋转发光，0 熄灭变安静。",
+   "params": {
+    "role": "main",
+    "hot": "warn",
+    "on": 1.0
+   }
+  },
+  "spiral": {
+   "about": "转不出来的念头。",
+   "params": {
+    "role": "alt",
+    "speed": 1.0
+   }
+  },
+  "tunnel": {
+   "about": "往前冲的隧道，满屏。",
+   "params": {
+    "role": "main",
+    "hot": "alt",
+    "way": 1
+   }
+  },
+  "crowd": {
+   "about": "一排人往前走。mine 是主角排第几（-1 没有），主角用亮色和 heropose；原点在脚下的地面。",
+   "params": {
+    "role": "dim",
+    "hero": "main",
+    "n": 5,
+    "pose": "walk",
+    "heropose": "",
+    "gap": 210,
+    "way": 1,
+    "mine": -1
+   }
+  }
+ },
+ "guide": [
+  "第一个镜头 0–3 秒内主体就要占满画面中间，至少换两次状态：先亮出一个大图（侧脸里的大脑、大眼睛、一个人），再让它变化（流泪、放电、上锁），时间点对准说到的那个词。",
+  "每 1.5–4 秒换一个画面。一个镜头里可以用 at 和 out 接连换几个画面，前一个的 out 和后一个的 at 写同一个时刻，不能留空屏。",
+  "人物镜头和身体内部、图形镜头交替出现，相邻两个镜头不要用同一种元素。",
+  "画面要演出这句话的意思。讲人和人的关系用两个人物或 crowd，讲感受用 body、heart、head，讲原理用 brain、neuron、synapse、wave，讲多少用 battery、gauge。",
+  "颜色只写角色名（main、alt、warn、good、dim），不要写死色号，这样换造型时颜色会一起换。压力和警报用 warn，缓解和答案用 good。",
+  "人站着、走路时 back 用 floor，脚放在 y 1440 左右。",
+  "大字在 y 1240，bubble 和 neon 这类带字的元素放在 y 200–800，不要和大字叠在一起。",
+  "主体写大一点：head、brain、heart、eye 的 size 用 1.1–1.4。主体中心放在 y 700–850。",
+  "文案没提到的东西不要硬加。找不到合适的元素时，用人物的动作来演。",
+  "最后一个镜头要有收尾的动作，比如张开双臂、抬头，胸口从 knot 变成 heart。"
+ ],
+ "casts": [
+  {
+   "id": "flow",
+   "name": "蓝色流光人",
+   "cast": {
+    "me": {
+     "style": "flow"
+    }
+   }
+  },
+  {
+   "id": "signal",
+   "name": "实心剪影和灰色人群",
+   "cast": {
+    "me": {
+     "style": "signal"
+    }
+   }
+  },
+  {
+   "id": "mesh",
+   "name": "紫色点线人",
+   "cast": {
+    "me": {
+     "style": "mesh"
+    }
+   }
+  },
+  {
+   "id": "circuit",
+   "name": "红色电路机器人",
+   "cast": {
+    "me": {
+     "style": "circuit"
+    }
+   }
+  }
+ ]
+}
