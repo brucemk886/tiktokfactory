@@ -107,7 +107,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog.lb-detail');
   await shot('detail');
   await press('dialog [data-close]');
-  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['爆款监控', '视频文案', '视频模板', '选题库']);
+  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['爆款监控', '视频文案', '视频模板', '效果排名', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
   await page.type('dialog [name=narration]', NARRATION);
