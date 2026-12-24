@@ -16,7 +16,7 @@ test('drawing processes follow free memory and cores', () => {
   const gb = 2 ** 30;
   assert.equal(drawingProcesses({ cores: 16, free: 16 * gb }), 8);
   assert.equal(drawingProcesses({ cores: 4, free: 16 * gb }), 3);
-  assert.equal(drawingProcesses({ cores: 16, free: 4 * gb }), 7);
+  assert.equal(drawingProcesses({ cores: 16, free: 4 * gb }), 4);
   assert.equal(drawingProcesses({ cores: 16, free: 1 * gb }), 1);
 });
 

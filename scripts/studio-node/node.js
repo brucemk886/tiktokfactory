@@ -14,9 +14,9 @@ export const RESTART = 75; // Exit code that asks start.mjs to start the version
 const REPORT_MS = 20_000, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const exe = (name) => (process.platform === 'win32' ? `${name}.exe` : name);
 
-/** One drawing process per core but one, as far as free memory allows. Measured: 80–270 MB each, plus ffmpeg. */
+/** One drawing process per core but one, as far as free memory allows. Measured: 60–270 MB each, plus 1.2 GB for ffmpeg. */
 export function drawingProcesses({ cores = os.availableParallelism(), free = os.freemem() } = {}) {
-  return Math.max(1, Math.min(8, cores - 1, Math.floor((free / 1048576 - 1500) / 350)));
+  return Math.max(1, Math.min(8, cores - 1, Math.floor((free / 1048576 - 2500) / 350)));
 }
 
 /** Remembers this computer's id. A folder copied from another computer gets a new one. */

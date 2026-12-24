@@ -4,7 +4,7 @@
 
 ## 给一台新电脑
 
-1. 主电脑上运行 `node scripts/studio-node/make-folder.mjs D:\StudioNode`。它把 Python、ffmpeg、配音程序和工厂密钥放进一个文件夹。
+1. 主电脑上运行 `node scripts/studio-node/make-folder.mjs D:\ChuPian`。它把 Python、ffmpeg、配音程序和工厂密钥放进一个文件夹。
 2. 把文件夹拷到新电脑的英文路径下，双击「开始出片.bat」。不用安装任何东西，也不需要管理员权限。
 3. 要开机自动运行，双击「设为开机自动运行.bat」。
 

@@ -1,4 +1,4 @@
-// Draws a short film with a finished folder, without the factory: node try.mjs D:\StudioNode [film.mp4]
+// Draws a short film with a finished folder, without the factory: node try.mjs D:\ChuPian [film.mp4]
 // A small local server plays the factory, so nothing is claimed or uploaded.
 import fs from 'node:fs';
 import http from 'node:http';
