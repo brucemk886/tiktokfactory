@@ -107,13 +107,39 @@ test('an emotion atlas storyboard is checked against the names its template offe
   assert.match(flaw((shot) => { shot.props[0].icon = 'boat'; }), /图标 boat/);
 });
 
+test('templates that list people and props together are checked by name', () => {
+  const flaw = (id, change) => {
+    const template = STUDIO_TEMPLATES.find((item) => item.id === id), board = structuredClone(template.sample), narration = board.shots.map((shot) => shot.say).join(' ');
+    change(board.shots[0], board);
+    return boardProblem(board, narration, template);
+  };
+  const add = (item) => (shot) => { shot.show.push(item); };
+  for (const id of ['dating-you', 'color-personality', 'wireframe-data']) {
+    assert.equal(flaw(id, () => {}), '');
+    assert.match(flaw(id, add({ who: 'bob' })), /人物 bob/);
+    assert.match(flaw(id, add({ kind: 'boathouse' })), /道具 boathouse/);
+    assert.match(flaw(id, (shot) => { shot.show.find((item) => item.who && !item.kind).pose = 'fly'; }), /动作 fly/);
+    assert.match(flaw(id, (shot) => { shot.show.find((item) => item.who && !item.kind).do = [{ pose: 'think' }]; }), /没写时间/);
+  }
+  assert.match(flaw('dating-you', (shot) => { shot.set.name = 'moon'; }), /场景 moon/);
+  assert.match(flaw('dating-you', (shot, board) => { board.cast = { mom: { hair: 'mohawk' } }; }), /发型 mohawk/);
+  assert.equal(flaw('dating-you', (shot, board) => { board.cast = { mom: { hair: 'bun' } }; shot.show.push({ who: 'mom' }); }), '');
+  assert.match(flaw('dating-you', add({ kind: 'cloud', who: [['bob', 0, 'stand', 'smile', 0]] })), /人物 bob/);
+  assert.match(flaw('dating-you', add({ kind: 'sign', icon: 'laser' })), /图案 laser/);
+  assert.match(flaw('color-personality', (shot) => { shot.world = 'moon'; }), /背景 moon/);
+  assert.match(flaw('color-personality', add({ kind: 'label', text: 'HI', hue: 'pink' })), /颜色 pink/);
+  assert.match(flaw('color-personality', add({ kind: 'booth' })), /没写 text/, 'the built-in word is Spanish');
+  assert.match(flaw('wireframe-data', (shot) => { shot.lines.pop(); }), /lines/);
+  assert.match(flaw('wireframe-data', (shot, board) => { board.accent = 'red'; }), /RRGGBB/);
+});
+
 test('the ten old templates are gone and the library lists the new ones', async (t) => {
   const { send, call } = await setup(t);
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']]]);
-  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18, 20]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']]]);
+  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18]);
   assert.equal(templates[0].sample, undefined);
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
   assert.equal((await send('/api/psychology-studio/library/templates', 'GET', undefined, {}, { ...ADMIN, role: 'operator' })).status, 403);
@@ -125,7 +151,7 @@ test('one text renders vertical and horizontal with an AI voice', async (t) => {
   const { id } = await call('/scripts', { title: 'He pulls away', narration: NARRATION, audio: { voice: 'am_adam', speed: 1.1 } });
   const order = (ratios, template = 'stickman-story') => call('/renders', { items: [{ scriptId: id, template, ratios }] });
   assert.match((await order(['9:16'])).error, /还没有分镜/);
-  assert.match((await order(['9:16'], 'animal-fable')).error, /制作中/);
+  assert.match((await order(['9:16'], 'candy-people')).error, /制作中/);
   const wrong = await call(`/scripts/${id}/boards/stickman-story`, { board: { ...BOARD, shots: BOARD.shots.slice(1) } }, 'PUT');
   assert.match(wrong.problem, /对不上/);
   assert.match((await order(['9:16'])).error, /对不上/);
@@ -278,7 +304,7 @@ test('the unified API reaches the library with receipts', async (t) => {
   assert.equal((await run('studio.scripts.list', { query: { page: 1 } })).total, 1);
   assert.equal((await run('studio.boards.write', { id: made.id, template: 'stickman-story', body: { board: BOARD } }, crypto.randomUUID())).problem, '');
   assert.equal((await run('studio.renders.create', { body: { items: [{ scriptId: made.id, template: 'stickman-story', ratios: ['9:16'] }] } }, crypto.randomUUID())).created.length, 1);
-  assert.equal((await run('studio.templates.list')).templates.length, 9);
+  assert.equal((await run('studio.templates.list')).templates.length, 8);
 
   await run('studio.remixes.create', { body: { scriptIds: [made.id] } }, crypto.randomUUID());
   const { remix } = await run('studio.remixes.claim', { body: {} }, crypto.randomUUID());

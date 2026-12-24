@@ -1,0 +1,1823 @@
+{
+ "schema": "studio-script/1",
+ "template": "dating-you",
+ "title": "Dating a 40-year-old man",
+ "language": "en",
+ "audio": {
+  "mode": "original"
+ },
+ "shots": [
+  {
+   "say": "What if you were dating a 40-year-old man? Let's find out.",
+   "stress": [
+    "40-year-old",
+    "find"
+   ],
+   "set": {
+    "name": "split"
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 262,
+     "pose": "hold",
+     "at": "@if",
+     "do": [
+      {
+       "at": "@dating",
+       "for": 0.3,
+       "mood": "oh",
+       "look": 0.6
+      },
+      {
+       "at": "@man?",
+       "for": 0.3,
+       "mood": "happy",
+       "pose": "up"
+      },
+      {
+       "at": "@Let's",
+       "for": 0.3,
+       "mood": "smirk",
+       "pose": "hold"
+      }
+     ]
+    },
+    {
+     "kind": "slot",
+     "who": [
+      "jay",
+      "adrian"
+     ],
+     "names": [
+      "JAY, 24",
+      "ADRIAN, 40"
+     ],
+     "spin": "@dating+0.35",
+     "stop": "@40-year-old",
+     "turns": 5
+    },
+    {
+     "kind": "tag",
+     "text": "YOU",
+     "x": 220,
+     "y": 720,
+     "at": "@you",
+     "color": "#F2607D",
+     "fs": 54
+    },
+    {
+     "kind": "title",
+     "text": "WHAT IF?",
+     "x": 540,
+     "y": 250,
+     "at": "@40-year-old"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@out",
+      "for": 0.5,
+      "zoom": 1.05
+     }
+    ]
+   }
+  },
+  {
+   "say": "His name is Adrian, 40 years old, a little silver at the temples,",
+   "stress": [
+    "Adrian",
+    "silver"
+   ],
+   "set": {
+    "name": "plain",
+    "color": "#CDEBDD",
+    "pattern": "rays"
+   },
+   "show": [
+    {
+     "who": "adrian",
+     "x": 540,
+     "pose": "wave",
+     "size": 1.06,
+     "do": [
+      {
+       "at": "@40",
+       "for": 0.3,
+       "pose": "hips",
+       "mood": "smirk"
+      },
+      {
+       "at": "@silver",
+       "for": 0.3,
+       "pose": "think",
+       "mood": "shy"
+      }
+     ]
+    },
+    {
+     "kind": "tag",
+     "text": "ADRIAN",
+     "x": 540,
+     "y": 360,
+     "at": "@Adrian",
+     "color": "#3D4F8A",
+     "fs": 66
+    },
+    {
+     "kind": "tag",
+     "text": "40 YEARS OLD",
+     "x": 330,
+     "y": 480,
+     "at": "@40",
+     "color": "#FFFFFF",
+     "check": true
+    },
+    {
+     "kind": "tag",
+     "text": "SILVER TEMPLES",
+     "x": 690,
+     "y": 585,
+     "at": "@silver",
+     "color": "#FFFFFF",
+     "check": true,
+     "tilt": 3
+    },
+    {
+     "kind": "sparkle",
+     "x": 745,
+     "y": 790,
+     "at": "@silver+0.2"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@silver",
+      "for": 0.6,
+      "zoom": 1.22,
+      "y": 1010
+     }
+    ]
+   }
+  },
+  {
+   "say": "and he still irons his shirts every Sunday night.",
+   "stress": [
+    "irons",
+    "Sunday"
+   ],
+   "set": {
+    "name": "room"
+   },
+   "show": [
+    {
+     "kind": "light_beam",
+     "x": 230,
+     "y": 900
+    },
+    {
+     "kind": "calendar",
+     "x": 500,
+     "y": 440,
+     "at": "@Sunday"
+    },
+    {
+     "who": "adrian",
+     "x": 540,
+     "pose": "iron",
+     "mood": "smile",
+     "do": [
+      {
+       "at": "@Sunday",
+       "for": 0.3,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "ironing",
+     "x": 560,
+     "y": 1250
+    },
+    {
+     "kind": "tag",
+     "text": "IRONED SHIRTS",
+     "x": 330,
+     "y": 625,
+     "at": "@shirts",
+     "color": "#FFFFFF",
+     "check": true
+    },
+    {
+     "kind": "tag",
+     "text": "EVERY SUNDAY NIGHT",
+     "x": 600,
+     "y": 722,
+     "at": "@every",
+     "color": "#FFD23F",
+     "dark": true,
+     "tilt": 3,
+     "out": "@end-0.05"
+    }
+   ]
+  },
+  {
+   "say": "On your first date, you show up 10 minutes late. He's already there, holding your coffee order.",
+   "stress": [
+    "first",
+    "late.",
+    "coffee"
+   ],
+   "set": {
+    "name": "cafe"
+   },
+   "show": [
+    {
+     "who": "adrian",
+     "x": 770,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@late.",
+       "for": 0.3,
+       "pose": "wave",
+       "mood": "happy"
+      },
+      {
+       "at": "@holding",
+       "for": 0.35,
+       "pose": "give",
+       "hold": "cup",
+       "turn": -1
+      }
+     ],
+     "turn": -1
+    },
+    {
+     "kind": "table",
+     "x": 790,
+     "y": 1280,
+     "size": 0.9
+    },
+    {
+     "who": "you",
+     "x": -160,
+     "pose": "run",
+     "walk": 1,
+     "mood": "worry",
+     "do": [
+      {
+       "at": "@you+0",
+       "for": 1.5,
+       "x": 320
+      },
+      {
+       "at": "@10",
+       "for": 0.2,
+       "walk": 0,
+       "pose": "shrug"
+      },
+      {
+       "at": "@He's",
+       "for": 0.3,
+       "pose": "stand",
+       "mood": "oh"
+      },
+      {
+       "at": "@holding",
+       "for": 0.3,
+       "pose": "hold",
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "card",
+     "x": 300,
+     "y": 600,
+     "lines": [
+      "+10 MIN",
+      "late"
+     ],
+     "at": "@10",
+     "out": "@He's"
+    },
+    {
+     "kind": "tag",
+     "text": "ALREADY THERE",
+     "x": 720,
+     "y": 640,
+     "at": "@already",
+     "color": "#3D4F8A",
+     "check": false
+    },
+    {
+     "kind": "tag",
+     "text": "YOUR ORDER",
+     "x": 420,
+     "y": 770,
+     "at": "@coffee",
+     "color": "#F2607D"
+    },
+    {
+     "kind": "hearts",
+     "x": 330,
+     "y": 830,
+     "at": "@coffee+0.2"
+    }
+   ]
+  },
+  {
+   "say": "You never told him your order. He just noticed it the week before.",
+   "stress": [
+    "never",
+    "noticed"
+   ],
+   "set": {
+    "name": "cafe"
+   },
+   "show": [
+    {
+     "who": "adrian",
+     "x": 770,
+     "pose": "give",
+     "hold": "cup",
+     "turn": -1,
+     "mood": "smile",
+     "do": [
+      {
+       "at": "@noticed",
+       "for": 0.3,
+       "mood": "shy",
+       "pose": "think",
+       "hold": ""
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "x": 790,
+     "y": 1280,
+     "size": 0.9
+    },
+    {
+     "who": "you",
+     "x": 320,
+     "pose": "think",
+     "mood": "oh",
+     "look": 0.6,
+     "do": [
+      {
+       "at": "@noticed",
+       "for": 0.3,
+       "mood": "shy",
+       "pose": "hold"
+      }
+     ]
+    },
+    {
+     "kind": "cloud",
+     "x": 480,
+     "y": 510,
+     "at": "@just",
+     "head": "LAST WEEK",
+     "who": [
+      [
+       "you",
+       -130,
+       "point",
+       "smile",
+       0
+      ],
+      [
+       "adrian",
+       140,
+       "think",
+       "smirk",
+       0
+      ]
+     ],
+     "w": 320,
+     "h": 215,
+     "side": 0.9
+    },
+    {
+     "kind": "tag",
+     "text": "HE NOTICED",
+     "x": 270,
+     "y": 800,
+     "at": "@noticed",
+     "color": "#FFD23F",
+     "dark": true
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@noticed",
+      "for": 0.5,
+      "zoom": 1.05
+     }
+    ]
+   }
+  },
+  {
+   "say": "He doesn't text WYD at midnight. He calls.",
+   "stress": [
+    "WYD",
+    "calls."
+   ],
+   "set": {
+    "name": "room",
+    "color": "#5B4A8A",
+    "window": [
+     80,
+     330,
+     280,
+     340
+    ]
+   },
+   "show": [
+    {
+     "kind": "bed",
+     "x": 440,
+     "y": 1620
+    },
+    {
+     "who": "you",
+     "x": 300,
+     "pose": "hold",
+     "mood": "neutral",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@midnight.",
+       "for": 0.3,
+       "mood": "worry"
+      },
+      {
+       "at": "@calls.",
+       "for": 0.3,
+       "mood": "happy",
+       "pose": "phone"
+      }
+     ]
+    },
+    {
+     "kind": "phone",
+     "x": 760,
+     "y": 860,
+     "at": "@text",
+     "size": 1.12,
+     "stamp": "@midnight.",
+     "call": "@calls.-0.15",
+     "msg": "wyd?",
+     "name": "Adrian"
+    },
+    {
+     "kind": "hearts",
+     "x": 320,
+     "y": 900,
+     "at": "@calls."
+    }
+   ]
+  },
+  {
+   "say": "And when he says he'll pick you up at seven, he's outside at 6:55.",
+   "stress": [
+    "seven",
+    "6:55."
+   ],
+   "set": {
+    "name": "street"
+   },
+   "show": [
+    {
+     "kind": "car",
+     "x": 1500,
+     "y": 1690,
+     "size": 0.95,
+     "color": "#3D6FA8",
+     "roll": 1,
+     "light": true,
+     "do": [
+      {
+       "at": "@pick",
+       "for": 1.0,
+       "x": 760
+      },
+      {
+       "at": "@seven",
+       "for": 0.2,
+       "roll": 0
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 620,
+     "pose": "give",
+     "at": "@he's",
+     "hold": "flowers",
+     "turn": -1,
+     "mood": "smile",
+     "y": 1740
+    },
+    {
+     "who": "you",
+     "x": 90,
+     "pose": "run",
+     "at": "@outside",
+     "walk": 1,
+     "mood": "happy",
+     "y": 1740,
+     "do": [
+      {
+       "at": "@outside",
+       "for": 0.7,
+       "x": 270
+      },
+      {
+       "at": "@6:55.",
+       "for": 0.2,
+       "walk": 0,
+       "pose": "up"
+      }
+     ]
+    },
+    {
+     "kind": "card",
+     "x": 300,
+     "y": 520,
+     "head": "PICK-UP",
+     "lines": [
+      "7:00"
+     ],
+     "at": "@seven"
+    },
+    {
+     "kind": "card",
+     "x": 760,
+     "y": 600,
+     "head": "HE'S HERE",
+     "lines": [
+      "6:55"
+     ],
+     "color": "#FFF0B0",
+     "tilt": 4,
+     "at": "@6:55.-0.1"
+    },
+    {
+     "kind": "tag",
+     "text": "EARLY. ALWAYS.",
+     "x": 540,
+     "y": 770,
+     "at": "@6:55.+0.35",
+     "color": "#3D4F8A"
+    }
+   ]
+  },
+  {
+   "say": "Your friends tease you. Isn't he kind of old?",
+   "stress": [
+    "tease",
+    "old?"
+   ],
+   "set": {
+    "name": "plain",
+    "color": "#FFD0DC",
+    "pattern": "dots"
+   },
+   "show": [
+    {
+     "who": "mia",
+     "x": 190,
+     "pose": "giggle",
+     "mood": "laugh",
+     "hop": 1,
+     "do": [
+      {
+       "at": "@kind",
+       "for": 0.3,
+       "pose": "point"
+      }
+     ]
+    },
+    {
+     "who": "leo",
+     "x": 890,
+     "pose": "giggle",
+     "mood": "laugh",
+     "turn": -1,
+     "hop": 1,
+     "do": [
+      {
+       "at": "@Isn't",
+       "for": 0.3,
+       "pose": "point"
+      }
+     ]
+    },
+    {
+     "who": "you",
+     "x": 540,
+     "pose": "cross",
+     "mood": "worry",
+     "size": 1.08,
+     "do": [
+      {
+       "at": "@old?",
+       "for": 0.3,
+       "mood": "smirk",
+       "pose": "hips"
+      }
+     ]
+    },
+    {
+     "kind": "laugh",
+     "x": 200,
+     "y": 800,
+     "at": "@friends"
+    },
+    {
+     "kind": "laugh",
+     "x": 880,
+     "y": 790,
+     "at": "@tease"
+    },
+    {
+     "kind": "tag",
+     "text": "TEASING",
+     "x": 540,
+     "y": 400,
+     "at": "@tease",
+     "color": "#FFD23F",
+     "dark": true,
+     "fs": 60
+    },
+    {
+     "kind": "bubble",
+     "x": 560,
+     "y": 600,
+     "lines": [
+      "Isn't he kind of... old?"
+     ],
+     "tail": [
+      -250,
+      250
+     ],
+     "at": "@Isn't"
+    }
+   ]
+  },
+  {
+   "say": "You laugh, because Adrian's idea of a wild night is trying a new pasta recipe",
+   "stress": [
+    "laugh,",
+    "wild",
+    "pasta"
+   ],
+   "set": {
+    "name": "kitchen"
+   },
+   "show": [
+    {
+     "who": "adrian",
+     "x": 330,
+     "pose": "stir",
+     "apron": true,
+     "mood": "smile",
+     "hold": "spoon",
+     "do": [
+      {
+       "at": "@wild",
+       "for": 0.3,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "who": "you",
+     "x": 850,
+     "pose": "giggle",
+     "mood": "laugh",
+     "turn": -1,
+     "do": [
+      {
+       "at": "@trying",
+       "for": 0.3,
+       "pose": "up",
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "stove",
+     "x": 540,
+     "y": 1560
+    },
+    {
+     "kind": "tag",
+     "text": "WILD NIGHT",
+     "x": 420,
+     "y": 350,
+     "at": "@wild",
+     "color": "#E5354B",
+     "fs": 66
+    },
+    {
+     "kind": "tag",
+     "text": "NEW PASTA RECIPE",
+     "x": 640,
+     "y": 470,
+     "at": "@pasta",
+     "color": "#FFFFFF",
+     "check": true,
+     "tilt": 3
+    }
+   ]
+  },
+  {
+   "say": "and falling asleep halfway through a documentary.",
+   "stress": [
+    "asleep",
+    "documentary."
+   ],
+   "set": {
+    "name": "room",
+    "color": "#4F5E94",
+    "window": [
+     2000,
+     330,
+     280,
+     340
+    ]
+   },
+   "show": [
+    {
+     "kind": "tv",
+     "x": 540,
+     "y": 500
+    },
+    {
+     "kind": "sofa",
+     "x": 540,
+     "y": 1650
+    },
+    {
+     "who": "you",
+     "x": 330,
+     "pose": "stand",
+     "mood": "smile",
+     "y": 1790,
+     "look": 0.6,
+     "do": [
+      {
+       "at": "@asleep",
+       "for": 0.4,
+       "mood": "laugh",
+       "pose": "giggle"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 730,
+     "pose": "stand",
+     "mood": "neutral",
+     "y": 1840,
+     "do": [
+      {
+       "at": "@asleep",
+       "for": 0.4,
+       "mood": "sleep",
+       "lean": -5
+      }
+     ]
+    },
+    {
+     "kind": "blanket",
+     "x": 540,
+     "y": 1720
+    },
+    {
+     "kind": "zzz",
+     "x": 800,
+     "y": 800,
+     "at": "@asleep"
+    },
+    {
+     "kind": "tag",
+     "text": "ASLEEP IN 10 MIN",
+     "x": 560,
+     "y": 770,
+     "at": "@halfway",
+     "color": "#FFD23F",
+     "dark": true
+    }
+   ]
+  },
+  {
+   "say": "But when your car breaks down on the highway in the rain, he doesn't send you a tow truck number.",
+   "stress": [
+    "breaks",
+    "rain,",
+    "tow"
+   ],
+   "set": {
+    "name": "road"
+   },
+   "show": [
+    {
+     "kind": "car",
+     "x": 330,
+     "y": 1650,
+     "color": "#E8705F",
+     "blink": true,
+     "smoke": true,
+     "size": 0.95
+    },
+    {
+     "who": "you",
+     "x": 780,
+     "pose": "shrug",
+     "mood": "worry",
+     "y": 1720,
+     "do": [
+      {
+       "at": "@rain,",
+       "for": 0.3,
+       "pose": "cross",
+       "mood": "sad"
+      },
+      {
+       "at": "@send",
+       "for": 0.3,
+       "pose": "phone",
+       "mood": "worry"
+      },
+      {
+       "at": "@number.",
+       "for": 0.3,
+       "pose": "stand",
+       "mood": "sad"
+      }
+     ]
+    },
+    {
+     "kind": "rain"
+    },
+    {
+     "kind": "tag",
+     "text": "BROKE DOWN",
+     "x": 330,
+     "y": 430,
+     "at": "@breaks",
+     "color": "#E5354B",
+     "fs": 62
+    },
+    {
+     "kind": "card",
+     "x": 720,
+     "y": 560,
+     "head": "TOW TRUCK",
+     "lines": [
+      "555-0199"
+     ],
+     "at": "@tow",
+     "cross": "@number.",
+     "tilt": 4
+    }
+   ]
+  },
+  {
+   "say": "He shows up. Jacket, flashlight, and zero panic.",
+   "stress": [
+    "shows",
+    "Jacket,",
+    "flashlight,",
+    "zero"
+   ],
+   "set": {
+    "name": "road"
+   },
+   "show": [
+    {
+     "kind": "car",
+     "x": 150,
+     "y": 1650,
+     "color": "#E8705F",
+     "blink": true,
+     "size": 0.95
+    },
+    {
+     "who": "you",
+     "x": 420,
+     "pose": "stand",
+     "mood": "oh",
+     "y": 1720,
+     "look": 0.7,
+     "do": [
+      {
+       "at": "@Jacket,",
+       "for": 0.3,
+       "mood": "smile",
+       "pose": "hold"
+      },
+      {
+       "at": "@zero",
+       "for": 0.3,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 1260,
+     "pose": "raise",
+     "turn": -1,
+     "walk": 1,
+     "y": 1740,
+     "mood": "smirk",
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.9,
+       "x": 740
+      },
+      {
+       "at": "@up.+0.15",
+       "for": 0.2,
+       "walk": 0
+      }
+     ]
+    },
+    {
+     "kind": "umbrella",
+     "x": 1215,
+     "y": 690,
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.9,
+       "x": 655
+      }
+     ]
+    },
+    {
+     "kind": "rain"
+    },
+    {
+     "kind": "tag",
+     "text": "JACKET",
+     "x": 800,
+     "y": 400,
+     "at": "@Jacket,",
+     "color": "#FFFFFF",
+     "check": true
+    },
+    {
+     "kind": "tag",
+     "text": "FLASHLIGHT",
+     "x": 800,
+     "y": 500,
+     "at": "@flashlight,",
+     "color": "#FFFFFF",
+     "check": true,
+     "tilt": 2
+    },
+    {
+     "kind": "tag",
+     "text": "ZERO PANIC",
+     "x": 800,
+     "y": 600,
+     "at": "@zero",
+     "color": "#FFD23F",
+     "dark": true,
+     "check": true
+    }
+   ]
+  },
+  {
+   "say": "One night you finally ask him, Why do you never rush anything?",
+   "stress": [
+    "finally",
+    "never",
+    "rush"
+   ],
+   "set": {
+    "name": "pier"
+   },
+   "show": [
+    {
+     "kind": "bulbs"
+    },
+    {
+     "who": "you",
+     "x": 330,
+     "pose": "stand",
+     "mood": "smile",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@ask",
+       "for": 0.3,
+       "pose": "think",
+       "talk": true
+      },
+      {
+       "at": "@anything?+0.3",
+       "for": 0.2,
+       "talk": false
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 740,
+     "pose": "stand",
+     "turn": -1,
+     "mood": "neutral",
+     "look": 0.6,
+     "do": [
+      {
+       "at": "@never",
+       "for": 0.3,
+       "mood": "smirk",
+       "pose": "think"
+      }
+     ]
+    },
+    {
+     "kind": "bubble",
+     "x": 430,
+     "y": 640,
+     "lines": [
+      "Why do you never",
+      "rush anything?"
+     ],
+     "tail": [
+      -160,
+      190
+     ],
+     "at": "@Why"
+    }
+   ]
+  },
+  {
+   "say": "He smiles. Because I spent my 20s rushing. Now I just want to do things right.",
+   "stress": [
+    "smiles.",
+    "20s",
+    "right."
+   ],
+   "set": {
+    "name": "pier"
+   },
+   "show": [
+    {
+     "kind": "bulbs"
+    },
+    {
+     "who": "you",
+     "x": 330,
+     "pose": "hold",
+     "mood": "smile",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@right.",
+       "for": 0.3,
+       "mood": "shy",
+       "pose": "holdhand"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 740,
+     "pose": "stand",
+     "turn": -1,
+     "mood": "neutral",
+     "do": [
+      {
+       "at": "@smiles.",
+       "for": 0.3,
+       "mood": "smile"
+      },
+      {
+       "at": "@Because",
+       "for": 0.3,
+       "talk": true,
+       "pose": "shrug"
+      },
+      {
+       "at": "@right.+0.3",
+       "for": 0.2,
+       "talk": false,
+       "mood": "happy",
+       "pose": "holdhand"
+      }
+     ]
+    },
+    {
+     "kind": "cloud",
+     "x": 520,
+     "y": 560,
+     "at": "@20s",
+     "out": "@Now",
+     "head": "MY 20s",
+     "who": [
+      [
+       "jay",
+       0,
+       "run",
+       "worry",
+       1
+      ]
+     ],
+     "clock": true,
+     "w": 330,
+     "h": 215,
+     "side": 0.7
+    },
+    {
+     "kind": "bubble",
+     "x": 560,
+     "y": 640,
+     "lines": [
+      "Now I just want to",
+      "do things right."
+     ],
+     "tail": [
+      180,
+      150
+     ],
+     "at": "@Now"
+    },
+    {
+     "kind": "hearts",
+     "x": 540,
+     "y": 1080,
+     "at": "@right."
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@right.",
+      "for": 0.5,
+      "zoom": 1.05
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then comes the hard part. You get a dream job offer in another city.",
+   "stress": [
+    "hard",
+    "dream",
+    "another"
+   ],
+   "set": {
+    "name": "room",
+    "color": "#F6D9B8",
+    "night": false
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 330,
+     "pose": "stand",
+     "mood": "neutral",
+     "do": [
+      {
+       "at": "@dream",
+       "for": 0.3,
+       "pose": "up",
+       "mood": "happy"
+      },
+      {
+       "at": "@another",
+       "for": 0.3,
+       "pose": "think",
+       "mood": "worry"
+      }
+     ]
+    },
+    {
+     "kind": "card",
+     "x": 740,
+     "y": 930,
+     "size": 1.35,
+     "head": "NEW EMAIL",
+     "lines": [
+      "YOU'RE HIRED!",
+      "dream job offer"
+     ],
+     "at": "@dream",
+     "tilt": 2
+    },
+    {
+     "kind": "tag",
+     "text": "ANOTHER CITY",
+     "x": 730,
+     "y": 1160,
+     "at": "@another",
+     "color": "#E5354B",
+     "fs": 54
+    }
+   ]
+  },
+  {
+   "say": "You expect him to ask you to stay. Instead, he helps you pack.",
+   "stress": [
+    "stay.",
+    "pack."
+   ],
+   "set": {
+    "name": "room",
+    "color": "#F6D9B8",
+    "night": false
+   },
+   "show": [
+    {
+     "kind": "suitcase",
+     "x": 540,
+     "y": 1650,
+     "at": "@Instead,"
+    },
+    {
+     "who": "you",
+     "x": 290,
+     "pose": "hold",
+     "mood": "sad",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@Instead,",
+       "for": 0.3,
+       "mood": "oh",
+       "pose": "stand"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 790,
+     "pose": "stand",
+     "turn": -1,
+     "mood": "neutral",
+     "do": [
+      {
+       "at": "@Instead,",
+       "for": 0.3,
+       "mood": "smile",
+       "pose": "carry",
+       "hold": "carton"
+      },
+      {
+       "at": "@pack.",
+       "for": 0.4,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "boxes",
+     "x": 560,
+     "y": 1790,
+     "at": "@helps"
+    },
+    {
+     "kind": "cloud",
+     "x": 380,
+     "y": 560,
+     "lines": [
+      "\"Stay?\""
+     ],
+     "at": "@stay.-0.3",
+     "out": "@Instead,",
+     "w": 240,
+     "h": 130,
+     "side": -0.5
+    },
+    {
+     "kind": "tag",
+     "text": "HELPS YOU PACK",
+     "x": 560,
+     "y": 700,
+     "at": "@helps",
+     "color": "#FFD23F",
+     "dark": true
+    }
+   ]
+  },
+  {
+   "say": "Go, he says. I'm not going anywhere.",
+   "stress": [
+    "Go,",
+    "not"
+   ],
+   "set": {
+    "name": "room",
+    "color": "#F6D9B8",
+    "night": false
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 310,
+     "pose": "hold",
+     "mood": "sad",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@not",
+       "for": 0.3,
+       "mood": "shy",
+       "pose": "holdhand"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 760,
+     "pose": "give",
+     "turn": -1,
+     "mood": "smile",
+     "talk": true,
+     "do": [
+      {
+       "at": "@I'm",
+       "for": 0.3,
+       "pose": "holdhand"
+      },
+      {
+       "at": "@anywhere.+0.35",
+       "for": 0.2,
+       "talk": false,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "suitcase",
+     "x": 960,
+     "y": 1690,
+     "size": 0.9
+    },
+    {
+     "kind": "bubble",
+     "x": 640,
+     "y": 640,
+     "lines": [
+      "Go."
+     ],
+     "tail": [
+      110,
+      120
+     ],
+     "at": "@start",
+     "out": "@I'm"
+    },
+    {
+     "kind": "bubble",
+     "x": 600,
+     "y": 620,
+     "lines": [
+      "I'm not going",
+      "anywhere."
+     ],
+     "tail": [
+      140,
+      150
+     ],
+     "at": "@I'm"
+    },
+    {
+     "kind": "hearts",
+     "x": 540,
+     "y": 1050,
+     "at": "@not"
+    }
+   ]
+  },
+  {
+   "say": "Months later you fly home for a weekend.",
+   "stress": [
+    "Months",
+    "fly"
+   ],
+   "set": {
+    "name": "sky"
+   },
+   "show": [
+    {
+     "kind": "clouds"
+    },
+    {
+     "kind": "plane",
+     "x": 740,
+     "y": 980,
+     "size": 0.95,
+     "text": "HOME!",
+     "do": [
+      {
+       "at": "@start",
+       "for": 2.6,
+       "x": 900,
+       "y": 820
+      }
+     ]
+    },
+    {
+     "kind": "tag",
+     "text": "MONTHS LATER...",
+     "x": 540,
+     "y": 420,
+     "at": "@Months",
+     "color": "#FFD23F",
+     "dark": true,
+     "fs": 62
+    }
+   ]
+  },
+  {
+   "say": "There's a small box waiting on your doorstep.",
+   "stress": [
+    "small",
+    "doorstep."
+   ],
+   "set": {
+    "name": "door"
+   },
+   "show": [
+    {
+     "kind": "gift",
+     "x": 540,
+     "y": 1500,
+     "at": "@small-0.2"
+    },
+    {
+     "who": "you",
+     "x": 1180,
+     "pose": "run",
+     "turn": -1,
+     "walk": 1,
+     "mood": "smile",
+     "do": [
+      {
+       "at": "@start",
+       "for": 1.1,
+       "x": 860
+      },
+      {
+       "at": "@box",
+       "for": 0.2,
+       "walk": 0,
+       "pose": "think",
+       "mood": "oh"
+      },
+      {
+       "at": "@doorstep.",
+       "for": 0.3,
+       "mood": "happy",
+       "pose": "up"
+      }
+     ]
+    },
+    {
+     "kind": "tag",
+     "text": "A SMALL BOX",
+     "x": 400,
+     "y": 330,
+     "at": "@box",
+     "color": "#F2607D",
+     "fs": 60
+    }
+   ],
+   "camera": {
+    "y": 1130,
+    "do": [
+     {
+      "at": "@waiting",
+      "for": 0.7,
+      "zoom": 1.1
+     }
+    ]
+   }
+  },
+  {
+   "say": "Inside, a key, and a note in his neat handwriting.",
+   "stress": [
+    "key,",
+    "note",
+    "neat"
+   ],
+   "set": {
+    "name": "door"
+   },
+   "show": [
+    {
+     "kind": "dim"
+    },
+    {
+     "kind": "opened",
+     "x": 540,
+     "y": 960,
+     "size": 1.12,
+     "at": "@Inside,",
+     "key": "@key,-0.1",
+     "note": "@note-0.1"
+    },
+    {
+     "kind": "tag",
+     "text": "A KEY",
+     "x": 300,
+     "y": 560,
+     "at": "@key,",
+     "color": "#FFD23F",
+     "dark": true,
+     "check": true
+    },
+    {
+     "kind": "tag",
+     "text": "A NOTE",
+     "x": 760,
+     "y": 600,
+     "at": "@note",
+     "color": "#FFFFFF",
+     "check": true,
+     "tilt": 3
+    }
+   ]
+  },
+  {
+   "say": "Your coffee's ready whenever you are.",
+   "stress": [
+    "coffee's",
+    "ready"
+   ],
+   "set": {
+    "name": "door",
+    "open": true
+   },
+   "show": [
+    {
+     "kind": "light_beam",
+     "x": 540,
+     "y": 900
+    },
+    {
+     "who": "adrian",
+     "x": 540,
+     "pose": "give",
+     "y": 1510,
+     "size": 0.86,
+     "mood": "happy",
+     "hold": "cup"
+    },
+    {
+     "who": "you",
+     "x": 860,
+     "pose": "up",
+     "turn": -1,
+     "mood": "happy",
+     "hop": 1,
+     "at": "@ready",
+     "y": 1720
+    },
+    {
+     "kind": "tag",
+     "text": "COFFEE READY",
+     "x": 420,
+     "y": 330,
+     "at": "@coffee's",
+     "color": "#FFD23F",
+     "dark": true,
+     "fs": 60
+    },
+    {
+     "kind": "hearts",
+     "x": 640,
+     "y": 760,
+     "at": "@ready"
+    }
+   ]
+  },
+  {
+   "say": "Because dating a 40-year-old man isn't about slowing down.",
+   "stress": [
+    "40-year-old",
+    "isn't",
+    "slowing"
+   ],
+   "set": {
+    "name": "plain",
+    "color": "#FFD0DC",
+    "pattern": "hearts"
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 360,
+     "pose": "holdhand",
+     "mood": "smile",
+     "look": 0.6,
+     "do": [
+      {
+       "at": "@slowing",
+       "for": 0.3,
+       "mood": "laugh"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 720,
+     "pose": "holdhand",
+     "turn": -1,
+     "mood": "smile",
+     "look": 0.4,
+     "do": [
+      {
+       "at": "@isn't",
+       "for": 0.3,
+       "mood": "smirk"
+      }
+     ]
+    },
+    {
+     "kind": "hearts",
+     "x": 540,
+     "y": 900
+    },
+    {
+     "kind": "tag",
+     "text": "NOT SLOWING DOWN",
+     "x": 540,
+     "y": 420,
+     "at": "@slowing",
+     "color": "#3D4F8A",
+     "fs": 60
+    }
+   ]
+  },
+  {
+   "say": "It's about finally being with someone who already knows exactly who he is.",
+   "stress": [
+    "finally",
+    "someone",
+    "exactly"
+   ],
+   "set": {
+    "name": "plain",
+    "color": "#D9CBF7",
+    "pattern": "hearts"
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 340,
+     "pose": "hold",
+     "mood": "shy",
+     "look": 0.8,
+     "do": [
+      {
+       "at": "@someone",
+       "for": 0.3,
+       "pose": "holdhand",
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "who": "adrian",
+     "x": 740,
+     "pose": "hips",
+     "mood": "smile",
+     "turn": -1,
+     "do": [
+      {
+       "at": "@someone",
+       "for": 0.3,
+       "pose": "holdhand"
+      },
+      {
+       "at": "@exactly",
+       "for": 0.3,
+       "mood": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "hearts",
+     "x": 540,
+     "y": 900,
+     "at": "@finally"
+    },
+    {
+     "kind": "tag",
+     "text": "KNOWS WHO HE IS",
+     "x": 540,
+     "y": 420,
+     "at": "@exactly",
+     "color": "#F2607D",
+     "fs": 60
+    },
+    {
+     "kind": "sparkle",
+     "x": 870,
+     "y": 720,
+     "at": "@exactly"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@already",
+      "for": 1.0,
+      "zoom": 1.08
+     }
+    ]
+   }
+  },
+  {
+   "say": "Follow for part two. What if you were dating a younger man?",
+   "stress": [
+    "Follow",
+    "two.",
+    "younger"
+   ],
+   "set": {
+    "name": "split"
+   },
+   "show": [
+    {
+     "who": "you",
+     "x": 262,
+     "pose": "wave",
+     "mood": "happy",
+     "do": [
+      {
+       "at": "@What",
+       "for": 0.3,
+       "pose": "hold",
+       "mood": "oh",
+       "look": 0.6
+      },
+      {
+       "at": "@younger",
+       "for": 0.3,
+       "pose": "giggle",
+       "mood": "laugh"
+      }
+     ]
+    },
+    {
+     "kind": "slot",
+     "who": [
+      "adrian",
+      "jay"
+     ],
+     "names": [
+      "ADRIAN, 40",
+      "JAY, 24"
+     ],
+     "spin": "@if",
+     "stop": "@younger",
+     "turns": 3,
+     "pose": "wave"
+    },
+    {
+     "kind": "tag",
+     "text": "FOLLOW",
+     "x": 240,
+     "y": 560,
+     "at": "@Follow",
+     "color": "#F2607D",
+     "fs": 62
+    },
+    {
+     "kind": "tag",
+     "text": "YOU",
+     "x": 220,
+     "y": 700,
+     "at": "@start",
+     "color": "#F2607D",
+     "fs": 54
+    },
+    {
+     "kind": "title",
+     "text": "PART 2",
+     "x": 540,
+     "y": 230,
+     "at": "@part"
+    }
+   ]
+  }
+ ]
+}

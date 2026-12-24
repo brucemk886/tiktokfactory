@@ -1,0 +1,175 @@
+{
+ "id": "wireframe-data",
+ "code": "S18",
+ "name": "线框+数据",
+ "description": "近黑背景、一束灰光、白色细线假人和数据面板，只有一个强调色；字幕是一行打字机小字加一行粗大字。适合“研究发现”“身体机制”这类偏理性的内容。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  15,
+  180
+ ],
+ "options": {
+  "accent": {
+   "label": "强调色",
+   "type": "color",
+   "default": "#2FE0C4"
+  }
+ },
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "lines": "字幕，每条写成 \"小字 | 大字\"，按顺序盖住整段旁白；不写就自动断句",
+  "floor": "false 时不画地面",
+  "floorY": "地面高度",
+  "light": "灯光：x, y, power, do",
+  "camera": "镜头：x, y, zoom, do",
+  "fade": "0 时直接切",
+  "show": "从后往前画。人物写 who: him|her, pose, x, y(脚), size, turn, organs 0–1 透视, calm, void 0–1 胸口空洞填满, climb 0–1 沿山坡走；道具写 kind。都可以加 at, out, do:[{at, for, 任意属性}]"
+ },
+ "who": [
+  "him",
+  "her"
+ ],
+ "kinds": {
+  "chart": "点阵+柱状图：a b 0–1, left right",
+  "radar": "三角雷达：v1 v2 v3, names",
+  "ecg": "心电条：rate, num false 不显示数字",
+  "scan": "扫描线",
+  "rings": "呼吸圆",
+  "node": "图标节点：icon heart|ear|link|drop|lock|talk|question|alarm, text, on 点亮时刻",
+  "thread": "连线：k, w",
+  "weight": "砝码：v, text, num false 不显示百分比",
+  "headbox": "侧脸：calm, stress, label 压力条名字，num false 不显示百分比（文案没给数字就写 false）",
+  "gears": "齿轮",
+  "road": "路牌往后退：dist, wind",
+  "cables": "四条拉绳：names, ats",
+  "badge24": "24/7 钟",
+  "dome": "玻璃穹顶：k, light",
+  "storm": "雷雨：text",
+  "wave": "能量线：calm, text",
+  "climb": "山坡：k",
+  "venn": "两个圆：left right, k",
+  "hearts": "扩散的心",
+  "armchair": "扶手椅和灯",
+  "scatter": "四处的光点：names, k 收回",
+  "bench": "长椅",
+  "vessel": "血管：k 0–1 收紧, text",
+  "levers": "两根推杆：names 两个名字, v1 v2 0–1"
+ },
+ "guide": [
+  "第一个镜头 0–3 秒内就要有人物、有动作、有第二样东西出现，主体放在画面中间偏大，不要只有一个人站着。",
+  "每 2.5–6 秒换一个镜头。镜头里每 1–2 秒要有一次变化：换动作、换表情，或者新东西出现，时间点对准说到的那个词。",
+  "画面要演出这句话的意思，不要只重复字面。先想“谁在哪里做什么”，再选图标。",
+  "相邻两个镜头不要用同样的构图和背景。同一个图标全片最多出现两次。",
+  "找不到合适的图案时，用人物的动作和表情来演，不要放一个不相关的图标凑数。",
+  "不要为了用上模板的特色画面而硬凑。文案没提到的动物、道具、比喻就不要放，换成人物在真实场景里的动作。",
+  "最后一个镜头要有情绪上的收尾，比如抬头、拥抱、放松，不要停在难过的动作上，除非文案就是这样结束的。",
+  "左边人物、右边数据，或者人物在中间、数据围着他，一个镜头不超过三样东西。",
+  "数字和图表只放文案里真的提到的内容，不要编造数据。",
+  "强调色只给最重要的那一样东西。",
+  "每条大字不超过三个词。"
+ ],
+ "poses": [
+  "stand",
+  "hips",
+  "cross",
+  "up",
+  "cheer",
+  "shrug",
+  "reach",
+  "point",
+  "stop",
+  "wave",
+  "think",
+  "heads",
+  "facepalm",
+  "slump",
+  "bow",
+  "sit",
+  "sitslump",
+  "sitheads",
+  "sitback",
+  "sitfront",
+  "kneel",
+  "shield",
+  "lotus",
+  "hug",
+  "selfhug",
+  "hold",
+  "phone",
+  "give",
+  "carry",
+  "push",
+  "lie",
+  "fall",
+  "hooray",
+  "hello",
+  "oh",
+  "kneel_up",
+  "sitfront2",
+  "think2",
+  "shield2",
+  "cradle",
+  "haul",
+  "aim",
+  "point_up",
+  "ear",
+  "arms_out",
+  "walk",
+  "run",
+  "trudge"
+ ],
+ "needs": {
+  "chart": [
+   "left",
+   "right"
+  ],
+  "radar": [
+   "names"
+  ],
+  "node": [
+   "icon"
+  ],
+  "scatter": [
+   "names"
+  ],
+  "cables": [
+   "names"
+  ],
+  "venn": [
+   "left",
+   "right"
+  ],
+  "levers": [
+   "names"
+  ],
+  "weight": [
+   "text"
+  ],
+  "vessel": [
+   "text"
+  ],
+  "storm": [
+   "text"
+  ],
+  "wave": [
+   "text"
+  ]
+ },
+ "icons": [
+  "heart",
+  "ear",
+  "link",
+  "drop",
+  "lock",
+  "talk",
+  "question",
+  "alarm"
+ ]
+}

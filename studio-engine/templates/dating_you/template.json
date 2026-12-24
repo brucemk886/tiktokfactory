@@ -1,0 +1,174 @@
+{
+ "id": "dating-you",
+ "code": "S13",
+ "name": "恋爱假设",
+ "description": "粉彩大头小人演“如果你和某某谈恋爱”。开头像老虎机一样滚出对象，贴纸标签和对话框讲细节，白字黑边字幕逐词变黄。适合恋爱、依恋、年龄差、性格配对这类故事。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  20,
+  180
+ ],
+ "options": {},
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "stress": "可选。说到后保持黄色的重点词",
+  "set": "场景 {name, 参数}：split 左右分屏；plain color, pattern rays|dots|hearts；room color, night, floor, window；door open",
+  "show": "按从后到前的顺序。人物 {who, x, y, size, pose, mood, turn 1 右 -1 左, look -1–1, walk 1 走路, talk 说话, hold, apron, hop, lean, at, out, do}；道具 {kind, x, y, size, at, out, do}",
+  "camera": "可选。x, y, zoom, do"
+ },
+ "cast": "脚本顶层可写 cast 改人物或加新人：{名字:{tall 0 女生身形 1 男生身形, hair, hairColor, skin, top, color, bottom skirt|pants, under, band 发箍颜色, silver 鬓角变白, beard, blush}}。默认有 you、adrian、jay、mia、leo",
+ "hair": [
+  "bob",
+  "long",
+  "bun",
+  "pony",
+  "swept",
+  "curly",
+  "spiky",
+  "short"
+ ],
+ "tops": [
+  "knit",
+  "collar",
+  "varsity",
+  "tee",
+  "hoodie",
+  "coat"
+ ],
+ "poses": [
+  "stand",
+  "wave",
+  "hold",
+  "cross",
+  "point",
+  "up",
+  "hips",
+  "shrug",
+  "think",
+  "give",
+  "iron",
+  "stir",
+  "giggle",
+  "carry",
+  "run",
+  "phone",
+  "raise",
+  "holdhand",
+  "holdhand_l"
+ ],
+ "moods": [
+  "smile",
+  "happy",
+  "neutral",
+  "oh",
+  "sad",
+  "worry",
+  "smirk",
+  "laugh",
+  "sleep",
+  "shy"
+ ],
+ "hold": [
+  "cup",
+  "torch",
+  "flowers",
+  "carton",
+  "spoon"
+ ],
+ "sets": [
+  "split",
+  "plain",
+  "room",
+  "cafe",
+  "street",
+  "kitchen",
+  "road",
+  "pier",
+  "sky",
+  "door"
+ ],
+ "props": {
+  "tag": "贴纸标签：text, color, tilt, check 打勾, dark 深色字, fs 字号",
+  "title": "大标题 text",
+  "bubble": "对话框：lines 每行一条，tail 尖角方向 [x,y]",
+  "card": "信息卡：head, lines, cross 打叉时刻",
+  "slot": "老虎机滚人，只用在 split 场景：who 列表, names, spin, stop, turns 奇数停在第二个人",
+  "hearts": "飘起的心",
+  "sparkle": "闪光",
+  "ironing": "熨衣板",
+  "table": "小圆桌和咖啡",
+  "cloud": "回忆云：head, lines 或 who:[[谁,x,动作,表情,是否走路]], clock 跑表, w, h",
+  "bed": "床",
+  "phone": "大手机：msg, stamp 盖章时刻, call 来电时刻, name",
+  "car": "小汽车：color, roll, blink 双闪, smoke, light",
+  "rain": "下雨",
+  "umbrella": "大伞",
+  "stove": "料理台和意面锅，放在人物后面写",
+  "sofa": "沙发靠背，人物前写",
+  "blanket": "沙发座和毯子爆米花，人物后写",
+  "tv": "电视：show documentary 纪录片 | football 球赛",
+  "zzz": "睡着",
+  "bulbs": "灯串",
+  "boxes": "搬家纸箱",
+  "suitcase": "行李箱",
+  "plane": "拖横幅的飞机 text",
+  "clouds": "往后飘的云",
+  "gift": "小礼盒",
+  "opened": "打开的盒子：key, note 时刻",
+  "dim": "压暗背景",
+  "light_beam": "柔光",
+  "calendar": "日历 text",
+  "laugh": "HAHA",
+  "sign": "圆贴纸图案：icon, text, color",
+  "pump": "泵血的心脏小人：work 0–1 越来越吃力，讲身体反应时用"
+ },
+ "guide": [
+  "第一个镜头 0–3 秒内就要有人物、有动作、有第二样东西出现，主体放在画面中间偏大，不要只有一个人站着。",
+  "每 2.5–6 秒换一个镜头。镜头里每 1–2 秒要有一次变化：换动作、换表情，或者新东西出现，时间点对准说到的那个词。",
+  "画面要演出这句话的意思，不要只重复字面。先想“谁在哪里做什么”，再选图标。",
+  "相邻两个镜头不要用同样的构图和背景。同一个图标全片最多出现两次。",
+  "找不到合适的图案时，用人物的动作和表情来演，不要放一个不相关的图标凑数。",
+  "不要为了用上模板的特色画面而硬凑。文案没提到的动物、道具、比喻就不要放，换成人物在真实场景里的动作。",
+  "最后一个镜头要有情绪上的收尾，比如抬头、拥抱、放松，不要停在难过的动作上，除非文案就是这样结束的。",
+  "讲恋爱对象时，开头用 split 场景加老虎机滚人，2.5 秒内停下来给出答案。",
+  "文案不是恋爱话题也能用：开头用 plain 场景放大主角，用 cast 加家人、朋友、同事。每个镜头换一个生活场景，两个人都要有动作，不要都站着看镜头。",
+  "细节用贴纸标签写，每个标签不超过四个英文词，一个镜头不超过三个。",
+  "对话框只放真的会说出口的短句。"
+ ],
+ "signs": [
+  "tear",
+  "football",
+  "brain",
+  "alarm",
+  "pedals",
+  "gauge",
+  "lock",
+  "heart",
+  "talk",
+  "eye",
+  "bulb"
+ ],
+ "people": [
+  "you",
+  "adrian",
+  "jay",
+  "mia",
+  "leo"
+ ],
+ "needs": {
+  "phone": [
+   "msg",
+   "name"
+  ],
+  "sign": [
+   "icon"
+  ]
+ }
+}

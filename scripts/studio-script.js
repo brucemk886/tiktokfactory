@@ -85,14 +85,50 @@ function atlasProblem(shot, template) {
   return '';
 }
 
+/** Checks for templates whose shots list people (`who`) and props (`kind`) together in `show`, from back to front. */
+function showProblem(shot, template, board) {
+  const list = (value) => (Array.isArray(value) ? value : []), known = (names, value) => value === undefined || !names || names.includes(value);
+  const people = template.who || [...template.people, ...Object.keys(board.cast || {})], kinds = template.kinds || template.props;
+  if (template.sets && !template.sets.includes(shot.set?.name)) return `用了模板没有的场景 ${shot.set?.name}`;
+  if (!known(template.worlds, shot.world)) return `用了模板没有的背景 ${shot.world}`;
+  for (const item of list(shot.show)) {
+    const prop = item?.kind, name = prop ? `道具 ${prop}` : `人物 ${item?.who}`;
+    if (prop ? !Object.hasOwn(kinds, prop) : !people.includes(item?.who)) return `用了模板没有的${name}`;
+    const missing = prop && list(template.needs?.[prop]).find((key) => item[key] === undefined);
+    if (missing) return `的${name} 没写 ${missing}`;
+    // Slot machines and thought clouds hold people of their own.
+    const inside = prop && list(item.who).map((who) => (Array.isArray(who) ? who[0] : who)).find((who) => !people.includes(who));
+    if (inside) return `的${name} 里用了没有的人物 ${inside}`;
+    for (const step of [item, ...list(item.do)]) {
+      if (step !== item && step?.at === undefined) return `的${name} 有动作没写时间 at`;
+      if (!prop && !known(template.poses, step.pose)) return `用了模板没有的动作 ${step.pose}`;
+      if (!prop && !known(template.faces, step.face)) return `用了模板没有的表情 ${step.face}`;
+      if (!prop && !known(template.moods, step.mood)) return `用了模板没有的表情 ${step.mood}`;
+      if (!prop && step.hold && !known(template.holds || template.hold, step.hold)) return `用了模板没有的手持物 ${step.hold}`;
+      if (prop && !known(template.hues, step.hue)) return `用了模板没有的颜色 ${step.hue}`;
+      if (prop && step.icon !== undefined && !known(prop === 'sign' ? template.signs : template.icons, step.icon)) return `用了模板没有的图案 ${step.icon}`;
+    }
+  }
+  if (template.kinds && shot.lines !== undefined && spokenWords(list(shot.lines).join(' ').replaceAll('|', ' ')).map(plain).join(' ') !== spokenWords(shot.say).map(plain).join(' ')) return '的字幕 lines 和旁白对不上';
+  return '';
+}
+
 /** The check that fits a template, by what its shots are made of. */
-const checkFor = (template) => (template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
+const checkFor = (template) => (template?.shot?.show ? showProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
 
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
   const shots = board?.shots;
   if (!Array.isArray(shots) || !shots.length) return '还没有分镜';
   if (!isColor(board.ink)) return '剪影颜色应写成 #RRGGBB';
+  if (!isColor(board.accent)) return '强调色应写成 #RRGGBB';
+  if (template?.hair) {
+    for (const [who, look] of Object.entries(board.cast || {})) {
+      if (look?.hair !== undefined && !template.hair.includes(look.hair)) return `人物 ${who} 用了模板没有的发型 ${look.hair}`;
+      if (look?.top !== undefined && !template.tops.includes(look.top)) return `人物 ${who} 用了模板没有的上衣 ${look.top}`;
+      if (![look?.hairColor, look?.skin, look?.color, look?.under].every(isColor)) return `人物 ${who} 的颜色应写成 #RRGGBB`;
+    }
+  }
   if (template?.arms) {
     const colors = [board.accent, ...Object.values(board.cast || {}).flatMap((who) => [who?.color, who?.knit])];
     if (!colors.every(isColor)) return '角色颜色应写成 #RRGGBB';
@@ -108,11 +144,11 @@ export function boardProblem(board, narration, template) {
       if (words.filter((word) => word === at.word).length < at.nth) return `${where}用到的时间点 ${at.raw} 不在这一句旁白里`;
     }
     const set = shot.set?.name;
-    if (set && template?.sets && !template.sets[set]) return `${where}用了模板没有的场景 ${set}`;
+    if (!special && set && template?.sets && !template.sets[set]) return `${where}用了模板没有的场景 ${set}`;
     for (const prop of Array.isArray(shot.props) ? shot.props : []) {
       if (!special && template?.props && !template.props[prop?.type]) return `${where}用了模板没有的道具 ${prop?.type}`;
     }
-    const flaw = special ? special(shot, template) : '';
+    const flaw = special ? special(shot, template, board) : '';
     if (flaw) return where + flaw;
     if (template?.poses && !special) {
       const known = new Set([...Object.keys(template.poses.turns), ...template.poses.faces, ...template.poses.bodies]);

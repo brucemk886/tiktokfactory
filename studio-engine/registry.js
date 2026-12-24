@@ -8,6 +8,12 @@ import redSilhouette from './templates/red_silhouette/template.json' with { type
 import redSilhouetteSample from './templates/red_silhouette/sample.json' with { type: 'json' };
 import emotionAtlas from './templates/emotion_atlas/template.json' with { type: 'json' };
 import emotionAtlasSample from './templates/emotion_atlas/sample.json' with { type: 'json' };
+import datingYou from './templates/dating_you/template.json' with { type: 'json' };
+import datingYouSample from './templates/dating_you/sample.json' with { type: 'json' };
+import colorPersonality from './templates/color_personality/template.json' with { type: 'json' };
+import colorPersonalitySample from './templates/color_personality/sample.json' with { type: 'json' };
+import wireframeData from './templates/wireframe_data/template.json' with { type: 'json' };
+import wireframeDataSample from './templates/wireframe_data/sample.json' with { type: 'json' };
 
 /** `sample` is shown to the writing model as the example to follow. */
 export const STUDIO_TEMPLATES = Object.freeze([
@@ -16,8 +22,7 @@ export const STUDIO_TEMPLATES = Object.freeze([
   { ...redSilhouette, number: 3, sample: redSilhouetteSample },
   { ...emotionAtlas, number: 4, sample: emotionAtlasSample },
   { id: 'candy-people', number: 5, code: 'S05', name: '糖果色扁平小人' },
-  { id: 'dating-you', number: 13, code: 'S13', name: '假如你和 TA 恋爱' },
-  { id: 'color-personality', number: 14, code: 'S14', name: '颜色性格测试' },
-  { id: 'wireframe-data', number: 18, code: 'S18', name: '线框 + 数据' },
-  { id: 'animal-fable', number: 20, code: 'S20', name: '动物寓言' },
+  { ...datingYou, number: 13, sample: datingYouSample },
+  { ...colorPersonality, number: 14, sample: colorPersonalitySample },
+  { ...wireframeData, number: 18, sample: wireframeDataSample },
 ]);

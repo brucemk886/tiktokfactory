@@ -68,7 +68,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
 
   await open('/psychology-studio-templates', '1 · 火柴人剧情');
   await has('等待制作的新画风');
-  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 4);
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 7);
   await shot('templates');
   await press('[data-tab="16:9"]');
   await has('横版待做');

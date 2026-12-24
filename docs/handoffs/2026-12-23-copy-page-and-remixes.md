@@ -21,7 +21,13 @@
 
 - The owner keeps both ways, chosen in the film dialog (the browser remembers it). `工厂马上写` uses KIE as before. `等我的 AI 来写` sends `boards: 'wait'` with `/renders`: a film without a usable storyboard becomes a task instead of an error. Without that field `/renders` behaves as before.
 - `factory-cloud/src/studio-boards.js`: any AI takes a task with `studio.boards.claim` (the reply holds the complete `prompt`) and hands in with `studio.boards.finish`. A storyboard that passes the check queues the film; nothing is published. A claim is free again after 30 minutes. One text has one open task per template, which collects the ratios. A storyboard stored with `studio.boards.write` or by KIE releases a waiting film too.
-- `guide` in a template's `template.json` tells the writer how to direct it. Templates 1, 2 and 3 have one; template 4 gets it with its next version.
+- `guide` in a template's `template.json` tells the writer how to direct it. All connected templates but 4 have one; template 4 gets it with its next version.
 - The writers were only tested with stand-ins, not with a real model.
 - Template 2 draws its glow faster, with the same picture.
 - Migration `0112_studio_board_tasks.sql`.
+
+## Follow-up: templates 13, 14 and 18; 20 dropped
+
+- `dating-you` (S13), `color-personality` (S14) and `wireframe-data` (S18) are connected, 9:16 only. The owner dropped 20 (`animal-fable`); it is no longer in the registry. 5 still waits for his decision.
+- Their shots list people (`who`) and props (`kind`) in one `show`; `showProblem` in `scripts/studio-script.js` checks them. `poses`, `people` and `icons` in `template.json` tell a writer the allowed names. `needs` names the props that must carry their own words, because the built-in words are French or Spanish.
+- `scene_kit/signs.py` holds small pictures that 13 and 14 share.

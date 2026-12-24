@@ -1,0 +1,1018 @@
+{
+ "schema": "studio-script/1",
+ "template": "wireframe-data",
+ "title": "Désiré et accepté",
+ "language": "fr",
+ "accent": "#2FE0C4",
+ "audio": {
+  "mode": "original"
+ },
+ "shots": [
+  {
+   "say": "Il est prouvé que plus un couple a des rapports intimes fréquents, plus l'homme aura une bonne situation financière.",
+   "lines": [
+    "Il est prouvé que |",
+    "plus un couple a des rapports | intimes fréquents,",
+    "plus l'homme aura une bonne | situation financière."
+   ],
+   "show": [
+    {
+     "kind": "chart",
+     "y": 700,
+     "size": 1.04,
+     "do": [
+      {
+       "at": "@start",
+       "for": 0.01,
+       "a": 0.05
+      },
+      {
+       "at": "@couple",
+       "for": 1.7,
+       "a": 1
+      },
+      {
+       "at": "@aura",
+       "for": 1.3,
+       "b": 1
+      }
+     ],
+     "left": "INTIMITÉ",
+     "right": "REVENUS"
+    },
+    {
+     "who": "him",
+     "x": 410,
+     "y": 1540,
+     "size": 0.76,
+     "do": [
+      {
+       "at": "@couple",
+       "for": 0.4,
+       "x": 436,
+       "pose": "reach"
+      },
+      {
+       "at": "@financière",
+       "for": 0.3,
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 670,
+     "y": 1540,
+     "size": 0.76,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@couple",
+       "for": 0.4,
+       "x": 642,
+       "pose": "reach"
+      },
+      {
+       "at": "@financière",
+       "for": 0.3,
+       "pose": "cheer"
+      }
+     ]
+    }
+   ],
+   "floorY": 1540,
+   "camera": {
+    "zoom": 1.05,
+    "do": [
+     {
+      "at": "@aura",
+      "for": 0.8,
+      "zoom": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "say": "Il devient plus motivé, plus discipliné, plus concentré.",
+   "lines": [
+    "Il devient | plus motivé,",
+    "| plus discipliné,",
+    "| plus concentré."
+   ],
+   "show": [
+    {
+     "kind": "radar",
+     "y": 850,
+     "size": 1.0,
+     "names": [
+      "MOTIVATION",
+      "DISCIPLINE",
+      "CONCENTRATION"
+     ],
+     "do": [
+      {
+       "at": "@motivé",
+       "for": 0.5,
+       "v1": 0.88
+      },
+      {
+       "at": "@discipliné",
+       "for": 0.5,
+       "v2": 0.92
+      },
+      {
+       "at": "@concentré",
+       "for": 0.5,
+       "v3": 0.86
+      }
+     ]
+    },
+    {
+     "who": "him",
+     "y": 1620,
+     "size": 0.72,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@motivé",
+       "for": 0.3,
+       "pose": "hooray"
+      },
+      {
+       "at": "@discipliné",
+       "for": 0.3,
+       "pose": "cross"
+      },
+      {
+       "at": "@concentré",
+       "for": 0.3,
+       "pose": "think"
+      }
+     ]
+    }
+   ],
+   "floorY": 1620
+  },
+  {
+   "say": "Mais c'est aussi une question de biologie.",
+   "lines": [
+    "Mais c'est aussi une | question de biologie."
+   ],
+   "show": [
+    {
+     "who": "him",
+     "y": 1600,
+     "size": 1.06,
+     "organs": 0.001,
+     "do": [
+      {
+       "at": "@une",
+       "for": 1.0,
+       "organs": 1
+      }
+     ]
+    },
+    {
+     "kind": "scan",
+     "y": 750,
+     "at": "@une",
+     "out": "@biologie+0.35",
+     "size": 1.1,
+     "do": [
+      {
+       "at": "@une",
+       "for": 1.0,
+       "y": 1600
+      }
+     ]
+    }
+   ],
+   "floorY": 1600,
+   "camera": {
+    "zoom": 1.0
+   }
+  },
+  {
+   "say": "On peut relier cela à ce qu'on appelle l'apaisement parasympathique.",
+   "lines": [
+    "On peut relier cela à | ce qu'on appelle",
+    "l'apaisement | parasympathique."
+   ],
+   "show": [
+    {
+     "kind": "rings",
+     "y": 1090,
+     "at": "@l'apaisement"
+    },
+    {
+     "who": "him",
+     "y": 1600,
+     "size": 1.06,
+     "organs": 1,
+     "do": [
+      {
+       "at": "@l'apaisement",
+       "for": 1.4,
+       "calm": 1
+      },
+      {
+       "at": "@l'apaisement",
+       "for": 0.6,
+       "pose": "arms_out"
+      },
+      {
+       "at": "@parasympathique",
+       "for": 0.8,
+       "pose": "stand"
+      }
+     ]
+    },
+    {
+     "kind": "ecg",
+     "y": 565,
+     "size": 0.96,
+     "do": [
+      {
+       "at": "@l'apaisement",
+       "for": 1.7,
+       "rate": 62
+      }
+     ]
+    }
+   ],
+   "floorY": 1600,
+   "fade": 0
+  },
+  {
+   "say": "Quand un homme se sent désiré, écouté et intimement connecté dans sa relation,",
+   "lines": [
+    "Quand un homme se sent | désiré,",
+    "| écouté",
+    "et intimement | connecté",
+    "dans sa | relation,"
+   ],
+   "show": [
+    {
+     "kind": "node",
+     "x": 230,
+     "y": 670,
+     "icon": "heart",
+     "text": "DÉSIRÉ",
+     "on": "@désiré"
+    },
+    {
+     "kind": "node",
+     "x": 540,
+     "y": 560,
+     "icon": "ear",
+     "text": "ÉCOUTÉ",
+     "on": "@écouté"
+    },
+    {
+     "kind": "node",
+     "x": 850,
+     "y": 670,
+     "icon": "link",
+     "text": "CONNECTÉ",
+     "on": "@connecté"
+    },
+    {
+     "who": "him",
+     "x": 330,
+     "size": 0.86,
+     "do": [
+      {
+       "at": "@désiré",
+       "for": 0.3,
+       "pose": "shrug"
+      },
+      {
+       "at": "@écouté",
+       "for": 0.3,
+       "pose": "point"
+      },
+      {
+       "at": "@connecté",
+       "for": 0.4,
+       "pose": "reach",
+       "x": 385
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 750,
+     "size": 0.86,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@désiré",
+       "for": 0.3,
+       "pose": "wave"
+      },
+      {
+       "at": "@écouté",
+       "for": 0.3,
+       "pose": "ear"
+      },
+      {
+       "at": "@connecté",
+       "for": 0.4,
+       "pose": "reach",
+       "x": 700
+      }
+     ]
+    },
+    {
+     "kind": "thread",
+     "x": 545,
+     "y": 1175,
+     "w": 170,
+     "do": [
+      {
+       "at": "@connecté",
+       "for": 0.6,
+       "k": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "son système nerveux relâche une partie de la pression qu'il porte constamment.",
+   "lines": [
+    "son système nerveux relâche une partie de | la pression",
+    "| qu'il porte constamment."
+   ],
+   "show": [
+    {
+     "who": "him",
+     "x": 540,
+     "pose": "slump",
+     "do": [
+      {
+       "at": "@relâche",
+       "for": 0.7,
+       "pose": "stand"
+      },
+      {
+       "at": "@pression",
+       "for": 0.6,
+       "pose": "arms_out"
+      },
+      {
+       "at": "@constamment",
+       "for": 0.3,
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "kind": "weight",
+     "x": 540,
+     "y": 800,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@relâche",
+       "for": 2.2,
+       "v": 0.38
+      },
+      {
+       "at": "@relâche",
+       "for": 2.4,
+       "y": 640
+      }
+     ],
+     "text": "PRESSION"
+    }
+   ]
+  },
+  {
+   "say": "Le stress baisse. Et l'esprit devient plus clair,",
+   "lines": [
+    "| Le stress baisse.",
+    "Et l'esprit devient | plus clair,"
+   ],
+   "show": [
+    {
+     "kind": "headbox",
+     "y": 930,
+     "size": 1.12,
+     "do": [
+      {
+       "at": "@baisse",
+       "for": 1.0,
+       "stress": 0.28
+      },
+      {
+       "at": "@baisse",
+       "for": 1.9,
+       "calm": 1
+      }
+     ]
+    }
+   ],
+   "floor": false
+  },
+  {
+   "say": "il réfléchit mieux, avance davantage et retrouve de l'élan.",
+   "lines": [
+    "il réfléchit | mieux,",
+    "avance | davantage",
+    "et retrouve de | l'élan."
+   ],
+   "show": [
+    {
+     "kind": "road",
+     "y": 1500,
+     "do": [
+      {
+       "at": "@start",
+       "for": 3.4,
+       "dist": 2100
+      },
+      {
+       "at": "@avance",
+       "for": 0.4,
+       "wind": 1
+      }
+     ]
+    },
+    {
+     "kind": "gears",
+     "x": 540,
+     "y": 640,
+     "size": 1.1
+    },
+    {
+     "who": "him",
+     "size": 0.92,
+     "pose": "walk",
+     "do": [
+      {
+       "at": "@mieux",
+       "for": 0.3,
+       "size": 0.92
+      },
+      {
+       "at": "@retrouve",
+       "for": 0.4,
+       "pose": "run"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@retrouve",
+      "for": 0.6,
+      "zoom": 1.07
+     }
+    ]
+   }
+  },
+  {
+   "say": "Beaucoup d'hommes fonctionnent sous tension permanente, toujours en train de gérer, prévoir, porter des responsabilités, encaisser la pression.",
+   "lines": [
+    "Beaucoup d'hommes fonctionnent | sous tension permanente,",
+    "toujours en train de | gérer,",
+    "| prévoir,",
+    "| porter des responsabilités,",
+    "| encaisser la pression."
+   ],
+   "show": [
+    {
+     "kind": "cables",
+     "y": 1010,
+     "names": [
+      "GÉRER",
+      "PRÉVOIR",
+      "PORTER",
+      "ENCAISSER"
+     ],
+     "ats": [
+      "@gérer",
+      "@prévoir",
+      "@porter",
+      "@encaisser"
+     ]
+    },
+    {
+     "kind": "badge24",
+     "x": 540,
+     "y": 590,
+     "at": "@permanente"
+    },
+    {
+     "who": "him",
+     "pose": "stand",
+     "size": 0.9,
+     "do": [
+      {
+       "at": "@tension",
+       "for": 0.3,
+       "pose": "shrug"
+      },
+      {
+       "at": "@gérer",
+       "for": 0.2,
+       "pose": "shield2"
+      },
+      {
+       "at": "@prévoir",
+       "for": 0.2,
+       "pose": "arms_out"
+      },
+      {
+       "at": "@porter",
+       "for": 0.3,
+       "pose": "heads"
+      },
+      {
+       "at": "@encaisser",
+       "for": 0.3,
+       "pose": "slump"
+      }
+     ]
+    }
+   ],
+   "light": {
+    "do": [
+     {
+      "at": "@gérer",
+      "for": 2.5,
+      "power": 0.62
+     }
+    ]
+   },
+   "camera": {}
+  },
+  {
+   "say": "Mais quand la relation devient un espace de calme et de plaisir,",
+   "lines": [
+    "Mais quand la relation devient | un espace de calme",
+    "et de | plaisir,"
+   ],
+   "show": [
+    {
+     "kind": "dome",
+     "y": 1500,
+     "do": [
+      {
+       "at": "@relation",
+       "for": 1.0,
+       "k": 1
+      },
+      {
+       "at": "@calme",
+       "for": 0.7,
+       "light": 1
+      }
+     ]
+    },
+    {
+     "who": "him",
+     "x": 430,
+     "size": 0.78,
+     "do": [
+      {
+       "at": "@calme",
+       "for": 0.4,
+       "pose": "arms_out"
+      },
+      {
+       "at": "@plaisir",
+       "for": 0.3,
+       "pose": "hug",
+       "x": 462
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 650,
+     "size": 0.78,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@calme",
+       "for": 0.4,
+       "pose": "arms_out"
+      },
+      {
+       "at": "@plaisir",
+       "for": 0.3,
+       "pose": "hug",
+       "x": 610
+      }
+     ]
+    }
+   ],
+   "light": {
+    "power": 0.7
+   }
+  },
+  {
+   "say": "au lieu d'être source de conflit,",
+   "lines": [
+    "au lieu d'être source de | conflit,"
+   ],
+   "show": [
+    {
+     "kind": "storm",
+     "y": 1500,
+     "at": "@start+0.02",
+     "text": "CONFLIT"
+    },
+    {
+     "kind": "dome",
+     "y": 1500,
+     "k": 1,
+     "light": 1
+    },
+    {
+     "who": "him",
+     "x": 462,
+     "size": 0.78,
+     "pose": "hug",
+     "do": [
+      {
+       "at": "@conflit",
+       "for": 0.3,
+       "pose": "stop",
+       "x": 400
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 610,
+     "size": 0.78,
+     "turn": -1,
+     "pose": "hug",
+     "do": [
+      {
+       "at": "@conflit",
+       "for": 0.3,
+       "x": 590
+      }
+     ]
+    }
+   ],
+   "light": {
+    "power": 0.5
+   },
+   "fade": 0
+  },
+  {
+   "say": "leur énergie change. Ils deviennent plus constants.",
+   "lines": [
+    "leur énergie | change.",
+    "Ils deviennent | plus constants."
+   ],
+   "show": [
+    {
+     "kind": "dome",
+     "y": 1500,
+     "k": 1,
+     "light": 1
+    },
+    {
+     "kind": "wave",
+     "y": 590,
+     "size": 0.88,
+     "at": "@start",
+     "do": [
+      {
+       "at": "@change",
+       "for": 1.4,
+       "calm": 1
+      }
+     ],
+     "text": "ÉNERGIE"
+    },
+    {
+     "who": "him",
+     "x": 430,
+     "size": 0.78,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@change",
+       "for": 0.3,
+       "pose": "shrug"
+      },
+      {
+       "at": "@constants",
+       "for": 0.3,
+       "pose": "hips"
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 650,
+     "size": 0.78,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@change",
+       "for": 0.3,
+       "pose": "shrug"
+      },
+      {
+       "at": "@constants",
+       "for": 0.3,
+       "pose": "hips"
+      }
+     ]
+    }
+   ],
+   "light": {
+    "power": 0.8
+   },
+   "fade": 0
+  },
+  {
+   "say": "Leur discipline et leur capacité à avancer augmentent naturellement.",
+   "lines": [
+    "Leur | discipline",
+    "et leur capacité à | avancer",
+    "augmentent | naturellement."
+   ],
+   "show": [
+    {
+     "kind": "climb",
+     "y": 1050,
+     "do": [
+      {
+       "at": "@start",
+       "for": 2.9,
+       "k": 1
+      }
+     ]
+    },
+    {
+     "who": "him",
+     "x": 540,
+     "y": 1050,
+     "size": 0.56,
+     "climb": 0,
+     "pose": "walk",
+     "do": [
+      {
+       "at": "@start",
+       "for": 2.9,
+       "climb": 1
+      },
+      {
+       "at": "@naturellement",
+       "for": 0.3,
+       "pose": "hooray"
+      }
+     ]
+    }
+   ],
+   "floor": false,
+   "camera": {
+    "zoom": 0.87
+   }
+  },
+  {
+   "say": "Ce n'est pas simplement l'intimité physique qui crée cela,",
+   "lines": [
+    "Ce n'est pas simplement | l'intimité physique",
+    "qui crée | cela,"
+   ],
+   "show": [
+    {
+     "kind": "venn",
+     "y": 720,
+     "size": 1.0,
+     "left": "PHYSIQUE",
+     "right": "ÉMOTION",
+     "do": [
+      {
+       "at": "@physique",
+       "for": 0.9,
+       "k": 1
+      }
+     ]
+    },
+    {
+     "who": "him",
+     "x": 410,
+     "y": 1560,
+     "size": 0.8,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@physique",
+       "for": 0.3,
+       "pose": "shrug"
+      },
+      {
+       "at": "@crée",
+       "for": 0.3,
+       "pose": "point_up"
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 680,
+     "y": 1560,
+     "size": 0.8,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@simplement",
+       "for": 0.3,
+       "pose": "stop"
+      },
+      {
+       "at": "@crée",
+       "for": 0.3,
+       "pose": "point_up"
+      }
+     ]
+    }
+   ],
+   "floorY": 1560
+  },
+  {
+   "say": "c'est le fait de se sentir réellement désiré et accepté.",
+   "lines": [
+    "c'est le fait de se sentir réellement | désiré",
+    "et | accepté."
+   ],
+   "show": [
+    {
+     "kind": "hearts",
+     "y": 1010,
+     "at": "@réellement"
+    },
+    {
+     "who": "him",
+     "x": 400,
+     "do": [
+      {
+       "at": "@sentir",
+       "for": 0.7,
+       "x": 462
+      },
+      {
+       "at": "@désiré",
+       "for": 0.4,
+       "pose": "hug"
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 700,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@sentir",
+       "for": 0.7,
+       "x": 628
+      },
+      {
+       "at": "@désiré",
+       "for": 0.4,
+       "pose": "hug"
+      }
+     ]
+    }
+   ],
+   "light": {
+    "do": [
+     {
+      "at": "@désiré",
+      "for": 0.8,
+      "power": 1.35
+     }
+    ]
+   },
+   "camera": {
+    "do": [
+     {
+      "at": "@désiré",
+      "for": 1.4,
+      "zoom": 1.14,
+      "y": 1080
+     }
+    ]
+   }
+  },
+  {
+   "say": "Parce qu'un homme qui se sent bien chez lui arrête de disperser son énergie ailleurs.",
+   "lines": [
+    "Parce qu'un homme qui se sent | bien chez lui",
+    "arrête de disperser | son énergie ailleurs."
+   ],
+   "show": [
+    {
+     "kind": "armchair",
+     "x": 540,
+     "y": 1500,
+     "size": 1.12
+    },
+    {
+     "who": "him",
+     "x": 505,
+     "y": 1500,
+     "size": 0.98,
+     "pose": "sitback",
+     "do": [
+      {
+       "at": "@arrête",
+       "for": 0.4,
+       "pose": "sitback"
+      }
+     ]
+    },
+    {
+     "kind": "scatter",
+     "x": 505,
+     "y": 1110,
+     "names": [
+      "TRAVAIL",
+      "ÉCRANS",
+      "SORTIES",
+      "AILLEURS"
+     ],
+     "do": [
+      {
+       "at": "@arrête",
+       "for": 0.5,
+       "k": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Il ne cherche plus constamment à combler un vide émotionnel.",
+   "lines": [
+    "Il ne cherche plus constamment à combler | un vide émotionnel."
+   ],
+   "show": [
+    {
+     "who": "him",
+     "x": 500,
+     "y": 1580,
+     "size": 1.2,
+     "void": 0.0,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@combler",
+       "for": 1.6,
+       "void": 1
+      },
+      {
+       "at": "@émotionnel",
+       "for": 0.4,
+       "pose": "arms_out"
+      }
+     ]
+    },
+    {
+     "who": "her",
+     "x": 1200,
+     "y": 1580,
+     "size": 1.15,
+     "turn": -1,
+     "pose": "walk",
+     "do": [
+      {
+       "at": "@plus",
+       "for": 1.1,
+       "x": 905
+      },
+      {
+       "at": "@combler",
+       "for": 0.4,
+       "pose": "reach"
+      }
+     ]
+    }
+   ],
+   "floorY": 1580,
+   "camera": {
+    "do": [
+     {
+      "at": "@combler",
+      "for": 1.6,
+      "zoom": 1.1,
+      "y": 1060
+     }
+    ]
+   }
+  }
+ ]
+}

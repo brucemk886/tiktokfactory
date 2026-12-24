@@ -81,7 +81,7 @@ function formatScript(row, boards = [], full = false) {
     id: row.id, title: row.title, language: row.language, narration: row.narration, caption: row.caption,
     audio: { mode: row.audio_mode, voice: row.voice, speed: row.speed }, form: row.form, status: row.status, revision: row.revision,
     mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', hasWords: words.length > 0, listenState: row.listen_state,
-    templateHint: row.template_hint, sourceUrl: row.source_url, source: sourceOf(row), remixOf: row.remix_of ? { id: row.remix_of, title: row.remix_title } : null,
+    templateHint: templateFor(row.template_hint)?.id || '', sourceUrl: row.source_url, source: sourceOf(row), remixOf: row.remix_of ? { id: row.remix_of, title: row.remix_title } : null,
     remixes: { count: row.remix_count, status: row.remix_last?.split('|')[0] || '', message: row.remix_last?.slice(row.remix_last.indexOf('|') + 1) || '' }, seconds: seconds(row, words), problem: scriptProblem(row, words),
     boardTask: boardTaskOf(row.board_last),
     boards: boards.map((board) => {
