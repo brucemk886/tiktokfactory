@@ -44,7 +44,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const origin = 'http://127.0.0.1:' + server.address().port;
   const find = (id, more) => ({ externalId: id, videoUrl: 'https://www.tiktok.com/@x/video/' + id, title: 'Hit ' + id, accountName: 'x', playCount: 1230000, likeCount: 45600, commentCount: 789, shareCount: 3210, publishedAt: new Date(2026, 11, 20, 9, 30).getTime(), durationSec: 40, language: 'en', transcript: NARRATION, reason: '一天破百万', ...more });
   const finds = new URL(origin + '/api/psychology-studio/library/finds');
-  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { likeCount: 90000, template: 'stickman-story' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
+  await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { likeCount: 90000, template: 'stickman-story' }), find('3', { title: 'Picture post', transcript: '' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
 
   const { default: puppeteer } = await import('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
@@ -59,15 +59,15 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   // Found and clicked in one step, because the list may be drawn again in between.
   const press = (selector) => page.evaluate((q) => { const el = document.querySelector(q); if (!el) throw new Error('nothing to press: ' + q); el.click(); }, selector);
 
-  await open('/psychology-studio-daily', '剪纸小人');
+  await open('/psychology-studio-scripts', '爆款上次更新');
+  await has('有 1 个新画风等你确认');
+  await shot('copy-new-style');
+  await open('/psychology-studio-templates', '剪纸小人');
   assert.equal(await page.$eval('.lb-count', (el) => el.textContent), '1');
-  await has('上次更新');
-  await has('2026-12-20');
-  await shot('daily');
+  await shot('new-style');
   await press('[data-decide=import]');
   await has('已进入待制作');
-  await has('没有等你确认的新画风');
-
+  await page.waitForFunction(() => !document.querySelector('[data-decide]'));
   await open('/psychology-studio-templates', '1 · 火柴人剧情');
   await has('等待制作的新画风');
   assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 7);
@@ -107,7 +107,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog.lb-detail');
   await shot('detail');
   await press('dialog [data-close]');
-  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['爆款监控', '视频文案', '视频模板', '效果排名', '选题库']);
+  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['视频文案', '视频模板', '效果排名', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
   await page.type('dialog [name=narration]', NARRATION);
@@ -180,17 +180,17 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await shot('remove-copy-dialog');
   await press('dialog [data-submit]');
   await has('已删除 2 条文案');
-  await open('/psychology-studio-daily', 'Hit 2');
-  await press('[data-hits-all]');
-  await has('已选 2 条');
-  await shot('remove-hits');
-  await press('[data-hits-all]');
-  await press('[data-hit="2"] [data-remove-hit]');
-  await press('dialog [name=scripts]');
-  await shot('remove-hit-dialog');
+  await press('[data-tab=silent]');
+  await has('Picture post');
+  assert.equal(await page.$eval('.lb-filters', (el) => el.offsetParent), null);
+  assert.equal(await page.$eval('[data-count=silent]', (el) => el.textContent), '1');
+  await press('[data-pick-hit]');
+  await has('本页已选 1 条');
+  await shot('silent');
+  await press('[data-batch=remove]');
   await press('dialog [data-submit]');
-  await has('已删除 1 条爆款和 1 条文案');
-  assert.equal(await page.$('[data-hit="2"]'), null);
+  await has('已删除 1 条爆款');
+  await has('抓到的爆款都有文案');
   await open('/psychology-studio-templates', '等待制作的新画风');
   await press('[data-hide=stickman-story]');
   await shot('remove-template-dialog');

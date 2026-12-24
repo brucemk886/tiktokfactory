@@ -50,3 +50,10 @@
 - Templates: `POST /templates/:id { hidden }` takes one off the list and puts it back. Ordering a film in it is refused meanwhile; earlier orders go on. Deleting a style that waits to be made sets its decision to `ignore`.
 - Topics: `POST /api/psychology-studio/topics/remove { ids }`.
 - Migration `0114_studio_removal.sql`.
+
+## Follow-up: the hits monitor page is merged
+
+- `/psychology-studio-daily` redirects to `/psychology-studio-scripts` and is out of the menu. `POST /finds` for the daily run is unchanged.
+- 视频文案 has a tab for hits without a text (`GET /finds?only=silent`), a filter by capture time (`foundDays`), the time of the last run and a link when styles wait. `hits` in the reply of `GET /scripts` carries these numbers.
+- 视频模板 shows the styles that wait for a decision (`GET /finds?only=styles`).
+- Removing a text is enough to remove its hit from the pages: the text's row stays with `deleted_at`, so the daily run never writes it back, and the hit still serves as the example of its style.

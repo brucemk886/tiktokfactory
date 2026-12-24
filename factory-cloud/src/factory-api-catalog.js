@@ -52,8 +52,8 @@ export const CATALOG={
   'studio.renders.list':studio('GET','renders','读取出片进度和成片地址；fileUrl 可用项目密钥下载',['scriptId']),
   'studio.results.list':studio('GET','results','读取已发布成片的播放、3 秒留存、完播率和分享率，按模板、开头、角色和组合排名',['days'],{query:{days:'90'}},'days：7、30、90 或 all。advice：grow 加量，keep 继续，stop 停掉，more 样本不足。只统计从工厂发到 TikTok 的成片；没有取到的数据是 null，不是 0。'),
   'studio.finds.import':studio('POST','finds','写入每日达标爆款；文案直接进文案库可用，新画风等待确认',[],{body:{items:[{externalId:'7720772392783449365',videoUrl:'https://www.tiktok.com/@example/video/7720772392783449365',title:'标题',accountName:'example',playCount:1000000,language:'en',transcript:'Full narration.',words:[{text:'Full',start:0,end:0.3}],reason:'推荐理由',template:'',style:{key:'paper-cutout',name:'剪纸',reason:'模板库里没有'}}]}},'每次最多 20 条，按 externalId 去重。已有画风填 template；新画风填 style；两个都不填表示只要文案。重复写入不会改动已做的决定和已编辑的文案。'),
-  'studio.finds.remove':studio('POST','finds/remove','从爆款监控删除，之后再写入同一条也不会恢复',[],{body:{externalIds:['7720772392783449365'],scripts:false}},'scripts=true 时同时删除文案库里的文案；已出的成片保留。每次最多 50 条。'),
-  'studio.finds.list':studio('GET','finds','读取每日爆款和画风候选的决定（pending / import / ignore）',['from','to']),
+  'studio.finds.remove':studio('POST','finds/remove','删除抓到的爆款，之后再写入同一条也不会恢复',[],{body:{externalIds:['7720772392783449365'],scripts:false}},'scripts=true 时同时删除文案库里的文案；已出的成片保留。每次最多 50 条。'),
+  'studio.finds.list':studio('GET','finds','读取每日爆款和画风候选的决定（pending / import / ignore）。only=silent 只看没有文案的，only=styles 只看待确认画风的例子',['from','to','only']),
 
   'website.read':op('GET','/api/psychology-website','website',['psychology-autopilot'],'读取 TikTok 渠道的独立站测试漏斗、成交订单和账号来源',['period','from','to','sourcePage','orderPage'],{query:{period:'7d'}},'仅转化项目负责人；仅 TikTok 归因，其他及未知来源排除；无渠道页面PV返回null；订单按付款时间，金额按币种且未扣退款/手续费。'),
   'topics.list':op('GET','/api/integrations/psychology/template-topics','topics',['psychology-topic-bank'],'读取各模板题库与题目',['template','page','pageSize','q','enabled','onlyUnused'],{query:{template:'all',page:1}}),

@@ -120,7 +120,6 @@ function renderCanonicalSidebars(user, sidebarModules) {
       if (item.id === "psychology-studio") {
         const group = { id: "psychology-center", label: "心理学中心" };
         return [
-          { ...item, group, id: "psychology-studio-daily", href: "/psychology-studio-daily", label: "爆款监控" },
           { ...item, group, id: "psychology-studio-scripts", href: "/psychology-studio-scripts", label: "视频文案" },
           { ...item, group, id: "psychology-studio-templates", href: "/psychology-studio-templates", label: "视频模板" },
           { ...item, group, id: "psychology-studio-results", href: "/psychology-studio-results", label: "效果排名" },

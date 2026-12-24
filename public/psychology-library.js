@@ -1,7 +1,7 @@
 // The psychology factory on one page shell: the hits monitor, the copy library and the template library.
 (function () {
   const API = '/api/psychology-studio/library';
-  const view = location.pathname.includes('daily') ? 'daily' : location.pathname.includes('templates') ? 'templates' : 'scripts';
+  const view = location.pathname.includes('templates') ? 'templates' : 'scripts';
   const $ = (q, el = document) => el.querySelector(q);
   const all = (q, el = document) => [...el.querySelectorAll(q)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,16 +72,18 @@
   const PAGE = 10, SORT = { plays: '播放', daily: '日均播放', likes: '点赞', comments: '评论', shares: '分享', published: '发布时间', found: '抓取时间' };
   const FILTERS = {
     days: ['发布时间', [['3', '近 3 天'], ['7', '近 7 天'], ['30', '近 30 天']]],
+    foundDays: ['抓取时间', [['1', '近 24 小时'], ['3', '近 3 天'], ['7', '近 7 天']]],
     plays: ['播放量', [['1000000', '100 万以上'], ['2000000', '200 万以上'], ['3000000', '300 万以上'], ['5000000', '500 万以上']]],
     template: ['适合模板', [['none', '还没归类']]],
     length: ['时长', [['short', '1 分钟内'], ['medium', '1–2 分钟'], ['long', '2 分钟以上']]],
     language: ['语言', []],
     film: ['出片情况', [['none', '还没出片'], ['busy', '正在出片'], ['done', '已出片']]],
-    origin: ['来源', [['hit', '爆款监控'], ['remix', '二创'], ['own', '自己新增']]],
+    origin: ['来源', [['hit', '每天抓的爆款'], ['remix', '二创'], ['own', '自己新增']]],
   };
   const LANGUAGES = { en: '英语', es: '西班牙语', pt: '葡萄牙语', fr: '法语', de: '德语', zh: '中文' }, language = (id) => LANGUAGES[id] || id;
   const START = { form: 'short', sort: 'plays', q: '', remixOf: '', page: 1, ...Object.fromEntries(Object.keys(FILTERS).map((key) => [key, ''])) };
-  let scripts = [], renders = [], total = 0, shown = '', filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
+  const silent = () => filter.form === 'silent';
+  let hits = [], scripts = [], renders = [], total = 0, shown = '', filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
 
   /** Changes the filters, shows them in the controls and keeps them in the address, so a reload or a link opens the same list. */
   function setFilter(change) {
@@ -91,6 +93,7 @@
     all('[data-filter]', tools).forEach((el) => { el.value = filter[el.dataset.filter]; el.classList.toggle('is-on', Boolean(filter[el.dataset.filter])); });
     if (document.activeElement !== $('[type=search]', tools)) $('[type=search]', tools).value = filter.q;
     $('[data-reset]', tools).hidden = !(filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]));
+    $('.lb-filters', tools).hidden = silent();
     const address = new URLSearchParams(query);
     for (const [key, value] of Object.entries(filter)) { const name = key === 'template' ? 'fit' : key; if (String(value) === String(START[key])) address.delete(name); else address.set(name, value); }
     history.replaceState(null, '', location.pathname + (String(address) ? '?' + address : ''));
@@ -264,7 +267,7 @@
     dlg.dataset.id = s.id;
     dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? `<video controls preload="metadata" src="${esc(s.mediaUrl)}"></video>` : '<div class="lb-wait">没有原视频</div>'}</div>
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
-      ${s.source ? stats(s.source) : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
+      ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
       <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${mainAction(s)}</footer>`;
     document.body.append(dlg);
@@ -282,7 +285,7 @@
     const bar = $('#lbBatch');
     if (!bar) return;
     bar.hidden = !picked.size;
-    bar.innerHTML = `<strong>本页已选 ${picked.size} 条</strong><button type="button" class="primary-action" data-batch="film">批量出片</button><button type="button" data-batch="remix">批量二创</button><button type="button" class="lb-danger" data-batch="remove">批量删除</button><button type="button" data-batch="clear">取消选择</button>`;
+    bar.innerHTML = `<strong>本页已选 ${picked.size} 条</strong>${silent() ? '' : '<button type="button" class="primary-action" data-batch="film">批量出片</button><button type="button" data-batch="remix">批量二创</button>'}<button type="button" class="lb-danger" data-batch="remove">批量删除</button><button type="button" data-batch="clear">取消选择</button>`;
     const every = $('[data-every]', list);
     if (every) { every.checked = scripts.length > 0 && picked.size === scripts.length; every.indeterminate = picked.size > 0 && picked.size < scripts.length; }
   }
@@ -294,7 +297,39 @@
     return `<div class="lb-pager"><span>共 ${total} 条，每页 ${PAGE} 条</span><nav aria-label="翻页">${go(filter.page - 1, '上一页', filter.page <= 1)}${near.map((n, i) => (i && n - near[i - 1] > 1 ? '<span>…</span>' : '') + go(n, n)).join('')}${go(filter.page + 1, '下一页', filter.page >= pages)}</nav></div>`;
   }
 
+  /** What the daily run found: when it last ran, and the new styles it asks about. */
+  function hitsNote({ lastImportAt, silent: without, waitingStyles }) {
+    $('[data-count=silent]', tools).textContent = without;
+    $('#lbHits').innerHTML = `${waitingStyles ? `<a href="/psychology-studio-templates">有 ${waitingStyles} 个新画风等你确认 →</a>` : ''}<span>${lastImportAt ? `爆款上次更新 ${when(lastImportAt)}` : '还没有抓过爆款'}</span>`;
+  }
+
+  /** Hits without a text, such as picture posts. They cannot be filmed, only looked at and removed. */
+  async function loadSilent() {
+    const asked = filter, [data, page] = await Promise.all([api('/finds?only=silent'), api('/scripts?pageSize=1')]);
+    if (asked !== filter || watching()) return;
+    const pages = Math.max(1, Math.ceil(data.finds.length / PAGE));
+    if (filter.page > pages) { setFilter({ page: pages }); return loadSilent(); }
+    hits = data.finds.slice((filter.page - 1) * PAGE, filter.page * PAGE); scripts = []; total = data.finds.length;
+    for (const id of picked) if (!hits.some((f) => f.externalId === id)) picked.delete(id);
+    all('[data-count]', tools).forEach((el) => { el.textContent = page.totals[el.dataset.count]; });
+    hitsNote(page.hits);
+    const html = hits.length ? `<div class="lb-silent"><p class="lb-meta">这些爆款没有旁白，比如静态图文，所以不能直接出片。</p>${hits.map((f) => `<article class="lb-row" data-hit="${esc(f.externalId)}"><div class="lb-head"><input type="checkbox" data-pick-hit aria-label="选择《${esc(f.title || f.externalId)}》" ${picked.has(f.externalId) ? 'checked' : ''}><div><h2>${esc(f.title || f.externalId)}</h2><p class="lb-meta">${when(f.createdAt)} 抓取${f.reason ? ` · ${esc(f.reason)}` : ''}</p></div><button type="button" class="lb-danger" data-remove-hit>删除</button></div>${stats(f)}</article>`).join('')}${pager(pages)}</div>`
+      : '<p class="wf-empty">抓到的爆款都有文案。</p>';
+    if (html !== shown) list.innerHTML = shown = html;
+    batchBar();
+  }
+
+  function removeHits(ids) {
+    const one = ids.length === 1 && hits.find((f) => f.externalId === ids[0]);
+    confirmRemoval(one ? '删除爆款' : `删除 ${ids.length} 条爆款`, `<p>${one ? `删除《${esc(one.title || one.externalId)}》？` : `删除选中的 ${ids.length} 条？`}以后再抓到也不会写回来。</p>`, async () => {
+      const { removed } = await api('/finds/remove', { externalIds: ids });
+      picked.clear();
+      return `已删除 ${removed} 条爆款。`;
+    });
+  }
+
   async function loadScripts() {
+    if (silent()) return loadSilent();
     const asked = filter, sent = Object.fromEntries(Object.entries({ ...filter, pageSize: PAGE }).filter(([, value]) => value));
     if (sent.sort === 'new') delete sent.sort;
     const [page, work] = await Promise.all([api('/scripts?' + new URLSearchParams(sent)), api('/renders')]);
@@ -306,6 +341,7 @@
     scripts = page.scripts; renders = work.renders; total = page.total;
     for (const id of picked) if (!scripts.some((s) => s.id === id)) picked.delete(id);
     all('[data-count]', tools).forEach((el) => { el.textContent = page.totals[el.dataset.count]; });
+    hitsNote(page.hits);
     const spoken = $('[data-filter=language]', tools);
     if (spoken.options.length !== page.languages.length + 1) spoken.innerHTML = options([['', '语言'], ...page.languages.map((id) => [id, language(id)])], filter.language);
     const sorter = (key) => `<button type="button" data-sort="${key}" ${filter.sort === key ? 'class="is-on"' : ''} ${key === 'daily' ? 'title="播放量除以发布到最近一次更新数据的天数"' : ''}>${SORT[key]}<i aria-hidden="true">${filter.sort === key ? '↓' : '↕'}</i></button>`;
@@ -313,7 +349,7 @@
     const filtered = filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]);
     const html = (work.renders.some((r) => ['queued', 'running'].includes(r.status)) && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
       + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${['plays', 'daily', 'likes', 'comments', 'shares'].map((key) => head(key)).join('')}${head('published', 'found')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
-        : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，爆款监控抓到的文案也会自动放进来。'}</p>`);
+        : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，每天抓到的爆款文案也会自动放进来。'}</p>`);
     if (html !== shown) list.innerHTML = shown = html; // Unchanged rows keep their loaded pictures.
     batchBar();
     return waiting;
@@ -386,6 +422,8 @@
       all('[data-pick]', list).forEach((el) => { el.checked = event.target.checked; });
       return batchBar();
     }
+    if (event.target.closest('[data-pick-hit]')) { const id = hit('hit'); if (event.target.checked) picked.add(id); else picked.delete(id); return batchBar(); }
+    if (event.target.closest('[data-remove-hit]')) return removeHits([hit('hit')]);
     if (showFamily(event.target)) return;
     if (hit('page')) { setFilter({ page: Number(hit('page')) }); await load(); return tools.scrollIntoView({ block: 'start' }); }
     if (hit('sort')) { setFilter({ sort: hit('sort') === filter.sort ? 'new' : hit('sort') }); return load(); }
@@ -393,6 +431,20 @@
   }
 
   // ---- Template library ----
+  let found = { finds: [], styles: [] };
+
+  /** Styles of new hits that no template covers. The owner decides whether they are made. */
+  function newStyles() {
+    const rows = found.styles.filter((s) => s.decision === 'pending' && !s.ready);
+    if (!rows.length) return '';
+    return `<h2 class="lb-section">待确认的新画风 <span class="lb-count">${rows.length}</span></h2><p class="lb-meta">每天抓爆款时发现的、模板库里没有的画风。导入后进入待制作，要先做出绘制程序、你确认样片，才能用它出片。</p><div class="lb-grid lb-styles">${rows.map((s) => {
+      const from = found.finds.filter((f) => f.style === s.key), sample = from.find((f) => f.mediaUrl);
+      return `<article class="lb-card" data-style="${esc(s.key)}"><div class="lb-shot">${sample ? `<video controls preload="metadata" src="${esc(sample.mediaUrl)}"></video>` : '<div class="lb-wait">还没有预览视频，可以看原视频</div>'}</div><h2>${esc(s.name)}</h2><p class="lb-text">${esc(s.reason)}</p>
+        ${from.length ? `<p class="lb-meta">${from.length} 条爆款用了这个画风：${from.slice(0, 5).map((f, i) => `<a href="${esc(f.videoUrl)}" target="_blank" rel="noreferrer">视频 ${i + 1}（${number(f.playCount)} 播放）</a>`).join('、')}</p>` : ''}
+        <div class="lb-actions"><button type="button" class="primary-action" data-decide="import">导入模板库</button><button type="button" data-decide="ignore">忽略</button></div></article>`;
+    }).join('')}</div><h2 class="lb-section">模板</h2>`;
+  }
+
   let ratio = query.get('ratio') === '16:9' ? '16:9' : '9:16';
 
   /** Every template is listed for both ratios; it can be used in a ratio once that composition is finished. */
@@ -406,77 +458,19 @@
       <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
     };
     const gone = bank.templates.filter((t) => t.hidden);
-    list.innerHTML = `<div class="lb-grid">${bank.templates.filter((t) => !t.hidden).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
+    list.innerHTML = `${newStyles()}<div class="lb-grid">${bank.templates.filter((t) => !t.hidden).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
   }
 
   async function onTemplates(event) {
-    const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style');
+    const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style'), decide = hit('decide');
+    if (decide) {
+      await api('/styles/' + hit('style'), { decision: decide });
+      say(decide === 'import' ? '已进入待制作，在本页下方可以看到。' : '已忽略，以后同样的画风不再提醒。');
+      return load();
+    }
     if (hide) return confirmRemoval('删除模板', `<p>删除模板“${esc(label(template(hide)))}”？竖版和横版都会移除，不能再选它出片。</p><small>已经排队和出好的视频、发布记录和数据都保留。以后可以在本页底部恢复。</small>`, async () => { await api('/templates/' + hide, { hidden: true }); return '模板已删除，可以在本页底部恢复。'; });
     if (style) return confirmRemoval('删除待制作的画风', `<p>删除“${esc(bank.wanted.find((w) => w.id === style).name)}”？以后抓到同样的画风也不再提醒。</p>`, async () => { await api('/styles/' + style, { decision: 'ignore' }); return '画风已删除。'; });
     if (restore) { await api('/templates/' + restore, { hidden: false }); say('模板已恢复。'); await load(); }
-  }
-
-  // ---- Hits monitor ----
-  const chosenHits = new Set();
-  let day = '', hitsShown = [];
-
-  function hitsBar() {
-    const bar = $('#lbBatch');
-    bar.hidden = !hitsShown.length;
-    bar.innerHTML = `<label><input type="checkbox" data-hits-all> 全选</label>${chosenHits.size ? `<strong>已选 ${chosenHits.size} 条</strong><button type="button" class="lb-danger" data-hits-remove>批量删除</button>` : ''}`;
-    const every = $('[data-hits-all]', bar);
-    every.checked = hitsShown.length > 0 && chosenHits.size === hitsShown.length;
-    every.indeterminate = chosenHits.size > 0 && !every.checked;
-  }
-
-  function removeHits(ids) {
-    const texts = hitsShown.filter((f) => ids.includes(f.externalId) && f.scriptId).length, one = ids.length === 1 && hitsShown.find((f) => f.externalId === ids[0]);
-    confirmRemoval(one ? '删除爆款' : `删除 ${ids.length} 条爆款`, `<p>${one ? `从爆款监控删除《${esc(one.title || one.externalId)}》？` : `从爆款监控删除选中的 ${ids.length} 条？`}以后再抓到也不会写回来。</p>
-      ${texts ? `<label class="wf-check"><input type="checkbox" name="scripts">同时删除文案库里的${one ? '这条' : ` ${texts} 条`}文案</label>` : ''}<small>已经出好的视频、发布记录和数据都保留。</small>`, async (dlg) => {
-      let removed = 0, scripts = 0;
-      for (let i = 0; i < ids.length; i += 50) { const done = await api('/finds/remove', { externalIds: ids.slice(i, i + 50), scripts: Boolean($('[name=scripts]', dlg)?.checked) }); removed += done.removed; scripts += done.scripts; }
-      chosenHits.clear();
-      return `已删除 ${removed} 条爆款${scripts ? `和 ${scripts} 条文案` : ''}。`;
-    });
-  }
-
-  async function loadDaily() {
-    const from = day ? new Date(day + 'T00:00') : 0, to = new Date(from);
-    to.setDate(to.getDate() + 1);
-    const data = await api('/finds' + (day ? `?from=${+from}&to=${+to}` : ''));
-    if (watching()) return;
-    const hits = data.finds.filter((f) => !day || (f.createdAt >= +from && f.createdAt < +to)), names = new Map(data.styles.map((s) => [s.key, s.name]));
-    const preview = (f) => (f.mediaUrl ? `<video controls preload="metadata" src="${esc(f.mediaUrl)}"></video>` : '');
-    const styles = data.styles.filter((s) => s.decision === 'pending' && !s.ready).map((s) => {
-      const hits = data.finds.filter((f) => f.style === s.key), sample = hits.find((f) => f.mediaUrl);
-      return `<article class="lb-card" data-style="${esc(s.key)}"><div class="lb-shot">${sample ? preview(sample) : '<div class="lb-wait">还没有上传预览视频，可以看原视频</div>'}</div><h2>${esc(s.name)}</h2><p class="lb-text">${esc(s.reason)}</p>
-        <p class="lb-meta">${hits.length} 条爆款用了这个画风：${hits.slice(0, 5).map((f, i) => `<a href="${esc(f.videoUrl)}" target="_blank" rel="noreferrer">视频 ${i + 1}（${number(f.playCount)} 播放）</a>`).join('、')}</p>
-        <div class="lb-actions"><button type="button" class="primary-action" data-decide="import">导入模板库</button><button type="button" data-decide="ignore">忽略</button></div></article>`;
-    }).join('');
-    hitsShown = hits;
-    for (const id of chosenHits) if (!hits.some((f) => f.externalId === id)) chosenHits.delete(id);
-    list.innerHTML = `<h2 class="lb-section">待确认的新画风 <span class="lb-count" ${data.waiting.styles ? '' : 'hidden'}>${data.waiting.styles}</span></h2>
-      ${styles ? `<p class="lb-meta">点“导入模板库”后，这个画风进入待制作。要先做出绘制程序、你确认样片，才能用它出片。</p><div class="lb-grid">${styles}</div>` : '<p class="wf-empty">没有等你确认的新画风。</p>'}
-      <h2 class="lb-section">${day ? `${esc(day)} 抓到的爆款` : '抓到的爆款'}（${hits.length}）</h2>
-      ${hits.map((f) => `<article class="lb-row" data-script="${esc(f.scriptId)}" data-hit="${esc(f.externalId)}"><div class="lb-head"><input type="checkbox" data-pick-hit aria-label="选择《${esc(f.title || f.externalId)}》" ${chosenHits.has(f.externalId) ? 'checked' : ''}><div><h2>${esc(f.title || f.externalId)}</h2><p class="lb-meta">约 ${f.durationSec} 秒 · ${when(f.createdAt)} 抓到${f.reason ? ` · ${esc(f.reason)}` : ''}</p></div>
-        <span class="wf-stage" data-status="${f.template ? 'done' : ''}">${f.template ? `模板 ${esc(label(template(f.template) || { number: '', name: f.template }))}` : f.style ? `新画风 ${esc(names.get(f.style))}` : '只用文案'}</span></div>
-        ${stats(f)}
-        <div class="lb-actions">${f.scriptId ? '<button type="button" data-read>看文案</button><span class="lb-meta">文案已入库</span>' : '<span class="lb-meta">没有文案</span>'}<button type="button" class="lb-danger" data-remove-hit>删除</button></div></article>`).join('') || '<p class="wf-empty">没有抓到爆款。</p>'}`;
-    hitsBar();
-    $('#lbLast').textContent = data.lastImportAt ? `上次更新 ${when(data.lastImportAt)}` : '还没有运行过';
-  }
-
-  async function onDaily(event) {
-    const box = event.target.closest('[data-pick-hit]'), hit = event.target.closest('[data-hit]')?.dataset.hit;
-    if (box) { if (box.checked) chosenHits.add(hit); else chosenHits.delete(hit); return hitsBar(); }
-    if (event.target.closest('[data-remove-hit]')) return removeHits([hit]);
-    const decide = event.target.closest('[data-decide]'), id = event.target.closest('[data-script]')?.dataset.script;
-    if (decide) {
-      await api('/styles/' + decide.closest('[data-style]').dataset.style, { decision: decide.dataset.decide });
-      say(decide.dataset.decide === 'import' ? '已进入待制作，可在“视频模板”里看到。' : '已忽略，以后同样的画风不再提醒。');
-    } else if (event.target.closest('[data-read]')) return editScript((await api('/scripts/' + id)).script);
-    else return;
-    await load();
   }
 
   // ---- Shared ----
@@ -485,23 +479,22 @@
     clearTimeout(timer);
     let moving = false;
     try {
-      if (view === 'templates') { bank = await api('/templates'); await loadTemplates(); }
-      else moving = await (view === 'daily' ? loadDaily() : loadScripts());
+      if (view === 'templates') { [bank, found] = await Promise.all([api('/templates'), api('/finds?only=styles')]); await loadTemplates(); }
+      else moving = await loadScripts();
     } catch (error) { say(error.message, true); }
     timer = setTimeout(load, moving ? 10000 : 60000);
   }
 
   const heads = {
-    daily: ['爆款监控', '每天自动抓心理学爆款。达标的文案直接进文案库，模板库没有的画风由你决定要不要做。'],
-    scripts: ['视频文案', '一条文案可以套不同模板，竖版和横版各出一条。用原声还是 AI 配音，每条单独选。'],
+    scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。一条文案可以套不同模板，竖版和横版各出一条。'],
     templates: ['视频模板', '同一套模板分竖版和横版，两种画幅分别构图。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {
     actions.innerHTML = '<button type="button" class="primary-action" data-new disabled>＋ 新增文案</button>';
     const count = (id) => `<span class="lb-total" data-count="${id}"></span>`;
-    tools.innerHTML = `${tabs('文案类型', [['short', '短视频文案' + count('short')], ['long', '长视频文案' + count('long')]], filter.form)}
-      <div class="lb-filters"><input type="search" placeholder="搜索标题、文案或账号" aria-label="搜索标题、文案或账号">${Object.entries(FILTERS).map(([key, [name, rows]]) => `<select data-filter="${key}" aria-label="${name}">${options([['', name], ...rows], filter[key])}</select>`).join('')}<button type="button" data-reset hidden>清空筛选</button></div>
+    tools.innerHTML = `${tabs('文案类型', [['short', '短视频文案' + count('short')], ['long', '长视频文案' + count('long')], ['silent', '没有文案的爆款' + count('silent')]], filter.form)}
+      <p class="lb-hits" id="lbHits"></p><div class="lb-filters"><input type="search" placeholder="搜索标题、文案或账号" aria-label="搜索标题、文案或账号">${Object.entries(FILTERS).map(([key, [name, rows]]) => `<select data-filter="${key}" aria-label="${name}">${options([['', name], ...rows], filter[key])}</select>`).join('')}<button type="button" data-reset hidden>清空筛选</button></div>
       <div class="lb-bar lb-batch" id="lbBatch" hidden></div>`;
     $('[data-new]').onclick = () => editScript();
     let typing;
@@ -515,8 +508,9 @@
       if (!batch || working) return;
       if (batch === 'film') return void filmDialog(scripts.filter((s) => picked.has(s.id))).catch((error) => say(error.message, true));
       if (batch === 'remix') return remixDialog(scripts.filter((s) => picked.has(s.id) && s.narration));
+      if (batch === 'remove' && silent()) return removeHits([...picked]);
       if (batch === 'remove') return removeTexts(scripts.filter((s) => picked.has(s.id)));
-      if (batch === 'clear') { picked.clear(); all('[data-pick]', list).forEach((el) => { el.checked = false; }); batchBar(); }
+      if (batch === 'clear') { picked.clear(); all('[data-pick],[data-pick-hit]', list).forEach((el) => { el.checked = false; }); batchBar(); }
     });
   }
   if (view === 'templates') {
@@ -530,20 +524,7 @@
       loadTemplates();
     });
   }
-  if (view === 'daily') {
-    tools.innerHTML = '<div class="lb-bar"><label class="lb-meta">只看某天抓到的 <input type="date" aria-label="日期"></label><span id="lbLast" class="lb-meta"></span></div><div class="lb-bar lb-batch" id="lbBatch" hidden></div>';
-    $('[type=date]', tools).onchange = (e) => { day = e.target.value; load(); };
-    $('#lbBatch').onclick = (e) => {
-      if (e.target.closest('[data-hits-remove]')) return removeHits([...chosenHits]);
-      if (!e.target.closest('[data-hits-all]')) return;
-      const on = chosenHits.size < hitsShown.length;
-      chosenHits.clear();
-      if (on) hitsShown.forEach((f) => chosenHits.add(f.externalId));
-      all('[data-pick-hit]', list).forEach((el) => { el.checked = on; });
-      hitsBar();
-    };
-  }
-  list.addEventListener('click', (event) => { (view === 'daily' ? onDaily : view === 'scripts' ? onScripts : onTemplates)(event)?.catch?.((error) => say(error.message, true)); });
+  list.addEventListener('click', (event) => { (view === 'scripts' ? onScripts : onTemplates)(event)?.catch?.((error) => say(error.message, true)); });
   (view === 'templates' ? Promise.resolve() : api('/templates').then((data) => { bank = data; $('[data-new]')?.removeAttribute('disabled');
     const fit = $('[data-filter=template]', tools);
     if (fit) { fit.innerHTML = options([['', '适合模板'], ...FILTERS.template[1], ...bank.templates.map((t) => [t.id, label(t)])], filter.template); } }).catch((error) => say(error.message, true))).then(load);

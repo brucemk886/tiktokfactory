@@ -246,6 +246,11 @@ test('daily finds fill the copy library and ask once about each new style', asyn
   assert.deepEqual(list.waiting, { styles: 1 });
   assert.deepEqual(list.finds.filter((row) => row.style).map((row) => row.externalId).sort(), ['2', '3']);
   assert.ok(list.lastImportAt > 0);
+  const ids = async (only) => (await call('/finds?only=' + only)).finds.map((row) => row.externalId).sort();
+  assert.deepEqual([await ids('silent'), await ids('styles')], [['3'], ['2', '3']]);
+  assert.equal((await call('/finds?only=x')).status, 400);
+  const { hits } = await call('/scripts');
+  assert.deepEqual([hits.silent, hits.waitingStyles, hits.lastImportAt], [1, 1, list.lastImportAt]);
   assert.equal((await call('/scripts?status=draft')).total, 0, 'hits need no review');
   const texts = (await call('/scripts?form=short&sort=plays')).scripts;
   assert.equal((await call('/scripts?form=long')).total, 0);
@@ -288,6 +293,7 @@ test('the copy library is filtered, sorted and paged', async (t) => {
   assert.ok(Date.now() - source.foundAt < 60000);
   assert.deepEqual(await titles('plays=2000000'), ['Hit 2']);
   assert.deepEqual(await titles('days=3'), ['Hit 1']);
+  assert.deepEqual(await titles('foundDays=1&sort=plays'), ['Hit 2', 'Hit 1'], 'own texts were not found');
   assert.deepEqual(await titles('language=es'), ['Hit 2']);
   assert.deepEqual(await titles('template=stickman-story'), ['Hit 1']);
   assert.deepEqual(await titles('origin=own'), ['Mine']);
@@ -449,6 +455,11 @@ test('removed hits, texts and templates stay away, and films stay', async (t) =>
   assert.equal((await call('/templates/nope', { hidden: true })).status, 404);
 
   assert.equal((await call('/scripts/remove', { ids: [one, three] })).removed, 2);
+  assert.equal((await call('/scripts')).total, 0);
+  await call('/finds', { items: [find('3'), find('4', { transcript: '' })] });
+  assert.deepEqual([(await call('/scripts')).total, (await call('/finds?only=silent')).finds.map((row) => row.externalId)], [0, ['4']], 'a removed text neither returns nor counts as a hit without one');
+  await call('/finds/remove', { externalIds: ['4'] });
+  await call('/finds', { items: [find('4')] });
   assert.equal((await call('/scripts')).total, 0);
   assert.deepEqual(sqlite.prepare('SELECT status FROM psychology_studio_renders ORDER BY status').all().map((row) => row.status), ['cancelled', 'running']);
 });

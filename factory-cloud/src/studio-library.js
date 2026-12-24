@@ -68,7 +68,7 @@ function scriptProblem(row, words) {
 function sourceOf(row) {
   if (!row.find_stats) return null;
   const stats = JSON.parse(row.find_stats), days = Math.max(1, (row.find_checked - stats.publishedAt) / DAY);
-  return { videoUrl: row.find_url, accountName: row.find_account, ...stats, dailyPlays: stats.publishedAt ? Math.round(stats.playCount / days) : null, foundAt: row.find_created, checkedAt: row.find_checked };
+  return { videoUrl: row.find_url, accountName: row.find_account, reason: row.find_reason, ...stats, dailyPlays: stats.publishedAt ? Math.round(stats.playCount / days) : null, foundAt: row.find_created, checkedAt: row.find_checked };
 }
 
 /** The newest film that waited for its storyboard. */
@@ -94,7 +94,7 @@ function formatScript(row, boards = [], full = false) {
   };
 }
 
-const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.created_at find_created,f.updated_at find_checked,
+const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.reason find_reason,f.created_at find_created,f.updated_at find_checked,
   (SELECT title FROM psychology_studio_scripts o WHERE o.id=s.remix_of) remix_title,
   (SELECT COUNT(*) FROM psychology_studio_scripts n WHERE n.remix_of=s.id AND n.deleted_at=0) remix_count,
   (SELECT status||'|'||message FROM psychology_studio_remixes x WHERE x.script_id=s.id ORDER BY x.created_at DESC LIMIT 1) remix_last,
@@ -445,11 +445,17 @@ async function importFinds(env, user, body) {
   return json({ ok: results.every((result) => result.ok), results });
 }
 
+const PENDING = "f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=f.owner_id AND decision='pending')";
+/** `only` narrows the finds to the ones without a text, or to the examples of styles that wait for a decision. */
+const FINDS = { '': `((f.created_at>=? AND f.created_at<?) OR ${PENDING})`, silent: "f.created_at>=? AND f.created_at<? AND f.script_id=''", styles: `f.created_at>=? AND f.created_at<? AND ${PENDING}` };
+
 async function listFinds(db, owner, url) {
+  const only = url.searchParams.get('only') || '';
+  check(Object.hasOwn(FINDS, only), 'only 只能是 silent 或 styles');
   const from = count(url.searchParams.get('from')), to = count(url.searchParams.get('to')) || 8.64e15;
   const [finds, styles, last] = await Promise.all([
     q(db, `SELECT f.*,s.status script_status,s.deleted_at script_deleted FROM psychology_studio_finds f LEFT JOIN psychology_studio_scripts s ON s.id=f.script_id
-      WHERE f.owner_id=? AND f.deleted_at=0 AND ((f.created_at>=? AND f.created_at<?) OR f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending')) ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to, owner).all(),
+      WHERE f.owner_id=? AND f.deleted_at=0 AND ${FINDS[only]} ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to).all(),
     q(db, 'SELECT * FROM psychology_studio_styles WHERE owner_id=? ORDER BY created_at DESC LIMIT 200', owner).all(),
     q(db, 'SELECT MAX(updated_at) at FROM psychology_studio_finds WHERE owner_id=?', owner).first(),
   ]);
@@ -491,6 +497,7 @@ async function listScripts(db, owner, params) {
   if (get('remixOf')) only('s.remix_of=?', get('remixOf'));
   if (count(get('plays'))) only(`${HIT('playCount')}>=?`, count(get('plays')));
   if (count(get('days'))) only(`${HIT('publishedAt')}>=?`, Date.now() - count(get('days')) * DAY);
+  if (count(get('foundDays'))) only('f.created_at>=?', Date.now() - count(get('foundDays')) * DAY);
   const length = pick(LENGTHS, 'length'), film = pick(FILM_STATES, 'film'), sort = pick(SORTS, 'sort');
   if (length) only(`${SPOKEN}>? AND ${SPOKEN}<=?`, ...length);
   if (film) only(film);
@@ -498,14 +505,17 @@ async function listScripts(db, owner, params) {
   if (form) only('s.form=?', form);
   const size = Math.min(50, count(get('pageSize')) || PAGE), page = Math.max(1, count(get('page')));
   const joined = 'FROM psychology_studio_scripts s LEFT JOIN psychology_studio_finds f ON f.owner_id=s.owner_id AND f.external_id=substr(s.source_ref,6)';
-  const [{ results }, forms, languages] = await Promise.all([
+  const [{ results }, forms, languages, monitor, styles] = await Promise.all([
     q(db, `${SCRIPTS} WHERE ${where.join(' AND ')} ORDER BY ${sort ? sort + ',' : ''}s.updated_at DESC,s.id LIMIT ? OFFSET ?`, ...args, size, (page - 1) * size).all(),
     q(db, `SELECT s.form,COUNT(*) n ${joined} WHERE ${matching.join(' AND ')} GROUP BY s.form`, ...matchingArgs).all(),
     q(db, 'SELECT DISTINCT language FROM psychology_studio_scripts WHERE owner_id=? AND deleted_at=0 ORDER BY language', owner).all(),
+    q(db, "SELECT MAX(updated_at) at,SUM(deleted_at=0 AND script_id='') silent FROM psychology_studio_finds WHERE owner_id=?", owner).first(),
+    q(db, "SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending'", owner).all(),
   ]);
   const totals = { short: 0, long: 0, ...Object.fromEntries(forms.results.map((row) => [row.form, row.n])) };
   const boards = await boardsOf(db, results.map((row) => row.id));
-  return json({ page, pageSize: size, total: form ? totals[form] || 0 : totals.short + totals.long, totals, languages: languages.results.map((row) => row.language), scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
+  return json({ page, pageSize: size, total: form ? totals[form] || 0 : totals.short + totals.long, totals, languages: languages.results.map((row) => row.language),
+    hits: { lastImportAt: monitor.at || 0, silent: monitor.silent || 0, waitingStyles: styles.results.filter((row) => !templateFor(row.style_key)).length }, scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
 }
 
 // ---- Routes ----

@@ -8,7 +8,6 @@ const PAGE_FILES = {
   "/psychology-studio-episodes": "psychology-lines.html",
   "/psychology-studio-templates": "psychology-library.html",
   "/psychology-studio-scripts": "psychology-library.html",
-  "/psychology-studio-daily": "psychology-library.html",
   "/psychology-studio-results": "psychology-results.html",
   "/psychology-benchmarks": "psychology-benchmarks.html",
   "/psychology-video-hits": "psychology-video-hits.html",
