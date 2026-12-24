@@ -128,6 +128,7 @@ export default {
       }
 
       if (url.pathname === '/psychology-peer-hits' || url.pathname === '/psychology-peer-hits.html') return redirect('/psychology-copy-library'+url.search);
+      if (url.pathname === '/psychology-studio-daily') return redirect('/psychology-studio-scripts');
       if (url.pathname === '/psychology-production' || url.pathname === '/psychology-production.html') {
         const params = new URLSearchParams(url.search);
         params.set('view', 'manual');
