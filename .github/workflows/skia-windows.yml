@@ -1,0 +1,71 @@
+# The skia-python wheels for Windows on PyPI are built with MSVC, and Skia then draws with generic, unoptimized code.
+# This builds the same version with clang-cl, measures both and puts the wheels into a release.
+name: Fast Skia for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/skia-windows.yml', 'scripts/skia-windows/**']
+
+permissions:
+  contents: write
+
+env:
+  VERSION: 144.0.post2
+  TAG: skia-windows-144.0.post2-clang
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: kyamagu/skia-python
+          ref: v144.0.post2
+          path: skp
+          submodules: true
+
+      - name: Build Skia with clang-cl
+        shell: bash
+        working-directory: skp
+        run: |
+          set -o pipefail
+          sed -i 's|^skia_use_vulkan=true|clang_win=\\"C:/Program Files/LLVM\\"\nis_trivial_abi=false\nskia_use_vulkan=true|' scripts/build_Windows.sh
+          sed -i "s/^__version__ = .*/__version__ = '${VERSION}+clang'/" setup.py
+          cat scripts/build_Windows.sh
+          bash scripts/build_Windows.sh 2>&1 | tee ../build.log | tail -n 400
+
+      - name: Build the wheels
+        shell: bash
+        working-directory: skp
+        run: |
+          set -o pipefail
+          for v in 3.11 3.12 3.13; do
+            py -$v --version || { echo "no Python $v"; continue; }
+            py -$v -m pip install -q build
+            py -$v -m build --wheel -o ../wheels . 2>&1 | tee -a ../build.log | tail -n 30
+          done
+          ls -l ../wheels
+
+      - name: Compare with the wheel from PyPI
+        shell: bash
+        run: |
+          set -o pipefail
+          { py -3.12 -m venv old && old/Scripts/python -m pip install -q numpy "skia-python==$VERSION"
+            py -3.12 -m venv new && new/Scripts/python -m pip install -q numpy wheels/*cp312*.whl
+            old/Scripts/python scripts/skia-windows/bench.py out-old
+            new/Scripts/python scripts/skia-windows/bench.py out-new
+            new/Scripts/python scripts/skia-windows/bench.py --compare out-old out-new
+          } 2>&1 | tee bench.txt
+
+      - name: Release
+        if: always()
+        shell: bash
+        run: |
+          (cd wheels 2>/dev/null && sha256sum *.whl > ../SHA256SUMS.txt) || true
+          tail -c 200000 build.log > build-tail.log 2>/dev/null || echo "no build log" > build-tail.log
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Skia $VERSION for Windows, built with clang" --notes "skia-python (BSD licence, github.com/kyamagu/skia-python) with the drawing code that Skia only optimizes for clang."
+          for file in wheels/*.whl SHA256SUMS.txt bench.txt build-tail.log; do [ -f "$file" ] && gh release upload "$TAG" "$file" --clobber; done; true

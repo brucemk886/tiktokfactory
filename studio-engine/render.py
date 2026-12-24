@@ -24,8 +24,26 @@ FPS = 30
 film = None
 
 
+def _full_speed():
+    """Windows moves programs without a window to the slow cores of a processor that has two kinds. This asks it not to."""
+    if os.name != 'nt':
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Throttling(ctypes.Structure):
+        _fields_ = [('version', wintypes.ULONG), ('control', wintypes.ULONG), ('state', wintypes.ULONG)]
+
+    kernel = ctypes.WinDLL('kernel32')
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    setting = Throttling(1, 1, 0)  # Version 1; take control of the execution speed; no throttling.
+    kernel.SetProcessInformation(kernel.GetCurrentProcess(), 4, ctypes.byref(setting), ctypes.sizeof(setting))  # 4 = ProcessPowerThrottling
+
+
 def _open(script, words, duration, ratio):
     global film
+    _full_speed()
     name = script['template'].replace('-', '_')
     if not name.isidentifier() or not (Path(__file__).parent / 'templates' / name / 'film.py').is_file():
         sys.exit(f'unknown template {script["template"]}')
