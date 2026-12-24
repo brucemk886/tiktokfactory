@@ -35,3 +35,12 @@ Turn the psychology center into a factory: a library of video templates and a li
 ## Recommended next step
 
 Set up the Windows worker, deploy, and render one text in both ratios before queueing more.
+
+## Follow-up: fast drawing on Windows
+
+- The Windows package of skia on PyPI is built with MSVC and draws with unoptimized code. `.github/workflows/skia-windows.yml` built the same version with clang and released it (`skia-windows-144.0.post2-clang`). On one GitHub Windows machine a frame of five templates took 56/93/20/13/50 ms instead of 635/621/175/113/554 ms. No pixel differs by more than 4 of 255.
+- `studio-engine/core/fast_skia.py` fetches it on first use into `%LOCALAPPDATA%\psychology-studio`, checks its SHA-256 and puts it before the installed skia. Every film computer gets it this way with the next program bundle; the portable folder need not be made again. Python 3.11 to 3.13; anything else, or a failed download (tried again after an hour, reason in `failed.txt`), draws with the installed skia.
+- The download is public. If the repository becomes private, host the wheels elsewhere and change `URL`. Do not replace the files in that release: their hashes are fixed in the code.
+- To go back: delete the two `fast_skia` lines in `render.py`. To raise the version: new `VERSION` and `TAG` in the workflow, run it by hand, then update `fast_skia.py`.
+- `render.py` also asks Windows to keep the drawing processes on the fast cores.
+- `.github/workflows/studio-engine.yml` draws a whole film on Windows for every pull request that touches `studio-engine/`.

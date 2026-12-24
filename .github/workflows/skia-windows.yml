@@ -1,11 +1,11 @@
 # The skia-python wheels for Windows on PyPI are built with MSVC, and Skia then draws with generic, unoptimized code.
 # This builds the same version with clang-cl, measures both and puts the wheels into a release.
+# studio-engine/core/fast_skia.py accepts only the released files, by their SHA-256. A build is never byte for byte the same,
+# so this runs by hand and refuses to replace a release: raise VERSION and TAG first, then update fast_skia.py.
 name: Fast Skia for Windows
 
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/skia-windows.yml', 'scripts/skia-windows/**']
 
 permissions:
   contents: write
@@ -20,6 +20,10 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 300
     steps:
+      - name: Refuse to replace a release
+        shell: bash
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$TAG is already released"; exit 1; fi
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
@@ -62,10 +66,8 @@ jobs:
           } 2>&1 | tee bench.txt
 
       - name: Release
-        if: always()
         shell: bash
         run: |
-          (cd wheels 2>/dev/null && sha256sum *.whl > ../SHA256SUMS.txt) || true
-          tail -c 200000 build.log > build-tail.log 2>/dev/null || echo "no build log" > build-tail.log
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Skia $VERSION for Windows, built with clang" --notes "skia-python (BSD licence, github.com/kyamagu/skia-python) with the drawing code that Skia only optimizes for clang."
-          for file in wheels/*.whl SHA256SUMS.txt bench.txt build-tail.log; do [ -f "$file" ] && gh release upload "$TAG" "$file" --clobber; done; true
+          (cd wheels && sha256sum *.whl > ../SHA256SUMS.txt)
+          tail -c 200000 build.log > build-tail.log
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Skia $VERSION for Windows, built with clang" --notes "skia-python (BSD licence, github.com/kyamagu/skia-python) with the drawing code that Skia only optimizes for clang." wheels/*.whl SHA256SUMS.txt bench.txt build-tail.log

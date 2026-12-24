@@ -16,6 +16,10 @@ from pathlib import Path
 # Every worker draws on one core. Numpy would otherwise reserve memory for a thread per core in each of them.
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
+from core import fast_skia  # noqa: E402
+
+fast_skia.use()
+
 import skia  # noqa: E402
 
 from core.timing import align  # noqa: E402
