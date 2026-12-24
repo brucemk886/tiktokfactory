@@ -281,6 +281,11 @@ test('the copy library is filtered, sorted and paged', async (t) => {
   const titles = async (query) => (await call('/scripts?' + query)).scripts.map((row) => row.title);
   assert.deepEqual(await titles('sort=plays'), ['Hit 2', 'Hit 1', 'Mine']);
   assert.deepEqual(await titles('sort=likes&form=short'), ['Hit 1', 'Hit 2']);
+  assert.deepEqual(await titles('sort=daily'), ['Hit 1', 'Hit 2', 'Mine'], '1 million in a day beats 3 million in six');
+  assert.equal((await titles('sort=found')).at(-1), 'Mine');
+  const { source } = (await call('/scripts?plays=2000000')).scripts[0];
+  assert.equal(source.dailyPlays, 500000);
+  assert.ok(Date.now() - source.foundAt < 60000);
   assert.deepEqual(await titles('plays=2000000'), ['Hit 2']);
   assert.deepEqual(await titles('days=3'), ['Hit 1']);
   assert.deepEqual(await titles('language=es'), ['Hit 2']);
@@ -388,4 +393,70 @@ test('a film waits for the storyboard that any AI writes', async (t) => {
   assert.equal(script.boards[0].problem, '');
   assert.equal(env.fetch, undefined);
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM psychology_studio_board_tasks WHERE status='done'").get().n, 2);
+});
+
+test('films of one template take turns with its characters', async (t) => {
+  const { call, sqlite } = await setup(t);
+  stickman.casts = ['red', 'green', 'blue'].map((id) => ({ id, name: id, cast: {} }));
+  t.after(() => { delete stickman.casts; });
+  const ids = [];
+  for (let i = 0; i < 5; i += 1) ids.push((await call('/scripts', { title: 'Text ' + i, narration: NARRATION, boards: { 'stickman-story': { ...BOARD, look: 'pink' } } })).id);
+  const order = (items) => call('/renders', { items: items.map(([i, look, ratios = ['9:16']]) => ({ scriptId: ids[i], template: 'stickman-story', ratios, look })) });
+  const looks = (i) => sqlite.prepare("SELECT json_extract(j.payload_json,'$.spec.script.look') look FROM psychology_studio_renders r JOIN factory_jobs j ON j.id=r.job_id WHERE r.script_id=?").all(ids[i]).map((row) => row.look);
+  assert.match((await order([[0, 'pink']])).error, /没有这套角色/);
+  await order([[0, '', ['9:16', '16:9']], [1]]);
+  assert.deepEqual([looks(0), looks(1)], [['red', 'red'], ['green']], 'both ratios of a text show the same people');
+  await order([[2]]);
+  assert.deepEqual(looks(2), ['blue']);
+  await order([[3, 'green']]);
+  assert.deepEqual(looks(3), ['green'], 'a choice wins');
+
+  // The choice also survives the wait for a storyboard.
+  await call('/scripts/' + ids[4], { revision: 1, narration: NARRATION + ' Always.' }, 'PATCH');
+  await call('/renders', { boards: 'wait', items: [{ scriptId: ids[4], template: 'stickman-story', ratios: ['9:16'], look: 'blue' }] });
+  const { task } = await call('/board-tasks/claim', {});
+  assert.match(task.prompt, /dresses the characters/);
+  assert.equal((await call(`/board-tasks/${task.id}/finish`, { board: { ...BOARD, shots: [...BOARD.shots, { say: 'Always.' }] } })).created.length, 1);
+  assert.deepEqual(looks(4), ['blue']);
+});
+
+test('removed hits, texts and templates stay away, and films stay', async (t) => {
+  const { call, sqlite, claim, worker } = await setup(t);
+  const find = (id, more) => ({ externalId: id, videoUrl: 'https://www.tiktok.com/@x/video/' + id, title: 'Hit ' + id, playCount: 1000000, language: 'en', transcript: NARRATION, ...more });
+  const [one, two, three] = (await call('/finds', { items: ['1', '2', '3'].map((id) => find(id)) })).results.map((row) => row.scriptId);
+  assert.deepEqual((({ removed, scripts }) => [removed, scripts])(await call('/finds/remove', { externalIds: ['1'] })), [1, 0]);
+  assert.deepEqual((({ removed, scripts }) => [removed, scripts])(await call('/finds/remove', { externalIds: ['2'], scripts: true })), [1, 1]);
+  const again = await call('/finds', { items: [find('1', { playCount: 5000000, style: { key: 'paper', name: '纸' } }), find('2')] });
+  assert.deepEqual(again.results.map((row) => [row.ok, row.removed]), [[true, true], [true, true]]);
+  const list = await call('/finds');
+  assert.deepEqual([list.finds.map((row) => row.externalId), list.styles], [['3'], []], 'the monitor does not bring them back');
+  assert.equal((await call('/scripts/' + one)).script.source.playCount, 5000000, 'the kept text goes on counting');
+  assert.equal((await call('/scripts/' + two)).status, 404);
+  assert.equal((await call('/finds/remove', { externalIds: [] })).status, 400);
+
+  for (const id of [one, three]) await call(`/scripts/${id}/boards/stickman-story`, { board: BOARD }, 'PUT');
+  const order = (scriptId) => call('/renders', { items: [{ scriptId, template: 'stickman-story', ratios: ['9:16'] }] });
+  await order(one);
+  await worker(`/api/worker/jobs/${(await claim()).job.id}/progress`, { percent: 40, message: 'x' });
+  await order(three);
+  assert.equal((await call('/templates/stickman-story', { hidden: true })).ok, true);
+  assert.match((await order(three)).error, /已移除/);
+  const shelf = async () => (({ ready, hidden }) => [ready, hidden])((await call('/templates')).templates[0]);
+  assert.deepEqual(await shelf(), [false, true]);
+  assert.equal((await call('/renders')).renders.length, 2, 'earlier orders go on');
+  await call('/templates/stickman-story', { hidden: false });
+  assert.deepEqual(await shelf(), [true, false]);
+  assert.equal((await call('/templates/nope', { hidden: true })).status, 404);
+
+  assert.equal((await call('/scripts/remove', { ids: [one, three] })).removed, 2);
+  assert.equal((await call('/scripts')).total, 0);
+  assert.deepEqual(sqlite.prepare('SELECT status FROM psychology_studio_renders ORDER BY status').all().map((row) => row.status), ['cancelled', 'running']);
+});
+
+test('several topics are removed at once', async (t) => {
+  const { send } = await setup(t), topics = async () => (await (await send('/api/psychology-studio/bootstrap', 'GET')).json()).topics;
+  const before = await topics(), ids = before.slice(0, 3).map((topic) => topic.id);
+  assert.equal((await (await send('/api/psychology-studio/topics/remove', 'POST', { ids })).json()).removed, 3);
+  assert.equal((await topics()).length, before.length - 3);
+  assert.equal((await send('/api/psychology-studio/topics/remove', 'POST', { ids: [] })).status, 400);
 });

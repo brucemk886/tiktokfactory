@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { fixture } from '../factory-cloud/src/psychology-cloud-test-fixture.js';
 import { handlePsychologyStudio } from '../factory-cloud/src/psychology-studio.js';
 import { publicSidebarModules } from '../factory-cloud/src/sidebar.js';
+import { STUDIO_TEMPLATES } from '../studio-engine/registry.js';
 import { pageFileFor } from '../factory-cloud/src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
@@ -55,7 +56,8 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const shot = async (name) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, name + '.png') }); } };
   const open = async (url, text) => { await page.goto(origin + url); await has(text); };
   const has = (text) => page.waitForFunction((value) => document.querySelector('main').innerText.includes(value), { timeout: 8000 }, text);
-  const press = (selector) => page.$eval(selector, (el) => el.click());
+  // Found and clicked in one step, because the list may be drawn again in between.
+  const press = (selector) => page.evaluate((q) => { const el = document.querySelector(q); if (!el) throw new Error('nothing to press: ' + q); el.click(); }, selector);
 
   await open('/psychology-studio-daily', '剪纸小人');
   assert.equal(await page.$eval('.lb-count', (el) => el.textContent), '1');
@@ -78,6 +80,12 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', 'Hit 1');
   assert.deepEqual(await page.$$eval('.lb-words strong', (heads) => heads.map((el) => el.textContent)), ['Hit 2', 'Hit 1'], 'the most played hit comes first');
   await has('250 万');
+  await has('日均播放');
+  assert.equal(await page.$$eval('.lb-date b', (marks) => marks.length), 2, 'both were found today');
+  await press('[data-sort=found]');
+  await page.waitForSelector('[data-sort=found].is-on');
+  await press('[data-sort=plays]');
+  await page.waitForSelector('[data-sort=plays].is-on');
   await shot('copy');
   await press('[data-tab=long]');
   await has('还没有长视频文案');
@@ -143,8 +151,14 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', '共 13 条');
   assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
   await shot('page');
+  STUDIO_TEMPLATES[0].casts = [{ id: 'red', name: '红衣情侣' }, { id: 'office', name: '上班族' }];
+  t.after(() => { delete STUDIO_TEMPLATES[0].casts; });
+  await page.reload();
+  await has('Extra 8');
   await on('Extra 8', '[data-do=film]');
   await page.waitForSelector('dialog [name=writer]');
+  await page.waitForSelector('dialog [name=look] [value=office]');
+  await page.select('dialog [name=look]', 'office');
   await page.select('dialog [name=writer]', 'wait');
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');
@@ -153,14 +167,51 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const { task } = await api('/board-tasks/claim', {});
   await open('/psychology-studio-scripts', 'AI 在写画面');
   assert.equal((await api(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
+  assert.equal(JSON.parse(sqlite.prepare('SELECT spec_json FROM psychology_studio_renders ORDER BY rowid DESC LIMIT 1').get().spec_json).look, 'office');
   await open('/psychology-studio-scripts', '排队中');
   await press('.lb-pager [data-page="2"]');
   await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
 
+  // Every page can remove things, one by one and together.
+  await page.evaluate(() => [...document.querySelectorAll('.lb-item')].slice(0, 2).forEach((row) => row.querySelector('[data-pick]').click()));
+  await shot('remove-copy');
+  await press('[data-batch=remove]');
+  await shot('remove-copy-dialog');
+  await press('dialog [data-submit]');
+  await has('已删除 2 条文案');
+  await open('/psychology-studio-daily', 'Hit 2');
+  await press('[data-hits-all]');
+  await has('已选 2 条');
+  await shot('remove-hits');
+  await press('[data-hits-all]');
+  await press('[data-hit="2"] [data-remove-hit]');
+  await press('dialog [name=scripts]');
+  await shot('remove-hit-dialog');
+  await press('dialog [data-submit]');
+  await has('已删除 1 条爆款和 1 条文案');
+  assert.equal(await page.$('[data-hit="2"]'), null);
+  await open('/psychology-studio-templates', '等待制作的新画风');
+  await press('[data-hide=stickman-story]');
+  await shot('remove-template-dialog');
+  await press('dialog [data-submit]');
+  await has('已删除的模板');
+  await shot('remove-template');
+  await press('[data-restore=stickman-story]');
+  await has('模板已恢复');
+  await press('[data-drop-style]');
+  await press('dialog [data-submit]');
+  await has('画风已删除');
+
   // The topic bank still opens now that the old quiz templates are gone.
   await open('/psychology-studio', '选题');
   await page.waitForSelector('.ps-topic-card');
+  page.on('dialog', (box) => box.accept());
+  const cards = () => page.$$eval('.ps-topic-card', (list) => list.length), total = await cards();
+  await page.evaluate(() => [...document.querySelectorAll('[data-drop]')].slice(0, 2).forEach((box) => box.click()));
+  await has('批量删除 2 道');
   await shot('topics');
+  await press('#psDrop');
+  await page.waitForFunction((left) => document.querySelectorAll('.ps-topic-card').length === left, {}, total - 2);
   assert.deepEqual(errors, []);
 });
