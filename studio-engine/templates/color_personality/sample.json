@@ -1,0 +1,1636 @@
+{
+ "schema": "studio-script/1",
+ "template": "color-personality",
+ "title": "Si tu color favorito es el azul",
+ "language": "es",
+ "audio": {
+  "mode": "original"
+ },
+ "shots": [
+  {
+   "say": "Si tu color favorito es el azul,",
+   "world": "cream",
+   "stress": [
+    "azul"
+   ],
+   "show": [
+    {
+     "kind": "splash",
+     "at": "@azul",
+     "y": 560
+    },
+    {
+     "kind": "buckets",
+     "y": 650,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@es",
+       "for": 0.35,
+       "jump": 1
+      }
+     ]
+    },
+    {
+     "who": "vera",
+     "y": 1790,
+     "size": 1.0,
+     "pose": "think",
+     "gx": -0.7,
+     "gy": -0.8,
+     "do": [
+      {
+       "at": "@color",
+       "for": 0.3,
+       "gx": 0.8
+      },
+      {
+       "at": "@es",
+       "for": 0.25,
+       "pose": "hooray",
+       "face": "wow",
+       "gx": 0
+      },
+      {
+       "at": "@azul",
+       "for": 0.2,
+       "face": "happy"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "zoom": 1.06,
+    "do": [
+     {
+      "at": "@es",
+      "for": 0.5,
+      "zoom": 1.2,
+      "y": 900
+     }
+    ]
+   },
+   "fade": 0.24
+  },
+  {
+   "say": "la psicología sugiere que podrías tener una de las personalidades más raras e interesantes.",
+   "world": "blue",
+   "stress": [
+    "raras",
+    "interesantes"
+   ],
+   "show": [
+    {
+     "kind": "butterflies",
+     "y": 700,
+     "at": "@podrías",
+     "out": "@interesantes",
+     "do": [
+      {
+       "at": "@raras",
+       "for": 0.5,
+       "k": 1
+      }
+     ]
+    },
+    {
+     "kind": "stars",
+     "y": 880,
+     "at": "@interesantes"
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "do": [
+      {
+       "at": "@psicología",
+       "for": 0.3,
+       "pose": "point_up",
+       "face": "talk"
+      },
+      {
+       "at": "@podrías",
+       "for": 0.3,
+       "pose": "think",
+       "face": "calm",
+       "gy": -1
+      },
+      {
+       "at": "@raras",
+       "for": 0.2,
+       "pose": "oh",
+       "face": "wow"
+      },
+      {
+       "at": "@interesantes",
+       "for": 0.25,
+       "pose": "hooray",
+       "face": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "PSICOLOGÍA",
+     "at": "@psicología",
+     "y": 1240,
+     "hue": "purple",
+     "out": "@raras-0.1"
+    },
+    {
+     "kind": "burst",
+     "text": "¡INTERESANTE!",
+     "y": 1330,
+     "at": "@interesantes",
+     "hue": "blue"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@raras",
+      "for": 0.5,
+      "zoom": 1.12,
+      "y": 900
+     },
+     {
+      "at": "@interesantes",
+      "for": 0.3,
+      "zoom": 1.0,
+      "y": 960
+     }
+    ]
+   }
+  },
+  {
+   "say": "Las personas que aman el azul suelen ser tranquilas, leales y emocionalmente estables.",
+   "world": "lake",
+   "stress": [
+    "tranquilas",
+    "leales",
+    "estables"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 520,
+     "y": 1640,
+     "size": 0.92,
+     "cut": 1360,
+     "pose": "hips",
+     "face": "smile",
+     "do": [
+      {
+       "at": "@aman",
+       "for": 0.3,
+       "pose": "arms_out",
+       "face": "shut"
+      },
+      {
+       "at": "@leales",
+       "for": 0.3,
+       "pose": "shrug",
+       "face": "happy"
+      },
+      {
+       "at": "@emocionalmente",
+       "for": 0.3,
+       "pose": "hips",
+       "face": "smile"
+      }
+     ]
+    },
+    {
+     "kind": "cat",
+     "x": 800,
+     "y": 1196,
+     "size": 1.05,
+     "at": "@leales"
+    },
+    {
+     "kind": "stones",
+     "x": 214,
+     "y": 1250,
+     "size": 0.95,
+     "at": "@emocionalmente"
+    },
+    {
+     "kind": "boat",
+     "y": 1350,
+     "size": 1.12
+    },
+    {
+     "kind": "label",
+     "text": "CALMA",
+     "at": "@tranquilas",
+     "y": 1010,
+     "x": 290,
+     "hue": "blue",
+     "size": 0.86
+    },
+    {
+     "kind": "label",
+     "text": "LEALTAD",
+     "at": "@leales",
+     "y": 1010,
+     "x": 800,
+     "hue": "red",
+     "size": 0.8,
+     "tilt": 4
+    },
+    {
+     "kind": "label",
+     "text": "ESTABILIDAD",
+     "at": "@estables",
+     "y": 1500,
+     "hue": "green",
+     "size": 0.95
+    }
+   ],
+   "camera": {
+    "zoom": 1.22,
+    "y": 1040,
+    "do": [
+     {
+      "at": "@tranquilas",
+      "for": 1.2,
+      "zoom": 1.0,
+      "y": 960
+     }
+    ]
+   }
+  },
+  {
+   "say": "Normalmente piensas antes de actuar",
+   "world": "violet",
+   "stress": [
+    "actuar"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 400,
+     "y": 1640,
+     "pose": "stand",
+     "do": [
+      {
+       "at": "@piensas",
+       "for": 0.3,
+       "pose": "think",
+       "gx": 0.7,
+       "gy": -0.9
+      },
+      {
+       "at": "@actuar",
+       "for": 0.2,
+       "face": "smug",
+       "pose": "point_up"
+      }
+     ]
+    },
+    {
+     "kind": "cloud",
+     "x": 770,
+     "y": 800,
+     "size": 1.05,
+     "at": "@piensas"
+    },
+    {
+     "kind": "label",
+     "text": "PIENSA PRIMERO",
+     "at": "@antes",
+     "y": 1330,
+     "hue": "purple"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@piensas",
+      "for": 0.6,
+      "zoom": 1.12,
+      "y": 900
+     }
+    ]
+   }
+  },
+  {
+   "say": "y valoras la confianza y la honestidad mucho más que los dramas.",
+   "world": "violet",
+   "stress": [
+    "confianza",
+    "honestidad"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "y": 1560,
+     "size": 0.9,
+     "pose": "shrug",
+     "face": "smile",
+     "do": [
+      {
+       "at": "@confianza",
+       "for": 0.2,
+       "gx": -1,
+       "face": "happy"
+      },
+      {
+       "at": "@dramas",
+       "for": 0.2,
+       "face": "smug",
+       "gx": 1,
+       "pose": "stop"
+      }
+     ]
+    },
+    {
+     "kind": "scales",
+     "y": 1330,
+     "size": 1.05,
+     "a": "@confianza",
+     "b": "@honestidad",
+     "c": "@dramas-0.25"
+    },
+    {
+     "kind": "label",
+     "text": "CONFIANZA",
+     "at": "@confianza",
+     "y": 1000,
+     "x": 290,
+     "hue": "blue",
+     "size": 0.66
+    },
+    {
+     "kind": "label",
+     "text": "HONESTIDAD",
+     "at": "@honestidad",
+     "y": 890,
+     "x": 300,
+     "hue": "green",
+     "size": 0.66,
+     "tilt": 3
+    },
+    {
+     "kind": "label",
+     "text": "DRAMAS",
+     "at": "@dramas",
+     "y": 980,
+     "x": 830,
+     "hue": "red",
+     "size": 0.72,
+     "tilt": 5
+    },
+    {
+     "kind": "mark",
+     "v": "no",
+     "x": 960,
+     "y": 1130,
+     "at": "@dramas+0.35"
+    }
+   ],
+   "fade": 0
+  },
+  {
+   "say": "Probablemente eres alguien que sabe escuchar.",
+   "world": "peach",
+   "stress": [
+    "escuchar"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 235,
+     "y": 1640,
+     "size": 0.92,
+     "face": "calm",
+     "gx": 1,
+     "do": [
+      {
+       "at": "@alguien",
+       "for": 0.3,
+       "pose": "ear",
+       "face": "smile"
+      },
+      {
+       "at": "@escuchar",
+       "for": 0.2,
+       "face": "happy"
+      }
+     ]
+    },
+    {
+     "who": "leo",
+     "x": 850,
+     "y": 1640,
+     "size": 0.92,
+     "turn": -1,
+     "face": "talk",
+     "pose": "shrug",
+     "gx": 0.8,
+     "do": [
+      {
+       "at": "@alguien",
+       "for": 0.3,
+       "pose": "point"
+      },
+      {
+       "at": "@escuchar",
+       "for": 0.3,
+       "pose": "shrug"
+      }
+     ]
+    },
+    {
+     "kind": "speech",
+     "x": 545,
+     "y": 800,
+     "at": "@alguien",
+     "size": 0.6
+    },
+    {
+     "kind": "label",
+     "text": "SABE ESCUCHAR",
+     "at": "@escuchar",
+     "y": 1330,
+     "hue": "blue"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@sabe",
+      "for": 0.5,
+      "zoom": 1.12,
+      "y": 900
+     }
+    ]
+   }
+  },
+  {
+   "say": "Y a quien sus amigos buscan cuando necesitan un consejo.",
+   "world": "peach",
+   "stress": [
+    "consejo"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 300,
+     "y": 1560,
+     "size": 0.86,
+     "cut": 1420,
+     "face": "smile",
+     "do": [
+      {
+       "at": "@necesitan",
+       "for": 0.3,
+       "pose": "point_up",
+       "face": "talk"
+      }
+     ]
+    },
+    {
+     "kind": "booth",
+     "x": 300,
+     "y": 1330,
+     "size": 0.88,
+     "text": "CONSEJOS"
+    },
+    {
+     "who": "ana",
+     "x": 1300,
+     "y": 1660,
+     "size": 0.86,
+     "turn": -1,
+     "pose": "walk",
+     "face": "worry",
+     "do": [
+      {
+       "at": "@amigos",
+       "for": 0.9,
+       "x": 640
+      },
+      {
+       "at": "@necesitan",
+       "for": 0.2,
+       "pose": "think"
+      }
+     ]
+    },
+    {
+     "who": "omar",
+     "x": 1500,
+     "y": 1680,
+     "size": 0.86,
+     "turn": -1,
+     "pose": "walk",
+     "face": "worry",
+     "do": [
+      {
+       "at": "@amigos+0.15",
+       "for": 0.9,
+       "x": 810
+      },
+      {
+       "at": "@necesitan+0.1",
+       "for": 0.2,
+       "pose": "shrug"
+      }
+     ]
+    },
+    {
+     "who": "kai",
+     "x": 1720,
+     "y": 1700,
+     "size": 0.86,
+     "turn": -1,
+     "pose": "walk",
+     "face": "worry",
+     "do": [
+      {
+       "at": "@amigos+0.3",
+       "for": 0.9,
+       "x": 975
+      },
+      {
+       "at": "@necesitan+0.2",
+       "for": 0.2,
+       "pose": "heads"
+      }
+     ]
+    },
+    {
+     "kind": "bubble",
+     "text": "¿Qué hago?",
+     "x": 770,
+     "y": 700,
+     "at": "@necesitan"
+    }
+   ]
+  },
+  {
+   "say": "Tampoco te apresuras en las relaciones, te tomas tu tiempo antes de confiar plenamente en alguien.",
+   "world": "sky",
+   "stress": [
+    "relaciones",
+    "plenamente"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 240,
+     "y": 1600,
+     "size": 0.92,
+     "pose": "stop",
+     "gx": 1,
+     "do": [
+      {
+       "at": "@relaciones",
+       "for": 0.3,
+       "pose": "hips",
+       "face": "smile"
+      },
+      {
+       "at": "@confiar",
+       "for": 0.3,
+       "face": "happy",
+       "pose": "shrug"
+      }
+     ]
+    },
+    {
+     "who": "kai",
+     "x": 850,
+     "y": 1600,
+     "size": 0.92,
+     "turn": -1,
+     "pose": "walk",
+     "face": "happy",
+     "hold": "heart",
+     "do": [
+      {
+       "at": "@apresuras",
+       "for": 0.3,
+       "pose": "reach",
+       "x": 830,
+       "face": "happy"
+      },
+      {
+       "at": "@relaciones",
+       "for": 0.3,
+       "pose": "stand",
+       "face": "smile"
+      },
+      {
+       "at": "@confiar",
+       "for": 0.3,
+       "pose": "shrug",
+       "face": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "plant",
+     "x": 540,
+     "y": 1490,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@tomas",
+       "for": 2.6,
+       "k": 1
+      }
+     ]
+    },
+    {
+     "kind": "snail",
+     "x": 260,
+     "y": 1650,
+     "size": 0.9,
+     "do": [
+      {
+       "at": "@start",
+       "for": 4.6,
+       "x": 760
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "SIN PRISA",
+     "at": "@relaciones",
+     "y": 1000,
+     "hue": "blue",
+     "size": 0.72
+    },
+    {
+     "kind": "bar",
+     "text": "CONFIANZA",
+     "y": 640,
+     "x": 540,
+     "at": "@antes",
+     "v": 0.05,
+     "do": [
+      {
+       "at": "@antes",
+       "for": 1.8,
+       "v": 0.64
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@tomas",
+      "for": 2.5,
+      "zoom": 1.06,
+      "y": 1010
+     }
+    ]
+   }
+  },
+  {
+   "say": "Pero cuando dejas entrar a una persona en tu vida,",
+   "world": "peach",
+   "stress": [
+    "entrar"
+   ],
+   "show": [
+    {
+     "kind": "gate",
+     "x": 700,
+     "y": 1330,
+     "size": 1.06,
+     "do": [
+      {
+       "at": "@dejas",
+       "for": 0.6,
+       "open": 1
+      }
+     ]
+    },
+    {
+     "who": "kai",
+     "x": 700,
+     "y": 1560,
+     "size": 0.86,
+     "face": "smile",
+     "at": "@entrar",
+     "do": [
+      {
+       "at": "@entrar",
+       "for": 0.9,
+       "x": 640,
+       "size": 1.0,
+       "y": 1640
+      },
+      {
+       "at": "@vida",
+       "for": 0.2,
+       "pose": "hooray",
+       "face": "happy"
+      }
+     ]
+    },
+    {
+     "who": "vera",
+     "x": 250,
+     "y": 1640,
+     "face": "smile",
+     "gx": 1,
+     "do": [
+      {
+       "at": "@dejas",
+       "for": 0.3,
+       "pose": "reach"
+      },
+      {
+       "at": "@persona",
+       "for": 0.3,
+       "pose": "hello",
+       "face": "happy"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@entrar",
+      "for": 0.8,
+      "zoom": 1.1,
+      "y": 930
+     }
+    ]
+   }
+  },
+  {
+   "say": "eres leal por mucho tiempo.",
+   "world": "peach",
+   "stress": [
+    "leal"
+   ],
+   "show": [
+    {
+     "who": "kai",
+     "x": 700,
+     "y": 1640,
+     "size": 0.92,
+     "pose": "hips",
+     "face": "happy"
+    },
+    {
+     "who": "vera",
+     "x": 390,
+     "y": 1640,
+     "size": 0.92,
+     "pose": "arms_out",
+     "face": "happy",
+     "do": [
+      {
+       "at": "@tiempo",
+       "for": 0.2,
+       "face": "shut"
+      }
+     ]
+    },
+    {
+     "kind": "pages",
+     "x": 545,
+     "y": 575,
+     "at": "@mucho",
+     "size": 0.72
+    },
+    {
+     "kind": "label",
+     "text": "LEAL",
+     "at": "@leal",
+     "y": 1330,
+     "hue": "red",
+     "solid": 1,
+     "size": 1.25
+    }
+   ],
+   "fade": 0
+  },
+  {
+   "say": "No necesitas atención constante.",
+   "world": "blue",
+   "stress": [
+    "atención"
+   ],
+   "show": [
+    {
+     "kind": "spot",
+     "y": 960,
+     "do": [
+      {
+       "at": "@constante",
+       "for": 0.12,
+       "on": 0
+      }
+     ]
+    },
+    {
+     "kind": "cams",
+     "y": 980,
+     "do": [
+      {
+       "at": "@constante",
+       "for": 0.6,
+       "off": 1
+      }
+     ]
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "pose": "shield2",
+     "face": "worry",
+     "do": [
+      {
+       "at": "@necesitas",
+       "for": 0.3,
+       "pose": "stop",
+       "face": "calm"
+      },
+      {
+       "at": "@constante",
+       "for": 0.25,
+       "pose": "hips",
+       "face": "smug"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "NO LA NECESITA",
+     "at": "@atención",
+     "y": 1330,
+     "hue": "blue",
+     "solid": 1,
+     "tilt": 4
+    }
+   ],
+   "camera": {
+    "zoom": 1.08
+   }
+  },
+  {
+   "say": "Prefieres tener pocas personas sinceras a estar rodeado de desconocidos.",
+   "world": "teal",
+   "stress": [
+    "sinceras",
+    "desconocidos"
+   ],
+   "show": [
+    {
+     "kind": "splitwall",
+     "x": 1080,
+     "y": 960
+    },
+    {
+     "who": "leo",
+     "x": 200,
+     "y": 1600,
+     "size": 0.9,
+     "face": "smile",
+     "do": [
+      {
+       "at": "@sinceras",
+       "for": 0.2,
+       "face": "happy",
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "who": "ana",
+     "x": 900,
+     "y": 1600,
+     "size": 0.9,
+     "face": "smile",
+     "turn": -1,
+     "do": [
+      {
+       "at": "@sinceras+0.1",
+       "for": 0.2,
+       "face": "happy",
+       "pose": "hooray"
+      }
+     ]
+    },
+    {
+     "who": "vera",
+     "x": 550,
+     "y": 1640,
+     "size": 0.95,
+     "pose": "hips",
+     "face": "smile",
+     "do": [
+      {
+       "at": "@sinceras",
+       "for": 0.2,
+       "face": "happy",
+       "pose": "arms_out"
+      },
+      {
+       "at": "@rodeado",
+       "for": 0.2,
+       "gx": 1,
+       "face": "worry",
+       "pose": "stand"
+      }
+     ]
+    },
+    {
+     "who": "omar",
+     "x": 1250,
+     "y": 1600,
+     "size": 0.86,
+     "gray": 1,
+     "gx": -0.9,
+     "at": "@rodeado+0.00"
+    },
+    {
+     "who": "kai",
+     "x": 1425,
+     "y": 1650,
+     "size": 0.86,
+     "gray": 1,
+     "gx": -0.9,
+     "at": "@rodeado+0.07"
+    },
+    {
+     "who": "ana",
+     "x": 1600,
+     "y": 1600,
+     "size": 0.86,
+     "gray": 1,
+     "gx": -0.9,
+     "at": "@rodeado+0.14"
+    },
+    {
+     "who": "leo",
+     "x": 1775,
+     "y": 1650,
+     "size": 0.86,
+     "gray": 1,
+     "gx": -0.9,
+     "at": "@rodeado+0.21"
+    },
+    {
+     "who": "omar",
+     "x": 1950,
+     "y": 1600,
+     "size": 0.86,
+     "gray": 1,
+     "gx": -0.9,
+     "at": "@rodeado+0.28"
+    },
+    {
+     "kind": "label",
+     "text": "POCOS Y SINCEROS",
+     "at": "@pocas",
+     "y": 1300,
+     "hue": "green",
+     "x": 540,
+     "size": 0.92
+    },
+    {
+     "kind": "mark",
+     "v": "ok",
+     "x": 540,
+     "y": 1130,
+     "at": "@sinceras"
+    },
+    {
+     "kind": "label",
+     "text": "DESCONOCIDOS",
+     "at": "@desconocidos",
+     "y": 1330,
+     "hue": "gray",
+     "x": 1470,
+     "size": 0.75
+    },
+    {
+     "kind": "mark",
+     "v": "no",
+     "x": 1600,
+     "y": 1160,
+     "at": "@desconocidos"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@estar",
+      "for": 0.8,
+      "x": 1330
+     }
+    ]
+   }
+  },
+  {
+   "say": "Además, necesitas tranquilidad a tu alrededor,",
+   "world": "teal",
+   "stress": [
+    "tranquilidad"
+   ],
+   "show": [
+    {
+     "kind": "steam",
+     "y": 560,
+     "at": "@tranquilidad",
+     "size": 1.0
+    },
+    {
+     "kind": "plant",
+     "x": 170,
+     "y": 1560,
+     "size": 0.9,
+     "k": 0.8
+    },
+    {
+     "kind": "cat",
+     "x": 880,
+     "y": 1560,
+     "size": 1.15
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "hold": "mug",
+     "pose": "hold",
+     "face": "smile",
+     "do": [
+      {
+       "at": "@tranquilidad",
+       "for": 0.3,
+       "face": "shut"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "TRANQUILIDAD",
+     "at": "@tranquilidad",
+     "y": 1330,
+     "hue": "green"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@tranquilidad",
+      "for": 1.4,
+      "zoom": 1.12,
+      "y": 920
+     }
+    ]
+   }
+  },
+  {
+   "say": "porque demasiado caos te agota rápidamente.",
+   "world": "red",
+   "stress": [
+    "caos"
+   ],
+   "show": [
+    {
+     "kind": "chaos",
+     "y": 900,
+     "at": "@demasiado",
+     "size": 1.05
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "pose": "heads",
+     "face": "wow",
+     "do": [
+      {
+       "at": "@caos",
+       "for": 0.15,
+       "face": "pain"
+      },
+      {
+       "at": "@agota",
+       "for": 0.4,
+       "pose": "slump",
+       "face": "sad"
+      }
+     ]
+    },
+    {
+     "kind": "burst",
+     "text": "¡CAOS!",
+     "y": 1180,
+     "at": "@caos",
+     "out": "@agota",
+     "hue": "red"
+    },
+    {
+     "kind": "battery",
+     "y": 1330,
+     "at": "@agota",
+     "v": 0.8,
+     "do": [
+      {
+       "at": "@agota+0.1",
+       "for": 1.0,
+       "v": 0.09
+      }
+     ],
+     "text": "ENERGÍA"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@caos",
+      "for": 0.3,
+      "zoom": 1.15,
+      "y": 900
+     }
+    ]
+   }
+  },
+  {
+   "say": "Pero hay un lado más profundo.",
+   "world": "iceberg",
+   "stress": [
+    "profundo"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "x": 550,
+     "y": 905,
+     "size": 0.42,
+     "pose": "hips",
+     "face": "calm",
+     "do": [
+      {
+       "at": "@hay",
+       "for": 0.3,
+       "pose": "point",
+       "face": "talk"
+      },
+      {
+       "at": "@lado",
+       "for": 0.2,
+       "face": "wow",
+       "pose": "oh"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "MÁS PROFUNDO",
+     "at": "@profundo",
+     "y": 2240,
+     "hue": "blue",
+     "size": 1.0
+    }
+   ],
+   "camera": {
+    "y": 860,
+    "zoom": 1.35,
+    "do": [
+     {
+      "at": "@lado",
+      "for": 1.0,
+      "y": 2060,
+      "zoom": 0.95
+     }
+    ]
+   }
+  },
+  {
+   "say": "Las personas que aman el azul también pueden pensar demasiado las cosas,",
+   "world": "navy",
+   "stress": [
+    "demasiado"
+   ],
+   "show": [
+    {
+     "kind": "tangle",
+     "y": 640,
+     "at": "@pensar"
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "do": [
+      {
+       "at": "@azul",
+       "for": 0.3,
+       "pose": "shrug",
+       "face": "talk"
+      },
+      {
+       "at": "@pensar",
+       "for": 0.3,
+       "pose": "heads",
+       "face": "worry",
+       "gy": -1
+      },
+      {
+       "at": "@cosas",
+       "for": 0.3,
+       "pose": "think"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "PIENSA DEMASIADO",
+     "at": "@demasiado",
+     "y": 1330,
+     "hue": "purple"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@pensar",
+      "for": 0.6,
+      "zoom": 1.08,
+      "y": 930
+     }
+    ]
+   }
+  },
+  {
+   "say": "ocultar sus emociones",
+   "world": "navy",
+   "stress": [
+    "emociones"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "y": 1620,
+     "size": 0.96,
+     "pose": "shrug",
+     "face": "sad",
+     "gy": 0.9,
+     "do": [
+      {
+       "at": "@emociones",
+       "for": 0.3,
+       "face": "smile",
+       "pose": "arms_out"
+      }
+     ]
+    },
+    {
+     "kind": "chest",
+     "y": 1470,
+     "size": 1.1,
+     "do": [
+      {
+       "at": "@ocultar",
+       "for": 1.0,
+       "k": 1
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "ESTOY BIEN",
+     "at": "@emociones+0.25",
+     "y": 890,
+     "hue": "gold",
+     "size": 0.9
+    }
+   ],
+   "camera": {
+    "zoom": 1.12,
+    "y": 1000
+   },
+   "fade": 0
+  },
+  {
+   "say": "o evitar los conflictos para mantener la paz.",
+   "world": "navy",
+   "stress": [
+    "conflictos"
+   ],
+   "show": [
+    {
+     "kind": "quarrel",
+     "x": 760,
+     "y": 760,
+     "size": 1.0,
+     "at": "@evitar"
+    },
+    {
+     "who": "vera",
+     "x": 560,
+     "y": 1640,
+     "face": "worry",
+     "gx": 0.9,
+     "do": [
+      {
+       "at": "@conflictos",
+       "for": 0.9,
+       "x": 300,
+       "pose": "walk",
+       "turn": -1
+      },
+      {
+       "at": "@mantener",
+       "for": 0.2,
+       "turn": 1,
+       "pose": "point_up",
+       "face": "shut"
+      }
+     ]
+    },
+    {
+     "kind": "dove",
+     "x": 1200,
+     "y": 1010,
+     "at": "@para",
+     "size": 1.15,
+     "do": [
+      {
+       "at": "@para",
+       "for": 1.0,
+       "x": 720
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "EVITA CONFLICTOS",
+     "at": "@conflictos",
+     "y": 1330,
+     "hue": "red"
+    }
+   ]
+  },
+  {
+   "say": "Quizá repasas conversaciones una y otra vez en tu cabeza, preguntándote si dijiste algo incorrecto",
+   "world": "night",
+   "stress": [
+    "conversaciones",
+    "incorrecto"
+   ],
+   "show": [
+    {
+     "kind": "window",
+     "x": 850,
+     "y": 760,
+     "size": 1.0
+    },
+    {
+     "who": "vera",
+     "y": 1810,
+     "x": 520,
+     "pose": "think",
+     "face": "calm",
+     "gy": -0.6,
+     "do": [
+      {
+       "at": "@conversaciones",
+       "for": 0.3,
+       "face": "worry",
+       "gx": -0.8
+      },
+      {
+       "at": "@otra",
+       "for": 0.3,
+       "gx": 0.8,
+       "pose": "heads"
+      },
+      {
+       "at": "@dijiste",
+       "for": 0.2,
+       "face": "wow",
+       "gx": 0
+      }
+     ]
+    },
+    {
+     "kind": "desk",
+     "y": 1430
+    },
+    {
+     "kind": "cassette",
+     "x": 250,
+     "y": 680,
+     "at": "@repasas",
+     "text": "“TE DIJE QUE…”",
+     "out": "@dijiste"
+    },
+    {
+     "kind": "bubble",
+     "text": "“Bueno, sí, pero…”",
+     "x": 830,
+     "y": 1090,
+     "at": "@una",
+     "tone": "violet",
+     "size": 0.8
+    },
+    {
+     "kind": "bubble",
+     "text": "“¿Y si mejor…?”",
+     "x": 222,
+     "y": 960,
+     "at": "@otra",
+     "tone": "blue",
+     "size": 0.8,
+     "tail": 1
+    },
+    {
+     "kind": "clock",
+     "x": 220,
+     "y": 690,
+     "at": "@dijiste",
+     "size": 0.95
+    },
+    {
+     "kind": "label",
+     "text": "¿DIJE ALGO MAL?",
+     "at": "@algo",
+     "y": 1330,
+     "hue": "purple",
+     "solid": 1
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@otra",
+      "for": 1.5,
+      "zoom": 1.07
+     }
+    ]
+   }
+  },
+  {
+   "say": "o si lastimaste a alguien sin querer.",
+   "world": "night",
+   "stress": [
+    "lastimaste"
+   ],
+   "show": [
+    {
+     "kind": "window",
+     "x": 850,
+     "y": 760
+    },
+    {
+     "who": "vera",
+     "y": 1810,
+     "x": 520,
+     "pose": "heads",
+     "face": "sad"
+    },
+    {
+     "kind": "desk",
+     "y": 1430
+    },
+    {
+     "kind": "clock",
+     "x": 220,
+     "y": 690,
+     "size": 0.95
+    },
+    {
+     "kind": "label",
+     "text": "¿LO LASTIMÉ?",
+     "at": "@lastimaste",
+     "y": 1330,
+     "hue": "red",
+     "solid": 1,
+     "tilt": 3
+    }
+   ],
+   "camera": {
+    "zoom": 1.1,
+    "do": [
+     {
+      "at": "@lastimaste",
+      "for": 0.5,
+      "zoom": 1.25,
+      "y": 1030
+     }
+    ]
+   },
+   "fade": 0
+  },
+  {
+   "say": "En pocas palabras, Puedes parecer tranquilo por fuera",
+   "world": "deep",
+   "stress": [
+    "tranquilo"
+   ],
+   "show": [
+    {
+     "who": "vera",
+     "y": 1640,
+     "do": [
+      {
+       "at": "@palabras",
+       "for": 0.3,
+       "pose": "shrug",
+       "face": "talk"
+      },
+      {
+       "at": "@tranquilo",
+       "for": 0.3,
+       "pose": "hips",
+       "face": "smile"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "POR FUERA: CALMA",
+     "at": "@tranquilo",
+     "y": 1330,
+     "hue": "blue"
+    }
+   ]
+  },
+  {
+   "say": "mientras tu mente está pensando en 10 cosas diferentes al mismo tiempo.",
+   "world": "deep",
+   "stress": [
+    "diferentes"
+   ],
+   "show": [
+    {
+     "kind": "orbit",
+     "y": 860,
+     "at": "@mente"
+    },
+    {
+     "who": "vera",
+     "y": 1640,
+     "pose": "hips",
+     "face": "smile",
+     "do": [
+      {
+       "at": "@mente",
+       "for": 0.3,
+       "gy": -1,
+       "face": "calm"
+      },
+      {
+       "at": "@pensando",
+       "for": 0.3,
+       "pose": "think",
+       "face": "wow"
+      },
+      {
+       "at": "@mismo",
+       "for": 0.3,
+       "pose": "hips",
+       "face": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "label",
+     "text": "10 COSAS A LA VEZ",
+     "at": "@cosas",
+     "y": 1290,
+     "hue": "purple",
+     "solid": 1
+    },
+    {
+     "kind": "label",
+     "text": "AZUL",
+     "at": "@tiempo-0.15",
+     "y": 1470,
+     "hue": "blue",
+     "tilt": 4,
+     "size": 1.0
+    },
+    {
+     "kind": "confetti",
+     "y": 900,
+     "at": "@mismo"
+    }
+   ],
+   "camera": {
+    "do": [
+     {
+      "at": "@mente",
+      "for": 0.6,
+      "zoom": 1.06,
+      "y": 930
+     }
+    ]
+   },
+   "fade": 0
+  }
+ ]
+}

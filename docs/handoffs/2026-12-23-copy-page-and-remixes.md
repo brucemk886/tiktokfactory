@@ -1,7 +1,7 @@
 # Copy page and remixes (2026-12-23)
 
 - `视频文案` is a table of ten texts per page. Filters: publish date, plays, fitting template, length, language, film state, origin. Column heads sort. Filters live in the URL (`fit` is the template filter, `remixOf` lists the remixes of one text). A row opens a detail view.
-- The storyboard button is gone. A storyboard is written when a text is first filmed in a template (still through KIE).
+- The storyboard button is gone. A storyboard is written when a text is first filmed in a template (by whom: see the last section).
 - **Remixes** (`factory-cloud/src/studio-remix.js`, rules and prompt in `scripts/studio-remix.js`): a remix is a new English text with an AI voice, linked by `remix_of`; the source is never changed. The factory calls no paid model.
   - The button (or `studio.remixes.create`) only stores a request. Any AI takes it with `studio.remixes.claim` and hands in with `studio.remixes.finish`; the factory does not name or prefer a model. A claim is free again after 30 minutes. `studio.scripts.remix` stores a finished remix without a request. Nothing is written until an AI asks for work.
   - PR 5 had a writer on the PC (Claude Code, then Codex); it was removed at the owner's wish. Migration `0111` releases what it had queued; `job_id` is unused.
@@ -16,3 +16,18 @@
 - The owner's PC reaches the Worker through a US exit, and D1 is in Singapore, so each query in a row costs about 240 ms. `getSession` is one joined query now, and the library reads the renderer's status only for `/renders`. Opening the template page takes 3 consecutive queries instead of 6 (page, navigation excluded).
 - Template 2 `doll-icons` is version 3 (glowing dolls, 9:16 only); its earlier paper look, which also had 16:9, is in Git history. `studio.renders.list` returns `fileUrl`, which the project key can read.
 - Template 4 `emotion-atlas` (S04, 9:16 only) is connected. Each template's storyboard check is chosen in `checkFor` of `scripts/studio-script.js`.
+
+## Follow-up: who writes the storyboard
+
+- The owner keeps both ways, chosen in the film dialog (the browser remembers it). `工厂马上写` uses KIE as before. `等我的 AI 来写` sends `boards: 'wait'` with `/renders`: a film without a usable storyboard becomes a task instead of an error. Without that field `/renders` behaves as before.
+- `factory-cloud/src/studio-boards.js`: any AI takes a task with `studio.boards.claim` (the reply holds the complete `prompt`) and hands in with `studio.boards.finish`. A storyboard that passes the check queues the film; nothing is published. A claim is free again after 30 minutes. One text has one open task per template, which collects the ratios. A storyboard stored with `studio.boards.write` or by KIE releases a waiting film too.
+- `guide` in a template's `template.json` tells the writer how to direct it. All connected templates but 4 have one; template 4 gets it with its next version.
+- The writers were only tested with stand-ins, not with a real model.
+- Template 2 draws its glow faster, with the same picture.
+- Migration `0112_studio_board_tasks.sql`.
+
+## Follow-up: templates 13, 14 and 18; 20 dropped
+
+- `dating-you` (S13), `color-personality` (S14) and `wireframe-data` (S18) are connected, 9:16 only. The owner dropped 20 (`animal-fable`); it is no longer in the registry. 5 still waits for his decision.
+- Their shots list people (`who`) and props (`kind`) in one `show`; `showProblem` in `scripts/studio-script.js` checks them. `poses`, `people` and `icons` in `template.json` tell a writer the allowed names. `needs` names the props that must carry their own words, because the built-in words are French or Spanish.
+- `scene_kit/signs.py` holds small pictures that 13 and 14 share.
