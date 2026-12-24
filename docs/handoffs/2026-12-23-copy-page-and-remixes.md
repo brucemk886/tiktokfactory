@@ -31,3 +31,22 @@
 - `dating-you` (S13), `color-personality` (S14) and `wireframe-data` (S18) are connected, 9:16 only. The owner dropped 20 (`animal-fable`); it is no longer in the registry. 5 still waits for his decision.
 - Their shots list people (`who`) and props (`kind`) in one `show`; `showProblem` in `scripts/studio-script.js` checks them. `poses`, `people` and `icons` in `template.json` tell a writer the allowed names. `needs` names the props that must carry their own words, because the built-in words are French or Spanish.
 - `scene_kit/signs.py` holds small pictures that 13 and 14 share.
+
+## Follow-up: several sets of characters per template
+
+- `casts` in `template.json` lists the sets: `[{ id, name, cast }]`, the first is the original one. A film carries its set as `look` at the top of the script. Without `casts` nothing changes.
+- `lookPicker` in `studio-library.js` takes the set that the template has not shown for the longest time. Both ratios of one order share it. The film dialog, or `look` in an item of `studio.renders.create`, chooses one by hand; the choice is kept while a film waits for its storyboard (migration `0113_studio_board_task_look.sql`).
+- Storyboard writers are told to leave hair, clothes and colours alone unless the narration demands them.
+
+## Follow-up: capture time and plays per day
+
+- The copy table shows when a hit was captured (`foundAt`, marked 新 on that day) under its publish time, and has a column 日均播放 (`dailyPlays`): plays divided by the days between publication and the monitor's latest look, at least one day. Sort keys: `daily`, `found`.
+
+## Follow-up: removing things
+
+- All four pages remove one entry or several, after a confirmation. Films, publish records and their numbers always stay.
+- Copy: `POST /scripts/remove { ids }`. Queued films of the text are cancelled, open remix and storyboard tasks are withdrawn.
+- Hits: `POST /finds/remove { externalIds, scripts }`; `scripts: true` removes the texts too. A removed hit keeps its row with `deleted_at`, so `/finds` does not bring it back and only refreshes its numbers (`removed: true` in the result).
+- Templates: `POST /templates/:id { hidden }` takes one off the list and puts it back. Ordering a film in it is refused meanwhile; earlier orders go on. Deleting a style that waits to be made sets its decision to `ignore`.
+- Topics: `POST /api/psychology-studio/topics/remove { ids }`.
+- Migration `0114_studio_removal.sql`.

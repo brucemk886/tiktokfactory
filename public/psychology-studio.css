@@ -467,3 +467,7 @@
 
 /* Topics without quiz templates only feed long episodes. */
 .no-quiz-templates :is([data-act="create"],[data-act="preview"],[data-act="render"],#wfMulti,[data-choose],#psOpenQueueBtn){display:none!important}
+.ps-drop-bar{display:flex;align-items:center;gap:14px;min-height:36px}
+.ps-drop-bar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.ps-drop-bar .is-danger{color:var(--lf-red)}
+.ps-topic-top .ps-drop{flex:none;margin-top:3px}
