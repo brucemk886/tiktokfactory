@@ -81,7 +81,7 @@ test('a doll storyboard is checked against the names its template offers', () =>
   assert.match(flaw((shot) => { delete shot.items[0].at; }), /没写时间/);
   assert.match(flaw((shot) => { shot.items.push({ icon: 'sun', at: '@time' }, { icon: 'gem', at: '@time' }); }), /超过 5 张/);
   assert.match(flaw((shot) => { shot.phrases.pop(); }), /phrases/);
-  assert.match(flaw((shot, board) => { board.cast.a.color = 'red'; }), /#RRGGBB/);
+  assert.match(flaw((shot, board) => { board.cast = { a: { color: 'red' } }; }), /#RRGGBB/);
 });
 
 test('a silhouette storyboard is checked against the names its template offers', () => {
@@ -141,6 +141,12 @@ test('the ten old templates are gone and the library lists the new ones', async 
   assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']]]);
   assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 13, 14, 18]);
   assert.equal(templates[0].sample, undefined);
+  assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 13, 18, 3, 1, 5]);
+  for (const number of [1, 2, 3, 13, 14]) {
+    const { casts } = templates.find((item) => item.number === number);
+    assert.equal(new Set(casts.map((look) => look.id)).size, 4);
+    assert.ok(casts.every((look) => look.name && look.cast));
+  }
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
   assert.equal((await send('/api/psychology-studio/library/templates', 'GET', undefined, {}, { ...ADMIN, role: 'operator' })).status, 403);
   assert.equal((await send('/api/psychology-studio/library/scripts', 'POST', {}, { origin: 'https://evil.example' })).status, 403);
@@ -403,8 +409,9 @@ test('a film waits for the storyboard that any AI writes', async (t) => {
 
 test('films of one template take turns with its characters', async (t) => {
   const { call, sqlite } = await setup(t);
+  const real = stickman.casts;
   stickman.casts = ['red', 'green', 'blue'].map((id) => ({ id, name: id, cast: {} }));
-  t.after(() => { delete stickman.casts; });
+  t.after(() => { stickman.casts = real; });
   const ids = [];
   for (let i = 0; i < 5; i += 1) ids.push((await call('/scripts', { title: 'Text ' + i, narration: NARRATION, boards: { 'stickman-story': { ...BOARD, look: 'pink' } } })).id);
   const order = (items) => call('/renders', { items: items.map(([i, look, ratios = ['9:16']]) => ({ scriptId: ids[i], template: 'stickman-story', ratios, look })) });

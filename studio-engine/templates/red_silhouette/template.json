@@ -17,9 +17,9 @@
  ],
  "options": {
   "ink": {
-   "label": "剪影颜色",
+   "label": "剪影颜色（留空则跟随所选角色）",
    "type": "color",
-   "default": "#FF8A1F"
+   "default": ""
   },
   "watermark": {
    "label": "左下角署名",
@@ -135,5 +135,79 @@
   "一个镜头只用一个大影子图案，小人不超过两个。",
   "坐着的动作要配凳子或方墩，不能悬空。",
   "全片只用一种亮色，不要换色。"
+ ],
+ "casts": [
+  {
+   "id": "classic",
+   "name": "橙色圆头",
+   "cast": {
+    "me": {
+     "ink": "#FF8A1F"
+    },
+    "b": {}
+   }
+  },
+  {
+   "id": "dusk",
+   "name": "夕阳皮影动物",
+   "world": "dusk",
+   "others": {
+    "kind": "bear",
+    "thin": 0.8
+   },
+   "cast": {
+    "me": {
+     "kind": "fox",
+     "thin": 0.8
+    },
+    "b": {
+     "kind": "rabbit",
+     "thin": 0.8,
+     "ink": "#5A1240"
+    }
+   }
+  },
+  {
+   "id": "neon",
+   "name": "霓虹灯管机器人",
+   "world": "neon",
+   "others": {
+    "kind": "dome"
+   },
+   "cast": {
+    "me": {
+     "kind": "screen",
+     "ink": "#35F0FF"
+    },
+    "b": {
+     "kind": "dome",
+     "ink": "#FF5FD2"
+    }
+   }
+  },
+  {
+   "id": "paper",
+   "name": "彩色剪纸大头人",
+   "world": "paper",
+   "others": {
+    "big": 1.4,
+    "thin": 0.72
+   },
+   "cast": {
+    "me": {
+     "big": 1.45,
+     "thin": 0.74,
+     "hair": "quiff",
+     "ink": "#E5483B"
+    },
+    "b": {
+     "big": 1.45,
+     "thin": 0.74,
+     "hair": "bun",
+     "wear": "skirt",
+     "ink": "#2B5FA8"
+    }
+   }
+  }
  ]
 }

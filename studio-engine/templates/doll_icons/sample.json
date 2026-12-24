@@ -6,27 +6,6 @@
  "audio": {
   "mode": "original"
  },
- "cast": {
-  "a": {},
-  "b": {},
-  "g1": {
-   "shape": "round",
-   "color": "#8E95AE",
-   "top": ""
-  },
-  "g2": {
-   "shape": "tall",
-   "color": "#A7ADC4",
-   "top": ""
-  },
-  "expert": {
-   "shape": "tall",
-   "color": "#C3B4FF",
-   "top": "grey",
-   "outfit": "coat",
-   "scale": 1.12
-  }
- },
  "shots": [
   {
    "say": "If a friendship survives time, distance, and silence, psychology says that is not accidental.",

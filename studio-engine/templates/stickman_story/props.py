@@ -78,6 +78,9 @@ def cross(cv, half_w, half_h, u, width):
 
 # --- words ---------------------------------------------------------------------------------------------------------------
 
+DAY = [False]    # 明亮的白天场景里，直接写在墙上的浅色字要换成深色
+
+
 @prop('title')
 def title(cv, ctx, p, t):
     alpha = grow(p['end'] - t, 0, 0.2)
@@ -91,7 +94,7 @@ def title(cv, ctx, p, t):
     fit = min(1.0, room / widest)
     with Scaled(cv, spot['x'], spot['y'], scale * fit * (1.06 - 0.06 * grow(t, p['start'] + 0.2, 0.2))):
         if p.get('label'):
-            text(cv, p['label'], 0, -92, 30, '#AAB0C0', alpha * 0.9, 'SemiBold', tracking=9)
+            text(cv, p['label'], 0, -92, 30, '#2B2450' if DAY[0] else '#AAB0C0', alpha * 0.9, 'SemiBold', tracking=9)
         for i, line in enumerate(lines):
             last = i == len(lines) - 1
             text(cv, line, 0, i * 104, size, ctx.accent if last else WHITE, alpha, 'Black', outline=10, glow=16 if last else 0)
@@ -463,8 +466,8 @@ def clock(cv, ctx, p, t):
     kick = 1 + 0.12 * max(0, 1 - (t - current['at']) / 0.15) if len(due) > 1 else 1
     x, y = ctx.layout.panel(ctx.shot) if ctx.layout.wide else (ctx.layout.width * 0.77, 470)
     with Scaled(cv, x, y, kick * (1.5 if ctx.layout.wide else 1)):
-        text(cv, current['text'], -30, 0, 84, '#F4F6FB', weight='Bold', glow=10)
-        text(cv, p.get('sub', 'PM') if 'sub' not in current else current['sub'], 134, 0, 46, MUTED, weight='SemiBold')
+        text(cv, current['text'], -30, 0, 84, '#2B2450' if DAY[0] else '#F4F6FB', weight='Bold', glow=0 if DAY[0] else 10)
+        text(cv, p.get('sub', 'PM') if 'sub' not in current else current['sub'], 134, 0, 46, '#6A5F96' if DAY[0] else MUTED, weight='SemiBold')
 
 
 @prop('comments')

@@ -322,8 +322,8 @@ def photo(c, p):
     c.drawRect(skia.Rect.MakeLTRB(-50, -46, 50, 50), fill('#FFFDF6'))
     c.drawRect(skia.Rect.MakeLTRB(-42, -38, 42, 28), fill('#2B3560'))
     c.save(); c.clipRect(skia.Rect.MakeLTRB(-42, -38, 42, 28), doAntiAlias=True)
-    c.drawRRect(rr(-31, -22, -3, 60, 14), fill('#3FCFA8'))
-    c.drawOval(skia.Rect.MakeLTRB(-3, -6, 35, 60), fill('#FF7A5C'))
+    c.drawRRect(rr(-31, -22, -3, 60, 14), fill(p.get('pair', ('#3FCFA8',))[0]))
+    c.drawOval(skia.Rect.MakeLTRB(-3, -6, 35, 60), fill(p.get('pair', ('', '#FF7A5C'))[1]))
     for x, y in ((-22, -6), (-12, -6), (10, 9), (21, 9)):
         c.drawCircle(x, y, 2.4, fill(INK))
     for x, y in ((-17, 1), (15.5, 16)):

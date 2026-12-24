@@ -211,5 +211,175 @@
   "sign": [
    "icon"
   ]
- }
+ },
+ "casts": [
+  {
+   "id": "classic",
+   "name": "经典红棕发",
+   "cast": {}
+  },
+  {
+   "id": "monster",
+   "name": "糖果怪兽",
+   "world": "candy",
+   "cast": {
+    "vera": {
+     "kind": "monster",
+     "color": "#FF7FB0",
+     "spot": "#FFE3A0",
+     "shape": "egg",
+     "top": "ears",
+     "lash": 1,
+     "iris": "#7A4AC0"
+    },
+    "leo": {
+     "kind": "monster",
+     "color": "#5CC46A",
+     "spot": "#E9F7A0",
+     "shape": "wide",
+     "top": "horns",
+     "iris": "#C0503A"
+    },
+    "ana": {
+     "kind": "monster",
+     "color": "#FF9A3C",
+     "spot": "#FFE9C0",
+     "shape": "pear",
+     "top": "stalks",
+     "eye": 1,
+     "lash": 1,
+     "iris": "#2F9A8C"
+    },
+    "omar": {
+     "kind": "monster",
+     "color": "#8E7BE0",
+     "spot": "#D9D0FF",
+     "shape": "tall",
+     "top": "horns",
+     "glasses": 1
+    },
+    "kai": {
+     "kind": "monster",
+     "color": "#3FC0DC",
+     "spot": "#FFF0B0",
+     "shape": "egg",
+     "top": "mohawk",
+     "tail": 1,
+     "iris": "#E0603A"
+    }
+   }
+  },
+  {
+   "id": "fruit",
+   "name": "水果小人",
+   "world": "market",
+   "cast": {
+    "vera": {
+     "kind": "fruit",
+     "fruit": "strawberry",
+     "color": "#F0405A",
+     "top": "#4FA3E8",
+     "legs": "#FFFFFF",
+     "wear": "dots",
+     "lash": 1,
+     "shoes": "#FFC83D"
+    },
+    "leo": {
+     "kind": "fruit",
+     "fruit": "orange",
+     "color": "#FF9A2E",
+     "top": "#2F7FD0",
+     "legs": "#4A3A5E",
+     "wear": "stripes"
+    },
+    "ana": {
+     "kind": "fruit",
+     "fruit": "pear",
+     "color": "#B8D84A",
+     "top": "#F27BA5",
+     "legs": "#F27BA5",
+     "dress": 1,
+     "lash": 1
+    },
+    "omar": {
+     "kind": "fruit",
+     "fruit": "pineapple",
+     "color": "#F2B632",
+     "top": "#8A4F3A",
+     "legs": "#3A3F52",
+     "wear": "vest",
+     "glasses": 1
+    },
+    "kai": {
+     "kind": "fruit",
+     "fruit": "avocado",
+     "color": "#5E8F3A",
+     "top": "#F25F4C",
+     "legs": "#F1E4CF",
+     "wear": "stripes",
+     "shoes": "#2F7FD0"
+    }
+   }
+  },
+  {
+   "id": "giant",
+   "name": "小头大个子插画",
+   "world": "collage",
+   "cast": {
+    "vera": {
+     "kind": "giant",
+     "skin": "#F2A98A",
+     "hair": "#5B2A86",
+     "style": "flow",
+     "top": "#F25F4C",
+     "legs": "#2B2F6E",
+     "lash": 1,
+     "wear": "dots",
+     "trim": "#FFD9A8"
+    },
+    "leo": {
+     "kind": "giant",
+     "skin": "#8D5A3C",
+     "hair": "#1F1426",
+     "style": "flat",
+     "top": "#F2C14E",
+     "legs": "#2F7A6B",
+     "beard": 1
+    },
+    "ana": {
+     "kind": "giant",
+     "skin": "#C97B5A",
+     "hair": "#1F1426",
+     "style": "cloud",
+     "top": "#FF9EBB",
+     "legs": "#C9502E",
+     "dress": 1,
+     "lash": 1,
+     "wear": "stripes",
+     "trim": "#FFFFFF"
+    },
+    "omar": {
+     "kind": "giant",
+     "skin": "#F2B79A",
+     "hair": "#E9E4F2",
+     "style": "flat",
+     "top": "#2F9A8C",
+     "legs": "#7A3A5E",
+     "glasses": 1,
+     "wear": "coat",
+     "trim": "#FFF3DC"
+    },
+    "kai": {
+     "kind": "giant",
+     "skin": "#E8A27A",
+     "hair": "#E8705F",
+     "style": "swoop",
+     "top": "#7A6BE0",
+     "legs": "#F6E3C6",
+     "wear": "half",
+     "trim": "#4A3FB0"
+    }
+   }
+  }
+ ]
 }

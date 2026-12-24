@@ -3,7 +3,9 @@ import skia
 
 from .. import scene_kit as K
 from ..scene_kit import box, clamp, ease, fill, line, linear, mix, pop, radial
-from .figure import EFFECTS, MOVES, effect, figure, pose
+from ..scene_kit.casts import pack
+from . import figure as body, worlds
+from .figure import EFFECTS, MOVES, dress, effect, figure, pose
 from .symbols import SYMBOLS
 from .props import BEHIND, GROUNDS, HANDS
 
@@ -16,9 +18,22 @@ class Film(K.Film):
     LIMIT, CHARS, FADE = 3, 18, .34
 
     def setup(self):
-        self.ink = self.script.get('ink', '#FF8A1F')
+        look = pack(__file__, self.script)
+        base, self.world = look.get('cast', {}), look.get('world')
+        body.OTHERS.clear()
+        body.ME.clear()
+        self.cast = {**base, **{k: {**base.get(k, {}), **v} for k, v in (self.script.get('cast') or {}).items()}}
+        self.ink = self.script.get('ink') or self.cast.get('me', {}).get('ink') or '#FF8A1F'
         self.shade = mix(BLACK, self.ink, self.script.get('shade', .36))
         self.captions = K.Caption(self.groups, self.W, 420, 92, 'Outfit-SemiBold', color='#FFFFFF', ink=self.ink, width=.86, upper=False, gap=1.12)
+        if self.world:
+            w = worlds.WORLDS[self.world]
+            self.ink = '#FFFFFF'                                 # 先画成黑底白形，worlds.coat 再换颜色
+            self.shade = '#666666'
+            body.ME.update(self.cast.get('me', {}))
+            body.OTHERS.update(dress({}, look.get('others', {})))
+            cap = dict(y=420, size=92, width=.86, upper=False, gap=1.12)
+            self.captions = K.Caption(self.groups, self.W, name='Outfit-SemiBold', **{**cap, **w['caption']})
         for s in self.shots:
             for y in getattr(s, 'symbols', []):
                 if y['icon'] not in SYMBOLS:
@@ -36,7 +51,10 @@ class Film(K.Film):
                 s.people.append(K.Track({**a, 'x': a.get('x', PLACES[a.get('place', 'center')])}, s.start, move='stand', turn=1, size=1.0, look='', face='', tool='', fx=''))
 
     def draw(self, c, shot, t):
-        c.clear(K.col(BLACK))
+        if self.world:
+            worlds.back(c, self.world, self.W, self.H, t)
+        else:
+            c.clear(K.col(BLACK))
         self.content(c, shot, t)
 
     def content(self, c, shot, t):
@@ -48,6 +66,7 @@ class Film(K.Film):
             if t < a or (out and t > out + .3):
                 continue
             al = ease((t - a) / .45 if a > shot.start else 1) * (1 - ease((t - out) / .3) if out else 1)
+            al, top = self.coat(c, 'symbol', None, al)
             c.save()
             c.translate(y.get('x', 540), y.get('y', 800) - 14 * k)
             z = y.get('size', 1.0) * (1 + .05 * k)
@@ -58,6 +77,7 @@ class Film(K.Film):
             if al < 1:
                 c.restore()
             c.restore()
+            c.restoreToCount(top)
         fade = linear((0, 1010), (0, 1240), [(0, BLACK, 0), (1, BLACK, 1)])       # 图标下半截淡进黑里
         fade.setBlendMode(skia.BlendMode.kDstOut)
         c.drawRect(box(0, 1010, self.W, self.H), fade)
@@ -65,7 +85,8 @@ class Film(K.Film):
         people = [(a, a.state(t)) for a in shot.people]
         people = [(a, s) for a, s in people if s]
         for a, s in people:
-            c.drawCircle(s.x, GROUND - 240, 420, radial((s.x, GROUND - 240), 420, [(0, self.ink, .13), (1, self.ink, 0)]))
+            if not self.world:
+                c.drawCircle(s.x, GROUND - 240, 420, radial((s.x, GROUND - 240), 420, [(0, self.ink, .13), (1, self.ink, 0)]))
         self.props(c, shot, t, True)
         for a, s in people:
             now, before, since = a.base['move'], None, a.at_
@@ -73,8 +94,9 @@ class Film(K.Film):
                 if t >= d['at'] and 'move' in d:
                     before, now, since, turn_for = now, d['move'], d['at'], d.get('for', .4)
             view, p = pose(now, t + a.seed, t - since, before, ease((t - since) / turn_for) if before else 1)
+            p = dress(p, self.look_of(a.data.get('id')))
             late = a.data.get('at') is not None
-            al = (s.enter if late else 1) * (1 - s.leave)
+            al, top = self.coat(c, 'person', a.data.get('id'), (s.enter if late else 1) * (1 - s.leave))
             c.save()
             c.translate(s.x, GROUND); c.scale(s.size, s.size)
             if al < 1:
@@ -87,8 +109,28 @@ class Film(K.Film):
             if al < 1:
                 c.restore()
             c.restore()
+            c.restoreToCount(top)
         self.props(c, shot, t, False)
         c.restore()
+
+    def look_of(self, who):
+        """没写过外形的人，换了世界时借用 b 的，免得画回普通火柴人。"""
+        return self.cast.get(who) or (self.cast.get('b', {}) if self.world else {})
+
+    def coat(self, c, part, who, al):
+        """换了世界时开一层，收起来时整体换成那个世界的颜色。淡入淡出要放在换色之后，不然半透明会被当成暗色。
+        返回（还要在里面画的透明度，画完恢复到的层数）。"""
+        top = c.getSaveCount()
+        if not self.world:
+            return al, top
+        w = worlds.WORLDS[self.world]
+        ink = self.look_of(who).get('ink') or w['ink'] if part == 'person' else (w['fire'] if who == 'flames' else w['hot']) if part == 'prop' else w['ink']
+        area = box(0, 60, self.W, 1300) if part == 'symbol' else box(0, 560, self.W, GROUND + 60)
+        if al < 1:
+            c.saveLayerAlpha(area, round(255 * al))
+        c.saveLayer(area, worlds.coat(self.world, part, ink))
+        c.clear(K.col(BLACK))
+        return 1, top
 
     def props(self, c, shot, t, behind):
         for y in getattr(shot, 'props', []):
@@ -96,18 +138,20 @@ class Film(K.Film):
             if (y['kind'] in BEHIND) != behind or t < a or (out and t > out + .3):
                 continue
             al = (ease((t - a) / .3) if a > shot.start else 1) * (1 - ease((t - out) / .3) if out else 1)
-            c.save(); c.translate(y.get('x', 540), GROUND); z = y.get('size', 1.0); c.scale(z, z)
+            al, top = self.coat(c, *(('person', 'me') if y['kind'].startswith('bed') else ('prop', y['kind'])), al)      # 床上躺着的是主角
+            c.save(); c.translate(y.get('x', 540), GROUND); z = y.get('size', 1.0) * (1.28 if y['kind'] == 'clouds' and body.ME.get('big', 1) > 1.2 else 1); c.scale(z, z)      # 大头小人的念头离头远一点
             if al < 1:
                 c.saveLayerAlpha(None, round(255 * al))
             front = y['kind'] in ('cube', 'stool') and any(m.startswith('stool') for p in shot.people for m in [p.base['move'], *(d.get('move', '') for d in p.steps)])
             GROUNDS[y['kind']](c, mix(BLACK, self.ink, .42) if front else self.ink, t, t - a)      # 正面坐着时凳子暗一档，和腿分开
             if al < 1:
                 c.restore()
+            c.restoreToCount(top)
             c.restore()
 
     def transition(self, c, before, shot, t, k):
         """淡出再淡入，中间短暂叠在一起。"""
-        c.clear(K.col(BLACK))
+        worlds.back(c, self.world, self.W, self.H, t) if self.world else c.clear(K.col(BLACK))
         for s, a in ((before, 1 - ease(k * 1.5)), (shot, ease(k * 1.5 - .5))):
             if a > 0:
                 c.saveLayerAlpha(None, round(255 * a))
@@ -115,7 +159,10 @@ class Film(K.Film):
                 c.restore()
 
     def overlay(self, c, t):
-        c.drawRect(box(0, GROUND - 1, self.W, GROUND + 4), linear((0, 0), (self.W, 0), [(0, '#FFFFFF', .12), (.5, '#FFFFFF', .75), (1, '#FFFFFF', .12)]))
+        if self.world:
+            worlds.floor(c, self.world, self.W, self.H, t)
+        else:
+            c.drawRect(box(0, GROUND - 1, self.W, GROUND + 4), linear((0, 0), (self.W, 0), [(0, '#FFFFFF', .12), (.5, '#FFFFFF', .75), (1, '#FFFFFF', .12)]))
         name = self.script.get('watermark', '')
         if name:
             K.text(c, name, 54, GROUND + 52, K.font('Outfit-SemiBold', 34), fill('#FFFFFF', .55), 'left')

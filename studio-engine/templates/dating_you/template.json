@@ -170,5 +170,237 @@
   "sign": [
    "icon"
   ]
- }
+ },
+ "casts": [
+  {
+   "id": "classic",
+   "name": "经典棕发",
+   "cast": {}
+  },
+  {
+   "id": "town",
+   "name": "森林小镇动物",
+   "world": "town",
+   "cast": {
+    "you": {
+     "body": "animal",
+     "tall": 0,
+     "species": "cat",
+     "skin": "#F7B267",
+     "color": "#5B8DEF",
+     "under": "#3E5FA8",
+     "top": "knit",
+     "bottom": "pants",
+     "hair": "bald",
+     "hairColor": "#F7B267",
+     "wear": "overall",
+     "bow": "#F2607D"
+    },
+    "adrian": {
+     "body": "animal",
+     "tall": 1,
+     "species": "bear",
+     "skin": "#8A5A3C",
+     "color": "#4C8A5E",
+     "under": "#6B4A34",
+     "top": "knit",
+     "bottom": "pants",
+     "hair": "bald",
+     "hairColor": "#8A5A3C",
+     "wear": "vest",
+     "belly": "#E8CBA4",
+     "glasses": 1,
+     "brow": "#E9E2D8"
+    },
+    "jay": {
+     "body": "animal",
+     "tall": 1,
+     "species": "fox",
+     "skin": "#F07F3C",
+     "color": "#F2C14E",
+     "under": "#3F4A6B",
+     "top": "knit",
+     "bottom": "pants",
+     "hair": "bald",
+     "hairColor": "#F07F3C",
+     "wear": "stripes",
+     "belly": "#FFF3E2"
+    },
+    "mia": {
+     "body": "animal",
+     "tall": 0,
+     "species": "rabbit",
+     "skin": "#F7EFEA",
+     "color": "#F29BB2",
+     "under": "#C1467A",
+     "top": "knit",
+     "bottom": "pants",
+     "hair": "bald",
+     "hairColor": "#F7EFEA",
+     "wear": "dots",
+     "belly": "#FFFFFF"
+    },
+    "leo": {
+     "body": "animal",
+     "tall": 0,
+     "species": "frog",
+     "skin": "#7CC36A",
+     "color": "#E5575B",
+     "under": "#4B5C8A",
+     "top": "knit",
+     "bottom": "pants",
+     "hair": "bald",
+     "hairColor": "#7CC36A",
+     "wear": "overall",
+     "belly": "#D9F0B8"
+    }
+   }
+  },
+  {
+   "id": "city",
+   "name": "夜色都市长腿",
+   "world": "city",
+   "mirror": 1,
+   "cast": {
+    "you": {
+     "body": "tall",
+     "tall": 0,
+     "hair": "long",
+     "hairColor": "#2B1D3A",
+     "skin": "#F3C6A4",
+     "top": "strap",
+     "color": "#E5325B",
+     "bottom": "skirt",
+     "under": "#E5325B",
+     "earrings": 1
+    },
+    "adrian": {
+     "body": "tall",
+     "tall": 1,
+     "hair": "swept",
+     "hairColor": "#5E5A6E",
+     "skin": "#EBBF9A",
+     "top": "suit",
+     "color": "#5468B8",
+     "bottom": "pants",
+     "under": "#3A4888",
+     "tie": "#E5325B",
+     "beard": 1
+    },
+    "jay": {
+     "body": "tall",
+     "tall": 1,
+     "hair": "quiff",
+     "hairColor": "#C98A3C",
+     "skin": "#F6D0B4",
+     "top": "turtle",
+     "color": "#E8A23D",
+     "bottom": "pants",
+     "under": "#1F2338"
+    },
+    "mia": {
+     "body": "tall",
+     "tall": 0,
+     "hair": "afro",
+     "hairColor": "#2A1A20",
+     "skin": "#8D5A3C",
+     "top": "coat",
+     "color": "#F2C14E",
+     "bottom": "pants",
+     "under": "#3A2F5E",
+     "inner": "#FFFFFF",
+     "earrings": 1
+    },
+    "leo": {
+     "body": "tall",
+     "tall": 0,
+     "hair": "part",
+     "hairColor": "#1C1A28",
+     "skin": "#F0CBA6",
+     "top": "turtle",
+     "color": "#2FA5A0",
+     "bottom": "pants",
+     "under": "#E9E2D2",
+     "glasses": 1
+    }
+   }
+  },
+  {
+   "id": "paper",
+   "name": "复古方块剪纸",
+   "world": "paper",
+   "cast": {
+    "you": {
+     "body": "block",
+     "tall": 0,
+     "hair": "bob",
+     "hairColor": "#2A2230",
+     "skin": "#F4B88A",
+     "top": "knit",
+     "color": "#F2E3C6",
+     "bottom": "skirt",
+     "under": "#E4572E",
+     "wear": "suns",
+     "trim": "#E4572E",
+     "blush": 1
+    },
+    "adrian": {
+     "body": "block",
+     "tall": 1,
+     "hair": "steps",
+     "hairColor": "#4A2F2A",
+     "skin": "#E09A6A",
+     "top": "knit",
+     "color": "#1D2F5A",
+     "bottom": "pants",
+     "under": "#8A3A22",
+     "wear": "suit",
+     "trim": "#E4572E",
+     "beard": 1,
+     "silver": 1
+    },
+    "jay": {
+     "body": "block",
+     "tall": 1,
+     "hair": "zig",
+     "hairColor": "#E4572E",
+     "skin": "#F6C9A0",
+     "top": "knit",
+     "color": "#F2E3C6",
+     "bottom": "pants",
+     "under": "#1D2F5A",
+     "wear": "checks",
+     "trim": "#2E8C84"
+    },
+    "mia": {
+     "body": "block",
+     "tall": 0,
+     "hair": "buns",
+     "hairColor": "#5A2A4A",
+     "skin": "#B9704A",
+     "top": "knit",
+     "color": "#EFB43A",
+     "bottom": "skirt",
+     "under": "#1F6F6B",
+     "wear": "stripes",
+     "trim": "#C9482B",
+     "blush": 1
+    },
+    "leo": {
+     "body": "block",
+     "tall": 0,
+     "hair": "flat",
+     "hairColor": "#1F6F6B",
+     "skin": "#F4B88A",
+     "top": "knit",
+     "color": "#C9482B",
+     "bottom": "pants",
+     "under": "#EFB43A",
+     "wear": "half",
+     "trim": "#7A2A1C",
+     "glasses": "#2A2230"
+    }
+   }
+  }
+ ]
 }

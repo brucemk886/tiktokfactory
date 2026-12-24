@@ -174,6 +174,15 @@ def pose(name, t, u, before=None, k=1.0):
     return view, p
 
 
+def dress(p, who):
+    """把人物外形带进姿势里：build 胖瘦，hair 发型或帽子，wear 衣服。"""
+    return {**p, 'build': who.get('build', 1), 'hair': who.get('hair', ''), 'wear': who.get('wear', ''), 'kind': who.get('kind', ''), 'big': who.get('big', 1), 'thin': who.get('thin', 1)}
+
+
+ME = {}          # 主角的外形，躺在床上的人也用它
+OTHERS = {}      # 图标里的大人影用的外形，由当前造型决定
+
+
 def _go(o, a, n):
     r = math.radians(a)
     return o[0] + SIN(r) * n, o[1] + math.cos(r) * n
@@ -191,10 +200,13 @@ def _tube(c, pts, w, ink, cut=True, bend=26):
 
 def figure(c, view, p, ink, look='', face='', t=0.0, tool=None):
     """原点在脚下，高约 440，朝右。tool(c, 关节) 画在近侧手臂之前。返回关节坐标（以脚下为原点）。"""
-    return (_side if view == 'side' else _front)(c, p, ink, look, face, t, tool)
+    return (_side if view == 'side' else _front)(c, {**OTHERS, **p}, ink, look, face, t, tool)
 
 
 def _side(c, p, ink, look, face, t, tool):
+    b, wear = p.get('build', 1), '' if look else p.get('wear', '')
+    thin, kind, joints = p.get('thin', 1), p.get('kind', ''), p.get('kind') in ANIMALS or p.get('kind') in ROBOTS
+    ARM, LEG = globals()['ARM'] * b * thin, globals()['LEG'] * b * thin
     hip = (0, 0)
     mid = _go(hip, 180 - p['a1'], 78)
     neck = _go(mid, 180 - p['a2'], 74)
@@ -211,15 +223,30 @@ def _side(c, p, ink, look, face, t, tool):
     _tube(c, (j['neck'], j['elF'], j['haF']), ARM, ink)
     _tube(c, (j['hip'], j['knF'], j['ftF']), LEG, ink)
     _tube(c, (j['hip'], j['knN'], j['ftN']), LEG, ink)
+    if kind in ANIMALS:
+        _tail(c, j['hip'], kind, ink, t, 1)
     back = skia.Path().moveTo(*j['hip']).quadTo(mid[0] - 10, mid[1], *j['neck'])
-    c.drawPath(back, line(ink, 60))
-    if look == 'dress':
+    if kind in ROBOTS:
+        for a, z in ((j['hip'], mid), (mid, j['neck'])):
+            c.drawLine(*a, *z, line(ink, 78, 1, skia.Paint.kButt_Cap))
+        c.drawCircle(*mid, 39, fill(ink))
+    else:
+        c.drawPath(back, line(ink, 60 * b * (b if b > 1 else 1)))
+    if wear == 'pack':
+        x, y = (j['neck'][0] + mid[0]) / 2, (j['neck'][1] + mid[1]) / 2
+        c.save(); c.translate(x, y); c.rotate(p['a2']); c.drawRRect(rr(-88 * b, -44, -34 * b, 62, 22), fill(ink)); c.restore()
+    if look == 'dress' or wear == 'skirt':
         x, y = j['hip']
-        c.drawPath(poly((x - 34, y - 40), (x + 30, y - 44), (x + 62, y + 58), (x - 58, y + 66)), _soft(ink, 16))
-    _head(c, j['head'], p['a3'] * .55, ink, look, face, t)
+        c.save(); c.translate(x, y); c.rotate(-clamp((p['lN'] + p['lF']) / 160) * 78)     # 坐下时裙子跟着大腿抬起来
+        c.drawPath(poly((-34, -40), (30, -44), (62, 58), (-58, 66)) if p['lN'] + p['lF'] < 60 else poly((-26, -14), (30, -20), (40, 66), (-34, 66)), _soft(ink, 16)); c.restore()
+    if wear == 'scarf':
+        _scarf(c, j['neck'], ink, t, -1)
+    _head(c, j['head'], p['a3'] * .55, ink, look, face, t, p.get('hair', ''), 1, kind, p.get('big', 1))
     if tool:
         tool(c, j)
     _tube(c, (j['neck'], j['elN'], j['haN']), ARM, ink)
+    if joints:
+        _pins(c, [j[n] for n in ('elN', 'knN')] + [j['neck']])
     return j
 
 
@@ -232,6 +259,10 @@ def _soft(ink, w):
 def _front(c, p, ink, look, face, t, tool):
     """正面。sit 为 1 时坐着，大腿朝前变短。"""
     sit = p.get('sit', 0)
+    b, wear = p.get('build', 1), '' if look else p.get('wear', '')
+    thin, kind = p.get('thin', 1), p.get('kind', '')
+    ARM, LEG = globals()['ARM'] * b * thin, globals()['LEG'] * b * thin
+    p = {**p, 'w': p['w'] * b}
     hip = (0, 0)
     a = p['lean']
     ch = _go(hip, 180 - a, 128)
@@ -249,35 +280,214 @@ def _front(c, p, ink, look, face, t, tool):
         j['ft' + s] = _go(j['kn' + s], p['l' + s] + p['k' + s], 82)
     low = max(j[n][1] for n in ('ft1', 'ft2', 'kn1', 'kn2')) + LEG / 2 - p['dy']
     j = {n: (x + p['dx'], y - low) for n, (x, y) in j.items()}
+    if kind in ANIMALS:
+        _tail(c, j['hip'], kind, ink, t, 0)
     for s in '12':
         _tube(c, (j['hp' + s], j['kn' + s], j['ft' + s]), LEG, ink)
     (x, y), (hx, hy) = j['neck'], j['hip']
     top = p['w'] - 4
-    dress = look == 'dress'
-    w = 60 if dress else 30
-    c.drawPath(poly((x - top * nx, y - top * ny + 8), (x + top * nx, y + top * ny + 8), (hx + w, hy + (46 if dress else 8)), (hx - w, hy + (46 if dress else 8))), _soft(ink, 44))
-    if look == 'tie':
+    dress = look == 'dress' or wear == 'skirt'
+    w = 60 if dress else 30 * b ** 2
+    if p.get('big', 1) > 1.2 and not dress:                      # 大头小人：身体是上窄下宽的水滴
+        top, w = p['w'] * .55, 44
+    c.drawPath(poly((x - top * nx, y - top * ny + 8), (x + top * nx, y + top * ny + 8), (hx + w, hy + (46 if dress else 8)), (hx - w, hy + (46 if dress else 8))), _soft(ink, 14 if kind in ROBOTS else 44))
+    if kind in ROBOTS:
+        q = (x + (hx - x) * .42, y + (hy - y) * .42)
+        c.drawRRect(rr(q[0] - 34, q[1] - 24, q[0] + 34, q[1] + 24, 8), line(K, 7))
+        for i in (-1, 0, 1):
+            c.drawCircle(q[0] + i * 19, q[1], 6, fill(K))
+    if look == 'tie' or wear == 'tie':
         c.drawPath(poly((x - 9, y - 8), (x + 9, y - 8), (hx + 13, hy - 34), (hx, hy - 16), (hx - 13, hy - 34)), fill(K))
+    if wear == 'stripes':
+        for q in (.34, .60, .86):
+            u = (x + (hx - x) * q, y + (hy - y) * q); n = p['w'] + 26 - 24 * q; c.drawLine(u[0] - n * nx, u[1] - n * ny, u[0] + n * nx, u[1] + n * ny, line(K, 9, 1, skia.Paint.kButt_Cap))
+    elif wear == 'vest':
+        c.drawLine(x, y + 4, hx, hy + 14, line(K, 7)); c.drawPath(poly((x - 26, y - 22), (x, y + 30), (x + 26, y - 22), close=False), line(K, 7))
+    elif wear == 'pack':
+        for d in (-1, 1):
+            c.drawLine(x + d * 34 * nx, y - 18 + d * 34 * ny, hx + d * 30, hy - 22, line(K, 8))
     if not sit and not dress and abs(j['kn1'][0] - j['kn2'][0]) < 72:
         c.drawLine(hx, hy + 18, (j['ft1'][0] + j['ft2'][0]) / 2, 0, line(K, GAP, 1, skia.Paint.kButt_Cap))
     up = [s for s in '12' if j['ha' + s][1] < j['neck'][1] + 14]      # 抬到脸边的手盖住头，垂下的手在头后
     for s in '12':
         if s not in up:
             _tube(c, (j['sh' + s], j['el' + s], j['ha' + s]), ARM, ink)
-    _head(c, j['head'], a + p['head'] * .8, ink, look, face, t)
+    if wear == 'scarf':
+        _scarf(c, j['neck'], ink, t, 1)
+    _head(c, j['head'], a + p['head'] * .8, ink, look, face, t, p.get('hair', ''), 0, kind, p.get('big', 1))
     if tool:
         tool(c, j)
     for s in up:
         _tube(c, (j['sh' + s], j['el' + s], j['ha' + s]), ARM, ink)
+    if kind in ANIMALS or kind in ROBOTS:
+        _pins(c, [j[n + s] for n in ('sh', 'el', 'kn') for s in '12'])
     return j
 
 
-def _head(c, at, tilt, ink, look, face, t):
+ANIMALS = ('cat', 'fox', 'bear', 'rabbit', 'deer')
+ROBOTS = ('box', 'dome', 'screen')
+
+
+def _pins(c, pts):
+    """皮影和机器人关节上的小圆孔。"""
+    for x, y in pts:
+        c.drawCircle(x, y, 7, fill(K))
+
+
+def _tail(c, at, kind, ink, t, side):
+    x, y = at; w = 12 * SIN(t * 2.6)
+    if kind in ('bear', 'rabbit', 'deer'):
+        if side:
+            c.drawCircle(x - 38, y - 8, 20, fill(ink))
+        return
+    if side:
+        p = skia.Path().moveTo(x - 10, y - 6).cubicTo(x - 90, y + 20, x - 110, y - 50 + w, x - 96 + w, y - 112)
+    else:
+        p = skia.Path().moveTo(x + 10, y - 6).cubicTo(x + 90, y + 30, x + 128, y - 10 + w, x + 112 + w, y - 84)
+    c.drawPath(p, line(K, 60 if kind == 'fox' else 36)); c.drawPath(p, line(ink, 44 if kind == 'fox' else 20))
+
+
+def _creature(c, kind, ink, t, side):
+    """动物头和机器人头的剪影，侧面时脸朝右。原点在头中心，和圆头一样大。"""
+    w = 3 * SIN(t * 3)
+    d = 1 if side else 0
+    if kind in ROBOTS:
+        for i in ((0,) if kind != 'dome' else (-1, 1)):
+            c.drawLine(i * 26, -40, i * 40 + w, -84, line(ink, 8)); c.drawCircle(i * 40 + w, -88, 12, fill(ink))
+        if kind == 'dome':
+            c.drawPath(skia.Path().moveTo(-50, 40).lineTo(-50, -4).cubicTo(-50, -72, 50, -72, 50, -4).lineTo(50, 40).close(), _soft(ink, 6))
+        else:
+            r = (-56, -46, 56, 44) if kind == 'screen' else (-48, -48, 48, 46)
+            c.drawRRect(rr(*r, 14), fill(ink))
+            for q in (-1, 1):
+                c.drawRRect(rr(q * (r[2] + 7) - 9, -16, q * (r[2] + 7) + 9, 16, 5), fill(ink))
+        return
+    if kind in ('cat', 'fox'):
+        h = 86 if kind == 'cat' else 100
+        for q in (-1, 1):
+            x = q * 28 - 8 * d
+            c.drawPath(poly((x - 20, -26), (x + q * 9 + w, -h), (x + 20, -26)), _soft(ink, 6))
+    elif kind == 'bear':
+        for q in (-1, 1):
+            c.drawCircle(q * 36 - 6 * d, -38, 20, fill(ink))
+    elif kind == 'rabbit':
+        for q in (-1, 1):
+            c.save(); c.translate(q * 18 - 12 * d, -34); c.rotate(q * 9 - 14 * d + w); c.drawOval(oval(0, -44, 15, 52), fill(ink)); c.restore()
+    elif kind == 'deer':
+        for q in (-1, 1):
+            c.save(); c.translate(q * 20 - 8 * d, -34); c.scale(q, 1)
+            for a, b, e in (((0, 0), (10, -40), (34, -78)), ((10, -34), (30, -40), (46, -38)), ((16, -52), (8, -72), (4, -88))):
+                c.drawPath(skia.Path().moveTo(*a).quadTo(*b, *e), line(ink, 11))
+            c.restore()
+    if side:
+        n = dict(cat=(56, 14, 16, 13), fox=(74, 20, 0, 0), bear=(54, 16, 22, 18), rabbit=(48, 14, 18, 16), deer=(62, 18, 20, 16))[kind]
+        if kind == 'fox':
+            c.drawPath(poly((10, -26), (84, 18), (14, 38)), _soft(ink, 6))
+        else:
+            c.drawOval(oval(*n), fill(ink))
+    elif kind in ('fox', 'deer'):
+        c.drawPath(poly((-34, 10), (0, 58), (34, 10)), _soft(ink, 8))
+
+
+def crown(c, ink, t):
+    """主角头上的耳朵、天线或头发，给道具里单独画的头用。"""
+    if ME.get('kind'):
+        _creature(c, ME['kind'], ink, t, 0)
+    elif ME.get('hair'):
+        _hair(c, ME['hair'], ink, t, 0, False)
+
+
+def _scarf(c, at, ink, t, front):
+    """围巾：脖子上一圈，一条尾巴飘在身后（侧面）或垂在胸前（正面）。"""
+    x, y = at; s = 9 * SIN(t * 3.4)
+    tail = smooth([(x, y - 22), (x - 60, y - 14 + s * .4), (x - 118, y + 8 - s)]) if front < 0 else smooth([(x + 26, y - 14), (x + 34, y + 30), (x + 30 + s * .5, y + 78)])
+    c.drawPath(tail, line(K, 40)); c.drawPath(tail, line(ink, 26))
+    c.drawLine(x - 30, y - 22, x + 30, y - 22, line(K, 46)); c.drawLine(x - 30, y - 22, x + 30, y - 22, line(ink, 30))
+
+
+HAIR = ('pony', 'long', 'bob', 'bun', 'buns', 'afro', 'curls', 'spiky', 'quiff', 'braid', 'beanie', 'cap', 'mohawk')
+
+
+def _hair(c, kind, ink, t, side, front):
+    """头发和帽子的剪影。front 为真时画盖在头上的黑色细缝，否则画头后面的外形。侧面时脸朝右。"""
+    w = 7 * SIN(t * 3)
+    if front:
+        if kind in ('beanie', 'cap'):
+            c.drawPath(smooth([(-R - 6, -14), (0, -22), (R + 6, -14)]) if kind == 'beanie' else smooth([(-R - 4, -12), (0, -20), (R + 4, -14)]), line(K, 8))
+            if kind == 'cap':
+                c.drawPath(skia.Path().moveTo(6, -26).lineTo(R + 40, -20).quadTo(R + 48, -12, R + 38, -8).lineTo(10, -12).close(), fill(ink))
+        elif kind in ('bob', 'long'):                # 脸的轮廓：一圈黑缝，头顶留空和头发连成一片
+            c.drawArc(oval(9 if side else 0, 4, 35, 37), -52 if side else -28, 262 if side else 236, False, line(K, 7))
+        return
+    if kind == 'pony':
+        c.drawPath(skia.Path().moveTo(-20, -36).cubicTo(-84, -64, -100, 10 + w, -92, 62 + w).cubicTo(-66, 44 + w, -52, 10, -30, 4).close(), fill(ink))
+    elif kind == 'braid':
+        for i in range(5):
+            c.drawCircle(-44 - i * 9, -4 + i * 27 + w * i / 4, 19 - i * 2, fill(ink))
+    elif kind in ('long', 'bob'):
+        low = 98 if kind == 'long' else 46
+        q = ((-20, -56), (20, -56), (58, -22), (60, 20), (68, low), (34, low + 4), (22, 44), (-22, 44), (-34, low + 4), (-68, low), (-60, 20), (-58, -22)) if not side else ((-14, -56), (22, -54), (46, -28), (20, 20), (0, 40), (-14 + w, low), (-70 + w, low + 4), (-60, 20), (-56, -22))
+        p = poly(*q); pen = _soft(K, 26); hair = _soft(ink, 12)
+        for h in (pen, hair):
+            h.setPathEffect(skia.CornerPathEffect.Make(26)); c.drawPath(p, h)
+    elif kind == 'bun':
+        c.drawCircle(-34 if side else 0, -R - (6 if side else 16), 24, fill(ink))
+    elif kind == 'buns':
+        for d in (-1, 1):
+            c.drawCircle(d * 40 - (10 if side else 0), -R + 2, 25, fill(ink))
+    elif kind in ('afro', 'curls'):
+        a0, r, q = (118, 42, 34) if kind == 'afro' else (82, 40, 20)
+        for i in range(9):
+            a = math.radians(-a0 + i * a0 / 4 - (18 if side else 0)); c.drawCircle(SIN(a) * r * 1.12, -8 - math.cos(a) * r * 1.12, q, fill(ink))
+    elif kind == 'spiky':
+        for i, a in enumerate((-78, -46, -16, 16, 46)):
+            c.save(); c.rotate(a - (14 if side else 0)); c.drawPath(poly((-20, -34), (2, -82 - 6 * (i % 2)), (20, -34)), _soft(ink, 6)); c.restore()
+    elif kind == 'mohawk':
+        for i in range(6):
+            a = math.radians((-70 if side else -30) + i * (24 if side else 12)); c.drawLine(SIN(a) * 34, -math.cos(a) * 34, SIN(a) * 74, -math.cos(a) * 74, line(ink, 20))
+    elif kind == 'quiff':
+        c.drawPath(skia.Path().moveTo(-44, -20).cubicTo(-52, -78, 20, -96, 62, -72).cubicTo(58, -50, 50, -40, 40, -22).close(), _soft(ink, 6))
+    elif kind == 'beanie':
+        c.drawPath(skia.Path().moveTo(-R - 4, -16).cubicTo(-R - 6, -84, R + 6, -84, R + 4, -16).close(), _soft(ink, 4)); c.drawCircle(0, -76, 14, fill(ink))
+    elif kind == 'cap':
+        c.drawPath(skia.Path().moveTo(-R - 2, -14).cubicTo(-R - 2, -72, R + 2, -72, R + 2, -14).close(), _soft(ink, 4))
+
+
+def _head(c, at, tilt, ink, look, face, t, hair='', side=0, kind='', big=1):
     c.save(); c.translate(*at); c.rotate(tilt)
+    if big != 1:
+        c.translate(0, -R * (big - 1) * .8); c.scale(big, big)
+    if kind and look != 'smiley':
+        c.drawCircle(0, 0, R + GAP, fill(K)); _creature(c, kind, ink, t, side)
+        if kind in ANIMALS:
+            c.drawCircle(0, 0, R, fill(ink))
+        if look == 'hat':
+            c.drawPath(poly((-26, -38), (-20, -76), (22, -76), (28, -38)), _soft(ink, 8)); c.drawLine(-58, -36, 62, -36, line(K, 20)); c.drawLine(-58, -38, 62, -38, line(ink, 12))
+        elif look == 'dress':                                    # 头上的蝴蝶结
+            for q in (-1, 1):
+                p = poly((-4, -46), (-4 + q * 34, -64), (-4 + q * 34, -30)); c.drawPath(p, line(K, 12)); c.drawPath(p, _soft(ink, 4))
+        blink = .12 if t % 3.7 < .12 else 1
+        if face == 'laugh':
+            c.drawPath(skia.Path().moveTo(-22, 8).quadTo(4, 22, 30, 4).quadTo(20, 34, 3, 33).quadTo(-16, 30, -22, 8).close(), fill(K))
+        if kind == 'screen':
+            c.drawRRect(rr(-42, -34, 42, 30, 8), fill(K))
+        for x in ((16,) if side and kind in ANIMALS else (-6, 28) if side else (-17, 17)):
+            if kind in ROBOTS:
+                c.drawRRect(rr(x - 8, -10 - 12 * blink, x + 8, -10 + 12 * blink, 4), fill(ink if kind == 'screen' else K))
+            else:
+                c.drawOval(oval(x, -8, 6.5, 9 * blink), fill(K))
+        c.restore()
+        return
+    hair = '' if look in ('hat', 'dress', 'smiley') else hair
+    if hair not in ('', 'long', 'bob'):
+        c.drawCircle(0, 0, R + GAP, fill(K))
+    if hair:
+        _hair(c, hair, ink, t, side, False)
     if look == 'dress':
         w = 7 * SIN(t * 3)
         c.drawPath(skia.Path().moveTo(-30, -20).cubicTo(-82, -26, -84, 26 + w, -112, 40 + w).cubicTo(-76, 60 + w, -44, 40, -28, 12).close(), fill(ink))
-    c.drawCircle(0, 0, R + GAP, fill(K))
+    if not hair:
+        c.drawCircle(0, 0, R + GAP, fill(K))
     if look == 'smiley':
         c.drawCircle(0, 0, R - 3, line(ink, 7))
     else:
@@ -286,6 +496,8 @@ def _head(c, at, tilt, ink, look, face, t):
         c.drawPath(poly((-34, -30), (-26, -74), (28, -74), (36, -30)), _soft(ink, 8)); c.drawLine(-66, -26, 72, -26, line(K, 20)); c.drawLine(-66, -28, 72, -28, line(ink, 12))
         w = 7 * SIN(t * 3)
         c.drawPath(skia.Path().moveTo(-36, -8).cubicTo(-76, -8, -72, 40 + w, -92, 58 + w).cubicTo(-56, 62 + w, -36, 40, -28, 20).close(), fill(ink))
+    if hair:
+        _hair(c, hair, ink, t, side, True)
     d = ink if look == 'smiley' else K
     if face == 'laugh':
         q = 4 * abs(SIN(t * 17))

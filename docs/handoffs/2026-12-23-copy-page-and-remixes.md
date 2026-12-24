@@ -57,3 +57,10 @@
 - 视频文案 has a tab for hits without a text (`GET /finds?only=silent`), a filter by capture time (`foundDays`), the time of the last run and a link when styles wait. `hits` in the reply of `GET /scripts` carries these numbers.
 - 视频模板 shows the styles that wait for a decision (`GET /finds?only=styles`).
 - Removing a text is enough to remove its hit from the pages: the text's row stays with `deleted_at`, so the daily run never writes it back, and the hit still serves as the example of its style.
+
+## Follow-up: four sets of characters, templates in the order of the data
+
+- Templates 1, 2, 3, 13 and 14 have four `casts` each; the first is the original look, the others change species, scene and colours. `world`, `mirror`, `layout` and `others` in a set are read by the template only. `templates/scene_kit/casts.py` picks the set.
+- A storyboard no longer needs a `cast` for people that the sets dress (`boardProblem` accepts them, and `doubles` for the small figures on a phone screen in template 1).
+- `ink` of template 3 is empty by default: a colour there would override the set.
+- `rank` and `tier` in `registry.js` hold the owner's data ranking of 2026-12-24: main 2, 14, 4; trial 13, 18, 3; paused 1, 5. The template page and the film dialog follow it. A paused template is only offered last; it can still be filmed.

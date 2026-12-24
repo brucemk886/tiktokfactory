@@ -116,3 +116,5 @@ html body.library-page main .lb-open{width:100%;justify-content:flex-start!impor
 .library-page .lb-filters[hidden]{display:none}
 .library-page .lb-silent{display:grid;gap:12px}
 .library-page .lb-styles{margin-bottom:22px}
+.library-page .lb-tier{padding:1px 7px;border-radius:6px;background:var(--lf-brand-soft);color:var(--lf-accent-hover);font-weight:600}
+.library-page .lb-tier:not([data-tier=main]){background:#eef0f5;color:var(--lf-muted)}
