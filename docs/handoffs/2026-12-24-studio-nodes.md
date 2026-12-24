@@ -14,7 +14,7 @@ See `docs/STUDIO-NODES.md`. Nodes use the worker API with `studioNode: true`; no
 Drawing processes peaked at 79–270 MB each across the seven templates.
 
 ## Unfinished work
-The folder has to be built and tried on Windows.
+The folder was built on the main Windows computer (2.6 GB) and drew a short film offline with `try.mjs`. It has not run on a second computer or against the live factory.
 
 ## Recommended next step
-Deploy, build the folder on the main computer, start it on one other computer and order two films.
+Deploy, copy `D:\ChuPian` from the main computer, start it on one other computer and order two films.

@@ -40,7 +40,7 @@ function smallTorch(python, target) {
   const version = execFileSync(python, ['-c', "from importlib.metadata import version; print(version('torch'))"], { encoding: 'utf8', windowsHide: true }).trim();
   if (!version.includes('+cu')) return '';
   const wanted = `torch==${version.split('+')[0]}+cpu`;
-  const run = spawnSync(python, ['-m', 'pip', 'install', '--no-deps', '--no-compile', '--target', target, wanted, '--index-url', 'https://download.pytorch.org/whl/cpu'], { stdio: 'inherit', windowsHide: true });
+  const run = spawnSync(python, ['-m', 'pip', 'install', '--no-deps', '--no-compile', '--timeout', '60', '--retries', '10', '--target', target, wanted, '--index-url', 'https://download.pytorch.org/whl/cpu'], { stdio: 'inherit', windowsHide: true });
   if (run.status === 0) return target;
   console.log('没下载到小体积的配音库，改用本机的显卡版，文件夹会大 4 GB 左右。');
   return '';
