@@ -4,7 +4,7 @@ import math
 import skia
 
 from ..scene_kit import box, clamp, ease, fill, lerp, line, noise, oval, poly, rr, smooth
-from .figure import ARM, _tube
+from .figure import ARM, _tube, crown
 
 K = '#000000'
 
@@ -126,7 +126,7 @@ def bed(c, ink, t, u, mode='toss'):
     if mode == 'toss':
         k = .5 + .5 * math.sin(t * 2.9)
         q = .5 + .5 * math.sin(t * 2.9 + 2.8)
-        c.save(); c.translate(hx, hy); c.rotate(-80 + 9 * math.sin(t * 4)); c.drawCircle(0, 0, 50, fill(K)); c.drawCircle(0, 0, 43, fill(ink))
+        c.save(); c.translate(hx, hy); c.rotate(-80 + 9 * math.sin(t * 4)); c.drawCircle(0, 0, 50, fill(K)); crown(c, ink, t); c.drawCircle(0, 0, 43, fill(ink))
         for x in (-13, 13):
             c.drawLine(x - 7, -6, x + 7, -6, line(K, 5))
         c.drawPath(skia.Path().moveTo(-10, 18).quadTo(0, 8, 10, 18), line(K, 5)); c.restore()
@@ -136,7 +136,7 @@ def bed(c, ink, t, u, mode='toss'):
         for z in range(2):
             c.drawPath(smooth([(-246 + 58 * math.sin(i * 2.2 + z + noise(i, j + z)), -330 + 40 * math.cos(i * 1.7 + z) * (.5 + noise(i, z))) for i in range(15)]), line(ink, 3.6))
     else:
-        c.drawCircle(hx, hy, 50, fill(K)); c.drawCircle(hx, hy, 43, fill(ink))
+        c.drawCircle(hx, hy, 50, fill(K)); c.save(); c.translate(hx, hy); c.rotate(-80); crown(c, ink, t); c.restore(); c.drawCircle(hx, hy, 43, fill(ink))
         for y in (-12, 10):
             c.drawCircle(hx - 8, hy + y, 4.5, fill(K))
         c.drawPath(skia.Path().moveTo(hx + 16, hy - 8).quadTo(hx + 8, hy, hx + 16, hy + 9), line(K, 5))

@@ -170,16 +170,23 @@ def font(name, size):
     return f
 
 
+MIRROR = [False]
+
+
 def text(c, s, x, y, f, paint, align='center', track=0.0):
     """画一行字，返回宽度。y 是基线。"""
     w = f.measureText(s) + track * max(0, len(s) - 1)
     x -= {'left': 0, 'center': w / 2, 'right': w}[align]
+    if MIRROR[0]:                                    # 画面左右对调时，字原地翻回来
+        c.save(); c.translate(2 * x + w, 0); c.scale(-1, 1)
     if track:
         for ch in s:
             c.drawString(ch, x, y, f, paint)
             x += f.measureText(ch) + track
     else:
         c.drawString(s, x, y, f, paint)
+    if MIRROR[0]:
+        c.restore()
     return w
 
 

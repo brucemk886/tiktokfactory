@@ -36,7 +36,7 @@
   "solo": "单人",
   "expert": "专家"
  },
- "cast": "a 薄荷绿高个、b 珊瑚色矮个是默认角色。可改 shape: tall|round，color，top: tuft|leaf|grey|空，outfit:\"coat\" 白大褂加眼镜，scale 大小",
+ "cast": "外形由所选的角色决定，脚本里不用写。a 是高个，b 是矮个，g1、g2 是灰色的背景人物，expert 是穿白大褂的专家。要单独改时可写 shape: tall|round，color，trim 配色，top: tuft|leaf|grey|bunny|cat|bear|antenna|bun|puffs|curls|mohawk|pony|beanie|cap|bow|band|fringe|flower|空，wear: stripes|dots|overall|vest|tie|heart|zigzag|scarf，head: square，blush 腮红颜色，outfit:\"coat\"，scale",
  "eyes": [
   "open",
   "closed",
@@ -118,5 +118,200 @@
   "说到“没有、不是、不要”时，用红叉打在图标上，全片不超过四次。",
   "两个人的关系靠距离表现：亲近用 pairleft 和 pairright，疏远用 farleft 和 farright，走动要写在 do 的 go 里。",
   "讲“你自己”的句子只留一个人偶，用 solo。"
+ ],
+ "casts": [
+  {
+   "id": "mint",
+   "name": "薄荷绿和珊瑚橙",
+   "cast": {
+    "a": {
+     "shape": "tall",
+     "color": "#8FF0D2",
+     "top": "tuft"
+    },
+    "b": {
+     "shape": "round",
+     "color": "#FFA58F",
+     "top": "leaf"
+    },
+    "g1": {
+     "shape": "round",
+     "color": "#8E95AE",
+     "top": ""
+    },
+    "g2": {
+     "shape": "tall",
+     "color": "#A7ADC4",
+     "top": ""
+    },
+    "expert": {
+     "shape": "tall",
+     "color": "#C3B4FF",
+     "top": "grey",
+     "outfit": "coat",
+     "scale": 1.12
+    }
+   }
+  },
+  {
+   "id": "sea",
+   "name": "海底章鱼和刺豚",
+   "world": "sea",
+   "layout": {
+    "cap_y": 735,
+    "icons_up": 0.212,
+    "ground": 1500
+   },
+   "cast": {
+    "a": {
+     "kind": "octo",
+     "color": "#FF7FA8",
+     "trim": "#FFD0DE",
+     "shape": "tall",
+     "top": ""
+    },
+    "b": {
+     "kind": "puffer",
+     "color": "#FFD25C",
+     "trim": "#F08A3C",
+     "shape": "tall",
+     "top": ""
+    },
+    "g1": {
+     "kind": "puffer",
+     "color": "#93A0B8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": ""
+    },
+    "g2": {
+     "kind": "jelly",
+     "color": "#B4C0D8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": ""
+    },
+    "expert": {
+     "kind": "octo",
+     "color": "#A98BFF",
+     "trim": "#E0D2FF",
+     "shape": "tall",
+     "top": "",
+     "glasses": 1,
+     "scale": 1.12
+    }
+   }
+  },
+  {
+   "id": "space",
+   "name": "星球机器人",
+   "world": "space",
+   "mirror": 1,
+   "layout": {
+    "actor": 1.28,
+    "ground": 1590,
+    "icons_up": 0.012
+   },
+   "cast": {
+    "a": {
+     "kind": "tv",
+     "color": "#6FE3D2",
+     "trim": "#FFB347",
+     "shape": "tall",
+     "top": ""
+    },
+    "b": {
+     "kind": "orb",
+     "color": "#FF7E6B",
+     "trim": "#FFE0A0",
+     "shape": "tall",
+     "top": ""
+    },
+    "g1": {
+     "kind": "orb",
+     "color": "#93A0B8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": "",
+     "screen": "#D0D8E8"
+    },
+    "g2": {
+     "kind": "tv",
+     "color": "#A7B2C8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": "",
+     "screen": "#D0D8E8"
+    },
+    "expert": {
+     "kind": "tv",
+     "color": "#E9ECF8",
+     "trim": "#FF6B78",
+     "shape": "tall",
+     "top": "",
+     "glasses": 1,
+     "scale": 1.08,
+     "screen": "#FF9EB0"
+    }
+   }
+  },
+  {
+   "id": "garden",
+   "name": "黄昏花园仙人掌和蘑菇",
+   "world": "garden",
+   "layout": {
+    "actor": 1.36,
+    "ground": 1600,
+    "cap_y": 300,
+    "icons_up": 0.02,
+    "places": {
+     "left": 0.24,
+     "right": 0.75,
+     "pairleft": 0.33,
+     "pairright": 0.67
+    }
+   },
+   "cast": {
+    "a": {
+     "kind": "cactus",
+     "color": "#5CC878",
+     "trim": "#D9603C",
+     "shape": "tall",
+     "top": ""
+    },
+    "b": {
+     "kind": "shroom",
+     "color": "#E5404F",
+     "trim": "#FFFFFF",
+     "shape": "tall",
+     "top": ""
+    },
+    "g1": {
+     "kind": "shroom",
+     "color": "#93A0B8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": ""
+    },
+    "g2": {
+     "kind": "cactus",
+     "color": "#9AA8A8",
+     "trim": "#6B7690",
+     "shape": "tall",
+     "top": "",
+     "flower": "#C8CEDC"
+    },
+    "expert": {
+     "kind": "cactus",
+     "color": "#3FA8A0",
+     "trim": "#8E5AB0",
+     "shape": "tall",
+     "top": "",
+     "flower": "#FFF3DC",
+     "glasses": 1,
+     "scale": 1.1
+    }
+   }
+  }
  ]
 }

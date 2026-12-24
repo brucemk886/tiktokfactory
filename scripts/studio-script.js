@@ -133,6 +133,8 @@ export function boardProblem(board, narration, template) {
     const colors = [board.accent, ...Object.values(board.cast || {}).flatMap((who) => [who?.color, who?.knit])];
     if (!colors.every(isColor)) return '角色颜色应写成 #RRGGBB';
   }
+  // The sets of characters dress these people and their small doubles; anyone else needs an entry in the storyboard's own cast.
+  const dressed = new Set([...Object.keys(template?.casts?.[0]?.cast || {}), ...(template?.doubles || [])]);
   const special = checkFor(template), text = spokenWords(narration).map(plain), said = [];
   for (const [index, shot] of shots.entries()) {
     const where = `第 ${index + 1} 个镜头`;
@@ -153,7 +155,7 @@ export function boardProblem(board, narration, template) {
     if (template?.poses && !special) {
       const known = new Set([...Object.keys(template.poses.turns), ...template.poses.faces, ...template.poses.bodies]);
       for (const member of Array.isArray(shot.cast) ? shot.cast : []) {
-        if (!board.cast?.[member?.who]) return `${where}的人物 ${member?.who} 没有在 cast 里定义`;
+        if (!board.cast?.[member?.who] && !dressed.has(member?.who)) return `${where}的人物 ${member?.who} 没有在 cast 里定义`;
         for (const step of Array.isArray(member.do) ? member.do : []) {
           const strange = String(step?.[1] ?? '').split(/\s+/).find((token) => token && !known.has(token));
           if (strange) return `${where}用了模板没有的动作 ${strange}`;

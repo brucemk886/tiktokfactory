@@ -3,7 +3,7 @@ import math
 
 import skia
 
-from ..scene_kit import box, clamp, dark, ease, fill, fit, font, lerp, light, line, linear, noise, oval, poly, pop, radial, rr, smooth, text, trim
+from ..scene_kit import MIRROR, box, clamp, dark, ease, fill, fit, font, lerp, light, line, linear, noise, oval, poly, pop, radial, rr, smooth, text, trim
 from ..scene_kit.signs import pump as _pump, sign as _sign
 from .people import CAST, INK, ol, person
 from .places import FLOOR, counter as counter_top, obox
@@ -14,6 +14,9 @@ F = 'Montserrat-ExtraBold'
 
 def tag(c, s, M):
     """贴纸标签：text, color, tilt, check。"""
+    if MIRROR[0]:                                    # 画面左右对调时，标签整张翻回来，勾才是正的
+        MIRROR[0] = False; c.save(); c.scale(-1, 1); tag(c, s, M); c.restore(); MIRROR[0] = True
+        return
     f = font(F, s.fs); w = f.measureText(s.text) / 2 + 26 + (24 if s.check else 0); h = s.fs * .86; white = s.color.upper() == '#FFFFFF'
     c.rotate(s.tilt + 1.2 * SIN(s.t * 2 + s.seed)); c.drawRRect(rr(-w + 8, -h + 10, w + 8, h + 10, 14), fill(INK)); obox(c, -w, -h, w, h, 14, s.color, 6)
     text(c, s.text, -24 if s.check else 0, s.fs * .36, f, fill(INK if white or s.dark else '#FFFFFF'))
