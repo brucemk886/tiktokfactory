@@ -1483,9 +1483,46 @@
     showGlobalStatus("没有适配当前玩法、平台和卡片数的可用模板，请调整选题或在视频模板页启用对应模板。", true);
   }
 
+  // Topics ticked for removal.
+  const dropped = new Set();
+  function syncDropped() {
+    for (const id of dropped) if (!state.topics.some((t) => t.id === id)) dropped.delete(id);
+    const shown = filteredTopics();
+    $("#psDrop").hidden = !dropped.size;
+    $("#psDrop").textContent = `批量删除 ${dropped.size} 道`;
+    $("#psDropAll").checked = shown.length > 0 && shown.every((t) => dropped.has(t.id));
+  }
+  $("#psTopicsList").addEventListener("change", (e) => {
+    const id = e.target.dataset.drop;
+    if (!id) return;
+    if (e.target.checked) dropped.add(id); else dropped.delete(id);
+    syncDropped();
+  });
+  $("#psDropAll").addEventListener("change", (e) => {
+    dropped.clear();
+    if (e.target.checked) filteredTopics().forEach((t) => dropped.add(t.id));
+    renderTopicsList();
+  });
+  $("#psDrop").addEventListener("click", async () => {
+    const ids = [...dropped];
+    if (!confirm(`确认删除选中的 ${ids.length} 道选题？已经出好的视频会保留。`)) return;
+    try {
+      for (let i = 0; i < ids.length; i += 50) await apiFetch("/topics/remove", { method: "POST", body: { ids: ids.slice(i, i + 50) } });
+      state.topics = state.topics.filter((t) => !dropped.has(t.id));
+      if (dropped.has(state.selectedTopicId)) state.selectedTopicId = state.topics[0]?.id || "";
+      dropped.clear();
+      renderAll();
+      refreshLivePreview(false);
+      showGlobalStatus(`已删除 ${ids.length} 道选题`);
+    } catch (err) {
+      showGlobalStatus(err.message, true);
+    }
+  });
+
   function renderTopicsList() {
     const list = filteredTopics();
-    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题 · 勾选后可跨渠道批量创作`;
+    syncDropped();
+    $("#psTopicsCount").textContent = `当前显示 ${list.length} / 共 ${state.topics.length} 道选题`;
     const container = $("#psTopicsList");
     if (!list.length) {
       container.innerHTML = `<div class="ps-subtle-line" style="padding:28px;text-align:center;grid-column:1/-1">暂无匹配选题，可切换筛选条件或点击右上角「✨ AI 批量出题」/「＋ 新增选题」。</div>`;
@@ -1508,6 +1545,7 @@
       return `
         <article class="ps-topic-card${selected ? " is-selected" : ""}" data-topic-id="${esc(topic.id)}">
           <div class="ps-topic-top">
+            <input type="checkbox" class="ps-drop" data-drop="${esc(topic.id)}" aria-label="选择删除 ${esc(topic.title)}" ${dropped.has(topic.id) ? "checked" : ""}>
             ${workflow.checkbox(topic)}
             <div class="ps-topic-titles">
               <strong>${esc(topic.title)}</strong>

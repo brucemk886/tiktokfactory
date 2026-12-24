@@ -277,6 +277,49 @@ function publishCaption(row) {
   return (row.caption || `${row.title}\n\n#psychology #psychologyfacts #relationships #selfgrowth`).slice(0, 2000);
 }
 
+const hiddenTemplates = async (db, owner) => new Set((await q(db, 'SELECT template FROM psychology_studio_hidden_templates WHERE owner_id=?', owner).all()).results.map((row) => row.template));
+
+/** Takes a template off the list, or puts it back. Films already ordered or made are not touched. */
+async function hideTemplate(db, owner, id, hidden) {
+  check(templateFor(id), '没有这个模板', 404);
+  check(typeof hidden === 'boolean', 'hidden 只能是 true 或 false');
+  const stamp = Date.now();
+  await db.batch(hidden ? [
+    q(db, 'INSERT OR IGNORE INTO psychology_studio_hidden_templates(owner_id,template,hidden_at) VALUES(?,?,?)', owner, id, stamp),
+    q(db, "UPDATE psychology_studio_board_tasks SET status='failed',message='模板已移除',updated_at=? WHERE owner_id=? AND template=? AND status IN ('waiting','writing')", stamp, owner, id),
+  ] : [q(db, 'DELETE FROM psychology_studio_hidden_templates WHERE owner_id=? AND template=?', owner, id)]);
+  return json({ ok: true });
+}
+
+/** Removes texts and withdraws what still waits for them. Films stay, and so do the numbers of what was published. */
+async function removeScripts(db, owner, ids) {
+  const stamp = Date.now(), marks = ids.map(() => '?').join(',');
+  const { results } = await q(db, `SELECT job_id FROM psychology_studio_renders WHERE owner_id=? AND script_id IN (${marks}) AND status='queued'`, owner, ...ids).all();
+  for (const render of results) await cancelJob(db, render.job_id);
+  const done = await db.batch([
+    q(db, `UPDATE psychology_studio_scripts SET deleted_at=?,revision=revision+1 WHERE owner_id=? AND id IN (${marks}) AND deleted_at=0`, stamp, owner, ...ids),
+    q(db, `UPDATE psychology_studio_renders SET status='cancelled',message='文案已删除',updated_at=? WHERE owner_id=? AND script_id IN (${marks}) AND status='queued'`, stamp, owner, ...ids),
+    ...['remixes', 'board_tasks'].map((name) => q(db, `UPDATE psychology_studio_${name} SET status='failed',message='文案已删除',updated_at=? WHERE owner_id=? AND script_id IN (${marks}) AND status IN ('waiting','writing')`, stamp, owner, ...ids)),
+  ]);
+  return done[0].meta.changes;
+}
+
+/** Up to 50 ids of a removal. */
+function chosenIds(value) {
+  const ids = [...new Set(Array.isArray(value) ? value.map(String) : [])];
+  check(ids.length >= 1 && ids.length <= 50, '每次选择 1–50 条');
+  return ids;
+}
+
+/** Removes hits from the monitor, with their texts in the copy library when asked. */
+async function removeFinds(db, owner, body) {
+  const ids = chosenIds(body.externalIds), marks = ids.map(() => '?').join(',');
+  const { results } = await q(db, `SELECT script_id FROM psychology_studio_finds WHERE owner_id=? AND external_id IN (${marks}) AND script_id<>''`, owner, ...ids).all();
+  const done = await q(db, `UPDATE psychology_studio_finds SET deleted_at=? WHERE owner_id=? AND external_id IN (${marks}) AND deleted_at=0`, Date.now(), owner, ...ids).run();
+  const scripts = body.scripts === true && results.length ? await removeScripts(db, owner, results.map((row) => row.script_id)) : 0;
+  return json({ ok: true, removed: done.meta.changes, scripts });
+}
+
 /** Chooses the characters of a film: the ones asked for, else those that this template has not shown for the longest time. */
 function lookPicker(db, owner) {
   const used = new Map();
@@ -299,10 +342,11 @@ export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
   check(items.length >= 1 && items.length <= 20, '每次选择 1–20 条文案');
   await videoHitUser(db, user); // Finished videos go into the publishing library.
-  const plans = [], waits = [], pickLook = lookPicker(db, user.id);
+  const plans = [], waits = [], pickLook = lookPicker(db, user.id), hidden = await hiddenTemplates(db, user.id);
   for (const item of items) {
     const row = await scriptRow(db, String(item?.scriptId || ''), user.id), template = templateFor(item.template);
     check(usable(template), '这个模板还在制作中，暂时不能出片');
+    check(!hidden.has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
     const ratios = [...new Set(Array.isArray(item.ratios) ? item.ratios : [])];
     check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
     const asked = String(item.look || '');
@@ -363,6 +407,12 @@ async function importFinds(env, user, body) {
       check(!style || (!template && /^[a-z0-9][a-z0-9-]{1,59}$/.test(style.key) && line(style.name, 60)), 'style 需要英文短名 key 和中文名 name，且不能同时填 template');
       const stamp = Date.now(), mediaId = await ownMedia(db, String(item.mediaId || ''), user.id), statements = [];
       const old = await q(db, 'SELECT * FROM psychology_studio_finds WHERE owner_id=? AND external_id=?', user.id, externalId).first();
+      const numbers = JSON.stringify(Object.fromEntries(STATS.map((key) => [key, count(item[key])])));
+      if (old?.deleted_at) { // Removed by the owner: only the numbers of a kept text go on.
+        await q(db, 'UPDATE psychology_studio_finds SET stats_json=?,updated_at=? WHERE owner_id=? AND external_id=?', numbers, stamp, user.id, externalId).run();
+        results.push({ externalId, ok: true, created: false, removed: true, scriptId: '' });
+        continue;
+      }
       const narration = line(item.transcript, 12000), sourceRef = `find:${externalId}`;
       let scriptId = old?.script_id || '';
       if (narration) {
@@ -383,7 +433,7 @@ async function importFinds(env, user, body) {
       statements.push(q(db, `INSERT INTO psychology_studio_finds(owner_id,external_id,video_url,title,account_name,stats_json,reason,template,style_key,media_id,script_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(owner_id,external_id) DO UPDATE SET video_url=excluded.video_url,title=excluded.title,account_name=excluded.account_name,stats_json=excluded.stats_json,reason=excluded.reason,template=excluded.template,style_key=excluded.style_key,
         media_id=CASE WHEN excluded.media_id<>'' THEN excluded.media_id ELSE media_id END,script_id=excluded.script_id,updated_at=excluded.updated_at`,
-        user.id, externalId, videoUrl, line(item.title, 300), line(item.accountName, 120), JSON.stringify(Object.fromEntries(STATS.map((key) => [key, count(item[key])]))), line(item.reason, 400), template, style?.key || '', mediaId, scriptId, stamp, stamp));
+        user.id, externalId, videoUrl, line(item.title, 300), line(item.accountName, 120), numbers, line(item.reason, 400), template, style?.key || '', mediaId, scriptId, stamp, stamp));
       await db.batch(statements);
       results.push({ externalId, ok: true, created: !old, scriptId });
     } catch (error) {
@@ -398,7 +448,7 @@ async function listFinds(db, owner, url) {
   const from = count(url.searchParams.get('from')), to = count(url.searchParams.get('to')) || 8.64e15;
   const [finds, styles, last] = await Promise.all([
     q(db, `SELECT f.*,s.status script_status,s.deleted_at script_deleted FROM psychology_studio_finds f LEFT JOIN psychology_studio_scripts s ON s.id=f.script_id
-      WHERE f.owner_id=? AND ((f.created_at>=? AND f.created_at<?) OR f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending')) ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to, owner).all(),
+      WHERE f.owner_id=? AND f.deleted_at=0 AND ((f.created_at>=? AND f.created_at<?) OR f.style_key IN (SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending')) ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to, owner).all(),
     q(db, 'SELECT * FROM psychology_studio_styles WHERE owner_id=? ORDER BY created_at DESC LIMIT 200', owner).all(),
     q(db, 'SELECT MAX(updated_at) at FROM psychology_studio_finds WHERE owner_id=?', owner).first(),
   ]);
@@ -467,13 +517,14 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
   if (get && sub === '/templates') {
-    const [styles, made] = await Promise.all([
+    const [styles, made, hidden] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
       q(db, "SELECT template_id,ratio,video_asset_id,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio", user.id).all(),
+      hiddenTemplates(db, user.id),
     ]);
     return json({
       voices: VOICES, aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
-      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, ready: Boolean(sample),
+      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });
@@ -511,6 +562,10 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     return json({ id }, 201);
   }
   if (method === 'POST' && sub === '/renders') return startRenders(env, user, body);
+  if (method === 'POST' && sub === '/finds/remove') return removeFinds(db, user.id, body);
+  if (method === 'POST' && sub === '/scripts/remove') return json({ ok: true, removed: await removeScripts(db, user.id, chosenIds(body.ids)) });
+  const shelf = sub.match(/^\/templates\/([a-z0-9-]{2,60})$/);
+  if (shelf && method === 'POST') return hideTemplate(db, user.id, shelf[1], body.hidden);
   if (method === 'POST' && sub === '/finds') return importFinds(env, user, body);
   const style = sub.match(/^\/styles\/([a-z0-9-]{2,60})$/);
   if (style && method === 'POST') {
@@ -538,14 +593,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   check(body.revision === row.revision, '其他页面已更新，请刷新后重试', 409);
   if (one[2] === 'remove' && method === 'POST') {
-    const { results } = await q(db, "SELECT job_id FROM psychology_studio_renders WHERE script_id=? AND status='queued'", row.id).all();
-    for (const render of results) await cancelJob(db, render.job_id);
-    await db.batch([
-      q(db, "UPDATE psychology_studio_renders SET status='cancelled',message='文案已删除',updated_at=? WHERE script_id=? AND status='queued'", stamp, row.id),
-      q(db, "UPDATE psychology_studio_remixes SET status='failed',message='文案已删除',updated_at=? WHERE script_id=? AND status IN ('waiting','writing')", stamp, row.id),
-      q(db, "UPDATE psychology_studio_board_tasks SET status='failed',message='文案已删除',updated_at=? WHERE script_id=? AND status IN ('waiting','writing')", stamp, row.id),
-      q(db, 'UPDATE psychology_studio_scripts SET deleted_at=?,revision=revision+1 WHERE id=?', stamp, row.id),
-    ]);
+    await removeScripts(db, user.id, [row.id]);
     return json({ ok: true });
   }
   check(!one[2] && method === 'PATCH', '不支持此操作', 405);

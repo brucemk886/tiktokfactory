@@ -41,3 +41,12 @@
 ## Follow-up: capture time and plays per day
 
 - The copy table shows when a hit was captured (`foundAt`, marked 新 on that day) under its publish time, and has a column 日均播放 (`dailyPlays`): plays divided by the days between publication and the monitor's latest look, at least one day. Sort keys: `daily`, `found`.
+
+## Follow-up: removing things
+
+- All four pages remove one entry or several, after a confirmation. Films, publish records and their numbers always stay.
+- Copy: `POST /scripts/remove { ids }`. Queued films of the text are cancelled, open remix and storyboard tasks are withdrawn.
+- Hits: `POST /finds/remove { externalIds, scripts }`; `scripts: true` removes the texts too. A removed hit keeps its row with `deleted_at`, so `/finds` does not bring it back and only refreshes its numbers (`removed: true` in the result).
+- Templates: `POST /templates/:id { hidden }` takes one off the list and puts it back. Ordering a film in it is refused meanwhile; earlier orders go on. Deleting a style that waits to be made sets its decision to `ignore`.
+- Topics: `POST /api/psychology-studio/topics/remove { ids }`.
+- Migration `0114_studio_removal.sql`.

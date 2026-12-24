@@ -1082,6 +1082,14 @@ export async function handlePsychologyStudio(request, env, url, session) {
     return json({ ok: true, topic: formatTopicRow(saved) }, 201);
   }
 
+  // Delete several topics
+  if (method === 'POST' && sub === '/topics/remove') {
+    const body = await readJson(request), ids = [...new Set(Array.isArray(body.ids) ? body.ids.map(String) : [])];
+    check(ids.length >= 1 && ids.length <= 50, '每次选择 1–50 道选题');
+    const done = await db.prepare(`UPDATE psychology_studio_topics SET deleted_at = ?, updated_at = ? WHERE owner_id = ? AND deleted_at = 0 AND id IN (${ids.map(() => '?').join(',')})`).bind(now(), now(), ownerId, ...ids).run();
+    return json({ ok: true, removed: done.meta.changes });
+  }
+
   // Update / Delete Topic
   const topicMatch = sub.match(/^\/topics\/([^/]+)$/);
   if (topicMatch) {

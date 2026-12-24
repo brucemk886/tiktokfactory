@@ -106,3 +106,8 @@ html body.library-page main .lb-tags button,html body.library-page dialog .lb-ta
 .library-page .lb-orders{display:grid;gap:8px}
 .library-page .lb-order{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:center}
 html body.library-page main .lb-open{width:100%;justify-content:flex-start!important}
+.library-page .lb-table .lb-danger,.library-page .lb-actions .lb-danger,.library-page .lb-batch .lb-danger{color:var(--lf-red)!important}
+.library-page .lb-actions .lb-danger{margin-left:auto}
+.library-page .lb-head>input{margin-top:4px}
+.library-page .lb-gone{display:grid;gap:8px;max-width:520px}
+.library-page .lb-gone p{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 16px;background:#fff;border:1px solid var(--lf-line);border-radius:12px;font-size:13px}
