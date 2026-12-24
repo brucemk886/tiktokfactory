@@ -66,7 +66,8 @@ function scriptProblem(row, words) {
 /** The hit a text came from, with the numbers of the monitor's latest visit. */
 function sourceOf(row) {
   if (!row.find_stats) return null;
-  return { videoUrl: row.find_url, accountName: row.find_account, ...JSON.parse(row.find_stats), checkedAt: row.find_checked };
+  const stats = JSON.parse(row.find_stats), days = Math.max(1, (row.find_checked - stats.publishedAt) / DAY);
+  return { videoUrl: row.find_url, accountName: row.find_account, ...stats, dailyPlays: stats.publishedAt ? Math.round(stats.playCount / days) : null, foundAt: row.find_created, checkedAt: row.find_checked };
 }
 
 /** The newest film that waited for its storyboard. */
@@ -92,7 +93,7 @@ function formatScript(row, boards = [], full = false) {
   };
 }
 
-const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.updated_at find_checked,
+const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.created_at find_created,f.updated_at find_checked,
   (SELECT title FROM psychology_studio_scripts o WHERE o.id=s.remix_of) remix_title,
   (SELECT COUNT(*) FROM psychology_studio_scripts n WHERE n.remix_of=s.id AND n.deleted_at=0) remix_count,
   (SELECT status||'|'||message FROM psychology_studio_remixes x WHERE x.script_id=s.id ORDER BY x.created_at DESC LIMIT 1) remix_last,
@@ -418,7 +419,9 @@ const WORDS = "(length(s.narration)-length(replace(s.narration,' ',''))+1)";
 const SPOKEN = `CASE WHEN s.audio_mode='original' AND s.words_json<>'[]' THEN json_extract(s.words_json,'$[#-1].end') ELSE ${WORDS}*0.4/s.speed END`;
 const ORIGINS = { hit: 'f.external_id IS NOT NULL', remix: "s.remix_of<>''", own: "f.external_id IS NULL AND s.remix_of=''" };
 const LENGTHS = { short: [0, 60], medium: [60, 120], long: [120, 1e9] };
-const SORTS = { plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
+/** Plays per day between the publication and the monitor's latest look; a video younger than a day counts as one day. */
+const DAILY = `CASE WHEN ${HIT('publishedAt')}>0 THEN ${HIT('playCount')}/max(1.0,(f.updated_at-${HIT('publishedAt')})/${DAY}.0) END`;
+const SORTS = { daily: `${DAILY} DESC`, found: 'f.created_at DESC', plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
 const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.status IN (${states}))`;
 const WAITS = "EXISTS(SELECT 1 FROM psychology_studio_board_tasks b WHERE b.script_id=s.id AND b.status IN ('waiting','writing'))";
 const FILM_STATES = { none: `NOT ${FILMED("'queued','running','done'")} AND NOT ${WAITS}`, busy: `(${FILMED("'queued','running'")} OR ${WAITS})`, done: FILMED("'done'") };

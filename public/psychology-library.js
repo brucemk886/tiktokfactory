@@ -19,6 +19,7 @@
   const options = (rows, current) => rows.map(([id, label]) => `<option value="${esc(id)}" ${id === current ? 'selected' : ''}>${esc(label)}</option>`).join('');
   const number = (n) => (n >= 10000 ? `${+(n / 10000).toFixed(1)} 万` : String(n));
   const when = (stamp) => { const d = new Date(stamp), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const isToday = (stamp) => new Date(stamp).toDateString() === new Date().toDateString();
   /** Numbers of an original video, with a link to it. */
   const stats = (v) => `<dl class="lb-stats">${[['播放', v.playCount], ['点赞', v.likeCount], ['评论', v.commentCount], ['分享', v.shareCount]].map(([name, n]) => `<div><dt>${name}</dt><dd>${number(n)}</dd></div>`).join('')}
     <div><dt>发布时间</dt><dd>${v.publishedAt ? when(v.publishedAt) : '未知'}</dd></div><div><dt>账号</dt><dd>${esc(v.accountName ? '@' + v.accountName.replace(/^@/, '') : '未知')}</dd></div><a href="${esc(v.videoUrl)}" target="_blank" rel="noreferrer">看原视频</a></dl>`;
@@ -65,7 +66,7 @@
 
   // ---- Copy library ----
   const picked = new Set();
-  const PAGE = 10, SORT = { plays: '播放', likes: '点赞', comments: '评论', shares: '分享', published: '发布时间' };
+  const PAGE = 10, SORT = { plays: '播放', daily: '日均播放', likes: '点赞', comments: '评论', shares: '分享', published: '发布时间', found: '抓取时间' };
   const FILTERS = {
     days: ['发布时间', [['3', '近 3 天'], ['7', '近 7 天'], ['30', '近 30 天']]],
     plays: ['播放量', [['1000000', '100 万以上'], ['2000000', '200 万以上'], ['3000000', '300 万以上'], ['5000000', '500 万以上']]],
@@ -239,8 +240,8 @@
       <td class="lb-main"><button type="button" class="lb-open" data-do="view"><span class="lb-thumb">${s.mediaUrl ? `<video preload="metadata" muted playsinline tabindex="-1" src="${esc(s.mediaUrl)}#t=0.6"></video>` : '<span>无原片</span>'}</span>
         <span class="lb-words"><strong>${esc(s.title)}</strong><span class="lb-excerpt">${esc(s.narration || '（还没有文案）')}</span></span></button>
         <p class="lb-tags">${fit ? `<span class="is-fit">${esc(label(fit))}</span>` : ''}<span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span>${v ? `<a href="${esc(v.videoUrl)}" target="_blank" rel="noreferrer">@${esc(v.accountName.replace(/^@/, ''))} ↗</a>` : s.sourceUrl ? `<a href="${esc(s.sourceUrl)}" target="_blank" rel="noreferrer">原视频 ↗</a>` : ''}${remixTags(s)}</p></td>
-      ${['playCount', 'likeCount', 'commentCount', 'shareCount'].map((key) => `<td class="lb-num">${v ? number(v[key]) : '—'}</td>`).join('')}
-      <td class="lb-date">${v?.publishedAt ? when(v.publishedAt).replace(' ', '<br>') : '—'}</td>
+      ${['playCount', 'dailyPlays', 'likeCount', 'commentCount', 'shareCount'].map((key) => `<td class="lb-num">${v && v[key] !== null ? number(v[key]) : '—'}</td>`).join('')}
+      <td class="lb-date">${v ? `${v.publishedAt ? when(v.publishedAt) : '发布时间未知'}<small>${isToday(v.foundAt) ? '<b>新</b>' : ''}${when(v.foundAt).slice(5)} 抓取</small>` : '—'}</td>
       <td><span class="wf-stage" data-status="${state}">${text}</span></td>
       <td class="lb-do">${mainAction(s)}<button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button></td></tr>`;
   }
@@ -304,10 +305,11 @@
     all('[data-count]', tools).forEach((el) => { el.textContent = page.totals[el.dataset.count]; });
     const spoken = $('[data-filter=language]', tools);
     if (spoken.options.length !== page.languages.length + 1) spoken.innerHTML = options([['', '语言'], ...page.languages.map((id) => [id, language(id)])], filter.language);
-    const head = (key) => `<th class="lb-num" ${filter.sort === key ? 'aria-sort="descending"' : ''}><button type="button" data-sort="${key}">${SORT[key]}<i aria-hidden="true">${filter.sort === key ? '↓' : '↕'}</i></button></th>`;
+    const sorter = (key) => `<button type="button" data-sort="${key}" ${filter.sort === key ? 'class="is-on"' : ''} ${key === 'daily' ? 'title="播放量除以发布到最近一次更新数据的天数"' : ''}>${SORT[key]}<i aria-hidden="true">${filter.sort === key ? '↓' : '↕'}</i></button>`;
+    const head = (...keys) => `<th class="lb-num" ${keys.includes(filter.sort) ? 'aria-sort="descending"' : ''}>${keys.map(sorter).join('<br>')}</th>`;
     const filtered = filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]);
     const html = (work.renders.some((r) => ['queued', 'running'].includes(r.status)) && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
-      + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${Object.keys(SORT).map(head).join('')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
+      + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${['plays', 'daily', 'likes', 'comments', 'shares'].map((key) => head(key)).join('')}${head('published', 'found')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
         : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，爆款监控抓到的文案也会自动放进来。'}</p>`);
     if (html !== shown) list.innerHTML = shown = html; // Unchanged rows keep their loaded pictures.
     batchBar();

@@ -37,3 +37,7 @@
 - `casts` in `template.json` lists the sets: `[{ id, name, cast }]`, the first is the original one. A film carries its set as `look` at the top of the script. Without `casts` nothing changes.
 - `lookPicker` in `studio-library.js` takes the set that the template has not shown for the longest time. Both ratios of one order share it. The film dialog, or `look` in an item of `studio.renders.create`, chooses one by hand; the choice is kept while a film waits for its storyboard (migration `0113_studio_board_task_look.sql`).
 - Storyboard writers are told to leave hair, clothes and colours alone unless the narration demands them.
+
+## Follow-up: capture time and plays per day
+
+- The copy table shows when a hit was captured (`foundAt`, marked 新 on that day) under its publish time, and has a column 日均播放 (`dailyPlays`): plays divided by the days between publication and the monitor's latest look, at least one day. Sort keys: `daily`, `found`.

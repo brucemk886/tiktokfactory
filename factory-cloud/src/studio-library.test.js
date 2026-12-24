@@ -281,6 +281,11 @@ test('the copy library is filtered, sorted and paged', async (t) => {
   const titles = async (query) => (await call('/scripts?' + query)).scripts.map((row) => row.title);
   assert.deepEqual(await titles('sort=plays'), ['Hit 2', 'Hit 1', 'Mine']);
   assert.deepEqual(await titles('sort=likes&form=short'), ['Hit 1', 'Hit 2']);
+  assert.deepEqual(await titles('sort=daily'), ['Hit 1', 'Hit 2', 'Mine'], '1 million in a day beats 3 million in six');
+  assert.equal((await titles('sort=found')).at(-1), 'Mine');
+  const { source } = (await call('/scripts?plays=2000000')).scripts[0];
+  assert.equal(source.dailyPlays, 500000);
+  assert.ok(Date.now() - source.foundAt < 60000);
   assert.deepEqual(await titles('plays=2000000'), ['Hit 2']);
   assert.deepEqual(await titles('days=3'), ['Hit 1']);
   assert.deepEqual(await titles('language=es'), ['Hit 2']);

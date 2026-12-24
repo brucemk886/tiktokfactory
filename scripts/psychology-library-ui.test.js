@@ -79,6 +79,12 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', 'Hit 1');
   assert.deepEqual(await page.$$eval('.lb-words strong', (heads) => heads.map((el) => el.textContent)), ['Hit 2', 'Hit 1'], 'the most played hit comes first');
   await has('250 万');
+  await has('日均播放');
+  assert.equal(await page.$$eval('.lb-date b', (marks) => marks.length), 2, 'both were found today');
+  await press('[data-sort=found]');
+  await page.waitForSelector('[data-sort=found].is-on');
+  await press('[data-sort=plays]');
+  await page.waitForSelector('[data-sort=plays].is-on');
   await shot('copy');
   await press('[data-tab=long]');
   await has('还没有长视频文案');
