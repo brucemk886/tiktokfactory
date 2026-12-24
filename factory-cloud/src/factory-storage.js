@@ -1,4 +1,4 @@
-import { loadFactoryArchiveScope } from "./factory-archive-scope.js";
+import { loadArchiveSyncScope } from "./factory-archive-scope.js";
 import { buildFactoryStorageReport } from "../../scripts/factory-storage-report.js";
 import { errorJson, json, readJson } from "./http.js";
 import { kvGet, kvSet } from "./kv.js";
@@ -23,7 +23,7 @@ export async function handleSignalDeskIntegration(request, env, url) {
   }
   if (request.method === "GET" && url.pathname === "/api/integrations/signal-desk/archive-scope") {
     await requireSignalDeskCaller(request, env);
-    return json({ accountKeys: await loadFactoryArchiveScope(env.DB) });
+    return json({ accountKeys: await loadArchiveSyncScope(env.DB) });
   }
   if (request.method === "POST" && url.pathname === "/api/integrations/signal-desk/archive-accounts") {
     await requireSignalDeskCaller(request, env);

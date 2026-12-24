@@ -1,6 +1,6 @@
 import {reportVideoFactWrite} from './psychology-report-facts.js';
 import { projectReportVideos } from '../../scripts/official-report-videos.js';
-import { loadFactoryArchiveScope } from "./factory-archive-scope.js";
+import { loadArchiveSyncScope, loadFactoryArchiveScope } from "./factory-archive-scope.js";
 import { filterFactoryArchiveAccounts } from "../../scripts/factory-archive-scope.js";
 import {
   accountVideoObjectKey,
@@ -32,7 +32,7 @@ export async function refreshOfficialArchive(env, db, { pagesPerRun = ARCHIVE_RE
     const params = new URLSearchParams({ limit: "20", videosPerAccount: "100" });
     if (cursor) params.set("cursor", cursor);
     const data = await signalDesk(env, db, `/api/integrations/local-factory/archive?${params}`);
-    const accounts = filterFactoryArchiveAccounts(data.accounts, await loadFactoryArchiveScope(db));
+    const accounts = filterFactoryArchiveAccounts(data.accounts, await loadArchiveSyncScope(db));
     if (accounts.length) {
       await upsertOfficialAccounts(env, db, accounts);
       pulled += accounts.length;
@@ -62,7 +62,7 @@ export async function refreshOfficialArchive(env, db, { pagesPerRun = ARCHIVE_RE
 }
 
 export async function applyOfficialArchivePush(env, db, payload = {}) {
-  const accounts = filterFactoryArchiveAccounts(payload.accounts, await loadFactoryArchiveScope(db));
+  const accounts = filterFactoryArchiveAccounts(payload.accounts, await loadArchiveSyncScope(db));
   const deleteAccountKeys = uniqueAccountKeys(payload.deleteAccountKeys);
   if (accounts.length) await upsertOfficialAccounts(env, db, accounts);
   if (deleteAccountKeys.length) await deleteOfficialAccounts(env, db, deleteAccountKeys);

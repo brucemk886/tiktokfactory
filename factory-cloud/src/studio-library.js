@@ -7,6 +7,7 @@ import { KOKORO_VOICES } from '../../scripts/kokoro-voices.js';
 import { boardProblem, spokenWords } from '../../scripts/studio-script.js';
 import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
 import { filmWaiting, studioBoardTasks, waitForBoard, writeBoard } from './studio-boards.js';
+import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
@@ -313,7 +314,7 @@ export async function startRenders(env, user, body) {
     const job = prepareQueuedJob(db, { type: 'psychology-studio-render', title: `${template.name} · ${row.title.slice(0, 40)} (${ratio})`, payload: { renderId: id, importSource: source, spec }, createdBy: user.username });
     statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,percent,message,import_source,created_at,updated_at)
       VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
-      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version }), source, stamp, stamp));
+      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, opening: openingOf(row.narration) }), source, stamp, stamp));
     created.push(id);
   }
   if (statements.length) await db.batch(statements);
@@ -459,6 +460,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
+
+  if (get && sub === '/results') return studioResults(db, user.id, url.searchParams);
 
   if (get && sub === '/remixes') return studioRemixes(db, user.id, 'GET', sub, url.searchParams);
 

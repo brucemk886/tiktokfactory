@@ -8,3 +8,9 @@ export async function loadFactoryArchiveScope(db) {
   // Canonical assignments are authoritative; never revive removed legacy grants.
   return factoryArchiveKeys({ ...store, assignments });
 }
+
+/** Accounts whose numbers are stored: the grouped ones, and any account that published a film of the template library. Reports still show grouped accounts only. */
+export async function loadArchiveSyncScope(db) {
+  const { results } = await db.prepare("SELECT DISTINCT f.account_key FROM psychology_studio_renders r JOIN ops_task_facts f ON f.source=r.video_source_id||':v1' WHERE r.script_id<>'' AND r.video_source_id<>''").all();
+  return [...new Set([...await loadFactoryArchiveScope(db), ...(results || []).map(row => row.account_key).filter(Boolean)])];
+}

@@ -123,6 +123,7 @@ function renderCanonicalSidebars(user, sidebarModules) {
           { ...item, group, id: "psychology-studio-daily", href: "/psychology-studio-daily", label: "爆款监控" },
           { ...item, group, id: "psychology-studio-scripts", href: "/psychology-studio-scripts", label: "视频文案" },
           { ...item, group, id: "psychology-studio-templates", href: "/psychology-studio-templates", label: "视频模板" },
+          { ...item, group, id: "psychology-studio-results", href: "/psychology-studio-results", label: "效果排名" },
           { ...item, group, label: "选题库", href: "/psychology-studio" },
         ];
       }

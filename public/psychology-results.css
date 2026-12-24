@@ -1,0 +1,13 @@
+.results-page .rs-counts{display:flex;gap:10px 36px;flex-wrap:wrap;margin:0 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--lf-line);border-radius:14px}
+.results-page .rs-counts dt{font-size:12px;color:var(--lf-muted)}
+.results-page .rs-counts dd{margin:2px 0 0;font-size:20px;font-weight:600}
+.results-page .lb-table{margin-bottom:12px}
+.results-page .lb-table :is(th,td):first-child{width:auto}
+.results-page .rs-name{min-width:260px;max-width:520px;font-weight:600;line-height:1.5}
+.results-page .rs-name small{display:block;font-weight:400;color:var(--lf-muted)}
+.results-page .rs-advice{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--lf-surface-2);color:var(--lf-muted);font-size:12px;font-weight:600;white-space:nowrap}
+.results-page .rs-advice[data-advice=grow]{background:#e3f5ea;color:#12703c}
+.results-page .rs-advice[data-advice=stop]{background:#fdeceb;color:#b3261e}
+.results-page .rs-advice[data-advice=keep]{background:#e8effd;color:#1f4fbf}
+.results-page .rs-help{margin:0 0 26px;font-size:13px;line-height:1.7;color:var(--lf-muted)}
+.results-page h2{margin:0 0 10px;font-size:16px}
