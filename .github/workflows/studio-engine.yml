@@ -1,0 +1,36 @@
+# The films are drawn on Windows, so their engine is tested there: the fast skia, the drawing processes and one whole film.
+name: Studio engine on Windows
+
+on:
+  pull_request:
+    paths: ['studio-engine/**', '.github/workflows/studio-engine.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q -r studio-engine/requirements.txt && choco install ffmpeg -y --no-progress | tail -n 2
+      - run: python -m unittest discover -s studio-engine/tests
+      - name: The fast skia is used
+        working-directory: studio-engine
+        run: python -c "from core import fast_skia; fast_skia.use(); import skia; print(skia.__file__, skia.__version__); assert skia.__version__ == fast_skia.VERSION"
+      - name: Draw a film
+        working-directory: studio-engine
+        run: |
+          sample=templates/doll_icons/sample
+          seconds=$(python -c "import json; print(json.load(open('$sample.words.json', encoding='utf-8'))[-1]['end'] + 1)")
+          ffmpeg -v error -f lavfi -i anullsrc -t "$seconds" silence.wav
+          time python render.py --script $sample.json --words $sample.words.json --audio silence.wav --out film.mp4 --jobs 4 | tail -n 1
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames film.mp4
