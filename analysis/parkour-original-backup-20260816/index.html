@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>方块跑酷模拟器</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="panel" class="panel">
+        <h1>方块跑酷模拟器</h1>
+        <p class="sub">本地桌面版 · 竖屏 Reddit / Shorts 背景</p>
+
+        <label>场景</label>
+        <select id="theme">
+          <option value="tour">全部循环（推荐）</option>
+          <option value="village">村庄草地</option>
+          <option value="library">木质书房</option>
+          <option value="canyon">砂岩峡谷</option>
+          <option value="cave">洞穴熔岩</option>
+          <option value="checker">红白棋盘墙</option>
+          <option value="honey">蜂巢矿洞</option>
+          <option value="sunset">黄昏高塔</option>
+        </select>
+
+        <label>模式</label>
+        <select id="mode">
+          <option value="auto">自动跑酷（适合录制）</option>
+          <option value="manual">手动游玩 WASD + 空格</option>
+        </select>
+
+        <label>画幅</label>
+        <select id="aspect">
+          <option value="vertical">竖屏 9:16</option>
+          <option value="landscape">横屏 16:9</option>
+        </select>
+
+        <label>分辨率</label>
+        <select id="resolution">
+          <option value="720">720 × 1280</option>
+          <option value="1080">1080 × 1920</option>
+        </select>
+
+        <label>录制时长</label>
+        <select id="duration">
+          <option value="30">30 秒</option>
+          <option value="60" selected>1 分钟</option>
+          <option value="120">2 分钟</option>
+          <option value="180">3 分钟</option>
+          <option value="0">手动停止</option>
+        </select>
+
+        <label>种子</label>
+        <input id="seed" type="text" value="reddit" />
+
+        <label class="check">
+          <input id="showCard" type="checkbox" />
+          显示 Reddit 卡片
+        </label>
+
+        <label>卡片标题</label>
+        <input id="cardTitle" type="text" value="r/AskReddit" />
+
+        <label>卡片正文</label>
+        <textarea id="cardBody" rows="3">What's a secret you'll never tell anyone?</textarea>
+
+        <div class="actions">
+          <button id="btnStart" class="primary">开始</button>
+          <button id="btnRecord" class="accent">开始并录制</button>
+        </div>
+        <button id="btnHalt" class="danger">停止</button>
+        <button id="btnFolder" class="ghost">打开视频文件夹</button>
+        <p id="status" class="status"></p>
+      </aside>
+
+      <main class="stage">
+        <div id="phone" class="phone">
+          <canvas id="view"></canvas>
+          <div id="redditCard" class="reddit-card hidden">
+            <div class="reddit-head">
+              <span class="snoo"></span>
+              <span id="cardTitleView">r/AskReddit</span>
+            </div>
+            <p id="cardBodyView">What's a secret you'll never tell anyone?</p>
+            <div class="reddit-meta">
+              <span>▲ 3.4k</span>
+              <span>💬 2.1k</span>
+              <span>↗ Share</span>
+            </div>
+          </div>
+          <div id="hint" class="hint hidden">点击画面锁定鼠标 · ESC 解锁</div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

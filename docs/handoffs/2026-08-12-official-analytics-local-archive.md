@@ -5,7 +5,7 @@
 - Added an admin-only Local Factory page at `/official-analytics`.
 - Added a daily 08:30 Asia/Shanghai archive job.
 - The archive stores indexed SQLite history under `<workDir>/official-tiktok-history/official-history.sqlite` and never deletes older dates.
-- With the current `config.json`, the actual destination is `D:/localcodex/work/official-tiktok-history/official-history.sqlite`.
+- With the current `config.json`, the actual destination is `D:/localfactory-data/work/official-tiktok-history/official-history.sqlite`.
 - Each run archives every authorized account and up to its latest 100 official TikTok videos, preserving complete profile/video payloads for future analysis.
 - Account/day and video/day are separate indexed rows. A same-day rerun upserts the same rows instead of appending duplicates.
 - Existing `YYYY-MM-DD.json` files are imported once on startup and remain untouched as backups; new syncs write SQLite only.
