@@ -1,0 +1,492 @@
+{
+ "id": "iq-level-list",
+ "code": "S22",
+ "name": "等级榜",
+ "description": "上面固定两行大标题，中间一个横的动画窗口，上下是它的虚化延伸；内容一级一级往上走：等级卡、几个场景、软木板钉徽章。适合“你在第几级”“从轻到重”“十个迹象”这类有顺序、有期待感的排行文案。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  25,
+  300
+ ],
+ "options": {
+  "headline": "固定大标题，1–2 行，每行不超过 22 个字符",
+  "part": "可选。第几集，写数字；不写就不显示",
+  "levels": "可选。一共几级（分集时写全部级数），不写就按脚本里出现的最大级",
+  "captions": "false 时不显示逐词字幕"
+ },
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "scene": "场景，见 scenes",
+  "set": "可选。场景参数，比如 stage 的 {x}",
+  "level": "进入新的一级时写 {n:1, name:'THE REPLAY', icon:'music'}，之后的镜头自动沿用，右上角显示 LEVEL n/总数",
+  "people": "人物：id（hero 主角 | friend | third | expert 白大褂 | mom | kid）, pose, mood, x, y（脚，默认 685）, size（默认 1.35）, turn(1 右,-1 左), sit(1 只画腰以上), lie(1 躺在床上), back(1 画在道具后面，比如银幕里), front(1 画在书桌前景之前), at, out, do:[{at, for, 任意属性}]",
+  "props": "道具：kind, x, y（窗口坐标 1080×760）, size, tilt, alpha, back(1 在人后面), at, out, 自己的参数, do:[…]",
+  "camera": "可选。窗口里的镜头 {x, y, zoom, do:[…]}"
+ },
+ "scenes": {
+  "bedroom": "夜里的卧室。躺着的人写 lie:1，x 210, y 470（头在枕头上），被子自动盖住",
+  "study": "夜里的书房，书桌挡住下半身：人写 sit:1, x 500, y 590",
+  "canteen": "餐厅长桌：人写 sit:1, y 610，x 330 和 750",
+  "street": "街上，人站 y 690",
+  "stage": "一束灯光的空房间，scene 里的 x 是灯照的位置",
+  "cinema": "电影院。银幕中心 (540, 267)，道具和人放在银幕上就是电影内容，写 back:1",
+  "classroom": "教室，黑板中心 (795, 225)；坐着的人 sit:1, y 645，x 190/540/890",
+  "office": "白天或傍晚的办公室，书桌同书房",
+  "grid": "蓝图网格，放图表和流程",
+  "vortex": "转圈的漩涡，表现想太多、失控",
+  "wall": "近景用的墙，放大脸 size 2.4–2.8，y 1300 左右",
+  "level": "等级卡，自动画“LEVEL n + 名字”，要写 level",
+  "board": "软木板，自动把讲过的等级一个个钉上去；下面的字默认是等级名，set 里写 text 可以换"
+ },
+ "poses": [
+  "stand",
+  "hips",
+  "cross",
+  "up",
+  "cheer",
+  "shrug",
+  "wave",
+  "point",
+  "hold",
+  "phone",
+  "think",
+  "heads",
+  "slump",
+  "talk",
+  "write",
+  "type",
+  "reach",
+  "walk",
+  "stop",
+  "freeze"
+ ],
+ "moods": [
+  "calm",
+  "happy",
+  "sad",
+  "worried",
+  "wide",
+  "closed",
+  "half",
+  "angry",
+  "talk",
+  "smug",
+  "dizzy"
+ ],
+ "icons": [
+  "heart",
+  "star",
+  "camera",
+  "music",
+  "eye",
+  "gift",
+  "globe",
+  "book",
+  "phone",
+  "clock",
+  "brain",
+  "bolt",
+  "lock",
+  "key",
+  "chat",
+  "cup",
+  "bowl",
+  "moon",
+  "sun",
+  "cloud",
+  "cross",
+  "check",
+  "question",
+  "flame",
+  "cat",
+  "dream",
+  "plane",
+  "bell",
+  "house",
+  "person",
+  "gear",
+  "bandage"
+ ],
+ "props": {
+  "icon": {
+   "about": "一个发光的线条图标；plate 1 放在深色方块里，text 下面的字",
+   "params": {
+    "name": "star",
+    "hue": "",
+    "plate": 0,
+    "text": ""
+   }
+  },
+  "bubble": {
+   "about": "白色对话框，放字或 1–3 个图标；side 1 尾巴在左，-1 在右",
+   "params": {
+    "text": "",
+    "icons": [],
+    "side": 1
+   }
+  },
+  "phone": {
+   "about": "手机聊天，> 开头是自己发的，hot 圈出第几条，typing 1 对方在输入",
+   "params": {
+    "rows": [],
+    "title": "ALEX",
+    "hot": 0,
+    "typing": 0
+   }
+  },
+  "words": {
+   "about": "左右两列浮着的词卡；step 每张隔几秒，spread 离中间多远",
+   "params": {
+    "rows": [],
+    "hue": "",
+    "spread": 250,
+    "step": 0.2
+   }
+  },
+  "todo": {
+   "about": "清单，grow 1 纸往下掉一长截",
+   "params": {
+    "rows": [],
+    "title": "TO DO",
+    "done": 0,
+    "grow": 0.0,
+    "hue": ""
+   }
+  },
+  "gauge": {
+   "about": "仪表盘，value 0–1",
+   "params": {
+    "value": 0.3,
+    "text": ""
+   }
+  },
+  "bars": {
+   "about": "柱子对比",
+   "params": {
+    "rows": [],
+    "values": [],
+    "hot": 0,
+    "hue": ""
+   }
+  },
+  "dominos": {
+   "about": "多米诺，go 0–1 依次倒下，越来越大",
+   "params": {
+    "go": 0.0,
+    "n": 9
+   }
+  },
+  "loop": {
+   "about": "两个箭头转圈，中间一个图标",
+   "params": {
+    "name": "",
+    "speed": 1.0,
+    "hue": "accent"
+   }
+  },
+  "film": {
+   "about": "走动的胶片",
+   "params": {
+    "icons": [
+     "chat",
+     "person",
+     "eye"
+    ],
+    "speed": 1.0,
+    "slant": -6
+   }
+  },
+  "photo": {
+   "about": "记忆照片，icons 是后来画上去的假东西",
+   "params": {
+    "icons": [],
+    "text": "",
+    "step": 0.35
+   }
+  },
+  "paper": {
+   "about": "写字的纸，rows 每行写 step 秒",
+   "params": {
+    "rows": [],
+    "step": 0.7,
+    "pen": 1,
+    "hue": ""
+   }
+  },
+  "fork": {
+   "about": "分岔路的两块牌子",
+   "params": {
+    "rows": [
+     "YES",
+     "NO"
+    ],
+    "hot": 0
+   }
+  },
+  "steps": {
+   "about": "台阶",
+   "params": {
+    "rows": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "climb": 0.0,
+    "hue": ""
+   }
+  },
+  "tag": {
+   "about": "一条色带加字",
+   "params": {
+    "text": "",
+    "hue": "",
+    "scale": 54
+   }
+  },
+  "big": {
+   "about": "发光大字",
+   "params": {
+    "text": "?",
+    "hue": "",
+    "scale": 200
+   }
+  },
+  "thought": {
+   "about": "想法泡",
+   "params": {
+    "name": "",
+    "text": "",
+    "side": 1
+   }
+  },
+  "eye": {
+   "about": "占满窗口的大眼睛",
+   "params": {
+    "look": 0.0,
+    "hue": "accent"
+   }
+  }
+ },
+ "guide": [
+  "顶层必写 headline，两行，第一行说这是什么榜，第二行勾人对号入座；每一级开始的镜头写 level，n 从 1 开始连着数",
+  "第一个镜头直接给最好懂的画面：主角加一个大道具，别放等级卡",
+  "每一级：等级卡（念到 Level X. 名字）→ 2–4 个场景 → 可选软木板；场景不要连着重复",
+  "每 1.2–2 秒换一次画面或让道具变一下；大脸近景每级最多一次",
+  "窗口里的人和道具要大，道具里的字不小于 40",
+  "一个镜头最多 1 个主道具加 1 个小道具"
+ ],
+ "casts": [
+  {
+   "id": "ink",
+   "name": "城市夜景，深色剪影小人",
+   "world": "city",
+   "cast": {
+    "hero": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#2FD0B5",
+     "top": "spike",
+     "hair": "#0F0B26"
+    },
+    "friend": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#FF5A47",
+     "top": "long",
+     "hair": "#2A1730"
+    },
+    "third": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#FFC23D",
+     "top": "afro",
+     "hair": "#0F0B26"
+    },
+    "expert": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#F4F4FA",
+     "coat": 1,
+     "top": "",
+     "glasses": 1
+    },
+    "mom": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#B86BE8",
+     "top": "bun",
+     "hair": "#2A1730"
+    },
+    "kid": {
+     "kind": "human",
+     "skin": "#221B4B",
+     "shirt": "#6FA8FF",
+     "top": "cap",
+     "size": 0.76
+    }
+   }
+  },
+  {
+   "id": "critters",
+   "name": "雪山木屋，小动物",
+   "world": "cabin",
+   "order": 2,
+   "cast": {
+    "hero": {
+     "kind": "critter",
+     "skin": "#E8792F",
+     "muzzle": "#FFF1DC",
+     "ear": "#B9541A",
+     "shirt": "#2F7FD0",
+     "top": "fox"
+    },
+    "friend": {
+     "kind": "critter",
+     "skin": "#8FA0AE",
+     "muzzle": "#EEF3F7",
+     "ear": "#6E7F8D",
+     "shirt": "#E8475A",
+     "top": "rabbit"
+    },
+    "third": {
+     "kind": "critter",
+     "skin": "#6B4630",
+     "muzzle": "#E9C9A0",
+     "ear": "#4D3020",
+     "shirt": "#F5C83B",
+     "top": "bear"
+    },
+    "expert": {
+     "kind": "critter",
+     "skin": "#7A5A48",
+     "muzzle": "#F7E6C6",
+     "ear": "#5B4032",
+     "shirt": "#F4F4FA",
+     "coat": 1,
+     "top": "owl",
+     "glasses": 1
+    },
+    "mom": {
+     "kind": "critter",
+     "skin": "#3B3A46",
+     "muzzle": "#D9D7E6",
+     "ear": "#2A2933",
+     "shirt": "#58B368",
+     "top": "cat"
+    },
+    "kid": {
+     "kind": "critter",
+     "skin": "#D9A066",
+     "muzzle": "#FFF1DC",
+     "ear": "#8A5A33",
+     "shirt": "#7BC4F0",
+     "top": "dog",
+     "size": 0.78
+    }
+   }
+  },
+  {
+   "id": "bots",
+   "name": "太空站，机器人",
+   "world": "station",
+   "order": 5,
+   "cast": {
+    "hero": {
+     "kind": "bot",
+     "skin": "#DDE7EC",
+     "shirt": "#FFC43A",
+     "top": ""
+    },
+    "friend": {
+     "kind": "bot",
+     "skin": "#F3D9DE",
+     "shirt": "#FF6B8A",
+     "top": "dome"
+    },
+    "third": {
+     "kind": "bot",
+     "skin": "#CFE8DC",
+     "shirt": "#4FE0A4",
+     "top": "box"
+    },
+    "expert": {
+     "kind": "bot",
+     "skin": "#FFFFFF",
+     "shirt": "#7CC7FF",
+     "top": "dome",
+     "glasses": 1
+    },
+    "mom": {
+     "kind": "bot",
+     "skin": "#E3D8F5",
+     "shirt": "#B58CFF",
+     "top": ""
+    },
+    "kid": {
+     "kind": "bot",
+     "skin": "#DDE7EC",
+     "shirt": "#FF9F4A",
+     "top": "box",
+     "size": 0.76
+    }
+   }
+  },
+  {
+   "id": "monsters",
+   "name": "日落小镇，小怪物",
+   "world": "dusk",
+   "order": 3,
+   "cast": {
+    "hero": {
+     "kind": "monster",
+     "skin": "#4FB6F0",
+     "shirt": "#FFD84A",
+     "top": "horns"
+    },
+    "friend": {
+     "kind": "monster",
+     "skin": "#8BD450",
+     "shirt": "#8E5BE8",
+     "top": "stalk"
+    },
+    "third": {
+     "kind": "monster",
+     "skin": "#B57BF0",
+     "shirt": "#FF8A3D",
+     "top": "fin",
+     "ear": "#8A4FD0"
+    },
+    "expert": {
+     "kind": "monster",
+     "skin": "#3EC7B0",
+     "shirt": "#F6F4FF",
+     "coat": 1,
+     "top": "fuzz",
+     "eyes": 1
+    },
+    "mom": {
+     "kind": "monster",
+     "skin": "#FF9E6B",
+     "shirt": "#3F8FE0",
+     "top": "fuzz"
+    },
+    "kid": {
+     "kind": "monster",
+     "skin": "#F7D85A",
+     "shirt": "#E8508A",
+     "top": "stalk",
+     "size": 0.78
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,869 @@
+{
+ "schema": "studio-script/1",
+ "template": "iq-level-list",
+ "title": "5 levels of overthinking",
+ "language": "en",
+ "audio": {
+  "mode": "tts",
+  "voice": "am_puck"
+ },
+ "headline": [
+  "5 levels of overthinking",
+  "which one are you?"
+ ],
+ "shots": [
+  {
+   "say": "Everybody overthinks.",
+   "scene": "bedroom",
+   "people": [
+    {
+     "id": "hero",
+     "mood": "wide",
+     "x": 212,
+     "y": 452,
+     "size": 1.25,
+     "lie": 1
+    }
+   ],
+   "props": [
+    {
+     "kind": "thought",
+     "name": "chat",
+     "x": 470,
+     "y": 180,
+     "side": 1,
+     "size": 1.0
+    },
+    {
+     "kind": "thought",
+     "name": "question",
+     "x": 840,
+     "y": 250,
+     "side": 1,
+     "size": 0.85,
+     "at": "@overthinks"
+    }
+   ]
+  },
+  {
+   "say": "But not everybody does it at the same level.",
+   "scene": "grid",
+   "people": [],
+   "props": [
+    {
+     "kind": "steps",
+     "rows": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "y": 400,
+     "size": 1.12,
+     "do": [
+      {
+       "at": "@everybody",
+       "for": 1.2,
+       "climb": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "And by level five, you can't even trust your own memory.",
+   "scene": "stage",
+   "set": {
+    "x": 250
+   },
+   "people": [
+    {
+     "id": "hero",
+     "x": 250,
+     "size": 1.6,
+     "mood": "wide",
+     "pose": "heads"
+    }
+   ],
+   "props": [
+    {
+     "kind": "big",
+     "text": "LEVEL 5",
+     "x": 700,
+     "y": 170,
+     "scale": 150
+    },
+    {
+     "kind": "photo",
+     "icons": [
+      "question",
+      "cloud",
+      "eye"
+     ],
+     "text": "DID THIS HAPPEN?",
+     "x": 720,
+     "y": 450,
+     "size": 0.98,
+     "at": "@trust",
+     "step": 0.3
+    }
+   ]
+  },
+  {
+   "say": "Level one. The replay.",
+   "scene": "level",
+   "level": {
+    "n": 1,
+    "name": "The replay",
+    "icon": "chat"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "You're in bed, and your brain plays back something you said at lunch.",
+   "scene": "bedroom",
+   "people": [
+    {
+     "id": "hero",
+     "mood": "half",
+     "x": 212,
+     "y": 452,
+     "size": 1.25,
+     "lie": 1,
+     "do": [
+      {
+       "at": "@brain",
+       "mood": "wide"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "thought",
+     "name": "brain",
+     "x": 520,
+     "y": 200,
+     "size": 1.1,
+     "at": "@brain",
+     "out": "@something"
+    },
+    {
+     "kind": "film",
+     "icons": [
+      "person",
+      "chat",
+      "bowl",
+      "eye"
+     ],
+     "x": 540,
+     "y": 190,
+     "size": 0.98,
+     "at": "@something",
+     "speed": 1.6
+    }
+   ]
+  },
+  {
+   "say": "Nobody else remembers it.",
+   "scene": "canteen",
+   "people": [
+    {
+     "id": "friend",
+     "x": 330,
+     "y": 630,
+     "sit": 1,
+     "mood": "happy",
+     "pose": "talk"
+    },
+    {
+     "id": "third",
+     "x": 750,
+     "y": 630,
+     "sit": 1,
+     "mood": "happy",
+     "turn": -1,
+     "pose": "hold"
+    }
+   ],
+   "props": [
+    {
+     "kind": "bubble",
+     "icons": [
+      "music",
+      "cat"
+     ],
+     "x": 500,
+     "y": 130,
+     "at": "@else"
+    }
+   ]
+  },
+  {
+   "say": "You remember every word.",
+   "scene": "wall",
+   "people": [
+    {
+     "id": "hero",
+     "x": 540,
+     "y": 1230,
+     "size": 2.7,
+     "mood": "worried",
+     "do": [
+      {
+       "at": "@every",
+       "mood": "wide"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "words",
+     "rows": [
+      "UM...",
+      "YOU TOO!",
+      "OH NO",
+      "WHY?"
+     ],
+     "y": 330,
+     "spread": 350,
+     "step": 0.16,
+     "at": "@remember-0.1"
+    }
+   ]
+  },
+  {
+   "say": "Level two. The text.",
+   "scene": "level",
+   "level": {
+    "n": 2,
+    "name": "The text",
+    "icon": "phone"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "They reply with okay. With a period.",
+   "scene": "street",
+   "people": [
+    {
+     "id": "hero",
+     "x": 300,
+     "y": 700,
+     "size": 1.65,
+     "pose": "phone",
+     "mood": "calm",
+     "do": [
+      {
+       "at": "@period",
+       "mood": "wide"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "phone",
+     "title": "ALEX",
+     "rows": [
+      ">hey!!",
+      ">dinner at 7?",
+      ">can't wait",
+      "okay."
+     ],
+     "x": 720,
+     "y": 388,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@period",
+       "hot": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "You read it nine times, looking for the hidden meaning.",
+   "scene": "grid",
+   "people": [
+    {
+     "id": "expert",
+     "x": 230,
+     "size": 1.55,
+     "y": 700,
+     "pose": "think",
+     "mood": "worried",
+     "at": "@looking"
+    }
+   ],
+   "props": [
+    {
+     "kind": "eye",
+     "x": 540,
+     "y": 370,
+     "size": 1.15,
+     "out": "@times",
+     "do": [
+      {
+       "at": "@nine",
+       "look": -1.0
+      },
+      {
+       "at": "@nine+0.25",
+       "look": 1.0
+      }
+     ]
+    },
+    {
+     "kind": "big",
+     "text": "x9",
+     "x": 850,
+     "y": 170,
+     "scale": 190,
+     "at": "@nine",
+     "out": "@looking"
+    },
+    {
+     "kind": "words",
+     "rows": [
+      "MAD?",
+      "BORED?",
+      "BUSY?",
+      "DONE?"
+     ],
+     "x": 700,
+     "y": 330,
+     "spread": 160,
+     "at": "@looking",
+     "step": 0.2
+    }
+   ]
+  },
+  {
+   "say": "Level three. The what if.",
+   "scene": "level",
+   "level": {
+    "n": 3,
+    "name": "The what if",
+    "icon": "question"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "One small problem turns into ten.",
+   "scene": "stage",
+   "set": {
+    "x": 600
+   },
+   "people": [
+    {
+     "id": "hero",
+     "x": 175,
+     "y": 700,
+     "size": 1.3,
+     "pose": "point",
+     "mood": "calm",
+     "do": [
+      {
+       "at": "@turns",
+       "mood": "wide",
+       "pose": "heads"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "dominos",
+     "x": 640,
+     "y": 600,
+     "n": 10,
+     "size": 0.8,
+     "do": [
+      {
+       "at": "@small",
+       "for": 1.4,
+       "go": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "What if I'm late? What if they're mad?",
+   "scene": "office",
+   "people": [
+    {
+     "id": "hero",
+     "x": 520,
+     "y": 600,
+     "size": 1.5,
+     "sit": 1,
+     "pose": "type",
+     "mood": "worried",
+     "do": [
+      {
+       "at": "@mad?",
+       "pose": "heads"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "thought",
+     "name": "clock",
+     "x": 195,
+     "y": 180,
+     "size": 0.85,
+     "side": -1,
+     "at": "@late?-0.2"
+    },
+    {
+     "kind": "thought",
+     "name": "bolt",
+     "x": 880,
+     "y": 180,
+     "size": 0.85,
+     "at": "@mad?-0.2"
+    }
+   ]
+  },
+  {
+   "say": "What if I lose everything?",
+   "scene": "vortex",
+   "people": [
+    {
+     "id": "hero",
+     "x": 540,
+     "y": 640,
+     "size": 1.6,
+     "pose": "freeze",
+     "mood": "dizzy",
+     "do": [
+      {
+       "at": "@lose",
+       "tilt": 14
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "icon",
+     "name": "house",
+     "x": 200,
+     "y": 220,
+     "at": "@lose",
+     "hue": "#FFFFFF"
+    },
+    {
+     "kind": "icon",
+     "name": "heart",
+     "x": 870,
+     "y": 210,
+     "at": "@everything?",
+     "hue": "#FFFFFF"
+    },
+    {
+     "kind": "icon",
+     "name": "gift",
+     "x": 850,
+     "y": 560,
+     "at": "@everything?+0.15",
+     "hue": "#FFFFFF"
+    }
+   ]
+  },
+  {
+   "say": "Level four. The freeze.",
+   "scene": "level",
+   "level": {
+    "n": 4,
+    "name": "The freeze",
+    "icon": "lock"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "You think about it so much that you never start.",
+   "scene": "study",
+   "people": [
+    {
+     "id": "hero",
+     "x": 500,
+     "y": 610,
+     "size": 1.55,
+     "sit": 1,
+     "pose": "think",
+     "mood": "half"
+    }
+   ],
+   "props": [
+    {
+     "kind": "loop",
+     "name": "brain",
+     "x": 790,
+     "y": 200,
+     "size": 0.95,
+     "at": "@think",
+     "do": [
+      {
+       "at": "@never",
+       "speed": 0.0,
+       "hue": "#FF4D5E"
+      }
+     ]
+    },
+    {
+     "kind": "tag",
+     "text": "0% DONE",
+     "x": 510,
+     "y": 600,
+     "size": 1.15,
+     "at": "@never"
+    }
+   ]
+  },
+  {
+   "say": "The list keeps growing, and you keep planning.",
+   "scene": "grid",
+   "people": [
+    {
+     "id": "hero",
+     "x": 800,
+     "y": 700,
+     "size": 1.7,
+     "pose": "write",
+     "mood": "worried",
+     "turn": -1,
+     "do": [
+      {
+       "at": "@planning",
+       "mood": "dizzy"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "todo",
+     "title": "THE PLAN",
+     "rows": [
+      "plan it",
+      "plan more",
+      "re-plan"
+     ],
+     "x": 330,
+     "y": 230,
+     "size": 1.1,
+     "do": [
+      {
+       "at": "@growing",
+       "for": 0.8,
+       "grow": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Level five. The rewrite.",
+   "scene": "level",
+   "level": {
+    "n": 5,
+    "name": "The rewrite",
+    "icon": "brain"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "You go over a memory so many times",
+   "scene": "cinema",
+   "people": [],
+   "props": [
+    {
+     "kind": "photo",
+     "icons": [],
+     "text": "LAST SUMMER",
+     "x": 540,
+     "y": 262,
+     "size": 1.0,
+     "back": 1,
+     "do": [
+      {
+       "at": "@memory",
+       "tilt": 3
+      },
+      {
+       "at": "@many",
+       "tilt": -3
+      },
+      {
+       "at": "@times",
+       "tilt": 3
+      }
+     ]
+    },
+    {
+     "kind": "loop",
+     "name": "",
+     "x": 860,
+     "y": 250,
+     "size": 0.75,
+     "speed": 1.4,
+     "at": "@many"
+    }
+   ]
+  },
+  {
+   "say": "that you start adding things that never happened.",
+   "scene": "stage",
+   "set": {
+    "x": 700
+   },
+   "people": [
+    {
+     "id": "hero",
+     "x": 230,
+     "y": 700,
+     "size": 1.6,
+     "pose": "point",
+     "mood": "smug",
+     "do": [
+      {
+       "at": "@never",
+       "mood": "wide",
+       "pose": "stop"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "photo",
+     "icons": [
+      "person",
+      "eye",
+      "bolt",
+      "cloud"
+     ],
+     "text": "LAST SUMMER",
+     "x": 700,
+     "y": 330,
+     "size": 1.35,
+     "step": 0.3,
+     "at": "@start"
+    },
+    {
+     "kind": "big",
+     "text": "FAKE",
+     "x": 700,
+     "y": 330,
+     "scale": 230,
+     "hue": "#FF4D5E",
+     "tilt": -9,
+     "at": "@never+0.1"
+    }
+   ]
+  },
+  {
+   "say": "Here's the way out.",
+   "scene": "board",
+   "set": {
+    "text": "The way out"
+   },
+   "people": [],
+   "props": []
+  },
+  {
+   "say": "Write the thought down.",
+   "scene": "study",
+   "people": [
+    {
+     "id": "hero",
+     "x": 330,
+     "y": 610,
+     "size": 1.45,
+     "sit": 1,
+     "pose": "write",
+     "mood": "calm"
+    }
+   ],
+   "props": [
+    {
+     "kind": "paper",
+     "rows": [
+      "I'm scared I",
+      "messed up."
+     ],
+     "x": 700,
+     "y": 300,
+     "size": 1.0,
+     "step": 0.45
+    }
+   ]
+  },
+  {
+   "say": "Then ask one question. Can I do something about this today?",
+   "scene": "grid",
+   "people": [
+    {
+     "id": "hero",
+     "x": 540,
+     "y": 725,
+     "size": 1.1,
+     "pose": "think",
+     "mood": "calm"
+    }
+   ],
+   "props": [
+    {
+     "kind": "big",
+     "text": "?",
+     "x": 540,
+     "y": 170,
+     "scale": 230,
+     "at": "@ask",
+     "out": "@can"
+    },
+    {
+     "kind": "tag",
+     "text": "CAN I DO SOMETHING TODAY?",
+     "x": 540,
+     "y": 150,
+     "scale": 74,
+     "at": "@can"
+    }
+   ]
+  },
+  {
+   "say": "If yes, take one small step.",
+   "scene": "grid",
+   "people": [
+    {
+     "id": "hero",
+     "x": 820,
+     "y": 715,
+     "size": 1.1,
+     "turn": -1,
+     "pose": "stand",
+     "mood": "happy",
+     "do": [
+      {
+       "at": "@take",
+       "pose": "walk",
+       "x": 300,
+       "for": 1.1
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "kind": "fork",
+     "rows": [
+      "YES",
+      "NO"
+     ],
+     "x": 500,
+     "y": 235,
+     "size": 0.82,
+     "hot": 1
+    }
+   ]
+  },
+  {
+   "say": "If no, let it wait until tomorrow.",
+   "scene": "bedroom",
+   "people": [
+    {
+     "id": "hero",
+     "mood": "closed",
+     "x": 212,
+     "y": 452,
+     "size": 1.25,
+     "lie": 1
+    }
+   ],
+   "props": [
+    {
+     "kind": "icon",
+     "name": "moon",
+     "x": 720,
+     "y": 170,
+     "size": 1.2,
+     "at": "@wait"
+    },
+    {
+     "kind": "tag",
+     "text": "TOMORROW",
+     "x": 640,
+     "y": 330,
+     "at": "@tomorrow",
+     "size": 1.2
+    }
+   ]
+  },
+  {
+   "say": "So, what level are you on right now?",
+   "scene": "stage",
+   "people": [
+    {
+     "id": "hero",
+     "x": 150,
+     "y": 700,
+     "size": 1.3,
+     "mood": "smug",
+     "pose": "hips"
+    },
+    {
+     "id": "friend",
+     "x": 930,
+     "y": 700,
+     "size": 1.3,
+     "mood": "worried",
+     "pose": "think",
+     "turn": -1
+    }
+   ],
+   "props": [
+    {
+     "kind": "steps",
+     "rows": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "y": 330,
+     "size": 0.62,
+     "do": [
+      {
+       "at": "@level",
+       "for": 0.9,
+       "climb": 1.0
+      }
+     ]
+    },
+    {
+     "kind": "tag",
+     "text": "COMMENT YOUR LEVEL",
+     "x": 540,
+     "y": 690,
+     "scale": 70,
+     "at": "@right"
+    }
+   ]
+  }
+ ]
+}

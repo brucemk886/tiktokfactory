@@ -1,0 +1,752 @@
+{
+ "schema": "studio-script/1",
+ "template": "wine-red-figures",
+ "title": "3 quiet signs they trust you",
+ "language": "en",
+ "audio": {
+  "mode": "tts",
+  "voice": "am_michael"
+ },
+ "shots": [
+  {
+   "say": "Three quiet signs someone really trusts you.",
+   "people": [
+    {
+     "id": "you",
+     "x": 300,
+     "pose": "wave",
+     "size": 1.5,
+     "do": [
+      {
+       "at": "@signs",
+       "pose": "think"
+      },
+      {
+       "at": "@trusts",
+       "pose": "open",
+       "chest": "heart"
+      }
+     ]
+    },
+    {
+     "id": "girl",
+     "x": 790,
+     "pose": "stand",
+     "size": 1.5,
+     "turn": -1,
+     "on": 0.0,
+     "do": [
+      {
+       "at": "@quiet",
+       "on": 1.0,
+       "pose": "talk"
+      },
+      {
+       "at": "@really",
+       "pose": "open",
+       "chest": "heart"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "title",
+     "x": 540,
+     "lines": [
+      "3 QUIET SIGNS",
+      "THEY TRUST YOU"
+     ],
+     "hot": 2,
+     "y": 560
+    }
+   ]
+  },
+  {
+   "say": "Most people will never say it out loud, but they will show you.",
+   "people": [
+    {
+     "id": "you",
+     "x": 300,
+     "pose": "shy",
+     "size": 1.5,
+     "on": 0.1,
+     "do": [
+      {
+       "at": "@show",
+       "on": 1.0,
+       "pose": "up"
+      }
+     ]
+    },
+    {
+     "id": "girl",
+     "x": 790,
+     "pose": "cross",
+     "size": 1.5,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@show",
+       "pose": "reach"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "bubble",
+     "x": 620,
+     "icons": [
+      "heart"
+     ],
+     "side": -1,
+     "out": "@never",
+     "y": 620
+    },
+    {
+     "kind": "bubble",
+     "x": 620,
+     "icons": [
+      "lock"
+     ],
+     "side": -1,
+     "at": "@never",
+     "out": "@but",
+     "y": 620
+    },
+    {
+     "kind": "heart",
+     "x": 540,
+     "at": "@show",
+     "size": 1.1,
+     "y": 700
+    }
+   ]
+  },
+  {
+   "say": "One. They tell you the boring stuff.",
+   "count": {
+    "label": "SIGN",
+    "n": 1
+   },
+   "people": [
+    {
+     "id": "you",
+     "x": 320,
+     "pose": "stand",
+     "size": 1.45,
+     "on": 0.15
+    },
+    {
+     "id": "girl",
+     "x": 780,
+     "pose": "talk",
+     "size": 1.45,
+     "turn": -1
+    }
+   ],
+   "things": [
+    {
+     "kind": "bubble",
+     "x": 610,
+     "text": "BLA BLA BLA",
+     "side": -1,
+     "at": "@tell",
+     "y": 640
+    },
+    {
+     "kind": "sound",
+     "x": 640,
+     "side": -1,
+     "at": "@boring",
+     "y": 1010
+    }
+   ]
+  },
+  {
+   "say": "What they ate, the weird dream, the cat they saw on the way home.",
+   "people": [
+    {
+     "id": "you",
+     "x": 320,
+     "pose": "stand",
+     "size": 1.45,
+     "on": 0.2,
+     "do": [
+      {
+       "at": "@cat",
+       "pose": "think",
+       "on": 0.8
+      }
+     ]
+    },
+    {
+     "id": "girl",
+     "x": 780,
+     "pose": "open",
+     "size": 1.45,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@weird",
+       "pose": "think"
+      },
+      {
+       "at": "@cat",
+       "pose": "open"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "icon",
+     "x": 340,
+     "name": "bowl",
+     "ring": 1,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@weird",
+       "for": 0.3,
+       "alpha": 0.35
+      }
+     ],
+     "y": 640
+    },
+    {
+     "kind": "icon",
+     "x": 610,
+     "name": "dream",
+     "ring": 1,
+     "at": "@weird",
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@cat",
+       "alpha": 0.35
+      }
+     ],
+     "y": 560
+    },
+    {
+     "kind": "icon",
+     "x": 880,
+     "name": "cat",
+     "ring": 1,
+     "at": "@cat",
+     "size": 1.0,
+     "y": 660
+    }
+   ]
+  },
+  {
+   "say": "They're not filling the silence.",
+   "people": [
+    {
+     "id": "you",
+     "x": 320,
+     "pose": "stand",
+     "size": 1.45,
+     "on": 0.2
+    },
+    {
+     "id": "girl",
+     "x": 780,
+     "pose": "stand",
+     "size": 1.45,
+     "turn": -1,
+     "on": 1.0
+    }
+   ],
+   "things": [
+    {
+     "kind": "silence",
+     "x": 550,
+     "size": 1.7,
+     "y": 700
+    },
+    {
+     "kind": "icon",
+     "x": 550,
+     "name": "cross",
+     "bold": 16,
+     "size": 0.9,
+     "at": "@silence",
+     "y": 700
+    }
+   ]
+  },
+  {
+   "say": "They want you in the small parts of their day.",
+   "people": [
+    {
+     "id": "you",
+     "x": 380,
+     "pose": "open",
+     "size": 1.45,
+     "do": [
+      {
+       "at": "@you",
+       "on": 1.0,
+       "chest": "heart"
+      }
+     ]
+    },
+    {
+     "id": "girl",
+     "x": 720,
+     "pose": "reach",
+     "size": 1.45,
+     "turn": -1
+    }
+   ],
+   "things": [
+    {
+     "kind": "notes",
+     "x": 560,
+     "rows": [
+      "BREAKFAST",
+      "BUS RIDE",
+      "BAD JOKES",
+      "BEDTIME"
+     ],
+     "size": 0.95,
+     "at": "@small",
+     "y": 730
+    }
+   ]
+  },
+  {
+   "say": "Two. They let you see them tired.",
+   "count": {
+    "label": "SIGN",
+    "n": 2
+   },
+   "people": [
+    {
+     "id": "girl",
+     "x": 540,
+     "pose": "slump",
+     "size": 1.62,
+     "do": [
+      {
+       "at": "@tired",
+       "on": 0.35
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "battery",
+     "x": 560,
+     "level": 0.9,
+     "at": "@let",
+     "do": [
+      {
+       "at": "@see",
+       "for": 0.9,
+       "level": 0.1
+      }
+     ],
+     "y": 530
+    },
+    {
+     "kind": "zzz",
+     "x": 690,
+     "at": "@tired",
+     "y": 860
+    }
+   ]
+  },
+  {
+   "say": "No brave face, no perfect answer. Just: today was hard.",
+   "people": [
+    {
+     "id": "girl",
+     "x": 760,
+     "pose": "stand",
+     "size": 1.5,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@perfect",
+       "pose": "think"
+      },
+      {
+       "at": "@today",
+       "pose": "slump",
+       "chest": "crack"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "x": 320,
+     "pose": "stand",
+     "size": 1.5,
+     "on": 0.15,
+     "do": [
+      {
+       "at": "@hard",
+       "on": 1.0,
+       "pose": "reach"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "icon",
+     "x": 420,
+     "size": 0.9,
+     "name": "star",
+     "ring": 1,
+     "label": "BRAVE",
+     "at": "@brave",
+     "out": "@today",
+     "y": 570
+    },
+    {
+     "kind": "icon",
+     "x": 700,
+     "size": 0.9,
+     "name": "check",
+     "ring": 1,
+     "label": "PERFECT",
+     "at": "@perfect",
+     "out": "@today",
+     "y": 570
+    },
+    {
+     "kind": "bubble",
+     "x": 560,
+     "text": "TODAY WAS HARD",
+     "side": -1,
+     "solid": 1,
+     "at": "@today",
+     "y": 620
+    }
+   ]
+  },
+  {
+   "say": "Most people hide that.",
+   "people": [
+    {
+     "id": "girl",
+     "x": 900,
+     "pose": "cross",
+     "size": 1.3,
+     "turn": -1,
+     "on": 1.0
+    }
+   ],
+   "things": [
+    {
+     "kind": "crowd",
+     "x": 400,
+     "n": 4,
+     "size": 0.85
+    },
+    {
+     "kind": "icon",
+     "x": 560,
+     "name": "lock",
+     "ring": 1,
+     "at": "@hide",
+     "y": 700
+    }
+   ]
+  },
+  {
+   "say": "With you, they put the armor down.",
+   "people": [
+    {
+     "id": "girl",
+     "x": 700,
+     "pose": "cross",
+     "size": 1.6,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@put",
+       "pose": "open"
+      },
+      {
+       "at": "@down",
+       "chest": "heart"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "x": 320,
+     "pose": "stand",
+     "size": 1.6,
+     "on": 0.3,
+     "do": [
+      {
+       "at": "@you",
+       "on": 1.0
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "shield",
+     "x": 700,
+     "size": 1.7,
+     "front": true,
+     "do": [
+      {
+       "at": "@armor",
+       "for": 0.7,
+       "drop": 1.0
+      }
+     ],
+     "y": 1130
+    }
+   ]
+  },
+  {
+   "say": "Three. They can sit next to you and say nothing.",
+   "count": {
+    "label": "SIGN",
+    "n": 3
+   },
+   "people": [
+    {
+     "id": "you",
+     "x": 360,
+     "pose": "sit",
+     "size": 1.45,
+     "y": 1400
+    },
+    {
+     "id": "girl",
+     "x": 720,
+     "pose": "sit",
+     "size": 1.45,
+     "y": 1400,
+     "turn": -1
+    }
+   ],
+   "things": [
+    {
+     "kind": "room",
+     "x": 540,
+     "width": 900,
+     "night": 1,
+     "windowX": 0,
+     "size": 1.08
+    },
+    {
+     "kind": "sofa",
+     "x": 540,
+     "sofa": 2.2
+    },
+    {
+     "kind": "silence",
+     "x": 540,
+     "size": 1.2,
+     "at": "@nothing",
+     "y": 800
+    }
+   ]
+  },
+  {
+   "say": "No phone, no panic. The quiet feels safe.",
+   "people": [
+    {
+     "id": "you",
+     "x": 360,
+     "pose": "sit",
+     "size": 1.45,
+     "y": 1400,
+     "do": [
+      {
+       "at": "@safe",
+       "chest": "heart"
+      }
+     ]
+    },
+    {
+     "id": "girl",
+     "x": 720,
+     "pose": "sit",
+     "size": 1.45,
+     "y": 1400,
+     "turn": -1,
+     "do": [
+      {
+       "at": "@quiet",
+       "x": 640,
+       "tilt": -7
+      },
+      {
+       "at": "@safe",
+       "chest": "heart"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "room",
+     "x": 540,
+     "width": 900,
+     "night": 1,
+     "size": 1.08,
+     "out": "@quiet"
+    },
+    {
+     "kind": "sofa",
+     "x": 540,
+     "sofa": 2.2
+    },
+    {
+     "kind": "icon",
+     "x": 400,
+     "name": "phone",
+     "ring": 1,
+     "at": "@phone",
+     "out": "@quiet",
+     "size": 0.9,
+     "y": 640
+    },
+    {
+     "kind": "icon",
+     "x": 400,
+     "name": "cross",
+     "bold": 16,
+     "at": "@phone+0.25",
+     "out": "@quiet",
+     "size": 0.75,
+     "y": 640
+    },
+    {
+     "kind": "icon",
+     "x": 690,
+     "name": "bolt",
+     "ring": 1,
+     "at": "@panic",
+     "out": "@quiet",
+     "size": 0.9,
+     "y": 640
+    },
+    {
+     "kind": "icon",
+     "x": 690,
+     "name": "cross",
+     "bold": 16,
+     "at": "@panic+0.2",
+     "out": "@quiet",
+     "size": 0.75,
+     "y": 640
+    },
+    {
+     "kind": "heart",
+     "x": 520,
+     "at": "@safe",
+     "size": 0.8,
+     "y": 700
+    },
+    {
+     "kind": "waves",
+     "x": 540,
+     "sync": 1.0,
+     "at": "@quiet",
+     "out": "@safe",
+     "y": 600
+    }
+   ]
+  },
+  {
+   "say": "If one person just came to your mind, send them this.",
+   "count": null,
+   "people": [
+    {
+     "id": "you",
+     "x": 300,
+     "pose": "think",
+     "size": 1.6,
+     "do": [
+      {
+       "at": "@mind",
+       "pose": "phone"
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "card",
+     "x": 760,
+     "name": "person",
+     "text": "THEM",
+     "at": "@person",
+     "out": "@mind",
+     "y": 760
+    },
+    {
+     "kind": "phone",
+     "x": 770,
+     "view": "chat",
+     "title": "THEM",
+     "rows": [
+      ">this is us",
+      "AWW",
+      "you too",
+      ">always"
+     ],
+     "at": "@mind",
+     "size": 0.95,
+     "y": 860
+    }
+   ]
+  },
+  {
+   "say": "They already trust you.",
+   "people": [
+    {
+     "id": "you",
+     "x": 370,
+     "pose": "hug",
+     "size": 1.7,
+     "chest": "heart"
+    },
+    {
+     "id": "girl",
+     "x": 720,
+     "pose": "hug",
+     "size": 1.7,
+     "turn": -1,
+     "chest": "heart",
+     "do": [
+      {
+       "at": "@trust",
+       "x": 690
+      }
+     ]
+    }
+   ],
+   "things": [
+    {
+     "kind": "heart",
+     "x": 540,
+     "size": 1.0,
+     "do": [
+      {
+       "at": "@trust",
+       "size": 1.3
+      }
+     ],
+     "y": 560
+    }
+   ]
+  }
+ ]
+}

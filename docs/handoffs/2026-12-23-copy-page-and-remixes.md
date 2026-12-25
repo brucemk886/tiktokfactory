@@ -70,3 +70,9 @@
 - `neon-lines` (8, trial, 9:16) draws glowing people, brains and waves. Its shots hold `signs` and `people`; `signProblem` in `scripts/studio-script.js` checks them, including values that a sign's `about` lists as `key：a | b`.
 - `emotion-atlas` has four sets; three of them are on white, like most hits of this style.
 - `scene_kit/glow.py` adds the glow on pixel arrays. It reuses its arrays, so one process must not draw two frames at once.
+
+## Follow-up: white figures and the level list
+
+- `wine-red-figures` (21) and `iq-level-list` (22) are the two styles the owner imported from the daily finds; their ids equal the style keys, so the styles leave the waiting list by themselves. Both are 9:16 and have four sets of characters. They stand on trial behind the counted templates, because the ranking of 2026-12-24 has no reliable numbers for them.
+- `figureProblem` in `scripts/studio-script.js` checks their shots. The level list also needs a `headline` of one or two lines, and `level` before the scenes `level` and `board` (`levelProblem`).
+- `scene_kit/icons.py` holds the line icons that both templates share.
