@@ -12,8 +12,8 @@
 .picker-card { display: grid; gap: 10px; max-width: 520px; margin-top: 22px; padding: 20px; }
 .picker-card label, .rewrite-editor label { display: grid; gap: 7px; }
 .picker-card span, .rewrite-editor label > span { color: var(--lf-muted, #6d6758); font-size: 12px; font-weight: 800; }
-.picker-card select, .rewrite-editor input, .rewrite-editor textarea { width: 100%; border: 1px solid var(--lf-line-strong, rgba(45, 38, 24, 0.16)); border-radius: 5px; background: #fff; color: var(--lf-text, #1d1a14); font: inherit; color-scheme: light; }
-.picker-card select, .rewrite-editor input { height: 43px; padding: 0 12px; }
+.picker-card select, .rewrite-editor input, .rewrite-editor select, .rewrite-editor textarea { width: 100%; border: 1px solid var(--lf-line-strong, rgba(45, 38, 24, 0.16)); border-radius: 5px; background: #fff; color: var(--lf-text, #1d1a14); font: inherit; color-scheme: light; }
+.picker-card select, .rewrite-editor input, .rewrite-editor select { height: 43px; padding: 0 12px; }
 .hint { margin: 0; color: var(--lf-muted, #6d6758); font-size: 12px; line-height: 1.55; }
 .rewrite-work { display: grid; grid-template-columns: minmax(320px, 0.9fr) minmax(520px, 1.2fr); gap: 18px; align-items: start; padding-top: 22px; }
 .source-panel { display: grid; gap: 18px; padding: 20px; }
@@ -40,6 +40,10 @@
 .form-actions > span { color: var(--lf-muted, #6d6758); font-size: 12px; }
 .form-actions > span.is-success { color: var(--lf-green, #2a7a52); }
 .form-actions > span.is-error { color: var(--lf-red, #c24741); }
+.audio-panel { display: grid; gap: 12px; padding-top: 8px; border-top: 1px solid var(--lf-line, rgba(45, 38, 24, 0.10)); }
+.path-picker { display: flex; gap: 8px; }
+.path-picker input, .path-picker select { flex: 1; }
+.path-picker button { width: auto; min-width: 72px; height: 43px; border: 1px solid var(--lf-line-strong, rgba(45, 38, 24, 0.16)); border-radius: 5px; background: #fff; color: var(--lf-text, #1d1a14); font: inherit; font-weight: 800; cursor: pointer; }
 @media (max-width: 1280px) {
   .rewrite-work { grid-template-columns: 1fr; }
 }

@@ -64,6 +64,36 @@
             <button id="saveRewriteBtn" class="primary-action" type="submit">保存为新开头版本</button>
             <span id="formStatus" role="status"></span>
           </div>
+          <div class="audio-panel">
+            <div class="section-heading">
+              <div><span>AUDIO</span><h2>生成音频</h2></div>
+            </div>
+            <p class="hint">文案确认后选择 ElevenLabs 声音，生成并保存到指定音频库，供自运营选音使用。</p>
+            <label>
+              <span>ElevenLabs 声音</span>
+              <div class="path-picker">
+                <select id="voiceSelect">
+                  <option value="">正在读取声音...</option>
+                </select>
+                <button id="reloadVoicesBtn" type="button">重新读取</button>
+              </div>
+            </label>
+            <label>
+              <span>或手动填写 Voice ID</span>
+              <input id="voiceIdInput" type="text" maxlength="80" placeholder="Key 没有列表权限时，可粘贴心理学页正在用的 Voice ID" />
+            </label>
+            <label>
+              <span>保存到音频库目录</span>
+              <div class="path-picker">
+                <input id="audioDir" type="text" placeholder="选择自运营会读取的音频目录" />
+                <button id="pickAudioDirBtn" type="button">选择</button>
+              </div>
+            </label>
+            <div class="form-actions">
+              <button id="generateAudioBtn" class="primary-action" type="button">生成音频并保存</button>
+              <span id="audioStatus" role="status"></span>
+            </div>
+          </div>
         </form>
       </section>
     </main>

@@ -211,7 +211,19 @@ export function createNovelContentLibraryService({
     return script;
   }
 
-  return { getOverview, getOverviewFromVideos, getAiContext, getNovel, createNovel, updateNovel, createScript, assignScript, importMarketingResult };
+  function attachScriptAudio(scriptId, audioId) {
+    const store = readStore(storePath);
+    const script = store.scripts.find((item) => item.id === safeId(scriptId));
+    if (!script) throw statusError(404, "没有找到该文案。");
+    const nextAudioId = safeId(audioId);
+    if (!nextAudioId) throw statusError(400, "缺少有效的音频编号。");
+    script.audioId = nextAudioId;
+    script.updatedAt = new Date(now()).toISOString();
+    writeStore(storePath, store);
+    return script;
+  }
+
+  return { getOverview, getOverviewFromVideos, getAiContext, getNovel, createNovel, updateNovel, createScript, assignScript, attachScriptAudio, importMarketingResult };
 }
 
 function requireNovelPlatform(value) {

@@ -17,11 +17,18 @@ const elements = {
   rewriteCount: document.querySelector("#rewriteCount"),
   saveButton: document.querySelector("#saveRewriteBtn"),
   formStatus: document.querySelector("#formStatus"),
+  voiceSelect: document.querySelector("#voiceSelect"),
+  voiceIdInput: document.querySelector("#voiceIdInput"),
+  audioDir: document.querySelector("#audioDir"),
+  pickAudioDirButton: document.querySelector("#pickAudioDirBtn"),
+  generateAudioButton: document.querySelector("#generateAudioBtn"),
+  reloadVoicesButton: document.querySelector("#reloadVoicesBtn"),
+  audioStatus: document.querySelector("#audioStatus"),
   effectsLink: document.querySelector("#effectsLink"),
   recordsLink: document.querySelector("#recordsLink")
 };
 
-const state = { novelId: params.get("novel") || "", novel: readStashedNovel(), novels: [], parentScriptId: "" };
+const state = { novelId: params.get("novel") || "", novel: readStashedNovel(), novels: [], parentScriptId: "", lastScriptId: "" };
 
 elements.novelPicker.addEventListener("change", () => {
   const id = elements.novelPicker.value;
@@ -29,8 +36,14 @@ elements.novelPicker.addEventListener("change", () => {
 });
 elements.form.addEventListener("submit", saveRewrite);
 elements.rewriteText.addEventListener("input", updateCount);
+elements.pickAudioDirButton.addEventListener("click", pickAudioDirectory);
+elements.reloadVoicesButton.addEventListener("click", () => loadAudioControls(true));
+elements.generateAudioButton.addEventListener("click", generateAudio);
+elements.voiceSelect.addEventListener("change", persistAudioSettings);
+elements.audioDir.addEventListener("change", persistAudioSettings);
 updateCount();
 loadPage();
+loadAudioControls();
 
 async function loadPage() {
   if (state.novel && state.novel.id === state.novelId) renderWork();
@@ -99,7 +112,7 @@ function renderScripts(scripts) {
     ...scripts.map((script) => `
       <button class="script-item${script.id === state.parentScriptId ? " is-active" : ""}" type="button" data-script-id="${escapeHtml(script.id)}">
         <strong>${escapeHtml(script.versionLabel || script.title || "未命名版本")}</strong>
-        <small>${script.parentScriptId ? "改写版本" : "原版本"} · ${formatNumber(script.performance?.totalViews || 0)} 播放</small>
+        <small>${script.parentScriptId ? "改写版本" : "原版本"} · ${script.audioId || script.audio ? "已配音" : "未配音"} · ${formatNumber(script.performance?.totalViews || 0)} 播放</small>
         <p>${escapeHtml(excerpt(script.text, 80))}</p>
       </button>`)
   ].join("");
@@ -140,18 +153,11 @@ async function saveRewrite(event) {
   elements.saveButton.disabled = true;
   elements.saveButton.textContent = "保存中...";
   try {
-    await api(`/api/novel-content/novels/${encodeURIComponent(state.novelId)}/scripts`, {
-      method: "POST",
-      body: JSON.stringify({
-        parentScriptId: state.parentScriptId,
-        title: `${state.novel.title} ${elements.versionLabel.value.trim() || "改写"}`,
-        versionLabel: elements.versionLabel.value.trim() || "人工改写",
-        text
-      })
-    });
+    const script = await saveCurrentScript(text);
+    state.lastScriptId = script.id;
     elements.rewriteText.value = "";
     updateCount();
-    setStatus("已保存为新开头版本，可在小说效果和改写记录里对照。", "success");
+    setStatus("已保存为新开头版本。文案确认后可在下方选择声音生成音频。", "success");
     const data = await api(`/api/novel-content/novels/${encodeURIComponent(state.novelId)}`);
     state.novel = data.novel;
     renderWork();
@@ -170,6 +176,136 @@ function updateCount() {
 function setStatus(message, tone = "") {
   elements.formStatus.textContent = message;
   elements.formStatus.className = tone ? `is-${tone}` : "";
+}
+
+async function saveCurrentScript(text) {
+  const data = await api(`/api/novel-content/novels/${encodeURIComponent(state.novelId)}/scripts`, {
+    method: "POST",
+    body: JSON.stringify({
+      parentScriptId: state.parentScriptId,
+      title: `${state.novel.title} ${elements.versionLabel.value.trim() || "改写"}`,
+      versionLabel: elements.versionLabel.value.trim() || "人工改写",
+      text
+    })
+  });
+  return data.script;
+}
+
+async function loadAudioControls(force = false) {
+  try {
+    if (force) {
+      elements.voiceSelect.innerHTML = `<option value="">正在读取声音...</option>`;
+      setAudioStatus("正在重新读取 ElevenLabs 声音...");
+    }
+    const [settingsData, voicesData] = await Promise.all([
+      api("/api/novel-content/seed-settings").catch(() => ({ settings: {} })),
+      api("/api/elevenlabs/voices").catch((error) => ({ error: voiceErrorText(error.message), voices: [], defaultVoiceId: "" }))
+    ]);
+    const settings = settingsData.settings || {};
+    const voices = voicesData.voices || [];
+    const selected = settings.voiceId || voicesData.defaultVoiceId || "";
+    if (voicesData.error && !voices.length) {
+      elements.voiceSelect.innerHTML = `<option value="">${escapeHtml(voicesData.error)}</option>`;
+      elements.voiceIdInput.value = selected;
+      setAudioStatus(voicesData.error, "error");
+    } else {
+      elements.voiceSelect.innerHTML = [`<option value="">请选择声音</option>`, ...voices.map((voice) =>
+        `<option value="${escapeHtml(voice.id)}">${escapeHtml(voice.name)}${voice.category ? ` · ${escapeHtml(voice.category)}` : ""}</option>`
+      )].join("");
+      if (selected && voices.some((voice) => voice.id === selected)) elements.voiceSelect.value = selected;
+      else if (selected) elements.voiceIdInput.value = selected;
+      if (voicesData.warning) setAudioStatus(voicesData.warning, "error");
+      else setAudioStatus(force ? `已读取 ${voices.length} 个声音。` : "");
+    }
+    if (!force || !elements.audioDir.value.trim()) elements.audioDir.value = settings.targetAudioDir || elements.audioDir.value;
+  } catch (error) {
+    setAudioStatus(voiceErrorText(error.message), "error");
+  }
+}
+
+function voiceErrorText(message) {
+  const text = String(message || "").trim();
+  if (/not found/i.test(text)) return "声音列表接口还没加载，请重启本地服务后刷新本页。";
+  return text || "读取 ElevenLabs 声音失败。";
+}
+
+async function persistAudioSettings() {
+  try {
+    await api("/api/novel-content/seed-settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        voiceId: selectedVoiceId(),
+        targetAudioDir: elements.audioDir.value.trim()
+      })
+    });
+  } catch (error) {
+    setAudioStatus(error.message, "error");
+  }
+}
+
+async function pickAudioDirectory() {
+  try {
+    const data = await api("/api/select-directory", {
+      method: "POST",
+      body: JSON.stringify({ title: "选择音频库目录", initialPath: elements.audioDir.value.trim() })
+    });
+    if (!data.canceled && data.path) {
+      elements.audioDir.value = data.path;
+      await persistAudioSettings();
+    }
+  } catch (error) {
+    setAudioStatus(error.message, "error");
+  }
+}
+
+async function generateAudio() {
+  const text = elements.rewriteText.value.trim();
+  if (text.length < 20) return setAudioStatus("文案至少需要 20 个字符。", "error");
+  const voiceId = selectedVoiceId();
+  const targetAudioDir = elements.audioDir.value.trim();
+  if (!voiceId) return setAudioStatus("请先选择 ElevenLabs 声音，或手动填写 Voice ID。", "error");
+  if (!targetAudioDir) return setAudioStatus("请先选择音频库目录。", "error");
+  elements.generateAudioButton.disabled = true;
+  elements.generateAudioButton.textContent = "正在生成音频...";
+  try {
+    const existing = (state.novel.scripts || []).find((script) => String(script.text || "").trim() === text);
+    const script = existing || await saveCurrentScript(text);
+    state.lastScriptId = script.id;
+    const result = await api("/api/audio-library/generate-script", {
+      method: "POST",
+      body: JSON.stringify({
+        novelId: state.novelId,
+        scriptId: script.id,
+        title: `${state.novel.title} ${elements.versionLabel.value.trim() || script.versionLabel || "开头"}`,
+        script: text,
+        voiceId,
+        targetAudioDir,
+        sourceType: "manual-rewrite"
+      })
+    });
+    const data = await api(`/api/novel-content/novels/${encodeURIComponent(state.novelId)}`);
+    state.novel = data.novel;
+    renderWork();
+    selectBase(script.id);
+    elements.rewriteText.value = text;
+    updateCount();
+    setAudioStatus(result.item?.targetAudioPath ? `已生成并保存到 ${result.item.targetAudioPath}` : "已生成并写入音频库。", "success");
+    setStatus("文案已保存，音频已写入指定目录。", "success");
+  } catch (error) {
+    setAudioStatus(error.message, "error");
+  } finally {
+    elements.generateAudioButton.disabled = false;
+    elements.generateAudioButton.textContent = "生成音频并保存";
+  }
+}
+
+function selectedVoiceId() {
+  return elements.voiceSelect.value.trim() || elements.voiceIdInput.value.trim();
+}
+
+function setAudioStatus(message, tone = "") {
+  elements.audioStatus.textContent = message;
+  elements.audioStatus.className = tone ? `is-${tone}` : "";
 }
 
 async function api(url, options = {}) {

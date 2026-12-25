@@ -15,6 +15,7 @@ import { createDeepSeekBrainService } from "./deepseek-brain.js";
 import { createFeishuBookService } from "./feishu-books.js";
 import { createAudioLibraryService } from "./audio-library.js";
 import { createNovelContentLibraryService } from "./novel-content-library.js";
+import { createNovelSeedService } from "./novel-seed-service.js";
 import { createNovelEffectService } from "./novel-effect-service.js";
 import { createNovelLearningService } from "./novel-learning-service.js";
 import { createNovelStrategyService } from "./novel-strategy-service.js";
@@ -70,7 +71,12 @@ const codexBrain = createCodexBrainService({
 });
 const deepseekBrain = createDeepSeekBrainService({ workDir });
 const feishuBooks = createFeishuBookService({ root, workDir, readConfig });
-const audioLibrary = createAudioLibraryService({ root, workDir, readConfig });
+const audioLibrary = createAudioLibraryService({
+  root,
+  workDir,
+  readConfig,
+  getDefaultVoiceId: () => String(readPsychologySettings().elevenLabsVoiceId || "").trim()
+});
 const psychologyTopics = createPsychologyTopicsService({ workDir });
 const kieAi = createKieAiService({ workDir, readApiKey: () => readPsychologySettings().kieApiKey });
 const privateTikTokAnalytics = createOfficialTikTokAnalyticsService({ workDir });
@@ -95,6 +101,19 @@ const novelContentLibrary = createNovelContentLibraryService({
   audioLibrary,
   analyticsService: tiktokAnalytics,
   readPublishRecords
+});
+const novelSeedService = createNovelSeedService({
+  workDir,
+  novelContentLibrary,
+  audioLibrary,
+  marketingGenerator: (payload) => codexBrain.generateNovelMarketing(payload),
+  defaultAudioDir: () => {
+    try {
+      return String(operationBrain.getStatus()?.settings?.audioDir || "").trim();
+    } catch {
+      return "";
+    }
+  }
 });
 
 function createConfiguredCodexModelProvider() {
@@ -866,6 +885,15 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { items: audioLibrary.list() });
     }
 
+    if (req.method === "GET" && url.pathname === "/api/elevenlabs/voices") {
+      if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "ElevenLabs 声音列表仅允许在本机访问。" });
+      try {
+        return sendJson(res, 200, await audioLibrary.listVoices());
+      } catch (error) {
+        return sendJson(res, Number(error.statusCode) || 502, { error: error.message || "读取 ElevenLabs 声音失败。" });
+      }
+    }
+
     if (req.method === "GET" && url.pathname === "/api/novel-content") {
       if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "小说内容库仅允许在本机访问。" });
       return sendJson(res, 200, novelContentLibrary.getOverview({ query: url.searchParams.get("query") || "" }));
@@ -910,10 +938,38 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, novelStrategyService.rollback(payload.versionId));
     }
 
+    if (req.method === "GET" && url.pathname === "/api/novel-content/seed-settings") {
+      if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "小说内容库仅允许在本机访问。" });
+      return sendJson(res, 200, { settings: novelSeedService.getSettings() });
+    }
+
+    if (req.method === "PUT" && url.pathname === "/api/novel-content/seed-settings") {
+      if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "小说内容库仅允许在本机访问。" });
+      try {
+        return sendJson(res, 200, { settings: novelSeedService.saveSettings(await readJsonBody(req)) });
+      } catch (error) {
+        return sendJson(res, Number(error.statusCode) || 400, { error: error.message || "保存种子设置失败。" });
+      }
+    }
+
     if (req.method === "POST" && url.pathname === "/api/novel-content/novels") {
       if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "小说内容库仅允许在本机访问。" });
       try {
-        return sendJson(res, 201, { novel: novelContentLibrary.createNovel(await readJsonBody(req)) });
+        const payload = await readJsonBody(req);
+        const novel = novelContentLibrary.createNovel(payload);
+        const settings = novelSeedService.getSettings();
+        const shouldSeed = payload.seedAudio !== undefined ? Boolean(payload.seedAudio) : settings.autoSeedOnCreate;
+        if (!shouldSeed) return sendJson(res, 201, { novel });
+        try {
+          const seed = await novelSeedService.seedNovel({
+            novelId: novel.id,
+            voiceId: payload.voiceId,
+            targetAudioDir: payload.targetAudioDir
+          });
+          return sendJson(res, 201, { novel: novelContentLibrary.getNovel(novel.id), seed });
+        } catch (error) {
+          return sendJson(res, 201, { novel, seedError: error.message || "种子音频生成失败。" });
+        }
       } catch (error) {
         return sendJson(res, Number(error.statusCode) || 400, { error: error.message || "创建小说失败。" });
       }
@@ -949,6 +1005,22 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    if (req.method === "POST" && /^\/api\/novel-content\/novels\/[^/]+\/seed$/.test(url.pathname)) {
+      if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "小说内容库仅允许在本机访问。" });
+      try {
+        const id = decodeURIComponent(url.pathname.split("/")[4]);
+        const payload = await readJsonBody(req);
+        const seed = await novelSeedService.seedNovel({
+          novelId: id,
+          voiceId: payload.voiceId,
+          targetAudioDir: payload.targetAudioDir
+        });
+        return sendJson(res, 200, { seed, novel: novelContentLibrary.getNovel(id) });
+      } catch (error) {
+        return sendJson(res, Number(error.statusCode) || 502, { error: error.message || "种子音频生成失败。" });
+      }
+    }
+
     if (req.method === "GET" && url.pathname === "/api/reddit-mix/settings") {
       return sendJson(res, 200, readRedditMixSettings());
     }
@@ -965,6 +1037,28 @@ const server = http.createServer(async (req, res) => {
       try {
         const payload = await readJsonBody(req);
         const item = await audioLibrary.generateFromMarketing(payload);
+        return sendJson(res, 200, { item });
+      } catch (error) {
+        return sendJson(res, Number(error.statusCode) || 502, { error: error.message || "音频生成失败。" });
+      }
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/audio-library/generate-script") {
+      if (!isLoopbackRequest(req)) return sendJson(res, 403, { error: "音频生成功能仅允许在本机访问。" });
+      try {
+        const payload = await readJsonBody(req);
+        const item = await audioLibrary.generateFromScript(payload);
+        if (payload.scriptId && item?.id) {
+          try {
+            novelContentLibrary.attachScriptAudio(payload.scriptId, item.id);
+          } catch {}
+        }
+        if (payload.voiceId || payload.targetAudioDir) {
+          novelSeedService.saveSettings({
+            voiceId: payload.voiceId,
+            targetAudioDir: payload.targetAudioDir
+          });
+        }
         return sendJson(res, 200, { item });
       } catch (error) {
         return sendJson(res, Number(error.statusCode) || 502, { error: error.message || "音频生成失败。" });

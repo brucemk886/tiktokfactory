@@ -164,6 +164,9 @@ test("saves a manual rewrite as a derived script under the selected novel", () =
   assert.equal(loaded.scripts.length, 2);
   assert.equal(loaded.scripts.find((item) => item.id === rewritten.id).versionLabel, "人工改写");
   assert.throws(() => service.createScript(novel.id, { parentScriptId: "missing", text: "A rewritten narration that is long enough for validation." }), /原文案不属于这本小说/);
+  const attached = service.attachScriptAudio(rewritten.id, "audio-manual-1");
+  assert.equal(attached.audioId, "audio-manual-1");
+  assert.equal(service.getNovel(novel.id).scripts.find((item) => item.id === rewritten.id).audioId, "audio-manual-1");
 });
 
 test("migrates legacy MasterNovel records to NovelMaster when reading the catalog", () => {

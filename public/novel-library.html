@@ -18,9 +18,12 @@
         <div>
           <p class="library-kicker">NOVEL CATALOG</p>
           <h1 id="pageTitle">小说书单</h1>
-          <p id="pageLead">按平台查看全书库、重点书单和历史爆款。重点在创建时勾选，爆款由该平台已匹配视频的播放数据自动标记。</p>
+          <p id="pageLead">按平台查看全书库、重点书单和历史爆款。第一批种子：每本 3 个开头音频；新书保存后会自动生成。</p>
         </div>
-        <button id="createBookBtn" class="primary-action" type="button">新增小说</button>
+        <div class="header-actions">
+          <button id="seedMissingBtn" class="quiet-action" type="button">生成种子音频</button>
+          <button id="createBookBtn" class="primary-action" type="button">新增小说</button>
+        </div>
       </header>
 
       <section id="catalogView" class="catalog-view">
@@ -34,6 +37,33 @@
           <button type="button" class="shelf-tab is-active" data-shelf="library">全书库</button>
           <button type="button" class="shelf-tab" data-shelf="featured">重点书单</button>
           <button type="button" class="shelf-tab" data-shelf="hits">历史爆款</button>
+        </div>
+        <div class="seed-bar">
+          <label>
+            <span>ElevenLabs 声音</span>
+            <div class="path-picker">
+              <select id="seedVoice">
+                <option value="">正在读取声音...</option>
+              </select>
+              <button id="reloadVoicesBtn" type="button">重新读取</button>
+            </div>
+          </label>
+          <label>
+            <span>或手动填写 Voice ID</span>
+            <input id="seedVoiceId" type="text" maxlength="80" placeholder="Key 没有列表权限时，可粘贴已有 Voice ID" />
+          </label>
+          <label>
+            <span>种子音频保存目录</span>
+            <div class="path-picker">
+              <input id="seedAudioDir" type="text" placeholder="选择自运营会读取的音频库目录" />
+              <button id="pickSeedDirBtn" type="button">选择</button>
+            </div>
+          </label>
+          <label class="check-field seed-auto">
+            <input id="autoSeedOnCreate" type="checkbox" checked />
+            <span>新书保存后自动生成 3 个版本并配音</span>
+          </label>
+          <p id="seedStatus" class="seed-status">先选声音和音频目录，再给缺少种子的小说逐本生成 3 版音频。</p>
         </div>
         <div class="list-toolbar">
           <div id="listStatus" class="list-status">正在读取小说书单...</div>
@@ -49,6 +79,7 @@
                 <th>频道</th>
                 <th>推广码</th>
                 <th>播放数据</th>
+                <th>种子音频</th>
                 <th>重点</th>
                 <th>爆款</th>
                 <th></th>
@@ -84,6 +115,11 @@
             <input id="bookFeatured" type="checkbox" />
             <span>加入该平台重点书单</span>
             <small>创建时的人工标记。每个平台各自维护一份重点书单。</small>
+          </label>
+          <label id="autoSeedField" class="check-field">
+            <input id="bookAutoSeed" type="checkbox" checked />
+            <span>保存后自动生成 3 个开头版本并配音</span>
+            <small>会调用营销生成补齐 3 条口播，再用所选 ElevenLabs 声音写进上面的音频库目录。</small>
           </label>
           <p id="hitHint" class="hit-hint">爆款由该平台已匹配视频的播放数据自动标记，进入该平台「历史爆款」。</p>
           <label><span>推广文案</span><textarea id="bookPromotionCopy" class="promotion-copy-input" maxlength="5000" placeholder="填写该小说投放或发布时使用的推广文案"></textarea></label>

@@ -1,0 +1,11 @@
+{
+    "seed":  2411,
+    "rotationSpeed":  2.5,
+    "durationSeconds":  12,
+    "day":  1,
+    "headline":  "专注力改造计划",
+    "rangeStart":  1,
+    "rangeEnd":  36,
+    "instruction":  "按顺序",
+    "trainingStartsAt":  3
+}

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-export function createAudioLibraryService({ root, workDir, readConfig, fetchImpl = globalThis.fetch }) {
+export function createAudioLibraryService({ root, workDir, readConfig, fetchImpl = globalThis.fetch, getDefaultVoiceId = null }) {
   const libraryDir = path.join(workDir, "audio-library");
   const filesDir = path.join(libraryDir, "files");
   const indexPath = path.join(libraryDir, "index.json");
@@ -177,6 +177,110 @@ export function createAudioLibraryService({ root, workDir, readConfig, fetchImpl
     }
   }
 
+  async function generateFromScript({
+    script,
+    title,
+    voiceId: requestedVoiceId,
+    targetAudioDir = "",
+    novelId = "",
+    scriptId = "",
+    sourceType = "manual-script"
+  } = {}) {
+    const cleanScript = String(script || "").trim();
+    if (cleanScript.length < 20) throw httpError(400, "文案至少需要 20 个字符才能配音。");
+    const config = readConfig(root);
+    const apiKey = String(process.env.ELEVENLABS_API_KEY || config.elevenLabsApiKey || "").trim();
+    const voiceId = String(requestedVoiceId || config.elevenLabsVoiceId || findRecentVoiceId(workDir) || "").trim();
+    const modelId = String(config.elevenLabsModelId || "eleven_multilingual_v2").trim();
+    const outputFormat = String(config.elevenLabsOutputFormat || "mp3_44100_128").trim();
+    if (!apiKey) throw httpError(400, "ElevenLabs API Key 未配置。");
+    if (!voiceId) throw httpError(400, "ElevenLabs Voice ID 未配置。");
+
+    const fingerprint = crypto.createHash("sha256")
+      .update([novelId, scriptId, cleanScript, voiceId, modelId, outputFormat].join("\0"))
+      .digest("hex").slice(0, 16);
+    const id = safeStem(`script-${scriptId || novelId || "manual"}-${fingerprint}`);
+    const existing = get(id);
+    if (existing && resolveAudioPath(id)) return { ...existing, cacheHit: true };
+    if (inFlight.has(id)) return inFlight.get(id);
+
+    const selected = { title: String(title || "小说开头文案").trim(), rank: 0 };
+    const operation = synthesizeAndSave({
+      id,
+      source: null,
+      selected,
+      script: cleanScript,
+      apiKey,
+      voiceId,
+      modelId,
+      outputFormat,
+      targetAudioDir,
+      recordSource: {
+        type: String(sourceType || "manual-script").trim().slice(0, 40) || "manual-script",
+        novelId: safeStem(novelId),
+        scriptId: safeStem(scriptId)
+      }
+    });
+    inFlight.set(id, operation);
+    try {
+      return await operation;
+    } finally {
+      inFlight.delete(id);
+    }
+  }
+
+  async function listVoices() {
+    const config = readConfig(root);
+    const apiKey = String(process.env.ELEVENLABS_API_KEY || config.elevenLabsApiKey || "").trim();
+    const defaultVoiceId = String(
+      config.elevenLabsVoiceId
+      || (typeof getDefaultVoiceId === "function" ? getDefaultVoiceId() : "")
+      || findRecentVoiceId(workDir)
+      || ""
+    ).trim();
+    if (!apiKey) throw httpError(400, "ElevenLabs API Key 未配置。");
+    const headers = { "xi-api-key": apiKey, Accept: "application/json" };
+    let response = await fetchImpl("https://api.elevenlabs.io/v1/voices", { headers });
+    let body = await readJsonSafe(response);
+    if (!response.ok || !Array.isArray(body.voices) || !body.voices.length) {
+      const fallback = await fetchImpl("https://api.elevenlabs.io/v2/voices?page_size=100", { headers });
+      const fallbackBody = await readJsonSafe(fallback);
+      if (fallback.ok && Array.isArray(fallbackBody.voices)) {
+        response = fallback;
+        body = fallbackBody;
+      }
+    }
+    if (!response.ok) {
+      const detail = voiceErrorDetail(body);
+      if (isVoicesReadDenied(response.status, detail)) {
+        return {
+          voices: fallbackVoices(defaultVoiceId),
+          defaultVoiceId,
+          restricted: true,
+          warning: "当前 ElevenLabs Key 没有声音列表权限（voices_read）。已带入最近用过的声音和常用声音，也可手动填写 Voice ID。配音本身可用。"
+        };
+      }
+      throw httpError(response.status || 502, `读取 ElevenLabs 声音失败：${detail || response.status}`);
+    }
+    const voices = (Array.isArray(body.voices) ? body.voices : [])
+      .map((voice) => ({
+        id: String(voice.voice_id || "").trim(),
+        name: String(voice.name || voice.voice_id || "未命名声音").trim(),
+        category: String(voice.category || voice.labels?.accent || "").trim(),
+        previewUrl: String(voice.preview_url || "").trim()
+      }))
+      .filter((voice) => voice.id);
+    if (!voices.length) {
+      return {
+        voices: fallbackVoices(defaultVoiceId),
+        defaultVoiceId,
+        restricted: true,
+        warning: "ElevenLabs 没有返回声音列表。已带入最近用过的声音和常用声音，也可手动填写 Voice ID。"
+      };
+    }
+    return { voices, defaultVoiceId };
+  }
+
   async function synthesizeAndSave({
     id, source, selected, script, apiKey, voiceId, modelId, outputFormat,
     targetAudioDir = "", recordSource = null, metadata = null
@@ -225,7 +329,7 @@ export function createAudioLibraryService({ root, workDir, readConfig, fetchImpl
     return { ...record, cacheHit: false };
   }
 
-  return { list, get, resolveAudioPath, generateFromMarketing, generateFromOptimizedScript, prepareTaskBatch };
+  return { list, get, resolveAudioPath, generateFromMarketing, generateFromOptimizedScript, generateFromScript, listVoices, prepareTaskBatch };
 }
 
 function readIndex(indexPath) {
@@ -264,6 +368,43 @@ function probeDuration(filePath, executable) {
   } catch {
     return 0;
   }
+}
+
+async function readJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return {};
+  }
+}
+
+function isVoicesReadDenied(status, detail) {
+  return Number(status) === 401 && /voices_read/i.test(String(detail || ""));
+}
+
+function fallbackVoices(defaultVoiceId) {
+  const saved = String(defaultVoiceId || "").trim();
+  const items = saved ? [{ id: saved, name: "最近使用的声音", category: "saved" }] : [];
+  for (const voice of [
+    { id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel", category: "premade" },
+    { id: "EXAVITQu4vr4xnSDxMaL", name: "Sarah", category: "premade" },
+    { id: "pNInz6obpgDQGcFmaJgB", name: "Adam", category: "premade" },
+    { id: "JBFqnCBsd6RMkjVDRZzb", name: "George", category: "premade" },
+    { id: "onwK4e9ZLuTAKqWW03F9", name: "Daniel", category: "premade" }
+  ]) {
+    if (!items.some((item) => item.id === voice.id)) items.push(voice);
+  }
+  return items;
+}
+
+function voiceErrorDetail(body) {
+  if (!body || typeof body !== "object") return "";
+  if (typeof body.detail === "string") return body.detail;
+  if (typeof body.message === "string") return body.message;
+  if (body.detail && typeof body.detail === "object") {
+    return String(body.detail.message || body.detail.status || JSON.stringify(body.detail)).slice(0, 400);
+  }
+  return "";
 }
 
 function findRecentVoiceId(workDir) {
