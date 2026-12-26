@@ -304,6 +304,7 @@ test('the copy library is filtered, sorted and paged', async (t) => {
   ] });
   await call('/scripts', { title: 'Mine', narration: 'word '.repeat(200), form: 'long' });
   const titles = async (query) => (await call('/scripts?' + query)).scripts.map((row) => row.title);
+  assert.deepEqual(await titles('sort=priority&film=none'), ['Hit 1', 'Hit 2']);
   assert.deepEqual(await titles('sort=plays'), ['Hit 2', 'Hit 1', 'Mine']);
   assert.deepEqual(await titles('sort=likes&form=short'), ['Hit 1', 'Hit 2']);
   assert.deepEqual(await titles('sort=daily'), ['Hit 1', 'Hit 2', 'Mine'], '1 million in a day beats 3 million in six');
@@ -532,6 +533,32 @@ test('the PC takes waiting storyboards and remixes by itself', async (t) => {
   assert.equal(remix.kind, 'remix');
   assert.equal((await finish({ ...remix, writer: 'Claude', items: [REMIX] })).scriptIds.length, 1);
   assert.equal((await take()).work, null);
+});
+
+test('saved plans, recommendation, history and owner-scoped review decisions', async (t) => {
+  const { call, sqlite } = await setup(t), template = 'stickman-story', ratios = ['9:16'];
+  const settings = { template, ratios, sound: 'tts' };
+  await call('/presets', { name: 'Test', settings });
+  assert.deepEqual((await call('/presets')).presets, [{ name: 'Test', settings }]);
+  await call('/presets', { name: 'Test', remove: true });
+  assert.deepEqual((await call('/presets')).presets, []);
+  assert.deepEqual((await call('/scripts?sort=priority')).scripts, []);
+  const { id } = await call('/scripts', { narration: NARRATION, audio: { mode: 'tts' }, boards: { [template]: BOARD } });
+  await call('/renders', { items: [{ scriptId: id, template, ratios }] });
+  const film = (await call('/films')).films[0];
+  const review = (previous, review) => call('/review', { id: film.id, previous, review });
+  assert.equal((await review('pending','approved')).status, 409);
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='done'").run();
+  assert.equal((await call('/preflight', { ids: [id] })).matches[0].template, template);
+  assert.equal((await call('/films?state=pending')).total, 1);
+  assert.equal((await review('pending','approved')).ok, true);
+  assert.equal((await review('pending','rejected')).status, 409);
+  assert.equal((await call('/films?state=approved')).films[0].review, 'approved');
+  assert.equal((await review('approved','rejected')).ok, true);
+  assert.equal((await call('/films?state=rejected')).reviews.pending, 0);
+  sqlite.prepare("UPDATE psychology_studio_renders SET owner_id='other'").run();
+  assert.equal((await review('rejected','pending')).status, 409);
+  assert.deepEqual((await call('/preflight', { ids: [id] })).matches, []);
 });
 
 test('a film uses the original soundtrack unless the order asks for a new voice', async (t) => {

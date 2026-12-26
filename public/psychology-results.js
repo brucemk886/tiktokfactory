@@ -15,7 +15,7 @@
 
   const row = (r, i) => `<tr><td class="lb-num">${r.score === null ? '—' : i + 1}</td><td class="rs-name">${esc(r.name)}${r.best ? `<small>最好的一条 ${number(r.best.views)} 播放 ${link(r.best.url, '看视频')}</small>` : ''}</td>
     <td class="lb-num">${r.published}</td><td class="lb-num">${r.comparable}</td><td class="lb-num">${number(r.medianViews)}</td><td class="lb-num">${percent(r.retention3)}</td><td class="lb-num">${percent(r.completion)}</td><td class="lb-num">${percent(r.shareRate, 1)}</td>
-    <td class="lb-num">${r.score ?? '—'}</td><td><span class="rs-advice" data-advice="${r.advice}">${ADVICE[r.advice]}</span></td></tr>`;
+    <td class="lb-num">${r.score ?? '—'}</td><td><span class="rs-advice" data-advice="${r.advice}">${ADVICE[r.advice]}</span>${tab === 'template' ? r.advice === 'stop' ? ' <a href="/psychology-studio-templates">管理模板</a>' : ` <a href="/psychology-studio-scripts?template=${encodeURIComponent(r.id)}&amp;film=none">选文案出片</a>` : ''}</td></tr>`;
 
   const stage = (f) => (f.state === 'failed' ? '发布失败' : f.state !== 'published' ? '等待发布' : !f.synced ? '等数据' : f.comparable ? '已计入' : '未满 48 小时');
   const film = (f) => `<tr><td class="rs-name">${esc(f.title)}<small>${esc(f.templateName)}${f.lookName ? ` · ${esc(f.lookName)}` : ''} · ${f.audio === 'original' ? '原音频' : 'AI 配音'}${f.remix ? ' · 二创' : ''} ${link(f.url, '看视频')}</small></td>

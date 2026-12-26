@@ -1,5 +1,7 @@
 # Current State
 
+- Studio orders support owner presets and duplicate warnings. Review completed films under 出片记录 before opening the studio publish links. See docs/handoffs/2026-12-26-studio-review.md.
+
 - Each template has up to three sets of characters in use. The owner switches, renames and recolours them with 管理角色 on the template card. See docs/handoffs/2026-12-26-studio-looks.md.
 - The factory program on the PC writes waiting storyboards and remixes by itself with the signed-in Claude Code and Codex. See docs/handoffs/2026-12-26-pc-writer.md.
 - Every ordered film has a record with its steps at /psychology-studio-films. See docs/handoffs/2026-12-26-film-records.md.

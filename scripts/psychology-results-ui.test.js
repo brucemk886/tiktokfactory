@@ -11,17 +11,17 @@ import { publicSidebarModules } from '../factory-cloud/src/sidebar.js';
 import { pageFileFor } from '../factory-cloud/src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
-const chrome = [process.env.CHROME_PATH, '/opt/pw-browsers/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((file) => file && fs.existsSync(file));
+const chrome = [process.env.CHROME_PATH, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((file) => file && fs.existsSync(file));
 const user = { id: 'admin', username: 'admin', role: 'admin', sidebarModules: ['psychology-studio', 'psychology-video-hits'] };
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.html': 'text/html' };
 
-test('the ranking page explains itself without data and ranks published films', { skip: !chrome }, async (t) => {
+test('desktop ranking, review, saved plans and cancelling duplicate production', { skip: !chrome }, async (t) => {
   const setup = await fixture(t), { env, sqlite } = setup, errors = [];
   sqlite.prepare('UPDATE factory_users SET sidebar_modules_json=?').run(JSON.stringify(user.sidebarModules));
   const server = http.createServer(async (req, res) => {
     const url = new URL('http://127.0.0.1:' + server.address().port + req.url), file = path.join(root, pageFileFor(url.pathname) || url.pathname.slice(1));
     const response = url.pathname === '/api/auth/me' ? Response.json({ user, home: '/', sidebarModules: publicSidebarModules() })
-      : url.pathname.startsWith('/api/psychology-studio') ? await handlePsychologyStudio(new Request(url), env, url, { user })
+      : url.pathname.startsWith('/api/psychology-studio') ? await handlePsychologyStudio(new Request(url, { method: req.method, ...(req.method === 'POST' ? { body: req, duplex: 'half' } : {}) }), env, url, { user })
         : url.pathname.startsWith('/api/') ? Response.json({})
           : fs.existsSync(file) && fs.statSync(file).isFile() ? new Response(fs.readFileSync(file), { headers: { 'content-type': TYPES[path.extname(file)] || 'text/plain' } }) : new Response('', { status: 404 });
     res.writeHead(response.status, Object.fromEntries(response.headers));
@@ -52,5 +52,34 @@ test('the ranking page explains itself without data and ranks published films', 
   await page.select('#lbActions select', '7');
   await page.waitForFunction(() => location.search.includes('days=7'));
   assert.ok(await page.$('.side-tabs a[href="/psychology-studio-results"]'), 'the page is in the menu');
+  const studio = (pageName) => page.goto(`http://127.0.0.1:${server.address().port}/psychology-studio-${pageName}`);
+  await studio('films?state=pending');
+  await has('审核通过');
+  await page.click('[data-review=approved]');
+  await has('审核已更新');
+  await page.click('[data-tab=approved]');
+  await has('撤销审核');
+  await studio('scripts');
+  await page.click('[data-priority]');
+  await has('推荐中');
+  await page.waitForSelector('[data-reset]:not([hidden])');
+  await page.click('[data-reset]');
+  await page.waitForSelector('[data-pick]', {timeout: 2000}).catch(async () => assert.fail(JSON.stringify([errors, await page.evaluate(() => document.body.innerText.slice(-500))])));
+  await page.click('[data-pick]');
+  await page.click('[data-batch=film]');
+  await page.waitForSelector('[data-plan]', { timeout: 5000 });
+  await page.click('[name=sound][value=remix]');
+  page.once('dialog', (d) => d.accept('Test plan'));
+  await page.click('[data-save-plan]');
+  await has('已保存到当前账号');
+  await page.select('[data-plan]', '');
+  await page.select('[data-plan]', 'Test plan');
+  await has('已套用方案');
+  let warning = '';
+  page.once('dialog', (d) => { warning = d.message(); return d.dismiss(); });
+  await page.click('[data-submit]');
+  await has('已取消，可以调整设置');
+  assert.match(warning, /原文已有制作记录/);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM psychology_studio_remixes').get().n, 0);
   assert.deepEqual(errors, []);
 });

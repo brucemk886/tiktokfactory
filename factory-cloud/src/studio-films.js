@@ -41,7 +41,7 @@ function format(row, { tasks, remixes, jobs, scripts, newer }, formatRender) {
   const failed = ['failed', 'cancelled'].includes(row.status), retried = failed && newer(row);
   const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, status: row.status }) : {};
   return {
-    id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
+    review: row.review, publication: row.publication, id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
     status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '',
     retried, canRetry: failed && !retried && Boolean(script) && !script.deleted_at && !(row.kind === 'remix' && remix?.status === 'done'),
   };
@@ -72,13 +72,23 @@ async function around(db, rows) {
 
 export async function listFilms(db, owner, params, formatRender) {
   const state = line(params.get('state'), 10), page = Math.max(1, Math.round(Number(params.get('page')) || 1));
-  check(!state || Object.hasOwn(STATES, state), 'state 只能是 busy、done 或 failed');
-  const [{ results: rows }, counts] = await Promise.all([
-    db.prepare(`SELECT * FROM (${ROWS}) ${state ? `WHERE status IN ${STATES[state]}` : ''} ORDER BY at DESC,id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE).all(),
+  const review = ['pending', 'approved', 'rejected'].includes(state);
+  check(!state || review || Object.hasOwn(STATES, state), '未知出片状态');
+  const where = review ? "WHERE x.status='done' AND r.review=?4" : state ? `WHERE x.status IN ${STATES[state]}` : '';
+  const more = review ? [state] : [];
+  const [{ results: rows }, counts, reviews] = await Promise.all([
+    db.prepare(`SELECT x.*,r.review,
+      (SELECT f.state FROM ops_task_facts f WHERE r.video_source_id<>'' AND f.source=r.video_source_id||':v1' AND f.state<>'stopped'
+       ORDER BY (f.state='published') DESC, max(f.published_at,f.schedule_at) DESC LIMIT 1) publication
+      FROM (${ROWS}) x LEFT JOIN psychology_studio_renders r ON x.kind='film' AND r.id=x.id AND r.owner_id=?1
+      ${where} ORDER BY x.at DESC,x.id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE, ...more).all(),
     db.prepare(`SELECT COUNT(*) total,${Object.entries(STATES).map(([name, list]) => `COALESCE(SUM(status IN ${list}),0) ${name}`).join(',')} FROM (${ROWS})`).bind(owner).first(),
+    q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved,
+      COUNT(*) FILTER(WHERE review='rejected') rejected FROM psychology_studio_renders
+      WHERE owner_id=? AND script_id<>'' AND status='done'`, owner).first(),
   ]);
   const context = await around(db, rows);
-  return { page, pageSize: SIZE, total: state ? counts[state] : counts.total, counts, films: rows.map((row) => format(row, context, formatRender)) };
+  return { page, pageSize: SIZE, total: review ? reviews[state] : state ? counts[state] : counts.total, counts, reviews, films: rows.map((row) => format(row, context, formatRender)) };
 }
 
 /** Orders a failed film again, exactly as it was ordered. */

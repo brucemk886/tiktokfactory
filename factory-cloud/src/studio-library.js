@@ -506,7 +506,9 @@ const ORIGINS = { hit: 'f.external_id IS NOT NULL', remix: "s.remix_of<>''", own
 const LENGTHS = { short: [0, 60], medium: [60, 120], long: [120, 1e9] };
 /** Plays per day between the publication and the monitor's latest look; a video younger than a day counts as one day. */
 const DAILY = `CASE WHEN ${HIT('publishedAt')}>0 THEN ${HIT('playCount')}/max(1.0,(f.updated_at-${HIT('publishedAt')})/${DAY}.0) END`;
-const SORTS = { daily: `${DAILY} DESC`, found: 'f.created_at DESC', plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
+// Cap engagement so a handful of views cannot dominate the daily audience.
+const PRIORITY = `coalesce(${DAILY},0) * (1 + min(1.0, (coalesce(${HIT('likeCount')},0) + 3*coalesce(${HIT('commentCount')},0) + 5*coalesce(${HIT('shareCount')},0))*1.0/max(1,${HIT('playCount')})))`;
+const SORTS = { priority: `${PRIORITY} DESC`, daily: `${DAILY} DESC`, found: 'f.created_at DESC', plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
 const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.status IN (${states}))`;
 const WAITS = "EXISTS(SELECT 1 FROM psychology_studio_board_tasks b WHERE b.script_id=s.id AND b.status IN ('waiting','writing'))";
 const FILM_STATES = { none: `NOT ${FILMED("'queued','running','done'")} AND NOT ${WAITS}`, busy: `(${FILMED("'queued','running'")} OR ${WAITS})`, done: FILMED("'done'") };
@@ -527,6 +529,7 @@ async function listScripts(db, owner, params) {
   if (count(get('days'))) only(`${HIT('publishedAt')}>=?`, Date.now() - count(get('days')) * DAY);
   if (count(get('foundDays'))) only('f.created_at>=?', Date.now() - count(get('foundDays')) * DAY);
   const length = pick(LENGTHS, 'length'), film = pick(FILM_STATES, 'film'), sort = pick(SORTS, 'sort');
+  if (get('sort') === 'priority') only("s.status='ready' AND s.narration<>'' AND f.external_id IS NOT NULL");
   if (length) only(`${SPOKEN}>? AND ${SPOKEN}<=?`, ...length);
   if (film) only(film);
   const form = get('form'), matching = [...where], matchingArgs = [...args];
@@ -555,6 +558,10 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && method === 'PUT') return putMedia(request, env, user.id, media[1]);
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
+  if (get && sub === '/presets') {
+    const { results } = await q(db, 'SELECT name,settings FROM psychology_studio_presets WHERE owner_id=? ORDER BY name', user.id).all();
+    return json({ presets: results.map(({ name, settings }) => ({ name, settings: JSON.parse(settings) })) });
+  }
   if (get && sub === '/templates') {
     const [styles, made, hidden, disabled, looks] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
@@ -576,7 +583,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
     const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
-    return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
+    return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), review: row.review, scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/films') return studioFilms(env, user, 'GET', sub, url.searchParams, formatRender, async () => { const [status, pc] = await Promise.all([workerStatus(), pcWriters(db)]); return { workerStatus: status, pcWriters: pc }; });
   if (get && sub === '/finds') return listFinds(db, user.id, url);
@@ -596,6 +603,44 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
 
   const body = await readJson(request), stamp = Date.now();
   check(body && typeof body === 'object' && !Array.isArray(body), '请提交 JSON 对象');
+  if (method === 'POST' && sub === '/presets') {
+    const name = line(body.name, 40), config = body.settings;
+    check(name && name === body.name, '请输入方案名，最多 40 个字符');
+    if (body.remove === true) await q(db, 'DELETE FROM psychology_studio_presets WHERE owner_id=? AND name=?', user.id, name).run();
+    else {
+      check(config && JSON.stringify(config).length <= 4096 && templateFor(config.template) && Array.isArray(config.ratios)
+        && config.ratios.length && config.ratios.every((r) => ['9:16','16:9'].includes(r)) && ['original','tts','remix'].includes(config.sound), '方案设置无效');
+      await q(db, 'INSERT OR REPLACE INTO psychology_studio_presets(owner_id,name,settings) VALUES(?,?,?)', user.id, name, JSON.stringify(config)).run();
+    }
+    return json({ ok: true });
+  }
+  if (method === 'POST' && sub === '/preflight') {
+    check(Array.isArray(body.ids) && body.ids.length <= 50 && body.ids.every((id) => typeof id === 'string' && id.length <= 60));
+    const { results } = await q(db, `SELECT DISTINCT s.id,r.template_id template,r.ratio,r.status,
+      CASE WHEN s.id=old.id OR lower(trim(s.narration))=lower(trim(old.narration)) THEN 'same'
+        WHEN old.remix_of=s.id THEN 'remix' ELSE 'opening' END reason,
+      EXISTS(SELECT 1 FROM ops_task_facts f WHERE r.video_source_id<>'' AND f.source=r.video_source_id||':v1' AND f.state='published') published
+      FROM psychology_studio_scripts s JOIN psychology_studio_renders r ON r.owner_id=s.owner_id
+      JOIN psychology_studio_scripts old ON old.id=r.script_id AND old.owner_id=s.owner_id
+      WHERE s.owner_id=? AND s.id IN (SELECT value FROM json_each(?)) AND r.status IN ('done','queued','running')
+      AND (s.id=old.id OR old.remix_of=s.id OR (s.narration<>'' AND lower(trim(s.narration))=lower(trim(old.narration)))
+        OR (length(trim(s.narration))>=80 AND lower(substr(trim(s.narration),1,80))=lower(substr(trim(old.narration),1,80))))
+      UNION ALL SELECT b.script_id,b.template,j.value,b.status,'same',0
+      FROM psychology_studio_board_tasks b,json_each(b.ratios_json) j WHERE b.owner_id=?1 AND b.status IN ('waiting','writing')
+        AND b.script_id IN (SELECT value FROM json_each(?2))
+      UNION ALL SELECT x.script_id,json_extract(x.film_json,'$.template'),'',x.status,'remix',0
+      FROM psychology_studio_remixes x WHERE x.owner_id=?1 AND x.film_json<>'' AND x.status IN ('waiting','writing')
+        AND x.script_id IN (SELECT value FROM json_each(?2))`, user.id, JSON.stringify(body.ids)).all();
+    return json({ matches: results });
+  }
+  if (method === 'POST' && sub === '/review') {
+    const allowed = ['pending','approved','rejected'];
+    check(allowed.includes(body.review) && allowed.includes(body.previous) && typeof body.id === 'string');
+    const row = await q(db, `UPDATE psychology_studio_renders SET review=? WHERE id=? AND owner_id=? AND status='done'
+      AND script_id<>'' AND review=? RETURNING id`, body.review, body.id, user.id, body.previous).first();
+    check(row, '记录已变化，请刷新后重试', 409);
+    return json({ ok: true });
+  }
   const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
   if (remixed) return remixed;
   const boarded = await studioBoardTasks(env, user, method, sub, url.searchParams, body);
