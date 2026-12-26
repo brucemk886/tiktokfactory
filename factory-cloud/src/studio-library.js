@@ -342,7 +342,8 @@ function lookPicker(db, owner) {
 
 /** What a film order says besides its text. `audio: 'tts'` speaks the text anew instead of using its original soundtrack. */
 export async function filmOrder(db, owner, item, hidden) {
-  const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], look = String(item?.look || ''), audio = String(item?.audio || ''), voice = String(item?.voice || '');
+  const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], audio = String(item?.audio || ''), voice = String(item?.voice || '');
+  const asked = String(item?.look || ''), look = template.parked?.some((cast) => cast.id === asked) ? '' : asked; // Parked characters take their turn no more.
   check(usable(template), '这个模板还在制作中，暂时不能出片');
   check(!(hidden || await hiddenTemplates(db, owner)).has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
   check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
@@ -545,7 +546,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     ]);
     return json({
       voices: VOICES, aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
-      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
+      templates: STUDIO_TEMPLATES.map(({ sample, parked, ...template }) => ({ ...template, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });
