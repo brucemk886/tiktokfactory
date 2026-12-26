@@ -1,6 +1,6 @@
 // The psychology factory: a library of video templates (studio-engine) and a library of copy.
 // One text can be filmed in any template and either ratio, with its original soundtrack or an AI voice.
-import { json, readJson } from './http.js';
+import { json, mediaCache, readJson } from './http.js';
 import { cancelJob, prepareQueuedJob } from './jobs.js';
 import { videoHitUser } from './psychology-video-hits.js';
 import { KOKORO_VOICES } from '../../scripts/kokoro-voices.js';
@@ -11,6 +11,7 @@ import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
 import { pcWriters } from './studio-pc-writer.js';
 import { studioFilms } from './studio-films.js';
+import { coverUrl, hasCover, readCover } from './studio-covers.js';
 import { changeLook, lookSheets, looksOf } from './studio-looks.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
@@ -85,7 +86,7 @@ function formatScript(row, boards = [], full = false) {
   return {
     id: row.id, title: row.title, language: row.language, narration: row.narration, caption: row.caption,
     audio: { mode: row.audio_mode, voice: row.voice, speed: row.speed }, form: row.form, status: row.status, revision: row.revision,
-    mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', hasWords: words.length > 0, listenState: row.listen_state,
+    mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', coverUrl: coverUrl(row.media_id, row.cover), hasWords: words.length > 0, listenState: row.listen_state,
     templateHint: templateFor(row.template_hint)?.id || '', sourceUrl: row.source_url, source: sourceOf(row), remixOf: row.remix_of ? { id: row.remix_of, title: row.remix_title } : null,
     remixes: { count: row.remix_count, status: row.remix_last?.split('|')[0] || '', message: row.remix_last?.slice(row.remix_last.indexOf('|') + 1) || '' }, seconds: seconds(row, words), problem: scriptProblem(row, words),
     boardTask: boardTaskOf(row.board_last), proof: { state: row.proof_state, note: row.proof_note },
@@ -97,7 +98,7 @@ function formatScript(row, boards = [], full = false) {
   };
 }
 
-const SCRIPTS = `SELECT s.*,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.reason find_reason,f.created_at find_created,f.updated_at find_checked,
+const SCRIPTS = `SELECT s.*,${hasCover('s.media_id')} cover,f.stats_json find_stats,f.video_url find_url,f.account_name find_account,f.reason find_reason,f.created_at find_created,f.updated_at find_checked,
   (SELECT title FROM psychology_studio_scripts o WHERE o.id=s.remix_of) remix_title,
   (SELECT COUNT(*) FROM psychology_studio_scripts n WHERE n.remix_of=s.id AND n.deleted_at=0) remix_count,
   (SELECT status||'|'||message FROM psychology_studio_remixes x WHERE x.script_id=s.id ORDER BY x.created_at DESC LIMIT 1) remix_last,
@@ -110,10 +111,12 @@ export async function scriptRow(db, id, owner) {
   return row;
 }
 
+const byScript = (rows) => rows.reduce((map, row) => map.set(row.script_id, [...(map.get(row.script_id) || []), row]), new Map());
+
 async function boardsOf(db, ids) {
   if (!ids.length) return new Map();
   const { results } = await q(db, `SELECT * FROM psychology_studio_boards WHERE script_id IN (${ids.map(() => '?').join(',')}) ORDER BY updated_at`, ...ids).all();
-  return results.reduce((map, row) => map.set(row.script_id, [...(map.get(row.script_id) || []), row]), new Map());
+  return byScript(results);
 }
 
 async function ownMedia(db, id, owner) {
@@ -196,10 +199,10 @@ export async function prepareFilmPayload(env, ownerId, payload) {
   return { ...payload, spec: { ...payload.spec, mediaUrl: `${base}${path}&sig=${signature}`, mediaName: media.file_name } };
 }
 
-async function sendMedia(request, env, row) {
+export async function sendMedia(request, env, row) {
   const object = row && await env.ARCHIVE.get(row.r2_key, { range: request.headers });
   check(object, '文件不存在', 404);
-  const headers = new Headers({ 'Content-Type': row.content_type, 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' });
+  const headers = new Headers({ 'Content-Type': row.content_type, ...mediaCache(object), 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' });
   const range = object.range, part = range?.length && range.length < object.size;
   if (part) headers.set('Content-Range', `bytes ${range.offset}-${range.offset + range.length - 1}/${object.size}`);
   headers.set('Content-Length', String(part ? range.length : object.size));
@@ -482,7 +485,7 @@ async function listFinds(db, owner, url) {
   check(Object.hasOwn(FINDS, only), 'only 只能是 silent 或 styles');
   const from = count(url.searchParams.get('from')), to = count(url.searchParams.get('to')) || 8.64e15;
   const [finds, styles, last] = await Promise.all([
-    q(db, `SELECT f.*,s.status script_status,s.deleted_at script_deleted FROM psychology_studio_finds f LEFT JOIN psychology_studio_scripts s ON s.id=f.script_id
+    q(db, `SELECT f.*,${hasCover('f.media_id')} cover,s.status script_status,s.deleted_at script_deleted FROM psychology_studio_finds f LEFT JOIN psychology_studio_scripts s ON s.id=f.script_id
       WHERE f.owner_id=? AND f.deleted_at=0 AND ${FINDS[only]} ORDER BY json_extract(f.stats_json,'$.playCount') DESC LIMIT 300`, owner, from, to).all(),
     q(db, 'SELECT * FROM psychology_studio_styles WHERE owner_id=? ORDER BY created_at DESC LIMIT 200', owner).all(),
     q(db, 'SELECT MAX(updated_at) at FROM psychology_studio_finds WHERE owner_id=?', owner).first(),
@@ -492,7 +495,7 @@ async function listFinds(db, owner, url) {
     waiting: { styles: styles.results.filter((style) => style.decision === 'pending' && !templateFor(style.style_key)).length },
     styles: styles.results.map((style) => ({ key: style.style_key, name: style.name, reason: style.reason, decision: style.decision, decidedAt: style.decided_at, createdAt: style.created_at, ready: usable(templateFor(style.style_key)) })),
     finds: finds.results.map((row) => ({ externalId: row.external_id, videoUrl: row.video_url, title: row.title, accountName: row.account_name, ...JSON.parse(row.stats_json), reason: row.reason,
-      template: row.template, style: row.style_key, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', scriptId: row.script_deleted ? '' : row.script_id, scriptStatus: row.script_deleted ? '' : row.script_status || '', createdAt: row.created_at })),
+      template: row.template, style: row.style_key, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', coverUrl: coverUrl(row.media_id, row.cover), scriptId: row.script_deleted ? '' : row.script_id, scriptStatus: row.script_deleted ? '' : row.script_status || '', createdAt: row.created_at })),
   });
 }
 
@@ -536,15 +539,18 @@ async function listScripts(db, owner, params) {
   if (form) only('s.form=?', form);
   const size = Math.min(50, count(get('pageSize')) || PAGE), page = Math.max(1, count(get('page')));
   const joined = 'FROM psychology_studio_scripts s LEFT JOIN psychology_studio_finds f ON f.owner_id=s.owner_id AND f.external_id=substr(s.source_ref,6)';
-  const [{ results }, forms, languages, monitor, styles] = await Promise.all([
-    q(db, `${SCRIPTS} WHERE ${where.join(' AND ')} ORDER BY ${sort ? sort + ',' : ''}s.updated_at DESC,s.id LIMIT ? OFFSET ?`, ...args, size, (page - 1) * size).all(),
+  const order = `WHERE ${where.join(' AND ')} ORDER BY ${sort ? sort + ',' : ''}s.updated_at DESC,s.id LIMIT ? OFFSET ?`, pageArgs = [...args, size, (page - 1) * size];
+  // The boards are read for the same page of rows at the same time: waiting for the rows first costs another trip to the database.
+  const [{ results }, boardRows, forms, languages, monitor, styles] = await Promise.all([
+    q(db, `${SCRIPTS} ${order}`, ...pageArgs).all(),
+    q(db, `SELECT * FROM psychology_studio_boards WHERE script_id IN (SELECT s.id ${joined} ${order}) ORDER BY updated_at`, ...pageArgs).all(),
     q(db, `SELECT s.form,COUNT(*) n ${joined} WHERE ${matching.join(' AND ')} GROUP BY s.form`, ...matchingArgs).all(),
     q(db, 'SELECT DISTINCT language FROM psychology_studio_scripts WHERE owner_id=? AND deleted_at=0 ORDER BY language', owner).all(),
     q(db, "SELECT MAX(updated_at) at,SUM(deleted_at=0 AND script_id='') silent FROM psychology_studio_finds WHERE owner_id=?", owner).first(),
     q(db, "SELECT style_key FROM psychology_studio_styles WHERE owner_id=? AND decision='pending'", owner).all(),
   ]);
   const totals = { short: 0, long: 0, ...Object.fromEntries(forms.results.map((row) => [row.form, row.n])) };
-  const boards = await boardsOf(db, results.map((row) => row.id));
+  const boards = byScript(boardRows.results);
   return json({ page, pageSize: size, total: form ? totals[form] || 0 : totals.short + totals.long, totals, languages: languages.results.map((row) => row.language),
     hits: { lastImportAt: monitor.at || 0, silent: monitor.silent || 0, waitingStyles: styles.results.filter((row) => !templateFor(row.style_key)).length }, scripts: results.map((row) => formatScript(row, boards.get(row.id))) });
 }
@@ -558,6 +564,9 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && method === 'PUT') return putMedia(request, env, user.id, media[1]);
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
+  const cover = get && await readCover(request, env, user, sub);
+  if (cover) return cover;
+
   if (get && sub === '/presets') {
     const { results } = await q(db, 'SELECT name,settings FROM psychology_studio_presets WHERE owner_id=? ORDER BY name', user.id).all();
     return json({ presets: results.map(({ name, settings }) => ({ name, settings: JSON.parse(settings) })) });
@@ -565,7 +574,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (get && sub === '/templates') {
     const [styles, made, hidden, disabled, looks] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
-      q(db, "SELECT template_id,ratio,video_asset_id,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio", user.id).all(),
+      q(db, `SELECT template_id,ratio,video_asset_id,${hasCover('video_asset_id')} cover,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio`, user.id).all(),
       hiddenTemplates(db, user.id),
       disabledTemplates(db, user.id),
       looksOf(db, user.id),
@@ -574,6 +583,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
       voices: VOICES, aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
       templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, parked: undefined, disabled: disabled.has(template.id), ready: Boolean(sample) && !hidden.has(template.id) && !disabled.has(template.id), hidden: hidden.has(template.id),
         casts: looks(template).filter((look) => look.on).map(({ id, name }) => ({ id, name })), looks: looks(template),
+        covers: Object.fromEntries(made.results.filter((row) => row.template_id === template.id && row.cover).map((row) => [row.ratio, coverUrl(row.video_asset_id, true)])),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });

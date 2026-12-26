@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readConfig } from './video-core.js';
 import { resolveStorageDirs } from './storage-paths.js';
+import { findBinary } from './find-binary.js';
 import { generateStudioSoundtrackWav } from './psychology-studio-audio.js';
 import { renderEpisode } from './psychology-episode-render.js';
 import { listen, renderFilm } from './psychology-film-render.js';
@@ -35,17 +36,6 @@ function patchJob(patch) {
   try { prev = JSON.parse(fs.readFileSync(jobPath, 'utf8')); } catch {}
   const next = { ...prev, ...patch, updatedAt: Date.now() };
   fs.writeFileSync(jobPath, JSON.stringify(next, null, 2), 'utf8');
-}
-
-function findBinary(name) {
-  const candidates = [
-    path.join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc', `${name}.exe`),
-    path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages', 'Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe', 'ffmpeg-8.0.1-full_build', 'bin', `${name}.exe`),
-  ];
-  for (const cand of candidates) {
-    if (cand && fs.existsSync(cand)) return cand;
-  }
-  return name;
 }
 
 function extFromUrlOrType(url, contentType = '') {
@@ -108,7 +98,7 @@ async function localizeSpecImages(obj, assetDir, urlMap) {
 }
 
 function probeVideo(filePath) {
-  const ffprobeBin = findBinary('ffprobe');
+  const ffprobeBin = findBinary('ffprobe', root);
   const res = spawnSync(ffprobeBin, ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', filePath], {
     encoding: 'utf8',
     windowsHide: true,
@@ -140,14 +130,14 @@ async function main() {
   }
   if (spec?.kind === 'film') {
     const name = `${safeId}-${spec.ratio === '16:9' ? '16x9' : '9x16'}.mp4`, output = path.join(studioOutDir, name);
-    await renderFilm({ spec, root, workDir, jobDir, outputPath: output, ffmpeg: findBinary('ffmpeg'), ffprobe: findBinary('ffprobe'), config, patch: progress });
+    await renderFilm({ spec, root, workDir, jobDir, outputPath: output, ffmpeg: findBinary('ffmpeg', root), ffprobe: findBinary('ffprobe', root), config, patch: progress });
     return finish(output, name);
   }
   if (spec?.kind === 'episode') {
     const assetDir = path.join(jobDir, 'public');
     fs.mkdirSync(assetDir, { recursive: true });
     const name = `${safeId}-episode-16x9.mp4`, output = path.join(studioOutDir, name);
-    await renderEpisode({ spec, root, workDir, assetDir, outputPath: output, ffmpeg: findBinary('ffmpeg'), config,
+    await renderEpisode({ spec, root, workDir, assetDir, outputPath: output, ffmpeg: findBinary('ffmpeg', root), config,
       localize: (value) => localizeSpecImages(value, assetDir, new Map()), patch: (value) => patchJob({ status: 'running', ...value }),
       remotion: (composition, file, props, quality) => runRemotion(composition, file, props, assetDir, quality) });
     return finish(output, name);

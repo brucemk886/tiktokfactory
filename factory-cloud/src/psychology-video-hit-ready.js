@@ -1,4 +1,4 @@
-import {json} from './http.js';
+import {json,mediaCache} from './http.js';
 import {videoHitUser,sourceRow,allFrames} from './psychology-video-hits.js';
 import {hitAdmin,hitAssetScope,hitLibraryScope} from './psychology-video-hit-access.js';
 import {imageType,VIDEO_HIT_IMAGE_MAX} from './psychology-video-hit-assets.js';
@@ -13,7 +13,7 @@ export async function handleVideoHitReady(request,env,url,session){
   const user=await videoHitUser(env.DB,session?.user),scope=hitLibraryScope(user);
   const a=await env.DB.prepare("SELECT a.* FROM psychology_video_assets a WHERE a.id=? AND "+scope.sql+" AND a.status='ready' AND a.cleanup_state='active' AND (EXISTS(SELECT 1 FROM psychology_video_hit_videos d WHERE d.id=a.id AND d.cleanup_state='active') OR EXISTS(SELECT 1 FROM psychology_video_hit_render_assets r WHERE r.asset_id=a.id))").bind(mediaFile[1],...scope.args).first();
   if(!a)fail('成片不可用或无权访问。',404);const object=await env.ARCHIVE.get(a.r2_key,{range:request.headers});if(!object)fail('成片文件已失效。',404);
-  const headers=new Headers({'Content-Type':a.content_type,'Cache-Control':'private, no-store','Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'}),range=object.range;
+  const headers=new Headers({'Content-Type':a.content_type,...mediaCache(object),'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'}),range=object.range;
   if(range?.length){headers.set('Content-Range','bytes '+range.offset+'-'+(range.offset+range.length-1)+'/'+object.size);headers.set('Content-Length',String(range.length));}else headers.set('Content-Length',String(object.size));
   return new Response(request.method==='HEAD'?null:object.body,{status:range?.length?206:200,headers});
  }

@@ -37,6 +37,14 @@
   const ready = () => ranked(bank.templates.filter((t) => t.ready));
   const watching = () => all('video').some((v) => !v.paused) || Boolean($('dialog[open]'));
 
+  /** Shows the list. Automatic refreshes come every 10 to 60 seconds; an unchanged list is left alone. */
+  let shown = '';
+  const paint = (html) => { if (html !== shown) list.innerHTML = shown = html; };
+  /** A video in a list: its small cover, which opens the video in a new tab. The video itself is never loaded here. */
+  const cover = (href, picture, text) => `<a class="lb-cover" href="${esc(href)}" target="_blank" rel="noreferrer" title="${text}" aria-label="${text}">${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : ''}<span aria-hidden="true">▶</span></a>`;
+  /** An original opens on TikTok, or as our copy when its link is unknown. */
+  const original = (link, media, picture) => cover(link || media, picture, link ? '去 TikTok 看原视频' : '播放原视频');
+
   /** Dialog with one submit action. It stays open, with the reason, when the request fails. */
   function dialog(title, body, submit, action) {
     const dlg = document.createElement('dialog');
@@ -92,7 +100,7 @@
   const LANGUAGES = { en: '英语', es: '西班牙语', pt: '葡萄牙语', fr: '法语', de: '德语', zh: '中文' }, language = (id) => LANGUAGES[id] || id;
   const START = { form: 'short', sort: 'plays', q: '', remixOf: '', page: 1, ...Object.fromEntries(Object.keys(FILTERS).map((key) => [key, ''])) };
   const silent = () => filter.form === 'silent';
-  let hits = [], scripts = [], renders = [], pc = { online: false, writers: [] }, total = 0, shown = '', filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
+  let hits = [], scripts = [], renders = [], pc = { online: false, writers: [] }, total = 0, filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
 
   /** Changes the filters, shows them in the controls and keeps them in the address, so a reload or a link opens the same list. */
   function setFilter(change) {
@@ -387,7 +395,7 @@
 
   function filmFigure(r) {
     const busy = ['queued', 'running'].includes(r.status), name = template(r.templateId)?.name || r.templateId;
-    return `<figure class="${r.ratio === '16:9' ? 'is-wide' : ''}">${r.previewUrl ? `<video controls preload="metadata" src="${esc(r.previewUrl)}"></video>`
+    return `<figure class="${r.ratio === '16:9' ? 'is-wide' : ''}">${r.previewUrl ? cover(r.previewUrl, '', '播放成片')
       : `<div class="lb-wait">${busy ? `${r.status === 'queued' ? '排队中' : `出片中 ${r.percent}%`}<br>${esc(r.message)}` : `${r.status === 'cancelled' ? '已取消' : '出片失败'}<br>${esc((r.error || r.message).split('\n')[0].slice(0, 90))}`}</div>`}
       <figcaption>${esc(name)} · ${r.ratio === '16:9' ? '横版' : '竖版'}${r.publishLinks && r.review === 'approved' ? ` · <a href="${esc(r.ratio === '16:9' ? r.publishLinks.youtube : r.publishLinks.tiktokNormal)}">去发布</a>` : r.previewUrl ? ' · <a href="/psychology-studio-films?state=done">查看审核</a>' : ''}</figcaption></figure>`;
   }
@@ -432,10 +440,10 @@
   const writing = (s) => ['waiting', 'writing'].includes(s.remixes.status);
 
   function scriptRow(s) {
-    const [state, text, fix, why] = stage(s), v = s.source, fit = template(s.templateHint);
+    const [state, text, fix, why] = stage(s), v = s.source, fit = template(s.templateHint), link = v?.videoUrl || s.sourceUrl;
     return `<tr class="lb-item" data-id="${esc(s.id)}"><td><input type="checkbox" data-pick aria-label="选择《${esc(s.title)}》" ${picked.has(s.id) ? 'checked' : ''}></td>
-      <td class="lb-main"><button type="button" class="lb-open" data-do="view"><span class="lb-thumb">${s.mediaUrl ? `<video preload="metadata" muted playsinline tabindex="-1" src="${esc(s.mediaUrl)}#t=0.6"></video>` : '<span>无原片</span>'}</span>
-        <span class="lb-words"><strong>${esc(s.title)}</strong><span class="lb-excerpt">${esc(s.narration || '（还没有文案）')}</span></span></button>
+      <td class="lb-main"><div class="lb-pick"><div class="lb-thumb">${s.mediaUrl || link ? original(link, s.mediaUrl, s.coverUrl) : '<span>无原片</span>'}</div><button type="button" class="lb-open" data-do="view">
+        <span class="lb-words"><strong>${esc(s.title)}</strong><span class="lb-excerpt">${esc(s.narration || '（还没有文案）')}</span></span></button></div>
         <p class="lb-tags">${fit ? `<span class="is-fit">${esc(label(fit))}</span>` : ''}<span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span>${v ? `<a href="${esc(v.videoUrl)}" target="_blank" rel="noreferrer">@${esc(v.accountName.replace(/^@/, ''))} ↗</a>` : s.sourceUrl ? `<a href="${esc(s.sourceUrl)}" target="_blank" rel="noreferrer">原视频 ↗</a>` : ''}${remixTags(s)}</p></td>
       ${['playCount', 'dailyPlays', 'likeCount', 'commentCount', 'shareCount'].map((key) => `<td class="lb-num">${v && v[key] !== null ? number(v[key]) : '—'}</td>`).join('')}
       <td class="lb-date">${v ? `${v.publishedAt ? when(v.publishedAt) : '发布时间未知'}<small>${isToday(v.foundAt) ? '<b>新</b>' : ''}${when(v.foundAt).slice(5)} 抓取</small>` : '—'}</td>
@@ -456,7 +464,7 @@
     dlg.className = 'wf-dialog lb-detail';
     dlg.setAttribute('aria-label', s.title);
     dlg.dataset.id = s.id;
-    dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? `<video controls preload="metadata" src="${esc(s.mediaUrl)}"></video>` : '<div class="lb-wait">没有原视频</div>'}</div>
+    dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? original(s.source?.videoUrl || s.sourceUrl, s.mediaUrl, s.coverUrl) : '<div class="lb-wait">没有原视频</div>'}</div>
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
       ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(blocker(s).why)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : s.remixes.status === 'done' && s.remixes.message ? `<p class="lb-note">${esc(s.remixes.message)}</p>` : ''}${s.proof.state === 'done' && s.proof.note ? `<p class="lb-meta">AI 校对改了听错的词：${esc(s.proof.note)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
@@ -506,7 +514,7 @@
     hitsNote(page.hits);
     const html = hits.length ? `<div class="lb-silent"><p class="lb-meta">这些爆款没有旁白，比如静态图文，所以不能直接出片。</p>${hits.map((f) => `<article class="lb-row" data-hit="${esc(f.externalId)}"><div class="lb-head"><input type="checkbox" data-pick-hit aria-label="选择《${esc(f.title || f.externalId)}》" ${picked.has(f.externalId) ? 'checked' : ''}><div><h2>${esc(f.title || f.externalId)}</h2><p class="lb-meta">${when(f.createdAt)} 抓取${f.reason ? ` · ${esc(f.reason)}` : ''}</p></div><button type="button" class="lb-danger" data-remove-hit>删除</button></div>${stats(f)}</article>`).join('')}${pager(pages)}</div>`
       : '<p class="wf-empty">抓到的爆款都有文案。</p>';
-    if (html !== shown) list.innerHTML = shown = html;
+    paint(html);
     batchBar();
   }
 
@@ -531,9 +539,8 @@
         <td>${esc(sound[config.sound])}</td><td><div class="lb-actions"><button type="button" data-use="${esc(name)}">选文案出片</button>
         <button type="button" class="lb-danger" data-discard="${esc(name)}">删除</button></div></td></tr>`;
     });
-    shown = '';
-    list.innerHTML = `<div class="lb-head"><p class="lb-meta">${rows.length ? '共 ' + rows.length + ' 个方案。' : '还没有保存的方案。'}选好文案后，在出片窗口配置模板、画幅和声音，点击「保存为方案」。</p>
-      <button type="button" data-choose>去选文案</button></div>` + (rows.length ? `<div class="lb-table"><table><thead><tr><th>方案名称</th><th>模板与权重</th><th>画幅</th><th>声音</th><th>操作</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '');
+    paint(`<div class="lb-head"><p class="lb-meta">${rows.length ? '共 ' + rows.length + ' 个方案。' : '还没有保存的方案。'}选好文案后，在出片窗口配置模板、画幅和声音，点击「保存为方案」。</p>
+      <button type="button" data-choose>去选文案</button></div>` + (rows.length ? `<div class="lb-table"><table><thead><tr><th>方案名称</th><th>模板与权重</th><th>画幅</th><th>声音</th><th>操作</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : ''));
   }
 
   async function loadScripts() {
@@ -560,7 +567,7 @@
       + (page.scripts.some((s) => s.boardTask.status === 'waiting' || s.remixes.status === 'waiting') && !(pc.online && pc.writers.some((w) => w.ready)) ? `<p class="lb-note">有文案在等 AI 写。${esc(pcNote())}</p>` : '')
       + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${['plays', 'daily', 'likes', 'comments', 'shares'].map((key) => head(key)).join('')}${head('published', 'found')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
         : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，每天抓到的爆款文案也会自动放进来。'}</p>`);
-    if (html !== shown) list.innerHTML = shown = html; // Unchanged rows keep their loaded pictures.
+    paint(html); // Unchanged rows keep their loaded pictures.
     batchBar();
     return waiting;
   }
@@ -664,7 +671,7 @@
     if (!rows.length) return '';
     return `<h2 class="lb-section">待确认的新画风 <span class="lb-count">${rows.length}</span></h2><p class="lb-meta">每天抓爆款时发现的、模板库里没有的画风。导入后进入待制作，要先做出绘制程序、你确认样片，才能用它出片。</p><div class="lb-grid lb-styles">${rows.map((s) => {
       const from = found.finds.filter((f) => f.style === s.key), sample = from.find((f) => f.mediaUrl);
-      return `<article class="lb-card" data-style="${esc(s.key)}"><div class="lb-shot">${sample ? `<video controls preload="metadata" src="${esc(sample.mediaUrl)}"></video>` : '<div class="lb-wait">还没有预览视频，可以看原视频</div>'}</div><h2>${esc(s.name)}</h2><p class="lb-text">${esc(s.reason)}</p>
+      return `<article class="lb-card" data-style="${esc(s.key)}"><div class="lb-shot">${sample ? original(sample.videoUrl, sample.mediaUrl, sample.coverUrl) : '<div class="lb-wait">还没有预览视频，可以看原视频</div>'}</div><h2>${esc(s.name)}</h2><p class="lb-text">${esc(s.reason)}</p>
         ${from.length ? `<p class="lb-meta">${from.length} 条爆款用了这个画风：${from.slice(0, 5).map((f, i) => `<a href="${esc(f.videoUrl)}" target="_blank" rel="noreferrer">视频 ${i + 1}（${number(f.playCount)} 播放）</a>`).join('、')}</p>` : ''}
         <div class="lb-actions"><button type="button" class="primary-action" data-decide="import">导入模板库</button><button type="button" data-decide="ignore">忽略</button></div></article>`;
     }).join('')}</div><h2 class="lb-section">模板</h2>`;
@@ -682,12 +689,12 @@
     const wide = ratio === '16:9', name = wide ? '横版' : '竖版';
     const card = (t) => {
       const built = t.ready || t.disabled, ok = t.ready && t.ratios.includes(ratio), state = t.disabled ? '不可用' : ok ? '可用' : wide ? '横版待做' : '制作中', url = t.previews[ratio];
-      return `<article class="lb-card"><div class="lb-shot">${url ? `<video controls preload="metadata" src="${esc(url)}"></video>` : `<div class="lb-wait">${ok ? `出第一条${name}视频后，这里会显示成片` : state}</div>`}</div>
+      return `<article class="lb-card"><div class="lb-shot ${wide ? 'is-wide' : ''}">${url ? cover(url, t.covers?.[ratio], '播放成片') : `<div class="lb-wait">${ok ? `出第一条${name}视频后，这里会显示成片` : state}</div>`}</div>
       <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta"><b class="lb-tier" data-tier="${t.tier}">${TIERS[t.tier]}</b> ${ok ? `${name} ${ratio} · 原声或 AI 配音${t.casts?.length ? ` · ${t.casts.length} 套角色` : ''}` : t.disabled ? '已暂停新出片，已有任务继续执行' : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
       <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}${built ? `<button type="button" data-availability="${esc(t.id)}">${t.disabled ? "设为可用" : "设为不可用"}</button>` : ""}${built && t.looks.length ? `<button type="button" data-roles="${esc(t.id)}">管理角色</button>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
     };
     const gone = bank.templates.filter((t) => t.hidden);
-    list.innerHTML = `${newStyles()}<div class="lb-grid">${ranked(bank.templates.filter((t) => !t.hidden)).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
+    paint(`${newStyles()}<div class="lb-grid">${ranked(bank.templates.filter((t) => !t.hidden)).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`);
   }
 
   async function onTemplates(event) {
@@ -762,6 +769,7 @@
       <div class="lb-head"><div><h2>${esc(look.name)}</h2>${changed ? '<p class="lb-meta">已改颜色或造型</p>' : ''}</div><span class="wf-stage" data-status="${look.on ? 'done' : 'ready'}">${look.on ? '使用中' : '已停用'}</span></div>
       <div class="lb-actions">${look.on ? '' : '<button type="button" class="primary-action" data-role="on">启用</button>'}<button type="button" data-role="edit">修改</button>${look.before ? '<button type="button" data-role="back">换回上一版</button>' : ''}${look.on ? `<button type="button" class="lb-danger" data-role="off" ${using.length > 1 ? '' : 'disabled title="至少要留一套"'}>停用</button>` : ''}</div></article>`;
     };
+    shown = '';
     list.innerHTML = `<div class="lb-actions"><button type="button" data-role="leave">← 返回视频模板</button></div><h2 class="lb-section">使用中 ${using.length} / ${MOST} 套</h2><div class="lb-grid">${using.map(card).join('')}</div>${rest.length ? `<h2 class="lb-section">已停用</h2><div class="lb-grid">${rest.map(card).join('')}</div>` : ''}`;
     all('.lb-role canvas', list).forEach(async (canvas) => {
       const look = t.looks.find((row) => row.id === canvas.closest('[data-look]').dataset.look);
@@ -877,7 +885,7 @@
       ${!f.scriptDeleted ? '<button type="button" data-redo>调整设置重做</button><button type="button" data-revise>修改文案</button>' : ''}
       ${f.publication ? `<b>TikTok · ${f.publication === 'published' ? '已发布' : f.publication === 'failed' ? '发布失败' : '已有发布任务'}</b>` : ''}</div>` : '';
     const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
-    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view"><video controls preload="metadata" src="${esc(f.sourceUrl)}"></video><figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? `<video controls preload="metadata" src="${esc(f.previewUrl)}"></video>` : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
+    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view">${original(f.sourceLink, f.sourceUrl, f.sourceCover)}<figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
       <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(t ? label(t) : f.template)}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
       ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
       <ol class="lb-steps">${steps}</ol>${review}
@@ -899,8 +907,8 @@
     const waits = (kind) => films.some((f) => (kind === 'film') === (f.kind === 'film') && ['waiting', 'queued'].includes(f.status));
     const notes = [waits('film') && !data.workerStatus.online ? '出片电脑没有在线。任务已排好，电脑上的工厂程序启动后会自动开始。' : '', waits('text') && !(pc.online && pc.writers.some((w) => w.ready)) ? `有视频在等 AI 写。${pcNote()}` : ''].filter(Boolean);
     const go = (n, text, off) => `<button type="button" data-films-page="${n}" ${off ? 'disabled' : ''}>${text}</button>`;
-    list.innerHTML = notes.map((text) => `<p class="lb-note">${esc(text)}</p>`).join('') + (films.length ? films.map((f) => filmRow(f, Date.now())).join('') + (pages > 1 ? `<div class="lb-pager">${go(filmPage - 1, '上一页', filmPage <= 1)}<span>第 ${filmPage} / ${pages} 页，共 ${data.total} 条</span>${go(filmPage + 1, '下一页', filmPage >= pages)}</div>` : '')
-      : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“视频文案”里点“出片”，进度会显示在这里。'}</p>`);
+    paint(notes.map((text) => `<p class="lb-note">${esc(text)}</p>`).join('') + (films.length ? films.map((f) => filmRow(f, Date.now())).join('') + (pages > 1 ? `<div class="lb-pager">${go(filmPage - 1, '上一页', filmPage <= 1)}<span>第 ${filmPage} / ${pages} 页，共 ${data.total} 条</span>${go(filmPage + 1, '下一页', filmPage >= pages)}</div>` : '')
+      : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“视频文案”里点“出片”，进度会显示在这里。'}</p>`));
     return moving;
   }
 

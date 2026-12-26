@@ -221,7 +221,7 @@ async function log(db, pilotId, kind, message, detail = {}, now = Date.now()) {
 // Polls reuse the local directory; explicit refresh/start/scheduled runs refresh from the hub.
 const DIRECTORY_KEY = 'psychology-autopilot-account-directory-v1';
 export async function autopilotDirectory(env, user, fresh = false) {
-  let directory = await kvGet(env.DB, DIRECTORY_KEY, null);
+  let [directory, groupStore] = await Promise.all([kvGet(env.DB, DIRECTORY_KEY, null), loadGroupStore(env.DB)]);
   if (fresh || !Array.isArray(directory?.accounts)) {
     const live = await publishAccountDirectory(env, { fresh:true });
     if (!Array.isArray(live.accounts)) fail('授权账号目录返回无效，请重新刷新。', 502);
@@ -232,7 +232,7 @@ export async function autopilotDirectory(env, user, fresh = false) {
     })).filter(a => a.id) };
     await kvSet(env.DB, DIRECTORY_KEY, directory);
   }
-  const scoped = scopeOfficialAccess(directory, await loadGroupStore(env.DB), user, 'psychology');
+  const scoped = scopeOfficialAccess(directory, groupStore, user, 'psychology');
   const seen = new Set();
   const accounts = scoped.accounts.filter(a => {
     if (seen.has(a.connectionId) || (Array.isArray(a.scopes) && !a.scopes.includes('video.publish'))) return false;
@@ -664,9 +664,10 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
     // access to every recorded member as well as the plan's group.
     const scope=apiOptions.external?` AND group_id IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM psychology_autopilot_accounts a WHERE a.autopilot_id=psychology_autopilots.id AND a.connection_id NOT IN (SELECT value FROM json_each(?)))`:'';
     const args=[user.username,only,only,...(apiOptions.external?[JSON.stringify(directory.groups.map(g=>g.id)),JSON.stringify(directory.accounts.map(connectionOf))]:[])];
-    const [pilots,total]=await Promise.all([db.prepare("SELECT * FROM psychology_autopilots WHERE owner=? AND (?='' OR id=?)"+scope+" ORDER BY created_at DESC,id LIMIT ? OFFSET ?").bind(...args,pageSize,(page-1)*pageSize).all(),db.prepare("SELECT count(*) n FROM psychology_autopilots WHERE owner=? AND (?='' OR id=?)"+scope).bind(...args).first()]);
+    // The database can be far away, so reads that do not need each other share one wait.
+    const [archived,productionCapacity,pilots,total]=await Promise.all([listLatestArchiveAccounts(db),kvGet(db,'psychology-production-capacity:'+user.username,null),db.prepare("SELECT * FROM psychology_autopilots WHERE owner=? AND (?='' OR id=?)"+scope+" ORDER BY created_at DESC,id LIMIT ? OFFSET ?").bind(...args,pageSize,(page-1)*pageSize).all(),db.prepare("SELECT count(*) n FROM psychology_autopilots WHERE owner=? AND (?='' OR id=?)"+scope).bind(...args).first()]);
     const groups = directory.groups;
-    const labels = new Map([...accountsFromLatestArchive(await listLatestArchiveAccounts(db)), ...directory.accounts].map(a => [connectionOf(a), a.profile?.username || a.username || a.label || '']));
+    const labels = new Map([...accountsFromLatestArchive(archived), ...directory.accounts].map(a => [connectionOf(a), a.profile?.username || a.username || a.label || '']));
     const pilotIds = JSON.stringify(pilots.results.map(p => p.id));
     // One round trip for all pilots; per-pilot windows preserve list limits.
     const [accountRows, slotRows, logRows, dailyRows, performanceRows] = await db.batch([
@@ -702,7 +703,6 @@ export async function handlePsychologyAutopilot(request, env, url, session, apiO
         latest: daily ? { at: daily.created_at, message: daily.message, ...parseObject(daily.detail_json) } : null,
         logs: logs.results.map(l => ({ kind: l.kind, message: l.message, at: l.created_at })) });
     }
-    const productionCapacity=await kvGet(db,'psychology-production-capacity:'+user.username,null);
     return json({ durableScheduling:!!env.SCHEDULE_QUEUE,page,pageSize,total:total.n,totalPages:Math.max(1,Math.ceil(total.n/pageSize)),hasMore:page*pageSize<total.n,window, productionCapacity, pilots: out, groups, strategies: STRATEGIES, strategyRules:strategyRules(), evolutionRules:EVOLUTION, testingRules:TEST_RULES, poolRules:POOL_POLICY, accountPools:ACCOUNT_POOLS, contentPools:CONTENT_POOLS, rules: AUTOPILOT, fetchedAt:Date.now(), groupsUpdatedAt:directory.updatedAt });
   }
   if (url.pathname === BASE && request.method === 'POST') {
