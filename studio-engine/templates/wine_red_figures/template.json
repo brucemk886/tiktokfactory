@@ -1,0 +1,435 @@
+{
+ "id": "wine-red-figures",
+ "code": "S21",
+ "name": "深色底白色小人",
+ "description": "一整块深色底，一束光从上面照着正在说的人，近白色的剪影小人配细线道具和白色胶囊字幕，左边一直挂着“第几条”。适合信号清单、关系和暗恋、相处细节这类一条一条往下讲的文案。",
+ "engine": "studio-engine",
+ "ratios": [
+  "9:16"
+ ],
+ "audio": [
+  "original",
+  "tts"
+ ],
+ "seconds": [
+  15,
+  240
+ ],
+ "options": {},
+ "shot": {
+  "say": "这一段旁白原文，带标点",
+  "people": "人物：id（you 男生 | girl 女生 | friend | man | mom | kid）, pose, x, y（脚，默认地面 1420）, size（默认 1.3，两个人；只有一个人时用 1.6–1.9）, turn(1 右,-1 左), on(1 亮、0 变灰，灯光自动照亮着的人), chest(胸口图案 heart|crack), at, out, do:[{at, for, 任意属性}]。同一个 id 接着出现在下一个镜头时，会从原位置走过去",
+  "things": "道具：kind, x, y（中心；room sofa bench bars crowd divider 是地面）, size, tilt, alpha, at, out, front(true 画在人前面), 自己的参数, do:[…]",
+  "count": "左边一直挂着的编号 {label:'SIGN', n:1}；写一次就一直留到下次改，写 null 收起来",
+  "light": "可选。灯光照的横坐标，不写就跟着亮着的人",
+  "caption": "false 时这个镜头不显示字幕"
+ },
+ "poses": [
+  "stand",
+  "open",
+  "hips",
+  "cross",
+  "up",
+  "cheer",
+  "wave",
+  "point",
+  "hold",
+  "phone",
+  "think",
+  "hug",
+  "reach",
+  "shy",
+  "slump",
+  "heads",
+  "talk",
+  "stop",
+  "sit",
+  "walk",
+  "arms_out"
+ ],
+ "icons": [
+  "heart",
+  "star",
+  "camera",
+  "music",
+  "eye",
+  "gift",
+  "globe",
+  "book",
+  "phone",
+  "clock",
+  "brain",
+  "bolt",
+  "lock",
+  "key",
+  "chat",
+  "cup",
+  "bowl",
+  "moon",
+  "sun",
+  "cloud",
+  "cross",
+  "check",
+  "question",
+  "flame",
+  "cat",
+  "dream",
+  "plane",
+  "bell",
+  "house",
+  "person",
+  "gear",
+  "bandage"
+ ],
+ "things": {
+  "heart": {
+   "about": "实心大爱心，会跳；crack 0–1 裂开",
+   "params": {
+    "crack": 0.0
+   }
+  },
+  "icon": {
+   "about": "一个线条图标，ring 1 加圆圈，label 下面的小字，bold 线的粗细",
+   "params": {
+    "name": "star",
+    "ring": 0,
+    "label": "",
+    "bold": 7
+   }
+  },
+  "checklist": {
+   "about": "清单，done 勾到第几条，hot 高亮哪条，mark 勾的样子（check|cross|heart）",
+   "params": {
+    "rows": [],
+    "title": "",
+    "done": 0,
+    "hot": 0,
+    "mark": "check"
+   }
+  },
+  "phone": {
+   "about": "手机。view：grid 主页九宫格 | chat 聊天（rows 里以 > 开头的是自己发的）| typing 对方正在输入 | call 来电 | post 一条帖子（name 图标）",
+   "params": {
+    "y": 880,
+    "view": "grid",
+    "rows": [],
+    "icons": [],
+    "title": "",
+    "hot": 0,
+    "name": "cat"
+   }
+  },
+  "rows": {
+   "about": "一列名字条，hot 那条变白",
+   "params": {
+    "rows": [],
+    "hot": 0,
+    "name": "person",
+    "mark": "eye"
+   }
+  },
+  "notes": {
+   "about": "歪着的白纸条，最多 6 张",
+   "params": {
+    "rows": []
+   }
+  },
+  "bubble": {
+   "about": "对话框，放文字或 1–3 个图标；side 1 尾巴在左下，-1 在右下；solid 1 实心白",
+   "params": {
+    "text": "",
+    "icons": [],
+    "side": 1,
+    "solid": 0
+   }
+  },
+  "card": {
+   "about": "方框照片",
+   "params": {
+    "name": "person",
+    "text": ""
+   }
+  },
+  "room": {
+   "about": "房间轮廓，原点在地面；sofa 1–2 沙发大小，night 1 有月亮",
+   "params": {
+    "width": 960,
+    "windowX": 0,
+    "sofa": 0,
+    "night": 0
+   }
+  },
+  "sofa": {
+   "about": "沙发，原点在地面",
+   "params": {
+    "sofa": 1.4
+   }
+  },
+  "bench": {
+   "about": "长椅，原点在地面",
+   "params": {
+    "width": 640
+   }
+  },
+  "screen": {
+   "about": "屏幕，pole 是支架的长度",
+   "params": {
+    "name": "eye",
+    "pole": 0
+   }
+  },
+  "dots": {
+   "about": "跑动的虚线，从原点到 (dx, dy)",
+   "params": {
+    "dx": 300,
+    "dy": 0,
+    "name": ""
+   }
+  },
+  "arrow": {
+   "about": "箭头加字",
+   "params": {
+    "side": 1,
+    "text": ""
+   }
+  },
+  "divider": {
+   "about": "竖着的虚线隔断，原点在下端",
+   "params": {
+    "tall": 560
+   }
+  },
+  "laugh": {
+   "about": "跳动的 HA HA",
+   "params": {
+    "text": "HA"
+   }
+  },
+  "waves": {
+   "about": "两条波浪，sync 1 合成一条",
+   "params": {
+    "sync": 0.0
+   }
+  },
+  "bars": {
+   "about": "柱子对比，values 0–1，原点在地面",
+   "params": {
+    "rows": [],
+    "values": [],
+    "hot": 0
+   }
+  },
+  "beam": {
+   "about": "一束光",
+   "params": {
+    "dx": 300,
+    "dy": -260,
+    "width": 260
+   }
+  },
+  "sound": {
+   "about": "说话的声波",
+   "params": {
+    "side": 1
+   }
+  },
+  "silence": {
+   "about": "安静的三个点",
+   "params": {}
+  },
+  "zzz": {
+   "about": "困",
+   "params": {}
+  },
+  "shield": {
+   "about": "盔甲，drop 1 掉下去",
+   "params": {
+    "drop": 0.0
+   }
+  },
+  "battery": {
+   "about": "电量",
+   "params": {
+    "level": 1.0
+   }
+  },
+  "number": {
+   "about": "大数字",
+   "params": {
+    "text": "1"
+   }
+  },
+  "title": {
+   "about": "片头大字",
+   "params": {
+    "lines": [],
+    "hot": 0
+   }
+  },
+  "label": {
+   "about": "一行字",
+   "params": {
+    "text": ""
+   }
+  },
+  "crowd": {
+   "about": "一排人影，原点在地面",
+   "params": {
+    "n": 7,
+    "hot": 0
+   }
+  }
+ },
+ "guide": [
+  "讲到第几条就在那个镜头写 count，编号从 1 开始连着数；开头和结尾不属于任何一条时写 count: null",
+  "每 1–1.5 秒要有一处变化，优先用亮灭、道具出现或道具里的内容变。身体姿势一个人一个镜头最多两个，每个至少停 1.2 秒，让人看清",
+  "人和道具至少占画面宽的六成；人站在地面线上，道具放在 y 480–1000",
+  "谁在说、说到谁，谁的 on 就是 1，另一个 0.0–0.3",
+  "第一个镜头直接上人和主道具，不要空场",
+  "字幕固定在最上面 y 232–336，道具顶边不要高过 y 400；左边挂编号时 x<230、y<560 留空"
+ ],
+ "casts": [
+  {
+   "id": "wine",
+   "name": "酒红布纹，纸片小人",
+   "style": "wine",
+   "cast": {
+    "you": {
+     "kind": "doll"
+    },
+    "girl": {
+     "kind": "doll",
+     "body": "dress",
+     "top": "pony",
+     "size": 0.96
+    },
+    "friend": {
+     "kind": "doll",
+     "top": "spike"
+    },
+    "man": {
+     "kind": "doll",
+     "body": "coat",
+     "top": "cap",
+     "size": 1.04
+    },
+    "mom": {
+     "kind": "doll",
+     "body": "dress",
+     "top": "bun"
+    },
+    "kid": {
+     "kind": "doll",
+     "body": "kid",
+     "top": "curl",
+     "size": 0.74
+    }
+   }
+  },
+  {
+   "id": "forest",
+   "name": "墨绿松林，熊和兔子",
+   "style": "forest",
+   "cast": {
+    "you": {
+     "kind": "bear",
+     "top": "bear",
+     "size": 1.0
+    },
+    "girl": {
+     "kind": "bear",
+     "top": "rabbit",
+     "size": 0.92
+    },
+    "friend": {
+     "kind": "bear",
+     "top": "fox"
+    },
+    "man": {
+     "kind": "bear",
+     "top": "bear",
+     "size": 1.08
+    },
+    "mom": {
+     "kind": "bear",
+     "top": "cat"
+    },
+    "kid": {
+     "kind": "bear",
+     "top": "rabbit",
+     "size": 0.7
+    }
+   }
+  },
+  {
+   "id": "night",
+   "name": "深蓝星夜，小幽灵",
+   "style": "night",
+   "cast": {
+    "you": {
+     "kind": "ghost",
+     "top": "curl"
+    },
+    "girl": {
+     "kind": "ghost",
+     "top": "bow",
+     "size": 0.94
+    },
+    "friend": {
+     "kind": "ghost",
+     "top": ""
+    },
+    "man": {
+     "kind": "ghost",
+     "top": "hat",
+     "size": 1.04
+    },
+    "mom": {
+     "kind": "ghost",
+     "top": "bow"
+    },
+    "kid": {
+     "kind": "ghost",
+     "top": "curl",
+     "size": 0.7
+    }
+   }
+  }
+ ],
+ "parked": [
+  {
+   "id": "rust",
+   "name": "砖橙落日，小鸟",
+   "style": "rust",
+   "cast": {
+    "you": {
+     "kind": "bird",
+     "top": "tuft"
+    },
+    "girl": {
+     "kind": "bird",
+     "top": "crest",
+     "size": 0.94
+    },
+    "friend": {
+     "kind": "bird",
+     "top": "cap"
+    },
+    "man": {
+     "kind": "bird",
+     "top": "cap",
+     "size": 1.06
+    },
+    "mom": {
+     "kind": "bird",
+     "top": "crest"
+    },
+    "kid": {
+     "kind": "bird",
+     "top": "tuft",
+     "size": 0.72
+    }
+   }
+  }
+ ]
+}

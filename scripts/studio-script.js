@@ -138,6 +138,38 @@ function signProblem(shot, template) {
   return '';
 }
 
+/** Checks for templates whose shots hold posed `people` with free `things` (white figures) or a `scene` with `props` (level list). */
+function figureProblem(shot, template) {
+  const list = (value) => (Array.isArray(value) ? value : []), known = (names, value) => value === undefined || !names || names.includes(value);
+  const kinds = template.things || template.props, items = list(template.things ? shot.things : shot.props);
+  if (template.scenes && !Object.hasOwn(template.scenes, shot.scene)) return `用了模板没有的场景 ${shot.scene}`;
+  for (const item of [...list(shot.people), ...items]) {
+    const prop = items.includes(item) ? item?.kind : '', name = items.includes(item) ? `道具 ${prop}` : `人物 ${item?.id}`;
+    if (items.includes(item) ? !Object.hasOwn(kinds, prop) : !item?.id) return prop === '' ? '有人物没写 id' : `用了模板没有的${name}`;
+    for (const step of [item, ...list(item.do)]) {
+      if (step !== item && step?.at === undefined) return `的${name} 有动作没写时间 at`;
+      if (!prop && !known(template.poses, step.pose)) return `用了模板没有的动作 ${step.pose}`;
+      if (!prop && !known(template.moods, step.mood)) return `用了模板没有的表情 ${step.mood}`;
+      const icon = prop && [step.name, step.mark, ...list(step.icons)].find((value) => value && !template.icons.includes(value));
+      if (icon) return `用了模板没有的图标 ${icon}`;
+      const views = prop ? listed(kinds[prop].about, 'view') : [];
+      if (views.length && !known(views, step.view)) return `的${name} 用了没有的 view ${step.view}`;
+    }
+  }
+  if (shot.count && !(shot.count.label && Number.isFinite(shot.count.n))) return '的编号 count 要写 label 和 n';
+  if (shot.level && !(Number.isInteger(shot.level.n) && shot.level.name)) return '的 level 要写 n 和 name';
+  if (shot.level?.icon && !template.icons.includes(shot.level.icon)) return `用了模板没有的图标 ${shot.level.icon}`;
+  return '';
+}
+
+/** The fixed headline, and scenes that need a level to have begun (level list). */
+function levelProblem(board) {
+  const lines = board.headline;
+  if (!Array.isArray(lines) || !lines.length || lines.length > 2 || lines.some((text) => typeof text !== 'string' || !text.trim() || text.length > 28)) return '缺少固定大标题 headline：1 到 2 行，每行不超过 28 个字符';
+  const early = board.shots.findIndex((shot, i) => ['level', 'board'].includes(shot?.scene) && !board.shots.slice(0, i + 1).some((one) => one?.level));
+  return early < 0 ? '' : `第 ${early + 1} 个镜头用了 ${board.shots[early].scene} 场景，但还没有进入任何一级（level）`;
+}
+
 /** Checks for stick-figure shots: a prop needs its parameters, and the people it belongs to. */
 function propProblem(shot, template) {
   const list = (value) => (Array.isArray(value) ? value : []), cast = list(shot.cast), props = list(shot.props), has = (type) => props.some((prop) => prop?.type === type);
@@ -157,7 +189,7 @@ function propProblem(shot, template) {
 }
 
 /** The check that fits a template, by what its shots are made of. */
-const checkFor = (template) => (template?.shot?.show ? showProblem : template?.roles && template.signs ? signProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
+const checkFor = (template) => (template?.shot?.show ? showProblem : template?.things || template?.scenes ? figureProblem : template?.roles && template.signs ? signProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
 
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
@@ -165,6 +197,10 @@ export function boardProblem(board, narration, template) {
   if (!Array.isArray(shots) || !shots.length) return '还没有分镜';
   if (!isColor(board.ink)) return '剪影颜色应写成 #RRGGBB';
   if (!isColor(board.accent)) return '强调色应写成 #RRGGBB';
+  if (template?.options?.headline) {
+    const flaw = levelProblem(board);
+    if (flaw) return flaw;
+  }
   if (template?.hair) {
     for (const [who, look] of Object.entries(board.cast || {})) {
       if (look?.hair !== undefined && !template.hair.includes(look.hair)) return `人物 ${who} 用了模板没有的发型 ${look.hair}`;

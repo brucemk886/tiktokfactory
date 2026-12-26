@@ -120,6 +120,29 @@ test('a neon storyboard is checked against the names its template offers', () =>
   assert.match(flaw(([, shot]) => { shot.people[0].do[1].core = 'star'; }), /胸口/);
 });
 
+test('white figures and the level list are checked against the names their templates offer', () => {
+  const flaw = (id, change) => {
+    const template = STUDIO_TEMPLATES.find((item) => item.id === id), board = structuredClone(template.sample), narration = board.shots.map((shot) => shot.say).join(' ');
+    change(board.shots, board);
+    return boardProblem(board, narration, template);
+  };
+  for (const [id, props] of [['wine-red-figures', 'things'], ['iq-level-list', 'props']]) {
+    assert.equal(flaw(id, () => {}), '');
+    assert.match(flaw(id, ([shot]) => { shot.people[0].pose = 'fly'; }), /动作 fly/);
+    assert.match(flaw(id, ([shot]) => { delete shot.people[0].id; }), /没写 id/);
+    assert.match(flaw(id, ([shot]) => { shot.people[0].do = [{ pose: 'think' }]; }), /没写时间/);
+    assert.match(flaw(id, ([shot]) => { shot[props].push({ kind: 'boat' }); }), /道具 boat/);
+    assert.match(flaw(id, ([shot]) => { shot[props].push({ kind: 'icon', name: 'boat' }); }), /图标 boat/);
+  }
+  assert.match(flaw('wine-red-figures', ([shot]) => { shot.things.push({ kind: 'phone', view: 'map' }); }), /view map/);
+  assert.match(flaw('wine-red-figures', ([shot]) => { shot.count = { n: 1 }; }), /count/);
+  assert.match(flaw('iq-level-list', ([shot]) => { shot.scene = 'moon'; }), /场景 moon/);
+  assert.match(flaw('iq-level-list', ([shot]) => { shot.people[0].mood = 'laser'; }), /表情 laser/);
+  assert.match(flaw('iq-level-list', ([shot]) => { shot.level = { n: 1 }; }), /level/);
+  assert.match(flaw('iq-level-list', ([shot]) => { shot.scene = 'board'; }), /第 1 个镜头用了 board/);
+  assert.match(flaw('iq-level-list', (shots, board) => { delete board.headline; }), /headline/);
+});
+
 test('templates that list people and props together are checked by name', () => {
   const flaw = (id, change) => {
     const template = STUDIO_TEMPLATES.find((item) => item.id === id), board = structuredClone(template.sample), narration = board.shots.map((shot) => shot.say).join(' ');
@@ -151,13 +174,13 @@ test('the ten old templates are gone and the library lists the new ones', async 
   const old = await (await send('/api/psychology-studio/bootstrap', 'GET')).json();
   assert.equal(old.templates.length, 0);
   const { templates, voices } = await call('/templates');
-  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [8, 'neon-lines', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']]]);
-  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 8, 13, 14, 18]);
+  assert.deepEqual(templates.filter((item) => item.ready).map((item) => [item.number, item.id, item.ratios]), [[1, 'stickman-story', ['9:16', '16:9']], [2, 'doll-icons', ['9:16']], [3, 'red-silhouette', ['9:16']], [4, 'emotion-atlas', ['9:16']], [8, 'neon-lines', ['9:16']], [13, 'dating-you', ['9:16']], [14, 'color-personality', ['9:16']], [18, 'wireframe-data', ['9:16']], [21, 'wine-red-figures', ['9:16']], [22, 'iq-level-list', ['9:16']]]);
+  assert.deepEqual(templates.map((item) => item.number), [1, 2, 3, 4, 5, 8, 13, 14, 18, 21, 22]);
   assert.equal(templates[0].sample, undefined);
-  assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 8, 13, 18, 3, 1, 5]);
-  for (const number of [1, 2, 3, 4, 8, 13, 14]) {
+  assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 8, 13, 18, 3, 21, 22, 1, 5]);
+  for (const number of [1, 2, 3, 4, 8, 13, 14, 21, 22]) {
     const { casts } = templates.find((item) => item.number === number);
-    assert.equal(new Set(casts.map((look) => look.id)).size, 4);
+    assert.equal(new Set(casts.map((look) => look.id)).size, number > 20 ? 3 : 4);
     assert.ok(casts.every((look) => look.name && look.cast));
   }
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
@@ -334,7 +357,7 @@ test('the unified API reaches the library with receipts', async (t) => {
   assert.equal((await run('studio.scripts.list', { query: { page: 1 } })).total, 1);
   assert.equal((await run('studio.boards.write', { id: made.id, template: 'stickman-story', body: { board: BOARD } }, crypto.randomUUID())).problem, '');
   assert.equal((await run('studio.renders.create', { body: { items: [{ scriptId: made.id, template: 'stickman-story', ratios: ['9:16'] }] } }, crypto.randomUUID())).created.length, 1);
-  assert.equal((await run('studio.templates.list')).templates.length, 9);
+  assert.equal((await run('studio.templates.list')).templates.length, 11);
 
   await run('studio.remixes.create', { body: { scriptIds: [made.id] } }, crypto.randomUUID());
   const { remix } = await run('studio.remixes.claim', { body: {} }, crypto.randomUUID());
