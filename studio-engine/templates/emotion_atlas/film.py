@@ -91,7 +91,7 @@ class Film(K.Film):
             k = max(self.W / pic.width(), self.H / pic.height())
             w, h = pic.width() * k, pic.height() * k
             c.drawImageRect(pic, skia.Rect.MakeXYWH((self.W - w) / 2, (self.H - h) / 2, w, h), skia.SamplingOptions(skia.CubicResampler.Mitchell()))
-            c.drawRect(box(0, 0, self.W, self.H), radial((540, 860), 1250, [(0, '#0A0814', .06), (.6, '#0A0814', .22), (1, '#0A0814', .66)]))
+            c.drawRect(box(0, 0, self.W, self.H), radial((540, 860), 1250, [(0, '#0A0814', 0), (.6, '#0A0814', .14), (1, '#0A0814', .5)]))
             c.drawRect(box(0, 1300, self.W, self.H), K.linear((0, 1300), (0, 1560), [(0, '#0A0814', 0), (1, '#0A0814', .5)]))
         return self.cached(('photo', file.name), self.W, self.H, paint)
 
