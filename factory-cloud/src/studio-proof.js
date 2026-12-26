@@ -26,17 +26,18 @@ export function proofPrompt({ title, language }, words) {
 export const SECOND = [
   'SECOND LISTENING: another recogniser wrote the same recording down as follows. It also makes mistakes, and its punctuation, spelling and numerals do not matter.',
   'Where the two differ, take the words that make sense in the sentence; when both do, keep WORDS. What both heard is right unless it makes no sense.',
-  'A word that only the second one heard may be missing in WORDS: replace a neighbour by the neighbour and that word. Words at the end that only WORDS has and that do not belong to the text, such as thanks to the viewer, were probably never said.',
+  'A word or a whole phrase that only the second one heard may be missing in WORDS: replace a neighbour by the neighbour and the missing words, at most 24 in one item. Words at the end that only WORDS has and that do not belong to the text, such as thanks to the viewer, were probably never said.',
 ].join('\n');
 
 /** The times at which the second listening heard these words, close to where they belong. */
-function heardTimes(fresh, heard, near, earliest, latest) {
-  let best = null;
+function heardTimes(fresh, heard, { from, to, earliest, latest }) {
+  let best = null, off = 1.5;
   for (let i = 0; i + fresh.length <= heard.length; i += 1) {
     if (!fresh.every((text, k) => same(text) === same(heard[i + k].text))) continue;
-    if (Math.abs(heard[i].start - near) < Math.abs((best?.[0].start ?? Infinity) - near)) best = heard.slice(i, i + fresh.length);
+    const run = heard.slice(i, i + fresh.length), distance = Math.min(Math.abs(run[0].start - from), Math.abs(run.at(-1).end - to)); // Missing words come before or after the known one.
+    if (distance <= off) { best = run; off = distance; }
   }
-  if (!best || Math.abs(best[0].start - near) > 1.5) return null;
+  if (!best) return null;
   const times = best.map(({ start, end }) => ({ start: Math.max(start, earliest), end: Math.min(end, latest) }));
   return times.every(({ start, end }, i) => end - start >= 0.04 && (!i || start >= times[i - 1].end - 0.001)) ? times : null;
 }
@@ -51,10 +52,11 @@ export function correct(words, items, heard = []) {
     const { at, old, new: fresh } = fix || {};
     check(Number.isInteger(at) && at >= next && Array.isArray(old) && old.length >= 1 && old.length <= 8 && at + old.length <= words.length, `at ${at} 的替换位置不对`);
     check(old.every((text, i) => same(text) === same(words[at + i].text)), `at ${at} 的 old 和文案不一致，那里是 ${spoken(words.slice(at, at + old.length))}`);
-    check(Array.isArray(fresh) && fresh.length >= 1 && fresh.length <= old.length + 3 && fresh.every((text) => typeof text === 'string' && /^\S{1,40}$/.test(text) && same(text)), `at ${at} 的 new 应为一个个单词`);
+    check(Array.isArray(fresh) && fresh.length >= 1 && fresh.length <= 24 && fresh.every((text) => typeof text === 'string' && /^\S{1,40}$/.test(text) && same(text)), `at ${at} 的 new 应为一个个单词`);
     out.push(...words.slice(next, at));
-    const from = words[at].start, span = words[at + old.length - 1].end - from, total = fresh.join('').length;
-    const times = heardTimes(fresh, heard, from, out.at(-1)?.end ?? 0, words[at + old.length]?.start ?? Infinity);
+    const from = words[at].start, to = words[at + old.length - 1].end, span = to - from, total = fresh.join('').length;
+    const times = heardTimes(fresh, heard, { from, to, earliest: out.at(-1)?.end ?? 0, latest: words[at + old.length]?.start ?? Infinity });
+    check(times || fresh.length <= old.length + 3, `at ${at} 补的词太多，第二遍也没有在这里听到`);
     let used = 0;
     for (const [i, text] of fresh.entries()) {
       if (times) { out.push({ text, ...times[i] }); continue; }

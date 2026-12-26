@@ -617,6 +617,9 @@ test('corrected words get the time at which the second listening heard them', ()
   const their = { at: 2, old: ['Their'], new: ['express', 'their'] }, end = { at: 3, old: ['emotions.', 'Thank', 'you.'], new: ['emotions', 'to', 'you.'] };
   assert.deepEqual(fixed([their, end], heard).slice(2), [['express', 0.5, 1], ['their', 1, 1.3], ['emotions', 1.32, 1.8], ['to', 1.8, 2], ['you.', 2, 2.2]]);
   assert.deepEqual(fixed([their], heard)[3], ['their', 1, 1.3], 'they never reach into the next word');
+  const phrase = ['should', 'I', 'buy', 'a', 'house', 'their'], again = timed(phrase.map((text, i) => [text, 0.35 + i * 0.15, 0.5 + i * 0.15])), whole = { at: 2, old: ['Their'], new: phrase };
+  assert.deepEqual(fixed([whole], again)[2], ['should', 0.35, 0.5], 'a phrase that was missed comes back');
+  assert.throws(() => fixed([whole], []), /第二遍也没有在这里听到/);
   assert.equal(fixed([{ at: 0, old: ['when'], new: ['express', 'their'] }], timed([['express', 5, 6], ['their', 6, 7]]))[0][1], 0, 'words heard elsewhere do not count');
 });
 
