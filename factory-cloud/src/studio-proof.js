@@ -27,6 +27,7 @@ export const SECOND = [
   'SECOND LISTENING: another recogniser wrote the same recording down as follows. It also makes mistakes, and its punctuation, spelling and numerals do not matter.',
   'Where the two differ, take the words that make sense in the sentence; when both do, keep WORDS. What both heard is right unless it makes no sense.',
   'A word or a whole phrase that only the second one heard may be missing in WORDS: replace a neighbour by the neighbour and the missing words, at most 24 in one item. Words at the end that only WORDS has and that do not belong to the text, such as thanks to the viewer, were probably never said.',
+  'Read the whole sentence again with your correction: who does what to whom must be what the speaker means.',
 ].join('\n');
 
 /** The times at which the second listening heard these words, close to where they belong. */
@@ -85,7 +86,7 @@ export async function claimProof(env, wanted) {
     const work = { kind: 'proof', id: row.id, title: `校对：${row.title}`, prompt: proofPrompt(row, words) };
     try {
       const { spec } = await prepareFilmPayload(env, row.owner_id, { spec: { mediaId: row.media_id } });
-      if (spec.mediaUrl) work.listen = { mediaUrl: spec.mediaUrl, mediaName: spec.mediaName, intro: SECOND };
+      if (spec.mediaUrl) work.listen = { mediaUrl: spec.mediaUrl, mediaName: spec.mediaName, intro: SECOND, words };
     } catch (error) { if (!error.statusCode) throw error; } // Without its recording the text is proofread alone.
     return work;
   }

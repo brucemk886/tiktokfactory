@@ -41,7 +41,7 @@ async function proofFolder() {
     const name = file.slice(0, -4), text = JSON.parse(fs.readFileSync(path.join(folder, `${name}.json`), 'utf8')), started = Date.now(), row = { name, listenSeconds: 0, notes: [] };
     let given = false;
     const post = async (route, body) => {
-      if (route.endsWith('/claim')) return { work: given || !body.writers.some((writer) => writer.ready) ? null : (given = true, { kind: 'proof', id: name, title: text.title, prompt: proofPrompt(text, text.words), listen: { mediaUrl: '', mediaName: file, intro: SECOND } }) };
+      if (route.endsWith('/claim')) return { work: given || !body.writers.some((writer) => writer.ready) ? null : (given = true, { kind: 'proof', id: name, title: text.title, prompt: proofPrompt(text, text.words), listen: { mediaUrl: '', mediaName: file, intro: SECOND, words: text.words } }) };
       if (!body.items) { row.error = body.error || body.later; return { ok: true }; }
       try { Object.assign(row, correct(text.words, body.items, body.heard), { items: body.items, heard: body.heard }); } catch (error) { throw Object.assign(error, { statusCode: 400 }); }
       return { ok: true };

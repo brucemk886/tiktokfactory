@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStudioWriter, pauseReason, readReply } from './studio-writer.js';
+import { heardInPauses, secondListening } from './studio-second-listening.js';
 
 /** A cloud with some tasks. `judge` answers a storyboard with a problem, or ''. */
 function cloud(tasks, judge = () => '') {
@@ -72,6 +73,13 @@ test('a text to proofread is heard once more, and is proofread without that when
   assert.deepEqual(done, [{ kind: 'proof', id: 'a', writer: 'Claude', items: [], heard }]);
   const [alone, sent] = await run(async () => { throw new Error('no model'); });
   assert.deepEqual([alone[0], sent[0].heard], ['PROMPT a', undefined]);
+});
+
+test('words heard in a pause of the first text are pointed out', () => {
+  const timed = (rows) => rows.map(([text, start, end]) => ({ text, start, end }));
+  const words = timed([["she's", 1, 1.4], ['fine.', 1.4, 2], ['And', 5, 5.2]]), heard = timed([["she's", 1.05, 1.5], ['fine', 1.5, 2.1], ['say', 3, 3.2], ['it', 3.2, 3.3], ['and', 4.9, 5.3], ['go', 7, 7.2]]);
+  assert.deepEqual(heardInPauses(words, heard), [{ after: 1, text: 'say it' }, { after: 2, text: 'go' }]);
+  assert.match(secondListening({ intro: 'SECOND', words }, heard), /^SECOND\nshe's fine say it and go\n.*\nafter 1:fine\. it heard: say it\nafter 2:And it heard: go$/);
 });
 
 test('errors of the programs are told apart from bad replies', () => {

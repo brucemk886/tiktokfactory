@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Codex } from '@openai/codex-sdk';
 import { resolveCodexExecutable } from './codex-brain.js';
+import { secondListening } from './studio-second-listening.js';
 
 const TIME_LIMIT = 10 * 60 * 1000, POLL = 20 * 1000, CORRECTIONS = 2;
 const PAUSE = { limit: 30 * 60 * 1000, login: 10 * 60 * 1000, network: 5 * 60 * 1000 };
@@ -132,7 +133,7 @@ export function createStudioWriter({ post, hear, dir, proxy = '', order = Object
 
   async function write(work) {
     const failed = [], heard = await listenAgain(work);
-    const task = heard ? `${work.prompt}\n${work.listen.intro}\n${heard.map((word) => word.text).join(' ')}` : work.prompt;
+    const task = heard ? `${work.prompt}\n${secondListening(work.listen, heard)}` : work.prompt;
     for (const tool of tools.filter(ready)) {
       let prompt = task, problem = '';
       try {
