@@ -156,8 +156,9 @@ test('the ten old templates are gone and the library lists the new ones', async 
   assert.equal(templates[0].sample, undefined);
   assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 8, 13, 18, 3, 1, 5]);
   for (const number of [1, 2, 3, 4, 8, 13, 14]) {
-    const { casts } = templates.find((item) => item.number === number);
-    assert.equal(new Set(casts.map((look) => look.id)).size, 4);
+    const { casts, parked } = templates.find((item) => item.number === number);
+    assert.equal(new Set(casts.map((look) => look.id)).size, 3);
+    assert.equal(parked, undefined);
     assert.ok(casts.every((look) => look.name && look.cast));
   }
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
@@ -436,6 +437,8 @@ test('films of one template take turns with its characters', async (t) => {
   assert.deepEqual(looks(2), ['blue']);
   await order([[3, 'green']]);
   assert.deepEqual(looks(3), ['green'], 'a choice wins');
+  assert.equal((await call('/renders', { items: [{ scriptId: ids[3], template: 'stickman-story', ratios: ['16:9'], look: 'gummy' }] })).created.length, 1);
+  assert.deepEqual(looks(3).sort(), ['green', 'red'], 'parked characters give way to the next ones');
 
   // The choice also survives the wait for a storyboard.
   await call('/scripts/' + ids[4], { revision: 1, narration: NARRATION + ' Always.' }, 'PATCH');

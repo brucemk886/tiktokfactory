@@ -90,7 +90,7 @@ async function readFilms(db, owner, since) {
     const spec = JSON.parse(row.spec_json || '{}'), template = templateFor(row.template_id), opening = spec.opening || openingOf(row.narration);
     const look = spec.look || '', published = row.state === 'published', synced = published && row.views !== null;
     return { id: row.id, title: row.title, template: row.template_id, templateName: template ? `${template.number} · ${template.name}` : row.template_id,
-      look, lookName: look ? template?.casts?.find((cast) => cast.id === look)?.name || look : '', opening, openingKind: openingKind(opening, row.language || 'en'),
+      look, lookName: look ? [...(template?.casts || []), ...(template?.parked || [])].find((cast) => cast.id === look)?.name || look : '', opening, openingKind: openingKind(opening, row.language || 'en'),
       ratio: row.ratio, audio: row.audio_mode || '', remix: Boolean(row.remix_of), account: row.label || '', state: row.state, error: row.state === 'failed' ? row.error : '',
       publishedAt: row.published_at || 0, scheduleAt: row.schedule_at, syncedAt: row.synced_at || 0, synced,
       comparable: synced && row.published_at > 0 && now - row.published_at >= RULES.matureHours * 3600000,

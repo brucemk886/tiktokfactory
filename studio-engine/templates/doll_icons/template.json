@@ -254,7 +254,9 @@
      "screen": "#FF9EB0"
     }
    }
-  },
+  }
+ ],
+ "parked": [
   {
    "id": "garden",
    "name": "黄昏花园仙人掌和蘑菇",

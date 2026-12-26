@@ -324,7 +324,9 @@
      "glasses": 1
     }
    }
-  },
+  }
+ ],
+ "parked": [
   {
    "id": "paper",
    "name": "复古方块剪纸",
