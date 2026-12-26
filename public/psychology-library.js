@@ -1,7 +1,7 @@
 // The psychology factory on one page shell: the hits monitor, the copy library and the template library.
 (function () {
   const API = '/api/psychology-studio/library';
-  const view = location.pathname.includes('templates') ? 'templates' : 'scripts';
+  const view = ['templates', 'films'].find((name) => location.pathname.includes(name)) || 'scripts';
   const $ = (q, el = document) => el.querySelector(q);
   const all = (q, el = document) => [...el.querySelectorAll(q)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,7 +15,11 @@
     if (!res.ok) throw new Error(data.error || `请求失败（HTTP ${res.status}）`);
     return data;
   }
-  function say(message, error = false) { status.hidden = !message; status.textContent = message; status.classList.toggle('is-error', error); }
+  /** Shows a message, with a link to the film records when films were ordered. */
+  function say(message, error = false, ordered = false) {
+    status.hidden = !message; status.textContent = message; status.classList.toggle('is-error', error);
+    if (ordered && view !== 'films') status.insertAdjacentHTML('beforeend', ' <a href="/psychology-studio-films">看出片进度 →</a>');
+  }
   const options = (rows, current) => rows.map(([id, label]) => `<option value="${esc(id)}" ${id === current ? 'selected' : ''}>${esc(label)}</option>`).join('');
   const number = (n) => (n >= 10000 ? `${+(n / 10000).toFixed(1)} 万` : String(n));
   const when = (stamp) => { const d = new Date(stamp), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -49,7 +53,7 @@
     $('[data-submit]', dlg).onclick = async (e) => {
       if (busy) return;
       busy = true; e.target.disabled = true; note('请稍候…');
-      try { const done = await action(dlg, note); dlg.close(); say(done || ''); await load(); }
+      try { const done = await action(dlg, note); dlg.close(); if (done?.ordered) say(done.ordered, false, true); else say(done || ''); await load(); }
       catch (error) { note(error.message); }
       busy = false; e.target.disabled = false;
     };
@@ -144,7 +148,7 @@
     working = false;
     picked.clear();
     await load();
-    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.waiting.length ? `${done.waiting.length} 条文案已发给电脑上的 AI 写画面，写好后自动出片。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0);
+    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.waiting.length ? `${done.waiting.length} 条文案已发给电脑上的 AI 写画面，写好后自动出片。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0, done.created.length + done.waiting.length + done.skipped.length > 0);
   }
 
   /** A text with its remixes: the original first, then the remixes from new to old. */
@@ -157,9 +161,24 @@
   const DEPTHS = [['same', '换说法：意思和结构不变，逐句重写'], ['angle', '换角度：保留开头钩子和节奏，换例子和场景'], ['topic', '换话题：只借结构，写一个相近的新话题']];
   const voices = () => bank.voices.map((v) => [v.id, `${v.name} · ${v.gender === 'male' ? '男' : '女'} · ${v.language === 'en-gb' ? '英音' : '美音'}`]);
 
+  /** What keeps a text from being filmed as it is set now: [state, a few words, why, [action, its label]]. */
+  function blocker(s) {
+    if (!s.problem) return null;
+    const is = (state, text, why, action) => ({ state, text, why, action });
+    if (s.audio.mode === 'original' && !s.mediaId) return is('failed', '没有原视频', '没有原视频文件，要先上传', ['edit', '上传原视频']);
+    if (s.audio.mode === 'original' && !s.hasWords) {
+      if (s.listenState === 'running') return is('busy', '正在识别原声', '正在识别原声，识别完就能出片');
+      // Hits are listened to before they arrive, so no words means that nobody speaks.
+      if (s.listenState === '没有听到人声' || (!s.listenState && s.source)) return is('failed', '没有旁白', '原视频没有人说话，不能用原音频出片', s.narration && s.language === 'en' ? ['film', '用 AI 配音出片'] : null);
+      return is('failed', s.listenState ? '原声没识别成' : '没识别原声', s.listenState ? `原声没有识别成功：${s.listenState}` : '还没有识别原声', ['listen', s.listenState ? '重新识别' : '识别原声']);
+    }
+    if (!s.narration) return is('failed', '没有文案', '还没有文案', ['edit', '填写文案']);
+    return is('failed', '配音只支持英文', 'AI 配音只支持英文，可以改用原声，或者二创成英文', ['edit', '改用原声']);
+  }
+
   /** Why a text cannot be filmed with a kind of sound, or ''. */
   const SOUNDS = {
-    original: (v) => (!v ? '原文案已删除' : v.status !== 'ready' ? '还是草稿' : !v.mediaId ? '没有原视频文件，要先在“修改”里上传' : v.audio.mode !== 'original' ? '这条设成了 AI 配音，要先在“修改”里改成用原声' : v.problem ? `${v.problem}${v.listenState === 'running' ? '' : '，请打开这条文案点“重新识别”'}` : ''),
+    original: (v) => (!v ? '原文案已删除' : v.status !== 'ready' ? '还是草稿' : !v.mediaId ? '没有原视频文件，要先在“修改”里上传' : v.audio.mode !== 'original' ? '这条设成了 AI 配音，要先在“修改”里改成用原声' : blocker(v) ? blocker(v).why : ''),
     tts: (v) => (!v ? '原文案已删除' : v.status !== 'ready' ? '还是草稿' : !v.narration ? '还没有文案' : v.language !== 'en' ? 'AI 配音只支持英文，可以用二创写成英文' : ''),
     remix: (v) => (!v ? '原文案已删除' : v.narration ? '' : '还没有文案'),
   };
@@ -181,7 +200,7 @@
       return `<label class="lb-sound"><input type="radio" name="sound" value="${kind}" ${open(kind) ? '' : 'disabled'} ${start === kind ? 'checked' : ''}><span><strong>${name}</strong><small>${hint}</small>${why ? `<small class="lb-why">${esc(why)}</small>` : ''}</span></label>`;
     }).join('');
     const texts = single ? [...remixes.map((v) => [v.id, `用已有的：${v.title}`]), ['new', '现在写一条新的']] : [['auto', '有二创用最新的，没有就现在写'], ['new', '每条都写新的']];
-    const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '发给我电脑上的 AI 写（用已登录的 GPT、Claude，不用 KIE）']];
+    const writers = [['wait', '发给我电脑上的 AI 写（用已登录的 GPT、Claude，不用 KIE）'], ...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : [])];
     const dlg = dialog(`出片 ${families.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, `${label(t)}（${TIERS[t.tier]}）`]), current)}</select></label>
       <label data-looks>角色<select name="look"></select></label>
       <div class="lb-orders"><span>画幅</span><div class="lb-ratios">${ratioBoxes}</div></div>
@@ -190,7 +209,7 @@
       <label data-new>改写幅度<select name="depth">${options(DEPTHS, 'angle')}</select></label>
       <label>音色<select name="voice">${options([['', '按文案的设置'], ...voices()], '')}</select></label></div>
       <small data-new>点“开始”后，电脑上的 AI 先写新文案，再写画面、配音、出片，中间不用你操作。</small>
-      <label data-writer>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
+      <label data-writer>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-film-writer') || 'wait')}</select></label>
       <small data-now>写的时候不要关闭页面。已经写过画面的文案会直接出片。</small>
       <div data-wait><small>点“开始”就行：电脑自动领取，一个 AI 写不了就换下一个，写好后自动出片，页面可以关闭。已经写过画面的文案会直接出片。</small> <small data-pc>${esc(pcNote())}</small> <small>想让别处的 AI 来写，也可以把说明复制给它。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
       const value = (name) => $(`[name=${name}]`, d).value, ratios = all('[name=ratio]:checked', d).map((el) => el.value), kind = $('[name=sound]:checked', d)?.value;
@@ -204,10 +223,9 @@
       if (fresh.some((v) => !v)) throw new Error('原文案已删除，不能再写新的二创');
       const sound = kind === 'original' ? {} : { audio: 'tts', ...(value('voice') ? { voice: value('voice') } : {}) };
       const wait = value('writer') === 'wait', order = { template: value('template'), ...(value('look') ? { look: value('look') } : {}), ...sound };
-      if (orders.length) localStorage.setItem('lb-writer', value('writer'));
       if (fresh.length) await api('/remixes', { scriptIds: fresh.map((v) => v.id), depth: value('depth'), count: 1, film: { ...order, ratios } });
       if (orders.length) film(orders, order, wait); else picked.clear(); // Progress shows on the page, so the dialog can close.
-      return fresh.length ? `${fresh.length} 条已发给电脑上的 AI 写新文案，写好后自动写画面、配音和出片。` : '已开始。';
+      return { ordered: fresh.length ? `${fresh.length} 条已发给电脑上的 AI 写新文案，写好后自动写画面、配音和出片。` : '已开始。' };
     });
     const sync = () => {
       const kind = $('[name=sound]:checked', dlg)?.value, text = $('[name=text]', dlg).value, fresh = kind === 'remix' && (text === 'new' || (text === 'auto' && families.some((f) => !f.remixes.length)));
@@ -216,6 +234,7 @@
       show('voiced', kind === 'tts' || kind === 'remix'); show('remix', kind === 'remix'); show('new', fresh); show('writer', !only); show('now', !wait); show('wait', wait);
     };
     all('[name=sound],[name=text],[name=writer]', dlg).forEach((el) => { el.onchange = sync; }); sync();
+    $('[name=writer]', dlg).addEventListener('change', (e) => localStorage.setItem('lb-film-writer', e.target.value)); // Only a choice made by hand is remembered.
     const cast = () => {
       const { casts = [], ratios = [] } = template($('[name=template]', dlg).value) || {};
       all('[name=ratio]', dlg).forEach((el) => { el.disabled = !ratios.includes(el.value); if (el.disabled) el.checked = false; el.parentElement.title = el.disabled ? '这个模板没有这种画幅' : ''; });
@@ -252,7 +271,7 @@
     if (task.status === 'waiting') return ['busy', '等 AI 写画面'];
     if (task.status === 'writing') return ['busy', 'AI 在写画面'];
     if (film?.status === 'done') return ['done', '已出片'];
-    if (s.problem) return ['failed', '缺素材'];
+    if (s.problem) { const { state, text, action, why } = blocker(s); return [state, text, action, why]; }
     if (task.status === 'failed' && !(film?.createdAt > task.updatedAt)) return ['failed', '画面没写成'];
     if (film?.status === 'failed') return ['failed', '出片失败'];
     return ['ready', '可出片'];
@@ -273,14 +292,14 @@
   const writing = (s) => ['waiting', 'writing'].includes(s.remixes.status);
 
   function scriptRow(s) {
-    const [state, text] = stage(s), v = s.source, fit = template(s.templateHint);
+    const [state, text, fix, why] = stage(s), v = s.source, fit = template(s.templateHint);
     return `<tr class="lb-item" data-id="${esc(s.id)}"><td><input type="checkbox" data-pick aria-label="选择《${esc(s.title)}》" ${picked.has(s.id) ? 'checked' : ''}></td>
       <td class="lb-main"><button type="button" class="lb-open" data-do="view"><span class="lb-thumb">${s.mediaUrl ? `<video preload="metadata" muted playsinline tabindex="-1" src="${esc(s.mediaUrl)}#t=0.6"></video>` : '<span>无原片</span>'}</span>
         <span class="lb-words"><strong>${esc(s.title)}</strong><span class="lb-excerpt">${esc(s.narration || '（还没有文案）')}</span></span></button>
         <p class="lb-tags">${fit ? `<span class="is-fit">${esc(label(fit))}</span>` : ''}<span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span>${v ? `<a href="${esc(v.videoUrl)}" target="_blank" rel="noreferrer">@${esc(v.accountName.replace(/^@/, ''))} ↗</a>` : s.sourceUrl ? `<a href="${esc(s.sourceUrl)}" target="_blank" rel="noreferrer">原视频 ↗</a>` : ''}${remixTags(s)}</p></td>
       ${['playCount', 'dailyPlays', 'likeCount', 'commentCount', 'shareCount'].map((key) => `<td class="lb-num">${v && v[key] !== null ? number(v[key]) : '—'}</td>`).join('')}
       <td class="lb-date">${v ? `${v.publishedAt ? when(v.publishedAt) : '发布时间未知'}<small>${isToday(v.foundAt) ? '<b>新</b>' : ''}${when(v.foundAt).slice(5)} 抓取</small>` : '—'}</td>
-      <td><span class="wf-stage" data-status="${state}">${text}</span></td>
+      <td class="lb-state"><span class="wf-stage" data-status="${state}" title="${esc(why || '')}">${text}</span>${fix ? `<button type="button" data-do="${fix[0]}">${fix[1]}</button>` : ''}</td>
       <td class="lb-do">${mainAction(s)}<button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button><button type="button" class="lb-danger" data-do="remove">删除</button></td></tr>`;
   }
 
@@ -299,7 +318,7 @@
     dlg.dataset.id = s.id;
     dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? `<video controls preload="metadata" src="${esc(s.mediaUrl)}"></video>` : '<div class="lb-wait">没有原视频</div>'}</div>
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
-      ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : s.remixes.status === 'done' && s.remixes.message ? `<p class="lb-note">${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
+      ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(blocker(s).why)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : s.remixes.status === 'done' && s.remixes.message ? `<p class="lb-note">${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
       <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${mainAction(s)}</footer>`;
     document.body.append(dlg);
@@ -506,6 +525,94 @@
     if (restore) { await api('/templates/' + restore, { hidden: false }); say('模板已恢复。'); await load(); }
   }
 
+  // ---- Film records ----
+  const STATES = [['', '全部'], ['busy', '进行中'], ['done', '已完成'], ['failed', '没成功']];
+  let state = STATES.some(([id]) => id === query.get('state')) ? query.get('state') : '', filmPage = Math.max(1, Number(query.get('page')) || 1), films = [];
+  const spent = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? `${n} 秒` : n < 3600 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : `${Math.floor(n / 3600)} 小时 ${Math.floor((n % 3600) / 60)} 分`; };
+  /** The reason in words that say what to do, when the program's own message does not. */
+  function reason(f) {
+    const text = (f.error || f.message || '没有说明原因').split('\n')[0].replace(/^Error: /, '').slice(0, 200);
+    if (/insufficient memory|out of memory|memoryerror/i.test(text)) return `电脑内存不够，关掉一些程序后重试（${text}）`;
+    return /^(KeyError|TypeError|ValueError|IndexError|AttributeError|StopIteration)\b/.test(text) ? `画面里有模板画不出来的内容（${text}）` : text;
+  }
+  function filmState(f) {
+    if (f.status === 'done') return ['done', '已完成'];
+    if (f.status === 'cancelled') return ['failed', '已取消'];
+    if (f.status === 'failed') return ['failed', f.kind === 'film' ? '出片失败' : f.kind === 'board' ? '画面没写成' : '二创没写成'];
+    if (f.kind === 'film') return ['busy', f.status === 'queued' ? '排队等出片' : `出片中 ${f.percent}%`];
+    const text = f.kind === 'board' ? '画面' : '新文案';
+    return ['busy', f.status === 'waiting' ? `等 AI 写${text}` : `AI 在写${text}`];
+  }
+
+  function filmRow(f, now) {
+    const [mood, text] = filmState(f), wide = f.ratios.every((r) => r === '16:9'), t = template(f.template), last = f.steps.length - 1;
+    const sound = f.audio.mode === 'original' ? '原音频' : `AI 配音${f.audio.voice ? ' ' + esc(bank.voices.find((v) => v.id === f.audio.voice)?.name || f.audio.voice) : ''}`;
+    const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
+    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view"><video controls preload="metadata" src="${esc(f.sourceUrl)}"></video><figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? `<video controls preload="metadata" src="${esc(f.previewUrl)}"></video>` : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
+      <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(t ? label(t) : f.template)}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
+      ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
+      <ol class="lb-steps">${steps}</ol>
+      ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
+      <div class="lb-actions"><span class="lb-meta">${when(f.createdAt)} 提交 · ${f.endedAt ? '共用' : '已用'} ${spent((f.endedAt || now) - f.createdAt)}</span>
+      ${f.canRetry ? '<button type="button" class="primary-action" data-retry>重试</button>' : f.retried ? '<span class="lb-meta">已重新提交，见更新的记录</span>' : f.scriptDeleted && mood === 'failed' ? '<span class="lb-meta">文案已删除，不能重试</span>' : ''}
+      ${f.previewUrl ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a><a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">去发布</a>` : ''}</div></div></article>`;
+  }
+
+  async function loadFilms() {
+    const asked = `${state} ${filmPage}`, data = await api('/films?' + new URLSearchParams({ ...(state ? { state } : {}), page: filmPage }));
+    if (asked !== `${state} ${filmPage}`) return;
+    const pages = Math.max(1, Math.ceil(data.total / data.pageSize)), moving = data.counts.busy > 0;
+    if (filmPage > pages) { filmPage = pages; return loadFilms(); }
+    if (watching()) return moving;
+    films = data.films; pc = data.pcWriters;
+    all('[data-count]', tools).forEach((el) => { el.textContent = data.counts[el.dataset.count || 'total']; });
+    const waits = (kind) => films.some((f) => (kind === 'film') === (f.kind === 'film') && ['waiting', 'queued'].includes(f.status));
+    const notes = [waits('film') && !data.workerStatus.online ? '出片电脑没有在线。任务已排好，电脑上的工厂程序启动后会自动开始。' : '', waits('text') && !(pc.online && pc.writers.some((w) => w.ready)) ? `有视频在等 AI 写。${pcNote()}` : ''].filter(Boolean);
+    const go = (n, text, off) => `<button type="button" data-films-page="${n}" ${off ? 'disabled' : ''}>${text}</button>`;
+    list.innerHTML = notes.map((text) => `<p class="lb-note">${esc(text)}</p>`).join('') + (films.length ? films.map((f) => filmRow(f, Date.now())).join('') + (pages > 1 ? `<div class="lb-pager">${go(filmPage - 1, '上一页', filmPage <= 1)}<span>第 ${filmPage} / ${pages} 页，共 ${data.total} 条</span>${go(filmPage + 1, '下一页', filmPage >= pages)}</div>` : '')
+      : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“视频文案”里点“出片”，进度会显示在这里。'}</p>`);
+    return moving;
+  }
+
+  function showFilms(change) {
+    ({ state = state, page: filmPage = 1 } = change);
+    all('[data-tab]', tools).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === state)));
+    all('video', list).forEach((v) => v.pause());
+    const address = new URLSearchParams({ ...(state ? { state } : {}), ...(filmPage > 1 ? { page: filmPage } : {}) });
+    history.replaceState(null, '', location.pathname + (String(address) ? '?' + address : ''));
+    return load();
+  }
+
+  /** Plays the original and the film next to each other from the start. Both are kept in step; only the film is heard. */
+  function compare(f) {
+    const dlg = document.createElement('dialog'), wide = f.ratios.includes('16:9');
+    dlg.className = 'wf-dialog lb-compare';
+    dlg.setAttribute('aria-label', '和原视频对比');
+    dlg.innerHTML = `<header><h2>${esc(f.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-pair"><figure><video playsinline muted preload="auto" src="${esc(f.sourceUrl)}"></video><figcaption>原视频</figcaption></figure>
+      <figure class="${wide ? 'is-wide' : ''}"><video playsinline controls preload="auto" src="${esc(f.previewUrl)}"></video><figcaption>成片</figcaption></figure></div>${f.audio.mode === 'original' ? '' : '<small>成片换过配音，和原视频的时间对不上，只能大致比较画面。</small>'}</div>`;
+    document.body.append(dlg);
+    const [source, film] = all('video', dlg), follow = () => { if (Math.abs(source.currentTime - film.currentTime) > 0.15) source.currentTime = Math.min(film.currentTime, source.duration || film.currentTime); };
+    film.onplay = () => { follow(); source.play().catch(() => {}); };
+    film.onpause = () => source.pause();
+    film.onseeked = film.ontimeupdate = follow;
+    film.onratechange = () => { source.playbackRate = film.playbackRate; };
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+    dlg.onclose = () => { film.pause(); source.pause(); dlg.remove(); load(); };
+    dlg.showModal();
+    film.play().catch(() => {});
+  }
+
+  async function onFilms(event) {
+    if (event.target.closest('[data-both]')) { all('video', list).forEach((v) => v.pause()); return compare(films.find((f) => f.id === event.target.closest('[data-film]').dataset.film)); }
+    const page = event.target.closest('[data-films-page]')?.dataset.filmsPage, retry = event.target.closest('[data-retry]');
+    if (page) { await showFilms({ page: Number(page) }); return tools.scrollIntoView({ block: 'start' }); }
+    if (!retry || retry.disabled) return;
+    retry.disabled = true;
+    try { await api(`/films/${retry.closest('[data-film]').dataset.film}/retry`, {}); say('已按原来的设置重新提交。'); } finally { retry.disabled = false; }
+    await showFilms({ state: state === 'failed' ? '' : state });
+  }
+
   // ---- Shared ----
   list.innerHTML = '<p class="wf-empty">正在加载…</p>';
   async function load() {
@@ -513,13 +620,14 @@
     let moving = false;
     try {
       if (view === 'templates') { [bank, found] = await Promise.all([api('/templates'), api('/finds?only=styles')]); await loadTemplates(); }
-      else moving = await loadScripts();
+      else moving = await (view === 'films' ? loadFilms() : loadScripts());
     } catch (error) { say(error.message, true); }
     timer = setTimeout(load, moving ? 10000 : 60000);
   }
 
   const heads = {
     scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。一条文案可以套不同模板，竖版和横版各出一条。'],
+    films: ['出片记录', '每条视频走到哪一步、用了多久，都在这里。页面自动更新，提交后可以关掉。'],
     templates: ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
@@ -546,6 +654,12 @@
       if (batch === 'clear') { picked.clear(); all('[data-pick],[data-pick-hit]', list).forEach((el) => { el.checked = false; }); batchBar(); }
     });
   }
+  if (view === 'films') {
+    actions.innerHTML = '<button type="button" class="primary-action" data-order>去选文案出片</button>';
+    $('[data-order]').onclick = () => { location.href = '/psychology-studio-scripts'; };
+    tools.innerHTML = tabs('出片状态', STATES.map(([id, name]) => [id, `${name}<span class="lb-total" data-count="${id}"></span>`]), state);
+    tools.addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) showFilms({ state: tab.dataset.tab }); });
+  }
   if (view === 'templates') {
     tools.innerHTML = tabs('画幅', [['9:16', '竖版'], ['16:9', '横版']], ratio);
     tools.addEventListener('click', (e) => {
@@ -557,7 +671,7 @@
       loadTemplates();
     });
   }
-  list.addEventListener('click', (event) => { (view === 'scripts' ? onScripts : onTemplates)(event)?.catch?.((error) => say(error.message, true)); });
+  list.addEventListener('click', (event) => { ({ scripts: onScripts, films: onFilms, templates: onTemplates })[view](event)?.catch?.((error) => say(error.message, true)); });
   (view === 'templates' ? Promise.resolve() : api('/templates').then((data) => { bank = data; $('[data-new]')?.removeAttribute('disabled');
     const fit = $('[data-filter=template]', tools);
     if (fit) { fit.innerHTML = options([['', '适合模板'], ...FILTERS.template[1], ...bank.templates.map((t) => [t.id, label(t)])], filter.template); } }).catch((error) => say(error.message, true))).then(load);

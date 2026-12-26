@@ -1,0 +1,105 @@
+// The film records: every ordered film with the steps behind it, from the new text to the finished video.
+import { json } from './http.js';
+import { MEDIA_READ, check, line, q, startRenders } from './studio-library.js';
+import { orderRemix } from './studio-remix.js';
+
+const SIZE = 20;
+const STATES = { busy: "('waiting','writing','queued','running')", done: "('done')", failed: "('failed','cancelled')" };
+
+/** One row per film. An order that has no film yet is one row for all its ratios: first as a remix, then as a storyboard. */
+const ROWS = `
+  SELECT 'film' kind,r.id,r.script_id,r.template_id template,json_array(r.ratio) ratios,r.status,r.percent,r.message,r.error,r.title,r.updated_at,r.created_at queued_at,
+    COALESCE(x.created_at,b.created_at,r.created_at) at,b.id task,x.id remix,r.video_asset_id,r.video_source_id,r.import_source,r.job_id,r.duration_sec,r.spec_json,'{}' sound_json
+  FROM psychology_studio_renders r LEFT JOIN psychology_studio_board_tasks b ON b.id=r.task_id LEFT JOIN psychology_studio_remixes x ON x.id=b.remix_id WHERE r.owner_id=?1 AND r.script_id<>''
+  UNION ALL
+  SELECT 'board',b.id,b.script_id,b.template,b.ratios_json,b.status,0,b.message,'',s.title,b.updated_at,0,COALESCE(x.created_at,b.created_at),b.id,x.id,'','','','',0,'{}',b.sound_json
+  FROM psychology_studio_board_tasks b JOIN psychology_studio_scripts s ON s.id=b.script_id LEFT JOIN psychology_studio_remixes x ON x.id=b.remix_id WHERE b.owner_id=?1 AND b.status<>'done'
+  UNION ALL
+  SELECT 'remix',x.id,x.script_id,json_extract(x.film_json,'$.template'),json_extract(x.film_json,'$.ratios'),CASE x.status WHEN 'done' THEN 'failed' ELSE x.status END,0,x.message,'',s.title,x.updated_at,0,x.created_at,NULL,x.id,'','','','',0,'{}',x.film_json
+  FROM psychology_studio_remixes x JOIN psychology_studio_scripts s ON s.id=x.script_id WHERE x.owner_id=?1 AND x.film_json<>'' AND (x.status<>'done' OR x.message<>'')`;
+
+/** A step with its times. `to` is 0 while it goes on. */
+const step = (name, from, to, by = '') => ({ name, from, to, by });
+
+/** Waiting for a writer, then writing. */
+function writing(name, task) {
+  const closed = ['done', 'failed'].includes(task.status), end = closed ? task.updated_at : 0;
+  if (!task.claimed_at) return [step(`等 AI ${name}`, task.created_at, end)];
+  return [step(`等 AI ${name}`, task.created_at, task.claimed_at), step(name, task.claimed_at, end, task.writer)];
+}
+
+function format(row, { tasks, remixes, jobs, scripts, newer }, formatRender) {
+  const task = tasks.get(row.task), remix = remixes.get(row.remix), job = jobs.get(row.job_id), script = scripts.get(row.script_id), film = row.kind === 'film';
+  const over = ['done', 'failed', 'cancelled'].includes(row.status), spec = JSON.parse(row.spec_json), sound = JSON.parse(row.sound_json);
+  const audio = spec.audio || (film && job?.mode ? { mode: job.mode, voice: job.voice } : { mode: row.kind === 'remix' || sound.audio === 'tts' ? 'tts' : script?.audio_mode || '', voice: sound.voice || script?.voice || '' });
+  const steps = [...(remix ? writing('写新文案', remix) : []), ...(task ? writing('写画面', task) : [])];
+  if (film) {
+    const started = job?.claimed_at || 0;
+    if (started) steps.push(step('排队', row.queued_at, started), step('出片', started, over ? row.updated_at : 0));
+    else steps.push(step(over ? '出片' : '排队', row.queued_at, over ? row.updated_at : 0));
+  }
+  const failed = ['failed', 'cancelled'].includes(row.status), retried = failed && newer(row);
+  const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, status: row.status }) : {};
+  return {
+    id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
+    status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '',
+    retried, canRetry: failed && !retried && Boolean(script) && !script.deleted_at && !(row.kind === 'remix' && remix?.status === 'done'),
+  };
+}
+
+const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
+async function some(db, sql, ids) {
+  const list = [...new Set(ids.filter(Boolean))];
+  return list.length ? (await q(db, sql.replace('??', list.map(() => '?').join(',')), ...list).all()).results : [];
+}
+
+/** What the rows need from other tables. */
+async function around(db, rows) {
+  const ids = rows.map((row) => row.script_id);
+  const [tasks, remixes, jobs, scripts, films, boards] = await Promise.all([
+    some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_board_tasks WHERE id IN (??)', rows.map((row) => row.task)),
+    some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_remixes WHERE id IN (??)', rows.map((row) => row.remix)),
+    some(db, "SELECT id,claimed_at,json_extract(payload_json,'$.spec.script.audio.mode') mode,json_extract(payload_json,'$.spec.script.audio.voice') voice FROM factory_jobs WHERE id IN (??)", rows.map((row) => row.job_id)),
+    some(db, 'SELECT s.id,s.audio_mode,s.voice,s.deleted_at,COALESCE(m.id,o.id) media FROM psychology_studio_scripts s LEFT JOIN psychology_studio_scripts f ON f.id=s.remix_of LEFT JOIN psychology_studio_media m ON m.id=s.media_id LEFT JOIN psychology_studio_media o ON o.id=f.media_id WHERE s.id IN (??)', ids),
+    some(db, 'SELECT id,script_id,template_id template,ratio,created_at FROM psychology_studio_renders WHERE script_id IN (??)', ids),
+    some(db, 'SELECT id,script_id,template,ratios_json,created_at FROM psychology_studio_board_tasks WHERE script_id IN (??)', ids),
+  ]);
+  const later = [...films.map((film) => ({ ...film, ratios: [film.ratio] })), ...boards.map((board) => ({ ...board, ratios: JSON.parse(board.ratios_json) }))];
+  /** Was the same film ordered again after this one ended? */
+  const newer = (row) => later.some((other) => other.id !== row.id && other.script_id === row.script_id && other.template === row.template && other.created_at >= row.updated_at && other.ratios.some((ratio) => JSON.parse(row.ratios).includes(ratio)));
+  return { tasks: byId(tasks), remixes: byId(remixes), jobs: byId(jobs), scripts: byId(scripts), newer };
+}
+
+export async function listFilms(db, owner, params, formatRender) {
+  const state = line(params.get('state'), 10), page = Math.max(1, Math.round(Number(params.get('page')) || 1));
+  check(!state || Object.hasOwn(STATES, state), 'state 只能是 busy、done 或 failed');
+  const [{ results: rows }, counts] = await Promise.all([
+    db.prepare(`SELECT * FROM (${ROWS}) ${state ? `WHERE status IN ${STATES[state]}` : ''} ORDER BY at DESC,id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE).all(),
+    db.prepare(`SELECT COUNT(*) total,${Object.entries(STATES).map(([name, list]) => `COALESCE(SUM(status IN ${list}),0) ${name}`).join(',')} FROM (${ROWS})`).bind(owner).first(),
+  ]);
+  const context = await around(db, rows);
+  return { page, pageSize: SIZE, total: state ? counts[state] : counts.total, counts, films: rows.map((row) => format(row, context, formatRender)) };
+}
+
+/** Orders a failed film again, exactly as it was ordered. */
+export async function retryFilm(env, user, id) {
+  const db = env.DB, row = await db.prepare(`SELECT * FROM (${ROWS}) WHERE id=?2`).bind(user.id, id).first();
+  check(row, '出片记录不存在', 404);
+  const film = format(row, await around(db, [row]), () => ({}));
+  check(film.canRetry, film.retried ? '这条已经重新提交过了' : film.scriptDeleted ? '文案已删除，不能重试' : '这条不能重试', 409);
+  if (row.kind === 'remix') return orderRemix(db, user.id, await q(db, 'SELECT * FROM psychology_studio_remixes WHERE id=?', id).first());
+  const script = await q(db, 'SELECT audio_mode FROM psychology_studio_scripts WHERE id=?', row.script_id).first(), { mode, voice } = film.audio;
+  check(mode !== 'original' || script.audio_mode === 'original', '这条文案已改成 AI 配音，不能再用原音频重试，请在“视频文案”里重新出片', 409);
+  const task = row.task && await q(db, 'SELECT look FROM psychology_studio_board_tasks WHERE id=?', row.task).first(), look = JSON.parse(row.spec_json).look || task?.look || '';
+  return startRenders(env, user, { boards: 'wait', items: [{ scriptId: row.script_id, template: row.template, ratios: film.ratios, ...(look ? { look } : {}), ...(mode === 'tts' ? { audio: 'tts', ...(voice ? { voice } : {}) } : {}) }] });
+}
+
+/** Routes below /films. Returns null for other paths. */
+export async function studioFilms(env, user, method, sub, params, formatRender, status) {
+  if (sub === '/films' && method === 'GET') {
+    const [list, more] = await Promise.all([listFilms(env.DB, user.id, params, formatRender), status()]);
+    return json({ ...list, ...more });
+  }
+  const one = method === 'POST' && sub.match(/^\/films\/((?:psf|bt|rx)-[0-9a-f-]{36})\/retry$/);
+  return one ? retryFilm(env, user, one[1]) : null;
+}

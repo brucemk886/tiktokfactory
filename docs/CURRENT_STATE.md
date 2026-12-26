@@ -1,6 +1,7 @@
 # Current State
 
 - The factory program on the PC writes waiting storyboards and remixes by itself with the signed-in Claude Code and Codex. See docs/handoffs/2026-12-26-pc-writer.md.
+- Every ordered film has a record with its steps at /psychology-studio-films. See docs/handoffs/2026-12-26-film-records.md.
 
 - Extra Windows computers can draw studio films from a copied folder. They fetch the live engine by themselves. See docs/STUDIO-NODES.md.
 

@@ -638,9 +638,9 @@ def thought_backing(cv, ctx, t):
 
 # --- held things ---------------------------------------------------------------------------------------------------------
 
-def held_phone(cv, view, joints, side):
-    hand, k = joints['hand' + side], view.ppm
-    x, y = view((hand[0] + (0.03 if side == 'R' else -0.03), hand[1] + 0.09))
+def held_phone(cv, view, joints, side, size=1):
+    hand, k = joints['hand' + side], view.ppm * size
+    x, y = view((hand[0] + (0.03 if side == 'R' else -0.03) * size, hand[1] + 0.09 * size))
     cv.drawCircle(x, y, 0.3 * k, paint('#6FA0FF', 0.38, 0, 0.12 * k))
     cv.save()
     cv.translate(x, y)

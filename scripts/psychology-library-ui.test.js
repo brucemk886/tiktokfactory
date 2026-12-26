@@ -110,7 +110,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog.lb-detail');
   await shot('detail');
   await press('dialog [data-close]');
-  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['视频文案', '视频模板', '效果排名', '选题库']);
+  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['视频文案', '出片记录', '视频模板', '效果排名', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
   await page.type('dialog [name=narration]', NARRATION);
@@ -126,6 +126,8 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await press('dialog [data-submit]');
   await page.waitForFunction(() => document.querySelector('dialog .wf-note').textContent === '请选择声音');
   await press('dialog [value=tts]');
+  assert.equal(await page.$eval('dialog [name=writer]', (el) => el.value), 'wait', 'the PC writes unless another choice was made');
+  await page.select('dialog [name=writer]', 'now');
   await shot('film');
   await press('dialog [value="16:9"]');
   await press('dialog [data-submit]');
@@ -180,16 +182,48 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog [name=look] [value=chalk]');
   await page.select('dialog [name=look]', 'chalk');
   await press('dialog [value=tts]');
+  assert.equal(await page.$eval('dialog [name=writer]', (el) => el.value), 'now', 'a choice made by hand is remembered');
   await page.select('dialog [name=writer]', 'wait');
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');
   await press('dialog [data-submit]');
   await has('已发给电脑上的 AI 写画面，写好后自动出片');
+  assert.equal(await page.$eval('#lbStatus a', (el) => el.getAttribute('href')), '/psychology-studio-films');
   const { task } = await api('/board-tasks/claim', {});
   await open('/psychology-studio-scripts', 'AI 在写画面');
   assert.equal((await api(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
   assert.equal(JSON.parse(sqlite.prepare('SELECT spec_json FROM psychology_studio_renders ORDER BY rowid DESC LIMIT 1').get().spec_json).look, 'chalk');
   await open('/psychology-studio-scripts', '排队中');
+
+  // The film records follow each film and order a failed one again.
+  await open('/psychology-studio-films', '排队等出片');
+  assert.ok(await page.$('.side-tabs a[href="/psychology-studio-films"]'), 'the page is in the menu');
+  await has('写画面');
+  await has('二创没写成');
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='failed',error='Error: Insufficient memory (case 4)',updated_at=? WHERE rowid=(SELECT MAX(rowid) FROM psychology_studio_renders)").run(Date.now());
+  await page.reload();
+  await has('电脑内存不够');
+  await press('[data-tab=failed]');
+  await page.waitForFunction(() => document.querySelectorAll('.lb-film').length === 2);
+  await shot('films-failed');
+  await page.evaluate(() => [...document.querySelectorAll('.lb-film')].find((row) => row.innerText.includes('内存')).querySelector('[data-retry]').click());
+  await has('已按原来的设置重新提交');
+  await has('已重新提交，见更新的记录');
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='done',percent=100,video_asset_id='v1',script_id=(SELECT id FROM psychology_studio_scripts WHERE title='Hit 2') WHERE rowid=(SELECT MAX(rowid) FROM psychology_studio_renders)").run();
+  await open('/psychology-studio-films?state=done', '并排播放');
+  await press('[data-both]');
+  assert.equal(await page.$$eval('.lb-compare video', (videos) => videos.length), 2);
+  await shot('films-compare');
+  await press('.lb-compare [data-close]');
+
+  // A text that cannot be filmed says why, with the way out next to it.
+  sqlite.prepare("UPDATE psychology_studio_scripts SET words_json='[]' WHERE title='Hit 2'").run();
+  sqlite.prepare("UPDATE psychology_studio_renders SET script_id='' WHERE status='done'").run();
+  await open('/psychology-studio-scripts', '没有旁白');
+  assert.equal(await page.$eval('.lb-state [data-do]', (el) => el.textContent), '用 AI 配音出片');
+  await shot('no-speech');
+  sqlite.prepare("UPDATE psychology_studio_scripts SET listen_state='识别没有完成' WHERE title='Hit 2'").run();
+  await open('/psychology-studio-scripts', '原声没识别成');
   await press('.lb-pager [data-page="2"]');
   await page.waitForFunction(() => document.querySelectorAll('.lb-item').length === 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
