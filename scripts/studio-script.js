@@ -170,6 +170,24 @@ function levelProblem(board) {
   return early < 0 ? '' : `第 ${early + 1} 个镜头用了 ${board.shots[early].scene} 场景，但还没有进入任何一级（level）`;
 }
 
+/** Checks for stick-figure shots: a prop needs its parameters, and the people it belongs to. */
+function propProblem(shot, template) {
+  const list = (value) => (Array.isArray(value) ? value : []), cast = list(shot.cast), props = list(shot.props), has = (type) => props.some((prop) => prop?.type === type);
+  for (const item of [...cast, ...props]) if (['thought', 'story'].includes(item?.in) && !has(item.in)) return `的 ${item.who || item.type} 写了 in:'${item.in}'，但没有 ${item.in} 道具`;
+  for (const prop of props) {
+    const missing = list(template.needs[prop?.type]).find((key) => prop[key] === undefined);
+    if (missing) return `的道具 ${prop.type} 没写 ${missing}`;
+    if (['dots', 'bigcross'].includes(prop.type) && !has('thought')) return `的道具 ${prop.type} 要和 thought 一起用`;
+    if (prop.type === 'crown' && !shot.shadow) return '的道具 crown 要和 shadow 一起用';
+    for (const who of [prop.who, prop.from, prop.to, ...list(prop.between)].filter((name) => name !== undefined)) {
+      const member = cast.find((one) => one?.who === who);
+      if (!member) return `的道具 ${prop.type} 用了不在这个镜头里的人物 ${who}`;
+      if (['thought', 'story'].includes(member.in) && prop.type !== 'phone') return `的道具 ${prop.type} 不能给想法或动态里的人物 ${who}`;
+    }
+  }
+  return '';
+}
+
 /** The check that fits a template, by what its shots are made of. */
 const checkFor = (template) => (template?.shot?.show ? showProblem : template?.things || template?.scenes ? figureProblem : template?.roles && template.signs ? signProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
 
@@ -222,6 +240,8 @@ export function boardProblem(board, narration, template) {
           if (strange) return `${where}用了模板没有的动作 ${strange}`;
         }
       }
+      const wrong = template.needs ? propProblem(shot, template) : '';
+      if (wrong) return where + wrong;
     }
     said.push(...words);
     if (said.some((word, i) => i >= said.length - words.length && word !== text[i])) return `${where}的旁白和文案对不上`;

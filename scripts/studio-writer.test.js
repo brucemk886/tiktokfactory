@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createStudioWriter, pauseReason, readReply } from './studio-writer.js';
+
+/** A cloud with some tasks. `judge` answers a storyboard with a problem, or ''. */
+function cloud(tasks, judge = () => '') {
+  const claims = [], done = [];
+  return { claims, done, async post(path, body) {
+    if (path.endsWith('/claim')) { claims.push(body); return { work: body.writers.some((row) => row.ready) ? tasks.shift() || null : null }; }
+    const problem = body.board ? judge(body.board) : '';
+    if (problem) throw Object.assign(new Error(problem), { statusCode: 400 });
+    done.push(body);
+    return { ok: true };
+  } };
+}
+const tool = (name, replies, note = '') => ({ name, asked: [], check: async () => note, async write(prompt) { this.asked.push(prompt); tool.last = prompt; const next = replies.shift(); if (next instanceof Error) throw next; return { text: next }; } });
+const task = (id, kind = 'board') => ({ kind, id, title: id, prompt: 'PROMPT ' + id });
+const make = (post, writers, more = {}) => createStudioWriter({ post, dir: '.', writers, log: () => {}, ...more });
+
+test('a rejected storyboard is corrected with the reason of the cloud', async () => {
+  const { post, done, claims } = cloud([task('a')], (board) => (board.ok ? '' : '动作 fly 不存在'));
+  const step = make(post, { claude: tool('Claude', ['```json\n{"bad":1}\n```', '{"ok":1}']) }).step;
+  assert.equal(await step(), true);
+  assert.deepEqual(done, [{ kind: 'board', id: 'a', writer: 'Claude', board: { ok: 1 } }]);
+  assert.match(tool.last, /^PROMPT a[\s\S]*rejected: 动作 fly 不存在[\s\S]*"bad"/);
+  assert.equal(await step(), false);
+  assert.deepEqual(claims.map((row) => row.fresh), [true, false], 'only a restart gives back what was held');
+});
+
+test('a program without quota hands over, and nobody loses the task when all are out', async () => {
+  let now = 1e12;
+  const { post, done, claims } = cloud([task('a'), task('b', 'remix'), task('c')]);
+  const { step } = make(post, { claude: tool('Claude', [new Error("You've hit your session limit"), '{"back":1}']), codex: tool('Codex', ['{"ok":1}', new Error('429 Too Many Requests')]) }, { clock: () => now });
+  await step();
+  assert.deepEqual(done.pop(), { kind: 'board', id: 'a', writer: 'Codex', board: { ok: 1 } });
+  await step();
+  assert.match(done.pop().later, /Claude：额度用完.*再试；Codex：额度用完/);
+  assert.equal(await step(), false);
+  assert.deepEqual(claims.at(-1).writers.map((row) => row.ready), [false, false], 'nothing is taken while no program works');
+  now += 31 * 60 * 1000;
+  await step();
+  assert.deepEqual(done.pop().board, { back: 1 });
+});
+
+test('a task that no program can write fails with the reasons', async () => {
+  const { post, done } = cloud([task('a')], () => '缺少镜头');
+  await make(post, { claude: tool('Claude', [], '没有登录'), codex: tool('Codex', ['{}', 'no json', '{}']) }).step();
+  assert.equal(done[0].error, '本机 AI 没有写成。Codex：缺少镜头');
+});
+
+test('a storyboard survives a broken connection, a withdrawn task does not matter', async () => {
+  let drops = 1;
+  const lost = cloud([task('a')]);
+  const post = (path, body) => { if (path.endsWith('/finish') && drops) { drops -= 1; throw new Error('fetch failed'); } return lost.post(path, body); };
+  await make(post, { claude: tool('Claude', ['{"ok":1}']) }).step();
+  assert.equal(lost.done.length, 1);
+  const gone = cloud([task('b')]), writer = tool('Claude', ['{"ok":1}']);
+  await make((path, body) => { if (path.endsWith('/finish')) throw Object.assign(new Error('已交过'), { statusCode: 409 }); return gone.post(path, body); }, { claude: writer }).step();
+  assert.equal(writer.asked.length, 1);
+});
+
+test('errors of the programs are told apart from bad replies', () => {
+  assert.equal(pauseReason("You've hit your usage limit. Try again at 3pm"), 'limit');
+  assert.equal(pauseReason('Not logged in · Please run /login'), 'login');
+  assert.equal(pauseReason('stream disconnected before completion: error sending request'), 'network');
+  assert.equal(pauseReason('超过 10 分钟没有写完'), '');
+  assert.equal(readReply('no'), null);
+});
+
+test('a lost connection does not lose the result of a job', async (t) => {
+  const { complete } = await import('./factory-cloud-worker.js'), sent = [], context = { settings: { url: 'https://factory.test', token: 'x' }, workerId: 'pc' };
+  const answers = [() => { throw new TypeError('fetch failed'); }, () => new Response('{}', { status: 502 }), () => Response.json({ ok: true })];
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => { sent.push(JSON.parse(body)); return answers.shift()(); });
+  await complete(context, 'job', { percent: 100 }, async () => {});
+  assert.deepEqual(sent.map((body) => body.retry), [undefined, true, true]);
+  answers.push(() => Response.json({ error: 'no' }, { status: 409 }));
+  await assert.rejects(complete(context, 'job', {}, async () => {}), /no/);
+});

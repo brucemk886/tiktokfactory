@@ -73,6 +73,6 @@
 
 ## Follow-up: white figures and the level list
 
-- `wine-red-figures` (21) and `iq-level-list` (22) are the two styles the owner imported from the daily finds; their ids equal the style keys, so the styles leave the waiting list by themselves. Both are 9:16 and have four sets of characters. They stand on trial behind the counted templates, because the ranking of 2026-12-24 has no reliable numbers for them.
+- `wine-red-figures` (21) and `iq-level-list` (22) are the two styles the owner imported from the daily finds; their ids equal the style keys, so the styles leave the waiting list by themselves. Both are 9:16 and offer three sets of characters; a fourth waits in `parked` (`rust`, `monsters`). They stand on trial behind the counted templates, because the ranking of 2026-12-24 has no reliable numbers for them.
 - `figureProblem` in `scripts/studio-script.js` checks their shots. The level list also needs a `headline` of one or two lines, and `level` before the scenes `level` and `board` (`levelProblem`).
 - `scene_kit/icons.py` holds the line icons that both templates share.

@@ -275,6 +275,8 @@ async function handleWorkerApi(request, env, url, ctx) {
   if(url.pathname==='/api/worker/psychology-cloud-photo/probe')return (await import('./psychology-cloud-probe.js')).handleCloudPhotoProbe(request,env,url);
   const studioUpload = await (await import('./psychology-studio.js')).handleStudioWorkerUpload(request, env, url);
   if (studioUpload) return studioUpload;
+  const written = await (await import('./studio-pc-writer.js')).handlePcWriter(request, env, url);
+  if (written) return written;
   const cleanup=await (await import('./psychology-video-hit-cleanup.js')).handleVideoHitWorkerCleanup(request,env,url);
   if(cleanup)return cleanup;
   const remixAsset=await (await import('./psychology-video-hit-assets.js')).handleVideoHitWorkerAsset(request,env,url);
@@ -620,6 +622,7 @@ async function handleWorkerApi(request, env, url, ctx) {
     if(psychologyAttempt && current.status!=='running')return json({ok:true,duplicate:true});
     if(psychologyAttempt && current.worker_id!==request.headers.get('x-factory-worker'))return errorJson('只能由接单工人完成任务。',409);
     const body = await readJson(request);
+    if (body.retry === true && current.status !== "running") return json({ ok: true, duplicate: true });
     if(current.type==='psychology-video-cleanup'&&!body.error&&!body.cancelled){const file=await env.DB.prepare('SELECT cleaned_at FROM psychology_video_hit_local_files WHERE cleanup_job_id=?').bind(jobId).first();if(!file?.cleaned_at)return errorJson('清理尚未确认，不能完成任务。',409);}
     const stamp = now();
     const rawResult = body.result && typeof body.result === "object" ? body.result : {};

@@ -25,6 +25,7 @@ import { isOfficialPublishAbort } from "./official-publish-abort.js";
 import { normalizePublishProvider, PUBLISH_PROVIDER_OFFICIAL } from "./publish-provider.js";
 import { readConfig } from "./video-core.js";
 import { resolveStorageDirs } from "./storage-paths.js";
+import { runStudioWriter } from "./studio-writer.js";
 
 const SCRIPT_BY_TYPE = {
   generate: "render-job.js",
@@ -70,6 +71,11 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
     laneLoop(context, lane).catch((error) => {
       console.error(`工厂云工人 ${lane.name} 通道退出：`, error);
     });
+  }
+  // Only the main computer writes: a helper that takes chosen jobs has no signed-in AI.
+  if (!settings.assignedOnly && !settings.renderJobTypes.length) {
+    runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
+      .catch((error) => console.error("本机 AI 写作退出：", error));
   }
   return { running: true, workerId, lanes: lanes.map((lane) => ({ name: lane.name, concurrency: lane.concurrency })) };
 }
@@ -973,8 +979,18 @@ function killProcessTree(pid) {
   try { process.kill(safePid, "SIGTERM"); } catch { /* already stopped */ }
 }
 
-async function complete(context, jobId, body) {
-  await request(context, `/api/worker/jobs/${encodeURIComponent(jobId)}/complete`, { method: "POST", body });
+/** Reports the end of a job. Without this report the job would show as running for ever, so a lost connection is tried again for about ten minutes. */
+export async function complete(context, jobId, body, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      // `retry` lets the cloud ignore a report that arrived although its answer was lost.
+      return await request(context, `/api/worker/jobs/${encodeURIComponent(jobId)}/complete`, { method: "POST", timeoutMs: 60000, body: attempt ? { ...body, retry: true } : body });
+    } catch (error) {
+      if (attempt >= 13 || (error.statusCode && error.statusCode < 500 && error.statusCode !== 429)) throw error;
+      console.error(`任务结果没有报上去，稍后重试（${jobId}）：`, error.message || error);
+      await wait(Math.min(60000, 2000 * 2 ** attempt));
+    }
+  }
 }
 
 async function request(context, pathname, { method = "GET", body, timeoutMs } = {}) {

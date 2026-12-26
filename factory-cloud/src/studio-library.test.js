@@ -180,7 +180,7 @@ test('the ten old templates are gone and the library lists the new ones', async 
   assert.deepEqual([...templates].sort((a, b) => a.rank - b.rank).map((item) => item.number), [2, 14, 4, 8, 13, 18, 3, 21, 22, 1, 5]);
   for (const number of [1, 2, 3, 4, 8, 13, 14, 21, 22]) {
     const { casts } = templates.find((item) => item.number === number);
-    assert.equal(new Set(casts.map((look) => look.id)).size, 4);
+    assert.equal(new Set(casts.map((look) => look.id)).size, number > 20 ? 3 : 4);
     assert.ok(casts.every((look) => look.name && look.cast));
   }
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
@@ -513,4 +513,120 @@ test('several topics are removed at once', async (t) => {
   assert.equal((await (await send('/api/psychology-studio/topics/remove', 'POST', { ids })).json()).removed, 3);
   assert.equal((await topics()).length, before.length - 3);
   assert.equal((await send('/api/psychology-studio/topics/remove', 'POST', { ids: [] })).status, 400);
+});
+
+test('the PC takes waiting storyboards and remixes by itself', async (t) => {
+  const { call, worker, sqlite } = await setup(t);
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
+  await call('/renders', { boards: 'wait', items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  await call('/remixes', { scriptIds: [id] });
+  assert.deepEqual((await call('/renders')).pcWriters, { online: false, writers: [] });
+  const take = (more = {}) => worker('/api/worker/studio-writer/claim', { writers: [{ name: 'Claude', ready: true, note: '' }], ...more });
+  const finish = async (body) => { try { return await worker('/api/worker/studio-writer/finish', body); } catch (error) { return { status: error.statusCode, error: error.message }; } };
+  assert.equal((await take({ writers: [{ name: 'Claude', ready: false, note: '没有登录' }] })).work, null, 'nothing is held while no program works');
+  assert.deepEqual((await call('/renders')).pcWriters, { online: true, writers: [{ name: 'Claude', ready: false, note: '没有登录' }] });
+
+  const { work } = await take({ fresh: true });
+  assert.equal(work.kind, 'board');
+  assert.ok(work.prompt.includes(NARRATION));
+  await finish({ ...work, later: 'Claude：额度用完' });
+  assert.deepEqual((({ status, message }) => [status, message])((await call('/scripts/' + id)).script.boardTask), ['waiting', 'Claude：额度用完']);
+  await take();
+  assert.equal((await take({ fresh: true })).work.id, work.id, 'a restart frees what the PC held');
+  const wrong = await finish({ ...work, writer: 'Claude', board: { ...BOARD, shots: BOARD.shots.slice(1) } });
+  assert.deepEqual([wrong.status, /对不上/.test(wrong.error)], [400, true]);
+  assert.equal((await finish({ ...work, writer: 'Claude', board: BOARD })).created.length, 1);
+  assert.equal((await finish({ ...work, writer: 'Claude', board: BOARD })).status, 409);
+  assert.equal(sqlite.prepare('SELECT writer FROM psychology_studio_board_tasks').get().writer, 'Claude');
+
+  const { work: remix } = await take();
+  assert.equal(remix.kind, 'remix');
+  assert.equal((await finish({ ...remix, writer: 'Claude', items: [REMIX] })).scriptIds.length, 1);
+  assert.equal((await take()).work, null);
+});
+
+test('a film uses the original soundtrack unless the order asks for a new voice', async (t) => {
+  const { call, upload, sqlite } = await setup(t), template = 'stickman-story', ratios = ['9:16'];
+  const { id } = await call('/scripts', { narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words: WORDS, boards: { [template]: BOARD } });
+  const last = () => JSON.parse(sqlite.prepare("SELECT payload_json FROM factory_jobs WHERE payload_json LIKE '%\"film\"%' ORDER BY rowid DESC LIMIT 1").get().payload_json).spec;
+  const free = () => sqlite.prepare("UPDATE psychology_studio_renders SET status='done'").run();
+  await call('/renders', { items: [{ scriptId: id, template, ratios }] });
+  assert.deepEqual([last().script.audio.mode, Boolean(last().mediaId)], ['original', true]);
+  free();
+  assert.match((await call('/renders', { items: [{ scriptId: id, template, ratios, audio: 'tts', voice: 'nobody' }] })).error, /音色/);
+  await call('/renders', { items: [{ scriptId: id, template, ratios, audio: 'tts', voice: 'af_heart' }] });
+  assert.deepEqual([last().script.audio, last().mediaId], [{ mode: 'tts', voice: 'af_heart', speed: 1 }, undefined]);
+  assert.equal((await call('/scripts/' + id)).script.audio.mode, 'original', 'the text keeps its setting');
+
+  // A text without its original video can still be spoken anew, also after waiting for a storyboard.
+  const silent = (await call('/scripts', { narration: NARRATION, audio: { mode: 'original' } })).id;
+  assert.match((await call('/renders', { boards: 'wait', items: [{ scriptId: silent, template, ratios }] })).error, /原视频/);
+  await call('/renders', { boards: 'wait', items: [{ scriptId: silent, template, ratios, audio: 'tts', voice: 'af_heart' }] });
+  const { task } = await call('/board-tasks/claim', {});
+  assert.equal((await call(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
+  assert.equal(last().script.audio.voice, 'af_heart');
+});
+
+test('a remix ordered with a film is filmed as soon as it is written', async (t) => {
+  const { call } = await setup(t), film = { template: 'stickman-story', ratios: ['9:16'], voice: 'af_heart', audio: 'tts' };
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
+  assert.match((await call('/remixes', { scriptIds: [id], film: { ...film, ratios: [] } })).error, /竖版/);
+  const [plain] = (await call('/remixes', { scriptIds: [id] })).created;
+  assert.deepEqual((await call('/remixes', { scriptIds: [id], film })).created, [plain], 'an open request takes the film along');
+  const { remix } = await call('/remixes/claim', {});
+  const [made] = (await call(`/remixes/${remix.id}/finish`, { items: [REMIX] })).scriptIds;
+  assert.equal((await call('/scripts/' + made)).script.boardTask.status, 'waiting');
+  assert.equal((await call('/board-tasks/claim', {})).task.scriptId, made);
+});
+
+test('the film records show each film with its steps, and a failed one is ordered again as it was', async (t) => {
+  const { call, claim, sqlite, upload } = await setup(t), template = 'stickman-story', film = { template, ratios: ['9:16'], look: 'chalk', voice: 'af_heart', audio: 'tts' };
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words: WORDS });
+  const names = (row) => row.steps.map((step) => step.name), newest = async (state = '') => (await call('/films?state=' + state)).films[0];
+  await call('/remixes', { scriptIds: [id], film });
+  assert.deepEqual([(await newest()).kind, (await newest()).status, names(await newest())], ['remix', 'waiting', ['等 AI 写新文案']]);
+  const { remix } = await call('/remixes/claim', { writer: 'gpt' });
+  await call(`/remixes/${remix.id}/finish`, { items: [REMIX] });
+  let row = await newest('busy');
+  assert.deepEqual([row.kind, names(row), row.canRetry], ['board', ['等 AI 写新文案', '写新文案', '等 AI 写画面'], false]);
+  assert.match(row.sourceUrl, /library\/media/, 'a remix is compared with the video it came from');
+
+  await call(`/board-tasks/${(await call('/board-tasks/claim', {})).task.id}/finish`, { error: '写不了' });
+  row = await newest('failed');
+  assert.deepEqual([row.message, row.canRetry, row.audio], ['写不了', true, { mode: 'tts', voice: 'af_heart' }]);
+  await new Promise((resolve) => setTimeout(resolve, 3));
+  assert.equal((await call(`/films/${row.id}/retry`, {})).waiting.length, 1);
+  assert.match((await call(`/films/${row.id}/retry`, {})).error, /已经重新提交/);
+
+  const { task } = await call('/board-tasks/claim', {}), says = REMIX.narration.split('. ').map((say, i, list) => ({ say: i < list.length - 1 ? say + '.' : say }));
+  assert.equal((await call(`/board-tasks/${task.id}/finish`, { board: { shots: says } })).created.length, 1);
+  await claim();
+  row = await newest('busy');
+  assert.deepEqual([row.kind, row.status, names(row)], ['film', 'running', ['等 AI 写画面', '写画面', '排队', '出片']]);
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='failed',error='KeyError'").run();
+  await new Promise((resolve) => setTimeout(resolve, 3));
+  assert.equal((await call(`/films/${row.id}/retry`, {})).created.length, 1);
+  const last = JSON.parse(sqlite.prepare('SELECT spec_json FROM psychology_studio_renders ORDER BY rowid DESC LIMIT 1').get().spec_json);
+  assert.deepEqual([last.look, last.audio.voice], ['chalk', 'af_heart']);
+  const { counts, films } = await call('/films');
+  assert.deepEqual([counts, films.filter((one) => one.retried).length], [{ total: 3, busy: 1, done: 0, failed: 2 }, 2]);
+});
+
+test('a report that is sent again changes nothing', async (t) => {
+  const { call, claim, worker, sqlite } = await setup(t);
+  const { id } = await call('/scripts', { narration: NARRATION, boards: { 'stickman-story': BOARD } });
+  await call('/renders', { items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  const { job } = await claim(), end = (body) => worker(`/api/worker/jobs/${job.id}/complete`, body), state = () => sqlite.prepare('SELECT status FROM factory_jobs WHERE id=?').get(job.id).status;
+  assert.equal((await end({ error: 'first', retry: true })).duplicate, undefined, 'a running job still takes a repeated report');
+  assert.deepEqual([(await end({ result: {}, percent: 100, retry: true })).duplicate, state()], [true, 'failed']);
+});
+
+test('a prop needs its parameters and somebody in the shot who can hold it', () => {
+  const problem = (shot) => boardProblem({ ...BOARD, shots: [{ ...BOARD.shots[0], ...shot }, BOARD.shots[1]] }, NARRATION, stickman);
+  const inside = { cast: [{ who: 'boy' }, { who: 'mini', in: 'thought' }] }, thought = { type: 'thought', who: 'boy', x: 0, z: 2.6, start: '@start' };
+  assert.equal(problem({ ...inside, props: [thought, { type: 'phone', who: 'mini', hand: 'R' }] }), '');
+  assert.match(problem({ ...inside, props: [thought, { type: 'rope', who: 'mini', start: '@start' }] }), /rope 不能给想法/);
+  assert.match(problem(inside), /没有 thought 道具/);
+  assert.match(problem({ props: [{ type: 'phone', who: 'girl', hand: 'R' }] }), /不在这个镜头里的人物 girl/);
+  assert.match(problem({ props: [{ type: 'sparkle', who: 'boy' }] }), /sparkle 没写 start/);
 });

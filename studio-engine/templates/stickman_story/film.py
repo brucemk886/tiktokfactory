@@ -145,9 +145,14 @@ class Film:
             P.thought_backing(cv, ctx, t)
         if any(p['type'] == 'story' for p in shot.props):
             P.story_backing(cv, ctx)
+        phones = {p['who']: p['hand'] for p in shot.props if p['type'] == 'phone'}
         for actor in shot.cast:
             if actor.inside in ('thought', 'story'):
                 figure(cv, ctx.inner(actor.inside), actor, t)
+                pose = actor.pose(t)
+                if actor.name in phones and pose['opacity'] > 0.5:
+                    joints = solve(pose, bool(actor.look.get('skirt')))
+                    P.held_phone(cv, ctx.inner(actor.inside), joints, phones[actor.name], joints['s'])
 
     def _shadow(self, cv, ctx, t):
         shadow, actor = ctx.shot.shadow, ctx.shot.shadow_actor
@@ -197,7 +202,7 @@ class Film:
             if piece:
                 P.held_piece(cv, view, ctx.joints[piece['who']], piece['start'], t)
         for p in shot.props:
-            if p['type'] == 'phone':
+            if p['type'] == 'phone' and p['who'] in ctx.joints:         # 想法里的小人拿的手机和小人一起画
                 P.held_phone(cv, view, ctx.joints[p['who']], p['hand'])
 
     def _overlay(self, cv, ctx, t):

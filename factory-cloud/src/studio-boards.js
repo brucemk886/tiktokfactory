@@ -12,7 +12,7 @@ const format = (row) => ({ id: row.id, scriptId: row.script_id, title: row.title
   writer: row.writer, message: row.message, createdAt: row.created_at, updatedAt: row.updated_at });
 
 /** Everything a writer has to know about a template. */
-function boardRules(template) {
+export function boardRules(template) {
   const { sample, casts, ...rules } = template;
   const { schema, template: _, title, language, audio, ...example } = sample;
   return [
@@ -27,7 +27,7 @@ function boardRules(template) {
     `RULES ${JSON.stringify(rules)}`, `EXAMPLE ${JSON.stringify(example)}`,
   ].join('\n');
 }
-const material = (row) => JSON.stringify({ title: row.title, language: row.language, narration: row.narration });
+export const material = (row) => JSON.stringify({ title: row.title, language: row.language, narration: row.narration });
 
 /** Has the factory's own model write a storyboard. A reply that cannot be filmed gets one correction. */
 export async function writeBoard(env, row, template) {
@@ -53,43 +53,43 @@ export async function writeBoard(env, row, template) {
 }
 
 /** Lets a film wait for its storyboard. A text has one open task per template, which collects the ratios. Returns its id. */
-export async function waitForBoard(db, owner, { scriptId, template, ratios, look }) {
+export async function waitForBoard(db, owner, { scriptId, template, ratios, look, sound, remixId = '' }) {
   const stamp = Date.now(), open = await q(db, "SELECT id,ratios_json FROM psychology_studio_board_tasks WHERE script_id=? AND template=? AND status IN ('waiting','writing')", scriptId, template).first();
   if (open) {
-    await q(db, "UPDATE psychology_studio_board_tasks SET ratios_json=?,look=CASE WHEN ?='' THEN look ELSE ? END,updated_at=? WHERE id=?", JSON.stringify([...new Set([...JSON.parse(open.ratios_json), ...ratios])]), look, look, stamp, open.id).run();
+    await q(db, "UPDATE psychology_studio_board_tasks SET ratios_json=?,look=CASE WHEN ?='' THEN look ELSE ? END,sound_json=?,updated_at=? WHERE id=?", JSON.stringify([...new Set([...JSON.parse(open.ratios_json), ...ratios])]), look, look, JSON.stringify(sound), stamp, open.id).run();
     return open.id;
   }
   const id = newId('bt');
-  await q(db, 'INSERT INTO psychology_studio_board_tasks(id,owner_id,script_id,template,ratios_json,look,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)', id, owner, scriptId, template, JSON.stringify(ratios), look, stamp, stamp).run();
+  await q(db, 'INSERT INTO psychology_studio_board_tasks(id,owner_id,script_id,template,ratios_json,look,sound_json,remix_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', id, owner, scriptId, template, JSON.stringify(ratios), look, JSON.stringify(sound), remixId, stamp, stamp).run();
   return id;
 }
 
 /** Queues the film that waited for this storyboard, if any. When it cannot be filmed after all, the task keeps the reason. */
 export async function filmWaiting(env, user, scriptId, template, writer = '') {
   const db = env.DB, task = await q(db, `UPDATE psychology_studio_board_tasks SET status='done',message='',writer=CASE WHEN ?='' THEN writer ELSE ? END,updated_at=?
-    WHERE script_id=? AND template=? AND status IN ('waiting','writing') RETURNING id,ratios_json,look`, writer, writer, Date.now(), scriptId, template).first();
+    WHERE script_id=? AND template=? AND status IN ('waiting','writing') RETURNING id,ratios_json,look,sound_json`, writer, writer, Date.now(), scriptId, template).first();
   if (!task) return null;
-  try { return await startRenders(env, user, { items: [{ scriptId, template, ratios: JSON.parse(task.ratios_json), look: task.look }] }); }
+  try { return await startRenders(env, user, { taskId: task.id, items: [{ scriptId, template, ratios: JSON.parse(task.ratios_json), look: task.look, ...JSON.parse(task.sound_json) }] }); }
   catch (error) {
     await q(db, "UPDATE psychology_studio_board_tasks SET status='failed',message=?,updated_at=? WHERE id=?", line(error.message, 200), Date.now(), task.id).run();
     return json({ error: error.message }, error.statusCode || 500);
   }
 }
 
-/** Hands the oldest waiting film to whoever asks. */
-async function claim(db, owner, body) {
-  const writer = line(body.writer, 40), stamp = Date.now(), stale = stamp - CLAIM_LIFE;
+/** Hands out the oldest waiting film, of any owner when `owner` is empty. Returns null when there is none. */
+export async function claimBoard(db, owner, writer) {
+  const stamp = Date.now(), stale = stamp - CLAIM_LIFE;
   const open = "(status='waiting' OR (status='writing' AND claimed_at<?))";
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const row = await q(db, `${TASKS} WHERE b.id IN (SELECT id FROM psychology_studio_board_tasks WHERE owner_id=? AND ${open}) ORDER BY b.created_at,b.id LIMIT 1`, owner, stale).first();
-    if (!row) return json({ task: null });
-    const taken = await q(db, `UPDATE psychology_studio_board_tasks SET status='writing',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
-    if (taken.meta.changes) return json({ task: { ...format({ ...row, status: 'writing', writer }), narration: row.narration, prompt: `${boardRules(templateFor(row.template))}\nNARRATION ${material(row)}`, expiresAt: stamp + CLAIM_LIFE } });
+    const row = await q(db, `${TASKS} WHERE b.id IN (SELECT id FROM psychology_studio_board_tasks WHERE (?='' OR owner_id=?) AND ${open}) ORDER BY b.created_at,b.id LIMIT 1`, owner, owner, stale).first();
+    if (!row) return null;
+    const taken = await q(db, `UPDATE psychology_studio_board_tasks SET status='writing',message='',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
+    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: `${boardRules(templateFor(row.template))}\nNARRATION ${material(row)}`, expiresAt: stamp + CLAIM_LIFE };
   }
-  return json({ task: null });
+  return null;
 }
 
-async function finish(env, user, id, body) {
+export async function finishBoard(env, user, id, body) {
   const db = env.DB, task = await q(db, 'SELECT * FROM psychology_studio_board_tasks WHERE id=? AND owner_id=?', id, user.id).first(), stamp = Date.now();
   check(task, '分镜任务不存在', 404);
   check(['waiting', 'writing'].includes(task.status), '这条分镜已经交过了', 409);
@@ -115,7 +115,7 @@ export async function studioBoardTasks(env, user, method, sub, params, body) {
     return json({ tasks: results.map(format) });
   }
   if (method !== 'POST') return null;
-  if (sub === '/board-tasks/claim') return claim(db, user.id, body);
+  if (sub === '/board-tasks/claim') return json({ task: await claimBoard(db, user.id, line(body.writer, 40)) });
   const done = sub.match(/^\/board-tasks\/(bt-[0-9a-f-]{36})\/finish$/);
-  return done ? finish(env, user, done[1], body) : null;
+  return done ? finishBoard(env, user, done[1], body) : null;
 }
