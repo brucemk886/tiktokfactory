@@ -14,7 +14,7 @@ import {handleWebsiteShortLink} from './psychology-website-links.js';
 import {handlePsychologyWebsite} from './psychology-website.js';
 import {handleFactoryApi,projectImageRead} from './factory-api.js';
 import {FACTORY_API} from './factory-api-catalog.js';
-import {serveUiAsset,versionPageAssets} from './ui-assets.js';
+import {cacheUiMedia,isUiMedia,serveUiAsset,versionPageAssets} from './ui-assets.js';
 import {handlePsychologyManagement,MANAGEMENT_API} from './psychology-management-api.js';
 import {PSYCHOLOGY_COPY_API} from './psychology-copy-integration.js';
 import {handlePhotoFactory} from './photo-factory.js';
@@ -140,6 +140,7 @@ export default {
         return redirect("/tasks");
       }
       if (!env.ASSETS) return errorJson("静态资源未绑定。", 500);
+      if (isUiMedia(url.pathname)) return cacheUiMedia(await env.ASSETS.fetch(new Request(request)));
       const page = pageFileFor(url.pathname);
       const assetRequest = page ? rewriteAssetRequest(request,url,page) : new Request(request);
       assetRequest.headers.delete("If-None-Match");

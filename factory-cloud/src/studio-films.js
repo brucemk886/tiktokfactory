@@ -1,6 +1,7 @@
 // The film records: every ordered film with the steps behind it, from the new text to the finished video.
 import { json } from './http.js';
 import { MEDIA_READ, check, line, q, startRenders } from './studio-library.js';
+import { coverUrl, hasCover } from './studio-covers.js';
 import { orderRemix } from './studio-remix.js';
 
 const SIZE = 20;
@@ -42,7 +43,7 @@ function format(row, { tasks, remixes, jobs, scripts, newer }, formatRender) {
   const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, status: row.status }) : {};
   return {
     review: row.review, publication: row.publication, id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
-    status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '',
+    status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '', sourceCover: coverUrl(script?.media, script?.cover), sourceLink: script?.source_link || '', coverUrl: coverUrl(row.video_asset_id, row.cover),
     retried, canRetry: failed && !retried && Boolean(script) && !script.deleted_at && !(row.kind === 'remix' && remix?.status === 'done'),
   };
 }
@@ -60,7 +61,7 @@ async function around(db, rows) {
     some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_board_tasks WHERE id IN (??)', rows.map((row) => row.task)),
     some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_remixes WHERE id IN (??)', rows.map((row) => row.remix)),
     some(db, "SELECT id,claimed_at,json_extract(payload_json,'$.spec.script.audio.mode') mode,json_extract(payload_json,'$.spec.script.audio.voice') voice FROM factory_jobs WHERE id IN (??)", rows.map((row) => row.job_id)),
-    some(db, 'SELECT s.id,s.audio_mode,s.voice,s.deleted_at,COALESCE(m.id,o.id) media FROM psychology_studio_scripts s LEFT JOIN psychology_studio_scripts f ON f.id=s.remix_of LEFT JOIN psychology_studio_media m ON m.id=s.media_id LEFT JOIN psychology_studio_media o ON o.id=f.media_id WHERE s.id IN (??)', ids),
+    some(db, `SELECT s.id,s.audio_mode,s.voice,s.deleted_at,COALESCE(m.id,o.id) media,${hasCover('COALESCE(m.id,o.id)')} cover,COALESCE(NULLIF(s.source_url,''),f.source_url,'') source_link FROM psychology_studio_scripts s LEFT JOIN psychology_studio_scripts f ON f.id=s.remix_of LEFT JOIN psychology_studio_media m ON m.id=s.media_id LEFT JOIN psychology_studio_media o ON o.id=f.media_id WHERE s.id IN (??)`, ids),
     some(db, 'SELECT id,script_id,template_id template,ratio,created_at FROM psychology_studio_renders WHERE script_id IN (??)', ids),
     some(db, 'SELECT id,script_id,template,ratios_json,created_at FROM psychology_studio_board_tasks WHERE script_id IN (??)', ids),
   ]);
@@ -77,7 +78,7 @@ export async function listFilms(db, owner, params, formatRender) {
   const where = review ? "WHERE x.status='done' AND r.review=?4" : state ? `WHERE x.status IN ${STATES[state]}` : '';
   const more = review ? [state] : [];
   const [{ results: rows }, counts, reviews] = await Promise.all([
-    db.prepare(`SELECT x.*,r.review,
+    db.prepare(`SELECT x.*,r.review,${hasCover('x.video_asset_id')} cover,
       (SELECT f.state FROM ops_task_facts f WHERE r.video_source_id<>'' AND f.source=r.video_source_id||':v1' AND f.state<>'stopped'
        ORDER BY (f.state='published') DESC, max(f.published_at,f.schedule_at) DESC LIMIT 1) publication
       FROM (${ROWS}) x LEFT JOIN psychology_studio_renders r ON x.kind='film' AND r.id=x.id AND r.owner_id=?1
