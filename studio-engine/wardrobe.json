@@ -1,0 +1,5150 @@
+{
+ "stickman-story": {
+  "classic": {
+   "people": [
+    {
+     "id": "boy",
+     "name": "男主",
+     "colors": [],
+     "tile": 0
+    },
+    {
+     "id": "girl",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FF5C4D"
+      }
+     ],
+     "tile": 1
+    },
+    {
+     "id": "guy",
+     "name": "另一个男生",
+     "colors": [
+      {
+       "key": "hatColor",
+       "label": "帽子",
+       "value": "#2FB5A3"
+      }
+     ],
+     "tile": 3
+    },
+    {
+     "id": "pal1",
+     "name": "朋友 1",
+     "colors": [
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#5FA8A0"
+      }
+     ],
+     "tile": 5
+    },
+    {
+     "id": "pal2",
+     "name": "朋友 2",
+     "colors": [
+      {
+       "key": "hatColor",
+       "label": "帽子",
+       "value": "#8E7CC3"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#8E7CC3"
+      }
+     ],
+     "tile": 7
+    }
+   ]
+  },
+  "things": {
+   "people": [
+    {
+     "id": "boy",
+     "name": "男主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "头部",
+       "value": "#FFE27A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#2FB5C9"
+      },
+      {
+       "key": "pants",
+       "label": "裤子",
+       "value": "#1F2A6E"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头部",
+      "value": "bulb",
+      "options": [
+       [
+        "bulb",
+        "灯泡"
+       ],
+       [
+        "flower",
+        "花朵"
+       ],
+       [
+        "clock",
+        "闹钟"
+       ],
+       [
+        "heart",
+        "爱心"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "girl",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "头部",
+       "value": "#FF7FB5"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#FFF3DC"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FF5C8A"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头部",
+      "value": "flower",
+      "options": [
+       [
+        "flower",
+        "花朵"
+       ],
+       [
+        "bulb",
+        "灯泡"
+       ],
+       [
+        "clock",
+        "闹钟"
+       ],
+       [
+        "heart",
+        "爱心"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ]
+      ]
+     },
+     "tile": 20
+    },
+    {
+     "id": "guy",
+     "name": "另一个男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "头部",
+       "value": "#F2705F"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F2B93B"
+      },
+      {
+       "key": "pants",
+       "label": "裤子",
+       "value": "#3A2A7A"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头部",
+      "value": "clock",
+      "options": [
+       [
+        "clock",
+        "闹钟"
+       ],
+       [
+        "bulb",
+        "灯泡"
+       ],
+       [
+        "flower",
+        "花朵"
+       ],
+       [
+        "heart",
+        "爱心"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ]
+      ]
+     },
+     "tile": 40
+    },
+    {
+     "id": "pal1",
+     "name": "朋友 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "头部",
+       "value": "#FF4F6E"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#7BE0C8"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#2FA39A"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头部",
+      "value": "heart",
+      "options": [
+       [
+        "heart",
+        "爱心"
+       ],
+       [
+        "bulb",
+        "灯泡"
+       ],
+       [
+        "flower",
+        "花朵"
+       ],
+       [
+        "clock",
+        "闹钟"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ]
+      ]
+     },
+     "tile": 60
+    },
+    {
+     "id": "pal2",
+     "name": "朋友 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "头部",
+       "value": "#DDEBFF"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#8E7BF0"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#5B4FD0"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头部",
+      "value": "cloud",
+      "options": [
+       [
+        "cloud",
+        "云朵头"
+       ],
+       [
+        "bulb",
+        "灯泡"
+       ],
+       [
+        "flower",
+        "花朵"
+       ],
+       [
+        "clock",
+        "闹钟"
+       ],
+       [
+        "heart",
+        "爱心"
+       ]
+      ]
+     },
+     "tile": 80
+    }
+   ]
+  },
+  "chalk": {
+   "people": [
+    {
+     "id": "boy",
+     "name": "男主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "线条",
+       "value": "#F6FAF2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#FFD56B"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#7FD0F5"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "scribble",
+      "options": [
+       [
+        "scribble",
+        "乱发"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "curls",
+        "小卷"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "girl",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "线条",
+       "value": "#F6FAF2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#FFA8C5"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FFA8C5"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "long",
+      "options": [
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "scribble",
+        "乱发"
+       ],
+       [
+        "curls",
+        "小卷"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ]
+      ]
+     },
+     "tile": 20
+    },
+    {
+     "id": "guy",
+     "name": "另一个男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "线条",
+       "value": "#F6FAF2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#FFB07A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#A8E88A"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "curls",
+      "options": [
+       [
+        "curls",
+        "小卷"
+       ],
+       [
+        "scribble",
+        "乱发"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ]
+      ]
+     },
+     "tile": 40
+    },
+    {
+     "id": "pal1",
+     "name": "朋友 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "线条",
+       "value": "#F6FAF2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#C9B0FF"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#C9B0FF"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bun",
+      "options": [
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "scribble",
+        "乱发"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "curls",
+        "小卷"
+       ],
+       [
+        "pony",
+        "马尾"
+       ]
+      ]
+     },
+     "tile": 60
+    },
+    {
+     "id": "pal2",
+     "name": "朋友 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "线条",
+       "value": "#F6FAF2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#8FE8DA"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FFD56B"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "pony",
+      "options": [
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "scribble",
+        "乱发"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "curls",
+        "小卷"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ]
+      ]
+     },
+     "tile": 80
+    }
+   ]
+  },
+  "gummy": {
+   "people": [
+    {
+     "id": "boy",
+     "name": "男主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#4FA8F0"
+      },
+      {
+       "key": "tip",
+       "label": "头顶",
+       "value": "#2F6FD0"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头顶",
+      "value": "spikes",
+      "options": [
+       [
+        "spikes",
+        "尖刺"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "horn",
+        "独角"
+       ],
+       [
+        "sprout",
+        "小芽"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "girl",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FF8FB8"
+      },
+      {
+       "key": "tip",
+       "label": "头顶",
+       "value": "#E0457F"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FFD24D"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头顶",
+      "value": "curl",
+      "options": [
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "spikes",
+        "尖刺"
+       ],
+       [
+        "horn",
+        "独角"
+       ],
+       [
+        "sprout",
+        "小芽"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ]
+      ]
+     },
+     "tile": 15
+    },
+    {
+     "id": "guy",
+     "name": "另一个男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#6CCB6A"
+      },
+      {
+       "key": "tip",
+       "label": "头顶",
+       "value": "#FFE28A"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头顶",
+      "value": "horn",
+      "options": [
+       [
+        "horn",
+        "独角"
+       ],
+       [
+        "spikes",
+        "尖刺"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "sprout",
+        "小芽"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ]
+      ]
+     },
+     "tile": 35
+    },
+    {
+     "id": "pal1",
+     "name": "朋友 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FFB347"
+      },
+      {
+       "key": "tip",
+       "label": "头顶",
+       "value": "#5BB55A"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#8E6BE0"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头顶",
+      "value": "sprout",
+      "options": [
+       [
+        "sprout",
+        "小芽"
+       ],
+       [
+        "spikes",
+        "尖刺"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "horn",
+        "独角"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ]
+      ]
+     },
+     "tile": 50
+    },
+    {
+     "id": "pal2",
+     "name": "朋友 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#B78BF0"
+      },
+      {
+       "key": "tip",
+       "label": "头顶",
+       "value": "#F0D2FF"
+      },
+      {
+       "key": "skirt",
+       "label": "裙子",
+       "value": "#FF7F6B"
+      }
+     ],
+     "shape": {
+      "key": "head",
+      "label": "头顶",
+      "value": "ears",
+      "options": [
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "spikes",
+        "尖刺"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "horn",
+        "独角"
+       ],
+       [
+        "sprout",
+        "小芽"
+       ]
+      ]
+     },
+     "tile": 70
+    }
+   ]
+  }
+ },
+ "doll-icons": {
+  "mint": {
+   "people": [
+    {
+     "id": "a",
+     "name": "主角 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#8FF0D2"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "tuft",
+      "options": [
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "",
+        "没有"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "主角 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FFA58F"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "leaf",
+      "options": [
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "",
+        "没有"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ]
+      ]
+     },
+     "tile": 6
+    },
+    {
+     "id": "g1",
+     "name": "路人 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#8E95AE"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "",
+      "options": [
+       [
+        "",
+        "没有"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ]
+      ]
+     },
+     "tile": 12
+    },
+    {
+     "id": "g2",
+     "name": "路人 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#A7ADC4"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "",
+      "options": [
+       [
+        "",
+        "没有"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ]
+      ]
+     },
+     "tile": 18
+    },
+    {
+     "id": "expert",
+     "name": "专家",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#C3B4FF"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "grey",
+      "options": [
+       [
+        "grey",
+        "白发"
+       ],
+       [
+        "",
+        "没有"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ]
+      ]
+     },
+     "tile": 24
+    }
+   ]
+  },
+  "sea": {
+   "people": [
+    {
+     "id": "a",
+     "name": "主角 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FF7FA8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFD0DE"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "主角 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FFD25C"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#F08A3C"
+      }
+     ],
+     "tile": 3
+    },
+    {
+     "id": "g1",
+     "name": "路人 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#93A0B8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#6B7690"
+      }
+     ],
+     "tile": 6
+    },
+    {
+     "id": "g2",
+     "name": "路人 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#B4C0D8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#6B7690"
+      }
+     ],
+     "tile": 9
+    },
+    {
+     "id": "expert",
+     "name": "专家",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#A98BFF"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#E0D2FF"
+      }
+     ],
+     "tile": 12
+    }
+   ]
+  },
+  "space": {
+   "people": [
+    {
+     "id": "a",
+     "name": "主角 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#6FE3D2"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFB347"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "主角 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FF7E6B"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFE0A0"
+      }
+     ],
+     "tile": 3
+    },
+    {
+     "id": "g1",
+     "name": "路人 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#93A0B8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#6B7690"
+      },
+      {
+       "key": "screen",
+       "label": "屏幕",
+       "value": "#D0D8E8"
+      }
+     ],
+     "tile": 6
+    },
+    {
+     "id": "g2",
+     "name": "路人 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#A7B2C8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#6B7690"
+      },
+      {
+       "key": "screen",
+       "label": "屏幕",
+       "value": "#D0D8E8"
+      }
+     ],
+     "tile": 10
+    },
+    {
+     "id": "expert",
+     "name": "专家",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#E9ECF8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FF6B78"
+      },
+      {
+       "key": "screen",
+       "label": "屏幕",
+       "value": "#FF9EB0"
+      }
+     ],
+     "tile": 14
+    }
+   ]
+  },
+  "garden": {
+   "people": [
+    {
+     "id": "a",
+     "name": "主角 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#5CC878"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#D9603C"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "主角 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#E5404F"
+      }
+     ],
+     "tile": 3
+    },
+    {
+     "id": "g1",
+     "name": "路人 1",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#93A0B8"
+      }
+     ],
+     "tile": 5
+    },
+    {
+     "id": "g2",
+     "name": "路人 2",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#9AA8A8"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#6B7690"
+      },
+      {
+       "key": "flower",
+       "label": "花",
+       "value": "#C8CEDC"
+      }
+     ],
+     "tile": 7
+    },
+    {
+     "id": "expert",
+     "name": "专家",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#3FA8A0"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#8E5AB0"
+      },
+      {
+       "key": "flower",
+       "label": "花",
+       "value": "#FFF3DC"
+      }
+     ],
+     "tile": 11
+    }
+   ]
+  }
+ },
+ "red-silhouette": {
+  "classic": {
+   "people": [
+    {
+     "id": "me",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#FF8A1F"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "对方",
+     "colors": [],
+     "tile": 2
+    }
+   ]
+  },
+  "dusk": {
+   "people": [
+    {
+     "id": "me",
+     "name": "主角",
+     "colors": [],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "对方",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#5A1240"
+      }
+     ],
+     "tile": 1
+    }
+   ]
+  },
+  "neon": {
+   "people": [
+    {
+     "id": "me",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#35F0FF"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "对方",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#FF5FD2"
+      }
+     ],
+     "tile": 2
+    }
+   ]
+  },
+  "paper": {
+   "people": [
+    {
+     "id": "me",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#E5483B"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "b",
+     "name": "对方",
+     "colors": [
+      {
+       "key": "ink",
+       "label": "颜色",
+       "value": "#2B5FA8"
+      }
+     ],
+     "tile": 2
+    }
+   ]
+  }
+ },
+ "emotion-atlas": {
+  "classic": {
+   "people": [
+    {
+     "id": "you",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFD3B0"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#E2632F"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#F6B93B"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "mop",
+      "options": [
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "nova",
+     "name": "诺娃",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#C98A5E"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2C2230"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#5AC8B0"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "puffs",
+      "options": [
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 32
+    },
+    {
+     "id": "finn",
+     "name": "芬恩",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE0C4"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#F2C14E"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#6C7BE8"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "mohawk",
+      "options": [
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 64
+    },
+    {
+     "id": "mei",
+     "name": "小美",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFDCC0"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2A2438"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#EF6F8E"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bob",
+      "options": [
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 96
+    },
+    {
+     "id": "omar",
+     "name": "奥马",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#A9704A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#241C24"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#F28C38"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "fade",
+      "options": [
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 128
+    },
+    {
+     "id": "rosa",
+     "name": "罗莎",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F2BC94"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#7A3B2E"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#9B6BE0"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "long",
+      "options": [
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 160
+    },
+    {
+     "id": "gus",
+     "name": "老爷爷",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFD9BD"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#C9CDD6"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#4E9FE0"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "beard",
+      "options": [
+       [
+        "beard",
+        "光头胡子"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "wrap",
+        "头巾"
+       ]
+      ]
+     },
+     "tile": 192
+    },
+    {
+     "id": "lia",
+     "name": "莉亚",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#8F5B3C"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#3A2530"
+      },
+      {
+       "key": "scarf",
+       "label": "围巾",
+       "value": "#F2C14E"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "wrap",
+      "options": [
+       [
+        "wrap",
+        "头巾"
+       ],
+       [
+        "mop",
+        "蓬松短发"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "fade",
+        "寸头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "beard",
+        "光头胡子"
+       ]
+      ]
+     },
+     "tile": 224
+    }
+   ]
+  },
+  "marker": {
+   "people": [
+    {
+     "id": "you",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F6C9A0"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2B2430"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "wisps",
+      "options": [
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "nova",
+     "name": "诺娃",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE2CF"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#8A4A2E"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F27DA0"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "long",
+      "options": [
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 24
+    },
+    {
+     "id": "finn",
+     "name": "芬恩",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F6C9A0"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#E8873A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#5AB6E8"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "tuft",
+      "options": [
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 56
+    },
+    {
+     "id": "mei",
+     "name": "小美",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE6D2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#26222E"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F5C542"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bob",
+      "options": [
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 88
+    },
+    {
+     "id": "omar",
+     "name": "奥马",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#A9704A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2A1F1C"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#58B77A"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "curl",
+      "options": [
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 120
+    },
+    {
+     "id": "rosa",
+     "name": "罗莎",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#EBB184"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#4A2C24"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#8E6FD8"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "braids",
+      "options": [
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 152
+    },
+    {
+     "id": "gus",
+     "name": "老爷爷",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F3BE96"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#C9C9D2"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#7E93B8"
+      },
+      {
+       "key": "tie",
+       "label": "领带",
+       "value": "#E5484D"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "old",
+      "options": [
+       [
+        "old",
+        "两侧白发"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "cap",
+        "帽子"
+       ]
+      ]
+     },
+     "tile": 184
+    },
+    {
+     "id": "lia",
+     "name": "莉亚",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFD9BF"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#E5484D"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#FFD35C"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "cap",
+      "options": [
+       [
+        "cap",
+        "帽子"
+       ],
+       [
+        "wisps",
+        "三根毛"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "curl",
+        "卷毛"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "old",
+        "两侧白发"
+       ]
+      ]
+     },
+     "tile": 224
+    }
+   ]
+  },
+  "puffs": {
+   "people": [
+    {
+     "id": "you",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FFD84D"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#FFB43D"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "leaf",
+      "options": [
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "nova",
+     "name": "诺娃",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FF9CC2"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#FF6FA3"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "bow",
+      "options": [
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 15
+    },
+    {
+     "id": "finn",
+     "name": "芬恩",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#7CC8FF"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#4B9FEA"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "tuft",
+      "options": [
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 30
+    },
+    {
+     "id": "mei",
+     "name": "小美",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#8FE0B0"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#54BF86"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "ears",
+      "options": [
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 45
+    },
+    {
+     "id": "omar",
+     "name": "奥马",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#B79BFF"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#8B6BE8"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "horns",
+      "options": [
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ]
+      ]
+     },
+     "tile": 60
+    },
+    {
+     "id": "rosa",
+     "name": "罗莎",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#FF9A73"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#F0693F"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "ears",
+      "options": [
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 75
+    },
+    {
+     "id": "gus",
+     "name": "老爷爷",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#9AAEC8"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#6D84A6"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "tuft",
+      "options": [
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 90
+    },
+    {
+     "id": "lia",
+     "name": "莉亚",
+     "colors": [
+      {
+       "key": "color",
+       "label": "身体",
+       "value": "#7FE3E0"
+      },
+      {
+       "key": "band",
+       "label": "肚子",
+       "value": "#41BDBB"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "leaf",
+      "options": [
+       [
+        "leaf",
+        "叶子"
+       ],
+       [
+        "bow",
+        "蝴蝶结"
+       ],
+       [
+        "tuft",
+        "一撮毛"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ]
+      ]
+     },
+     "tile": 105
+    }
+   ]
+  },
+  "critters": {
+   "people": [
+    {
+     "id": "you",
+     "name": "主角",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#F6B25E"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#FFF1D8"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#4E9FE0"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "nova",
+     "name": "诺娃",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#FFFFFF"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#FFC4D2"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F27DA0"
+      }
+     ],
+     "tile": 4
+    },
+    {
+     "id": "finn",
+     "name": "芬恩",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#F07A3A"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#FFF3E2"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#3FA66B"
+      }
+     ],
+     "tile": 8
+    },
+    {
+     "id": "mei",
+     "name": "小美",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#FFB3C1"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#FFD35C"
+      }
+     ],
+     "tile": 12
+    },
+    {
+     "id": "omar",
+     "name": "奥马",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#A9744F"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#E7C39C"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#E5484D"
+      }
+     ],
+     "tile": 15
+    },
+    {
+     "id": "rosa",
+     "name": "罗莎",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#E9D3B4"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#FFFFFF"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#9B6BE0"
+      }
+     ],
+     "tile": 19
+    },
+    {
+     "id": "gus",
+     "name": "老爷爷",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#8C7BA8"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#EFE6F7"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F1F1F4"
+      }
+     ],
+     "tile": 23
+    },
+    {
+     "id": "lia",
+     "name": "莉亚",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#F5D7B0"
+      },
+      {
+       "key": "band",
+       "label": "肚皮",
+       "value": "#8A6248"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#5AC8B0"
+      }
+     ],
+     "tile": 27
+    }
+   ]
+  }
+ },
+ "dating-you": {
+  "classic": {
+   "people": [
+    {
+     "id": "you",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE4D2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#8A4B32"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#FFF3DC"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#E8705F"
+      },
+      {
+       "key": "band",
+       "label": "发箍",
+       "value": "#2FA39A"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bob",
+      "options": [
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "adrian",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE4D2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#34303F"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#4C7A5E"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#C9AE86"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "swept",
+      "options": [
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 66
+    },
+    {
+     "id": "jay",
+     "name": "活泼男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE4D2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#E3B25A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#D9485B"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#4A5A86"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "curly",
+      "options": [
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 121
+    },
+    {
+     "id": "mia",
+     "name": "女生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#C98E66"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#3A2A48"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F2B93B"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#5B6BB5"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bun",
+      "options": [
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 176
+    },
+    {
+     "id": "leo",
+     "name": "男生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#FFE4D2"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#C8613A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#6FA8DC"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#4B4660"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "spiky",
+      "options": [
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 231
+    }
+   ]
+  },
+  "town": {
+   "people": [
+    {
+     "id": "you",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F7B267"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#5B8DEF"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#3E5FA8"
+      },
+      {
+       "key": "bow",
+       "label": "蝴蝶结",
+       "value": "#F2607D"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "adrian",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#8A5A3C"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#4C8A5E"
+      },
+      {
+       "key": "belly",
+       "label": "肚皮",
+       "value": "#E8CBA4"
+      },
+      {
+       "key": "brow",
+       "label": "眉毛",
+       "value": "#E9E2D8"
+      }
+     ],
+     "tile": 5
+    },
+    {
+     "id": "jay",
+     "name": "活泼男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F07F3C"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F2C14E"
+      },
+      {
+       "key": "belly",
+       "label": "肚皮",
+       "value": "#FFF3E2"
+      }
+     ],
+     "tile": 10
+    },
+    {
+     "id": "mia",
+     "name": "女生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F7EFEA"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F29BB2"
+      },
+      {
+       "key": "belly",
+       "label": "肚皮",
+       "value": "#FFFFFF"
+      }
+     ],
+     "tile": 14
+    },
+    {
+     "id": "leo",
+     "name": "男生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#7CC36A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#E5575B"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#4B5C8A"
+      },
+      {
+       "key": "belly",
+       "label": "肚皮",
+       "value": "#D9F0B8"
+      }
+     ],
+     "tile": 18
+    }
+   ]
+  },
+  "city": {
+   "people": [
+    {
+     "id": "you",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F3C6A4"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2B1D3A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#E5325B"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#E5325B"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "long",
+      "options": [
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "adrian",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#EBBF9A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#5E5A6E"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#5468B8"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#3A4888"
+      },
+      {
+       "key": "tie",
+       "label": "领带",
+       "value": "#E5325B"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "swept",
+      "options": [
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 55
+    },
+    {
+     "id": "jay",
+     "name": "活泼男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F6D0B4"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#C98A3C"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#E8A23D"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#1F2338"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "quiff",
+      "options": [
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 121
+    },
+    {
+     "id": "mia",
+     "name": "女生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#8D5A3C"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2A1A20"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F2C14E"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#3A2F5E"
+      },
+      {
+       "key": "inner",
+       "label": "里衣",
+       "value": "#FFFFFF"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "afro",
+      "options": [
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 176
+    },
+    {
+     "id": "leo",
+     "name": "男生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F0CBA6"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#1C1A28"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#2FA5A0"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#E9E2D2"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "part",
+      "options": [
+       [
+        "part",
+        "中分"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "wavy",
+        "大波浪"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "swept",
+        "侧分"
+       ],
+       [
+        "curly",
+        "卷发"
+       ],
+       [
+        "spiky",
+        "刺头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ]
+      ]
+     },
+     "tile": 242
+    }
+   ]
+  },
+  "paper": {
+   "people": [
+    {
+     "id": "you",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F4B88A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#2A2230"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F2E3C6"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#E4572E"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "bob",
+      "options": [
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "steps",
+        "阶梯头"
+       ],
+       [
+        "zig",
+        "锯齿头"
+       ],
+       [
+        "buns",
+        "双丸子"
+       ],
+       [
+        "flat",
+        "平头"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "adrian",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#E09A6A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#4A2F2A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#1D2F5A"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#8A3A22"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#E4572E"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "steps",
+      "options": [
+       [
+        "steps",
+        "阶梯头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "zig",
+        "锯齿头"
+       ],
+       [
+        "buns",
+        "双丸子"
+       ],
+       [
+        "flat",
+        "平头"
+       ]
+      ]
+     },
+     "tile": 25
+    },
+    {
+     "id": "jay",
+     "name": "活泼男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F6C9A0"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#E4572E"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#F2E3C6"
+      },
+      {
+       "key": "under",
+       "label": "下装",
+       "value": "#1D2F5A"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#2E8C84"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "zig",
+      "options": [
+       [
+        "zig",
+        "锯齿头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "steps",
+        "阶梯头"
+       ],
+       [
+        "buns",
+        "双丸子"
+       ],
+       [
+        "flat",
+        "平头"
+       ]
+      ]
+     },
+     "tile": 55
+    },
+    {
+     "id": "mia",
+     "name": "女生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#B9704A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#5A2A4A"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#EFB43A"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#C9482B"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "buns",
+      "options": [
+       [
+        "buns",
+        "双丸子"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "steps",
+        "阶梯头"
+       ],
+       [
+        "zig",
+        "锯齿头"
+       ],
+       [
+        "flat",
+        "平头"
+       ]
+      ]
+     },
+     "tile": 85
+    },
+    {
+     "id": "leo",
+     "name": "男生朋友",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F4B88A"
+      },
+      {
+       "key": "hairColor",
+       "label": "头发",
+       "value": "#1F6F6B"
+      },
+      {
+       "key": "color",
+       "label": "上衣",
+       "value": "#C9482B"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#7A2A1C"
+      },
+      {
+       "key": "glasses",
+       "label": "眼镜",
+       "value": "#2A2230"
+      }
+     ],
+     "shape": {
+      "key": "hair",
+      "label": "发型",
+      "value": "flat",
+      "options": [
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "steps",
+        "阶梯头"
+       ],
+       [
+        "zig",
+        "锯齿头"
+       ],
+       [
+        "buns",
+        "双丸子"
+       ]
+      ]
+     },
+     "tile": 110
+    }
+   ]
+  }
+ },
+ "color-personality": {
+  "classic": {
+   "people": [
+    {
+     "id": "vera",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F7C9A9"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#7A2F2A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#2F74E0"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#F1E4CF"
+      },
+      {
+       "key": "eyes",
+       "label": "眼睛",
+       "value": "#6B3F22"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "waves",
+      "options": [
+       [
+        "waves",
+        "大波浪"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "side",
+        "侧分"
+       ],
+       [
+        "crop",
+        "碎短发"
+       ],
+       [
+        "thick",
+        "浓密短发"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "leo",
+     "name": "男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F9D3B8"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#E07A2E"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#3DA86B"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#4A3A5E"
+      },
+      {
+       "key": "eyes",
+       "label": "眼睛",
+       "value": "#2F7A5C"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "thick",
+      "options": [
+       [
+        "thick",
+        "浓密短发"
+       ],
+       [
+        "waves",
+        "大波浪"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "side",
+        "侧分"
+       ],
+       [
+        "crop",
+        "碎短发"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 72
+    },
+    {
+     "id": "ana",
+     "name": "女生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#9A5F3E"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#2B1B22"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F2705F"
+      },
+      {
+       "key": "eyes",
+       "label": "眼睛",
+       "value": "#3E2416"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "puffs",
+      "options": [
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "waves",
+        "大波浪"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "side",
+        "侧分"
+       ],
+       [
+        "crop",
+        "碎短发"
+       ],
+       [
+        "thick",
+        "浓密短发"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 144
+    },
+    {
+     "id": "omar",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#C98E63"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#D5D8E2"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#E9B032"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#5A4636"
+      },
+      {
+       "key": "eyes",
+       "label": "眼睛",
+       "value": "#4A2F1C"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "side",
+      "options": [
+       [
+        "side",
+        "侧分"
+       ],
+       [
+        "waves",
+        "大波浪"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "crop",
+        "碎短发"
+       ],
+       [
+        "thick",
+        "浓密短发"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 204
+    },
+    {
+     "id": "kai",
+     "name": "年轻男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#EFC09A"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#F0CB62"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#28B5B0"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#33406B"
+      },
+      {
+       "key": "eyes",
+       "label": "眼睛",
+       "value": "#2F6FB0"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "crop",
+      "options": [
+       [
+        "crop",
+        "碎短发"
+       ],
+       [
+        "waves",
+        "大波浪"
+       ],
+       [
+        "long",
+        "长发"
+       ],
+       [
+        "bob",
+        "波波头"
+       ],
+       [
+        "pony",
+        "马尾"
+       ],
+       [
+        "bun",
+        "丸子头"
+       ],
+       [
+        "braids",
+        "辫子"
+       ],
+       [
+        "puffs",
+        "双球"
+       ],
+       [
+        "side",
+        "侧分"
+       ],
+       [
+        "thick",
+        "浓密短发"
+       ],
+       [
+        "afro",
+        "爆炸头"
+       ],
+       [
+        "quiff",
+        "飞机头"
+       ]
+      ]
+     },
+     "tile": 276
+    }
+   ]
+  },
+  "monster": {
+   "people": [
+    {
+     "id": "vera",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#FF7FB0"
+      },
+      {
+       "key": "spot",
+       "label": "斑点",
+       "value": "#FFE3A0"
+      },
+      {
+       "key": "iris",
+       "label": "眼睛",
+       "value": "#7A4AC0"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "ears",
+      "options": [
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "stalks",
+        "触角"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "leo",
+     "name": "男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#5CC46A"
+      },
+      {
+       "key": "spot",
+       "label": "斑点",
+       "value": "#E9F7A0"
+      },
+      {
+       "key": "iris",
+       "label": "眼睛",
+       "value": "#C0503A"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "horns",
+      "options": [
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "stalks",
+        "触角"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ]
+      ]
+     },
+     "tile": 16
+    },
+    {
+     "id": "ana",
+     "name": "女生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#FF9A3C"
+      },
+      {
+       "key": "spot",
+       "label": "斑点",
+       "value": "#FFE9C0"
+      },
+      {
+       "key": "iris",
+       "label": "眼睛",
+       "value": "#2F9A8C"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "stalks",
+      "options": [
+       [
+        "stalks",
+        "触角"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ]
+      ]
+     },
+     "tile": 32
+    },
+    {
+     "id": "omar",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#8E7BE0"
+      },
+      {
+       "key": "spot",
+       "label": "斑点",
+       "value": "#D9D0FF"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "horns",
+      "options": [
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "stalks",
+        "触角"
+       ],
+       [
+        "mohawk",
+        "莫西干"
+       ]
+      ]
+     },
+     "tile": 48
+    },
+    {
+     "id": "kai",
+     "name": "年轻男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "毛色",
+       "value": "#3FC0DC"
+      },
+      {
+       "key": "spot",
+       "label": "斑点",
+       "value": "#FFF0B0"
+      },
+      {
+       "key": "iris",
+       "label": "眼睛",
+       "value": "#E0603A"
+      }
+     ],
+     "shape": {
+      "key": "top",
+      "label": "头顶",
+      "value": "mohawk",
+      "options": [
+       [
+        "mohawk",
+        "莫西干"
+       ],
+       [
+        "ears",
+        "耳朵"
+       ],
+       [
+        "horns",
+        "犄角"
+       ],
+       [
+        "stalks",
+        "触角"
+       ]
+      ]
+     },
+     "tile": 60
+    }
+   ]
+  },
+  "fruit": {
+   "people": [
+    {
+     "id": "vera",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "color",
+       "label": "果皮",
+       "value": "#F0405A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#4FA3E8"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#FFFFFF"
+      },
+      {
+       "key": "shoes",
+       "label": "鞋",
+       "value": "#FFC83D"
+      }
+     ],
+     "tile": 0
+    },
+    {
+     "id": "leo",
+     "name": "男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "果皮",
+       "value": "#FF9A2E"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#2F7FD0"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#4A3A5E"
+      }
+     ],
+     "tile": 5
+    },
+    {
+     "id": "ana",
+     "name": "女生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "果皮",
+       "value": "#B8D84A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F27BA5"
+      }
+     ],
+     "tile": 9
+    },
+    {
+     "id": "omar",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "果皮",
+       "value": "#F2B632"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#8A4F3A"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#3A3F52"
+      }
+     ],
+     "tile": 12
+    },
+    {
+     "id": "kai",
+     "name": "年轻男生",
+     "colors": [
+      {
+       "key": "color",
+       "label": "果皮",
+       "value": "#5E8F3A"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F25F4C"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#F1E4CF"
+      },
+      {
+       "key": "shoes",
+       "label": "鞋",
+       "value": "#2F7FD0"
+      }
+     ],
+     "tile": 16
+    }
+   ]
+  },
+  "giant": {
+   "people": [
+    {
+     "id": "vera",
+     "name": "女主",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F2A98A"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#5B2A86"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F25F4C"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#2B2F6E"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFD9A8"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "flow",
+      "options": [
+       [
+        "flow",
+        "长发"
+       ],
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ],
+       [
+        "swoop",
+        "斜刘海"
+       ]
+      ]
+     },
+     "tile": 0
+    },
+    {
+     "id": "leo",
+     "name": "男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#8D5A3C"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#1F1426"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#F2C14E"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#2F7A6B"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "flat",
+      "options": [
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "flow",
+        "长发"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ],
+       [
+        "swoop",
+        "斜刘海"
+       ]
+      ]
+     },
+     "tile": 24
+    },
+    {
+     "id": "ana",
+     "name": "女生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#C97B5A"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#1F1426"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#FF9EBB"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#C9502E"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFFFFF"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "cloud",
+      "options": [
+       [
+        "cloud",
+        "云朵头"
+       ],
+       [
+        "flow",
+        "长发"
+       ],
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "swoop",
+        "斜刘海"
+       ]
+      ]
+     },
+     "tile": 44
+    },
+    {
+     "id": "omar",
+     "name": "年长男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#F2B79A"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#E9E4F2"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#2F9A8C"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#7A3A5E"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#FFF3DC"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "flat",
+      "options": [
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "flow",
+        "长发"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ],
+       [
+        "swoop",
+        "斜刘海"
+       ]
+      ]
+     },
+     "tile": 68
+    },
+    {
+     "id": "kai",
+     "name": "年轻男生",
+     "colors": [
+      {
+       "key": "skin",
+       "label": "皮肤",
+       "value": "#E8A27A"
+      },
+      {
+       "key": "hair",
+       "label": "头发",
+       "value": "#E8705F"
+      },
+      {
+       "key": "top",
+       "label": "上衣",
+       "value": "#7A6BE0"
+      },
+      {
+       "key": "legs",
+       "label": "下装",
+       "value": "#F6E3C6"
+      },
+      {
+       "key": "trim",
+       "label": "点缀",
+       "value": "#4A3FB0"
+      }
+     ],
+     "shape": {
+      "key": "style",
+      "label": "发型",
+      "value": "swoop",
+      "options": [
+       [
+        "swoop",
+        "斜刘海"
+       ],
+       [
+        "flow",
+        "长发"
+       ],
+       [
+        "flat",
+        "平头"
+       ],
+       [
+        "cloud",
+        "云朵头"
+       ]
+      ]
+     },
+     "tile": 92
+    }
+   ]
+  }
+ }
+}

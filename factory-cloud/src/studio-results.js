@@ -2,6 +2,7 @@
 // TikTok facts that the operations report already keeps (ops_task_facts), joined to the film that was published.
 import { json } from './http.js';
 import { check, q, templateFor } from './studio-library.js';
+import { looksOf } from './studio-looks.js';
 
 const DAY = 86400000;
 export const RULES = { matureHours: 48, minFilms: 5, minViewsForShares: 100, topShare: 0.2, stopBelow: 40, weights: { views: 0.4, retention3: 0.2, completion: 0.2, shareRate: 0.2 } };
@@ -85,12 +86,12 @@ async function readFilms(db, owner, since) {
     LEFT JOIN ops_video_facts v ON v.account_key=f.account_key AND v.video_id=f.video_id
     LEFT JOIN official_accounts_latest a ON a.account_key=f.account_key
     WHERE r.owner_id=? AND r.script_id<>'' AND r.video_source_id<>'' AND f.state<>'stopped' AND max(f.published_at,f.schedule_at)>=? ORDER BY max(f.published_at,f.schedule_at) DESC LIMIT 2000`, owner, since).all();
-  const now = Date.now();
+  const now = Date.now(), looks = await looksOf(db, owner);
   return results.map((row) => {
     const spec = JSON.parse(row.spec_json || '{}'), template = templateFor(row.template_id), opening = spec.opening || openingOf(row.narration);
     const look = spec.look || '', published = row.state === 'published', synced = published && row.views !== null;
     return { id: row.id, title: row.title, template: row.template_id, templateName: template ? `${template.number} · ${template.name}` : row.template_id,
-      look, lookName: look ? [...(template?.casts || []), ...(template?.parked || [])].find((cast) => cast.id === look)?.name || look : '', opening, openingKind: openingKind(opening, row.language || 'en'),
+      look, lookName: look ? looks(template).find((cast) => cast.id === look)?.name || look : '', opening, openingKind: openingKind(opening, row.language || 'en'),
       ratio: row.ratio, audio: row.audio_mode || '', remix: Boolean(row.remix_of), account: row.label || '', state: row.state, error: row.state === 'failed' ? row.error : '',
       publishedAt: row.published_at || 0, scheduleAt: row.schedule_at, syncedAt: row.synced_at || 0, synced,
       comparable: synced && row.published_at > 0 && now - row.published_at >= RULES.matureHours * 3600000,

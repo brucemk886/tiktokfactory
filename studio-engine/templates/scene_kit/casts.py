@@ -4,8 +4,7 @@ import json
 from pathlib import Path
 
 
-def pack(film, script):
-    """film 是模板 film.py 的 __file__。返回整套造型：cast 是 {人物 id: 外形}，其余字段（world 场景、mirror 左右对调等）由各模板自己解释。"""
+def _find(film, script):
     template = json.loads((Path(film).parent / 'template.json').read_text(encoding='utf-8'))
     casts = template.get('casts') or [{'id': '', 'cast': {}}]
     want = script.get('look')
@@ -15,6 +14,20 @@ def pack(film, script):
         if one['id'] == want:
             return one
     raise ValueError(f"unknown look {want!r}, use one of {[one['id'] for one in casts]}")
+
+
+def dress(chosen, script):
+    """工厂“角色管理”里改过的颜色和发型：脚本顶层的 dress 是 {人物 id: {字段: 值}}，盖在造型上，也盖在剧本自己写的外形上。"""
+    for who, parts in (script.get('dress') or {}).items():
+        chosen['cast'][who] = {**chosen['cast'].get(who, {}), **parts}
+        if who in (script.get('cast') or {}):
+            script['cast'][who] = {**script['cast'][who], **parts}
+    return chosen
+
+
+def pack(film, script):
+    """film 是模板 film.py 的 __file__。返回整套造型：cast 是 {人物 id: 外形}，其余字段（world 场景、mirror 左右对调等）由各模板自己解释。"""
+    return dress(_find(film, script), script)
 
 
 def pick(film, script):

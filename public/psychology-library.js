@@ -502,12 +502,16 @@
   /** Every template is listed for both ratios; it can be used in a ratio once that composition is finished. */
   async function loadTemplates() {
     if (watching()) return;
+    const roles = template(rolesOf);
+    tools.hidden = Boolean(roles);
+    [$('#lbTitle').textContent, $('#lbLead').textContent] = roles ? [`${label(roles)} · 角色`, '出片时在使用中的角色里自动轮换。停用和修改只影响以后的新视频，已出的片不变。'] : heads.templates;
+    if (roles) return showRoles(roles);
     const wide = ratio === '16:9', name = wide ? '横版' : '竖版';
     const card = (t) => {
       const ok = t.ready && t.ratios.includes(ratio), state = ok ? '可出片' : wide ? '横版待做' : '制作中', url = ok && t.previews[ratio];
       return `<article class="lb-card"><div class="lb-shot">${url ? `<video controls preload="metadata" src="${esc(url)}"></video>` : `<div class="lb-wait">${ok ? `出第一条${name}视频后，这里会显示成片` : state}</div>`}</div>
       <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta"><b class="lb-tier" data-tier="${t.tier}">${TIERS[t.tier]}</b> ${ok ? `${name} ${ratio} · 原声或 AI 配音${t.casts?.length ? ` · ${t.casts.length} 套角色` : ''}` : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
-      <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
+      <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}${t.ready && t.looks.length ? `<button type="button" data-roles="${esc(t.id)}">管理角色</button>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
     };
     const gone = bank.templates.filter((t) => t.hidden);
     list.innerHTML = `${newStyles()}<div class="lb-grid">${ranked(bank.templates.filter((t) => !t.hidden)).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
@@ -515,6 +519,8 @@
 
   async function onTemplates(event) {
     const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style'), decide = hit('decide');
+    if (rolesOf) return onRoles(hit);
+    if (hit('roles')) return openRoles(hit('roles'));
     if (decide) {
       await api('/styles/' + hit('style'), { decision: decide });
       say(decide === 'import' ? '已进入待制作，在本页下方可以看到。' : '已忽略，以后同样的画风不再提醒。');
@@ -523,6 +529,137 @@
     if (hide) return confirmRemoval('删除模板', `<p>删除模板“${esc(label(template(hide)))}”？竖版和横版都会移除，不能再选它出片。</p><small>已经排队和出好的视频、发布记录和数据都保留。以后可以在本页底部恢复。</small>`, async () => { await api('/templates/' + hide, { hidden: true }); return '模板已删除，可以在本页底部恢复。'; });
     if (style) return confirmRemoval('删除待制作的画风', `<p>删除“${esc(bank.wanted.find((w) => w.id === style).name)}”？以后抓到同样的画风也不再提醒。</p>`, async () => { await api('/styles/' + style, { decision: 'ignore' }); return '画风已删除。'; });
     if (restore) { await api('/templates/' + restore, { hidden: false }); say('模板已恢复。'); await load(); }
+  }
+
+  // ---- Characters of a template ----
+  let rolesOf = query.get('roles') || '';
+  const TILE = [180, 270], ACROSS = 20, MOST = 3, sheets = {}, pictures = {};
+  const PALETTE = { skin: ['#FFE4D2', '#F6C9A0', '#E0A77C', '#C98E66', '#A9704A', '#8D5A3C', '#5E3B28'], hair: ['#2A2230', '#4A2F2A', '#8A4B32', '#C8613A', '#E3B25A', '#F2E2B8', '#C9CDD6', '#E0709A', '#5B6BB5'],
+    other: ['#E5484D', '#F28C38', '#F2C14E', '#58B77A', '#2FA39A', '#4FA3E8', '#2F62B5', '#8E6FD8', '#F27DA0', '#8A5A3C', '#2B2F45', '#FFFFFF'] };
+  const picture = (t, look, n) => `/studio-looks/${t.id}-${look.id}${n ? '-' + n : ''}.webp`;
+
+  function openRoles(id) {
+    rolesOf = id;
+    history.pushState(null, '', id ? `?roles=${encodeURIComponent(id)}` : location.pathname);
+    say(''); loadTemplates(); scrollTo(0, 0);
+  }
+
+  function loadPicture(src) {
+    return pictures[src] ||= new Promise((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = () => { delete pictures[src]; fail(new Error('预览图没有加载出来，请刷新重试')); }; img.src = src; });
+  }
+  /** People of one set with what can be changed, and the picture tiles; null for a set that has no such parts. */
+  async function sheetOf(t, look) {
+    const { sheets: all } = await (sheets[t.id] ||= api(`/templates/${t.id}/looks`).catch((error) => { delete sheets[t.id]; throw error; }));
+    return all[look.id] ? { people: all[look.id].people, img: await loadPicture(picture(t, look)) } : null;
+  }
+
+  const pen = Object.assign(document.createElement('canvas'), { width: TILE[0], height: TILE[1] }).getContext('2d', { willReadFrequently: true });
+  const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  /** Draws a person at (x, y). Tile 0 of a shape is the person as made; the others say how strongly each colour shows in a pixel (see studio-engine/wardrobe.py). */
+  function drawPerson(ctx, { img }, person, dress = {}, x = 0, y = 0) {
+    const read = (n) => { pen.drawImage(img, (n % ACROSS) * TILE[0], Math.floor(n / ACROSS) * TILE[1], ...TILE, 0, 0, ...TILE); return pen.getImageData(0, 0, ...TILE); };
+    const { shape, colors } = person, chosen = shape ? Math.max(0, shape.options.findIndex(([id]) => id === (dress[shape.key] ?? shape.value))) : 0;
+    const first = person.tile + chosen * (colors.length + 1), out = read(first), sum = Float32Array.from(out.data);
+    colors.forEach((c, i) => {
+      const to = dress[c.key], change = to && channels(to).map((v, k) => (v - channels(c.value)[k]) / 255);
+      if (!change?.some(Boolean)) return;
+      const { data } = read(first + 1 + i);
+      for (let p = 0; p < data.length; p += 4) for (let k = 0; k < 3; k += 1) sum[p + k] += data[p + k] * change[k];
+    });
+    out.data.set(sum); // Clamps to 0–255.
+    ctx.putImageData(out, x, y);
+  }
+
+  function showRoles(t) {
+    const using = t.looks.filter((look) => look.on), rest = t.looks.filter((look) => !look.on);
+    const card = (look) => {
+      const changed = Object.keys(look.dress).length > 0;
+      return `<article class="lb-card lb-role ${look.on ? '' : 'is-off'}" data-look="${esc(look.id)}">${changed ? '<canvas aria-label="改过的人物"></canvas>' : `<button type="button" class="lb-look" data-zoom><img src="${picture(t, look, 1)}" alt="${esc(look.name)}，看大图"></button><div class="lb-scenes">${[2, 3].map((n) => `<button type="button" class="lb-look" data-zoom><img src="${picture(t, look, n)}" alt="${esc(look.name)}的其他画面，看大图"></button>`).join('')}</div>`}
+      <div class="lb-head"><div><h2>${esc(look.name)}</h2>${changed ? '<p class="lb-meta">已改颜色或造型</p>' : ''}</div><span class="wf-stage" data-status="${look.on ? 'done' : 'ready'}">${look.on ? '使用中' : '已停用'}</span></div>
+      <div class="lb-actions">${look.on ? '' : '<button type="button" class="primary-action" data-role="on">启用</button>'}<button type="button" data-role="edit">修改</button>${look.before ? '<button type="button" data-role="back">换回上一版</button>' : ''}${look.on ? `<button type="button" class="lb-danger" data-role="off" ${using.length > 1 ? '' : 'disabled title="至少要留一套"'}>停用</button>` : ''}</div></article>`;
+    };
+    list.innerHTML = `<div class="lb-actions"><button type="button" data-role="leave">← 返回视频模板</button></div><h2 class="lb-section">使用中 ${using.length} / ${MOST} 套</h2><div class="lb-grid">${using.map(card).join('')}</div>${rest.length ? `<h2 class="lb-section">已停用</h2><div class="lb-grid">${rest.map(card).join('')}</div>` : ''}`;
+    all('.lb-role canvas', list).forEach(async (canvas) => {
+      const look = t.looks.find((row) => row.id === canvas.closest('[data-look]').dataset.look);
+      try {
+        const sheet = await sheetOf(t, look), across = Math.min(4, Math.ceil(sheet.people.length / 2));
+        canvas.width = across * TILE[0]; canvas.height = Math.ceil(sheet.people.length / across) * TILE[1];
+        const [red, green, blue] = (pen.drawImage(sheet.img, 0, 0), pen.getImageData(4, 4, 1, 1).data), ctx = canvas.getContext('2d');
+        ctx.fillStyle = `rgb(${red} ${green} ${blue})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        sheet.people.forEach((person, i) => drawPerson(ctx, sheet, person, look.dress[person.id], (i % across) * TILE[0], Math.floor(i / across) * TILE[1]));
+      } catch (error) { say(error.message, true); }
+    });
+  }
+
+  function zoomRole(t, look) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'wf-dialog'; dlg.setAttribute('aria-label', look.name);
+    dlg.innerHTML = `<header><h2>${esc(look.name)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-zoom">${[1, 2, 3].map((n) => `<img src="${picture(t, look, n)}" alt="">`).join('')}</div></div>`;
+    document.body.append(dlg);
+    dlg.onclose = () => dlg.remove();
+    dlg.onclick = (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); };
+    dlg.showModal();
+  }
+
+  async function onRoles(hit) {
+    const t = template(rolesOf), look = t.looks.find((row) => row.id === hit('look')), what = hit('role');
+    const change = async (body, done) => { await api(`/templates/${t.id}/looks/${look.id}`, body); return done; };
+    if (what === 'leave') return openRoles('');
+    if (look && hit('zoom') !== undefined) return zoomRole(t, look);
+    if (!look || !what || working) return;
+    if (what === 'edit') return editRole(t, look, await sheetOf(t, look), change);
+    if (what === 'on' && t.looks.filter((row) => row.on).length >= MOST) {
+      return dialog(`启用“${look.name}”，换下哪一套？`, `<small>一个模板最多用 ${MOST} 套。换下的会移到“已停用”，随时能恢复。</small><div class="lb-swap">${t.looks.filter((row) => row.on).map((row) => `<label><input type="radio" name="replace" value="${esc(row.id)}"><img src="${picture(t, row, 1)}" alt=""><span>${esc(row.name)}</span></label>`).join('')}</div>`, '换下并启用', async (dlg) => {
+        const out = $('[name=replace]:checked', dlg)?.value;
+        if (!out) throw new Error('请先选一套');
+        return change({ on: true, replace: out }, `“${look.name}”已启用，“${t.looks.find((row) => row.id === out).name}”已停用。`);
+      });
+    }
+    working = true;
+    try { say(await change(...{ on: [{ on: true }, `“${look.name}”已启用。`], off: [{ on: false }, `“${look.name}”已停用，在下面可以重新启用。`], back: [{ back: true }, `“${look.name}”已换回上一版。`] }[what])); } finally { working = false; }
+    await load();
+  }
+
+  function editRole(t, look, sheet, change) {
+    const name = `<label>角色名字<input name="name" maxlength="20" value="${esc(look.name)}"></label>`;
+    if (!sheet) return dialog(`修改“${look.name}”`, `${name}<small>这套角色的颜色和整套发光效果连在一起，暂时只能改名字。</small>`, '保存', (dlg) => change({ name: $('[name=name]', dlg).value }, '已保存。'));
+    const dress = structuredClone(look.dress), { people } = sheet;
+    let who = people[0];
+    const canvas = (key) => `<canvas ${key} width="${TILE[0]}" height="${TILE[1]}"></canvas>`;
+    const dlg = dialog(`修改“${look.name}”`, `<div class="lb-people">${people.map((p) => `<button type="button" data-person="${esc(p.id)}">${canvas('')}<span>${esc(p.name)}</span></button>`).join('')}</div>
+      <div class="lb-dress"><div class="lb-before"><figure>${canvas('data-old')}<figcaption>现在</figcaption></figure><figure>${canvas('data-now')}<figcaption>改后</figcaption></figure></div><div class="lb-parts"></div></div>${name}<small>保存后，新出的视频用新版。上一版会保留，可以换回。</small>`, '保存并启用新版', async (d) => {
+      const kept = Object.fromEntries(Object.entries(dress).filter(([, parts]) => Object.keys(parts).length));
+      return change({ name: $('[name=name]', d).value, dress: kept }, `“${$('[name=name]', d).value.trim()}”已保存。`);
+    });
+    const paint = () => {
+      const mine = dress[who.id] || {}, ctx = (el) => el.getContext('2d');
+      drawPerson(ctx($('[data-old]', dlg)), sheet, who, look.dress[who.id]);
+      drawPerson(ctx($('[data-now]', dlg)), sheet, who, mine);
+      drawPerson(ctx($(`[data-person="${who.id}"] canvas`, dlg)), sheet, who, mine);
+      all('[data-part]', dlg).forEach((el) => { const c = who.colors.find((row) => row.key === el.dataset.part), value = mine[c.key] || c.value; $('input', el).value = value.toLowerCase(); all('[data-color]', el).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === value))); });
+      all('[data-shape]', dlg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === (mine[who.shape.key] ?? who.shape.value))));
+      $('[data-plain]', dlg).disabled = !Object.keys(mine).length;
+    };
+    const set = (key, value, plain) => { const mine = dress[who.id] ||= {}; if (value === plain) delete mine[key]; else mine[key] = value; paint(); };
+    const choose = (person) => {
+      who = person;
+      all('[data-person]', dlg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.person === who.id)));
+      $('.lb-parts', dlg).innerHTML = `${who.shape ? `<div><b>${esc(who.shape.label)}</b><p>${who.shape.options.map(([id, text]) => `<button type="button" data-shape="${esc(id)}">${esc(text)}</button>`).join('')}</p></div>` : ''}${who.colors.map((c) => `<div data-part="${esc(c.key)}"><b>${esc(c.label)}</b><p>${[...new Set([c.value, ...(PALETTE[c.label === '皮肤' ? 'skin' : c.label === '头发' ? 'hair' : 'other'])])].map((hex) => `<button type="button" class="lb-color" data-color="${hex}" style="background:${hex}" aria-label="${esc(c.label)} ${hex}${hex === c.value ? '，原来的颜色' : ''}" title="${hex === c.value ? '原来的颜色' : hex}"></button>`).join('')}<input type="color" aria-label="${esc(c.label)}，自选颜色" title="自选颜色"></p></div>`).join('') || (who.shape ? '' : '<small>这个人物没有可以改的颜色。</small>')}<div><button type="button" data-plain>这个人恢复原样</button></div>`;
+      paint();
+    };
+    people.forEach((p) => drawPerson($(`[data-person="${p.id}"] canvas`, dlg).getContext('2d'), sheet, p, dress[p.id]));
+    const color = (el) => who.colors.find((c) => c.key === el.closest('[data-part]').dataset.part);
+    $('.wf-body', dlg).addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.person) choose(people.find((p) => p.id === b.dataset.person));
+      else if (b.dataset.shape !== undefined) set(who.shape.key, b.dataset.shape, who.shape.value);
+      else if (b.dataset.color) set(color(b).key, b.dataset.color, color(b).value);
+      else if ('plain' in b.dataset) { delete dress[who.id]; paint(); }
+    });
+    $('.wf-body', dlg).addEventListener('input', (e) => { if (e.target.type === 'color') set(color(e.target).key, e.target.value.toUpperCase(), color(e.target).value); });
+    choose(who);
+    return dlg;
   }
 
   // ---- Film records ----
@@ -661,6 +798,7 @@
     tools.addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) showFilms({ state: tab.dataset.tab }); });
   }
   if (view === 'templates') {
+    addEventListener('popstate', () => { rolesOf = new URLSearchParams(location.search).get('roles') || ''; $('dialog[open]')?.close(); say(''); loadTemplates(); });
     tools.innerHTML = tabs('画幅', [['9:16', '竖版'], ['16:9', '横版']], ratio);
     tools.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-tab]');

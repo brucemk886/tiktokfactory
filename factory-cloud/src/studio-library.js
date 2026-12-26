@@ -11,6 +11,7 @@ import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
 import { pcWriters } from './studio-pc-writer.js';
 import { studioFilms } from './studio-films.js';
+import { changeLook, lookSheets, looksOf } from './studio-looks.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 export const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -167,7 +168,7 @@ export function readBoard(template, input) {
   check(input && typeof input === 'object' && Array.isArray(input.shots), '分镜应包含 shots');
   check(input.shots.length >= 1 && input.shots.length <= 120, '分镜应为 1–120 个镜头');
   // The engine script is assembled at render time; only what belongs to the template is stored.
-  const { schema, template: _, title, language, audio, look, ...board } = input;
+  const { schema, template: _, title, language, audio, look, dress, ...board } = input;
   check(JSON.stringify(board).length <= 200000, '分镜内容过大');
   return board;
 }
@@ -324,30 +325,32 @@ async function removeFinds(db, owner, body) {
 }
 
 /** Chooses the characters of a film: the ones asked for, else those that this template has not shown for the longest time. */
-function lookPicker(db, owner) {
+function lookPicker(db, owner, looks) {
   const used = new Map();
   return async (template, asked) => {
-    if (!template.casts?.length) return '';
-    if (asked) return asked;
+    const using = looks(template).filter((look) => look.on);
+    if (!using.length) return null;
+    const wanted = using.find((look) => look.id === asked); // Characters that were switched off meanwhile give way to the next ones.
+    if (wanted) return wanted;
     if (!used.has(template.id)) {
       const { results } = await q(db, "SELECT json_extract(spec_json,'$.look') look,MAX(created_at) at FROM psychology_studio_renders WHERE owner_id=? AND template_id=? AND script_id<>'' GROUP BY look", owner, template.id).all();
       used.set(template.id, new Map(results.map((row) => [row.look, row.at])));
     }
     const last = used.get(template.id), age = (look) => last.get(look.id) || 0;
-    const { id } = template.casts.reduce((best, look) => (age(look) < age(best) ? look : best));
-    last.set(id, Math.max(Date.now(), ...last.values()) + 1); // The next film of the same order gets other characters.
-    return id;
+    const next = using.reduce((best, look) => (age(look) < age(best) ? look : best));
+    last.set(next.id, Math.max(Date.now(), ...last.values()) + 1); // The next film of the same order gets other characters.
+    return next;
   };
 }
 
 /** What a film order says besides its text. `audio: 'tts'` speaks the text anew instead of using its original soundtrack. */
 export async function filmOrder(db, owner, item, hidden) {
   const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], audio = String(item?.audio || ''), voice = String(item?.voice || '');
-  const asked = String(item?.look || ''), look = template.parked?.some((cast) => cast.id === asked) ? '' : asked; // Parked characters take their turn no more.
+  const look = String(item?.look || '');
   check(usable(template), '这个模板还在制作中，暂时不能出片');
   check(!(hidden || await hiddenTemplates(db, owner)).has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
   check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
-  check(!look || template.casts?.some((cast) => cast.id === look), '这个模板没有这套角色');
+  check(!look || [...(template.casts || []), ...(template.parked || [])].some((cast) => cast.id === look), '这个模板没有这套角色');
   check(['', 'tts'].includes(audio), 'audio 只能是 tts，不填则按文案的设置');
   check(!voice || VOICES.some((row) => row.id === voice), '没有这个配音音色');
   return { template, ratios, look, sound: { ...(audio ? { audio } : {}), ...(voice ? { voice } : {}) } };
@@ -359,7 +362,7 @@ export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
   check(items.length >= 1 && items.length <= 20, '每次选择 1–20 条文案');
   await videoHitUser(db, user); // Finished videos go into the publishing library.
-  const plans = [], waits = [], pickLook = lookPicker(db, user.id), hidden = await hiddenTemplates(db, user.id);
+  const plans = [], waits = [], pickLook = lookPicker(db, user.id, await looksOf(db, user.id)), hidden = await hiddenTemplates(db, user.id);
   for (const item of items) {
     const { template, ratios, look: asked, sound } = await filmOrder(db, user.id, item, hidden);
     const row = spokenAs(await scriptRow(db, String(item?.scriptId || ''), user.id), sound);
@@ -381,12 +384,12 @@ export async function startRenders(env, user, body) {
     busy.add(slot);
     const order = `${row.id} ${template.id}`; // Both ratios of a text show the same characters.
     if (!looks.has(order)) looks.set(order, await pickLook(template, asked));
-    const look = looks.get(order);
+    const look = looks.get(order)?.id || '', dress = looks.get(order)?.dress || {};
     const id = newId('psf'), { platform, width, height } = RATIOS[ratio], original = row.audio_mode === 'original';
     const source = `psych-studio-${template.code.toLowerCase()}`;
     const spec = {
       schema: 'studio-film-v1', kind: 'film', renderId: id, version, ratio, template: { id: template.id, name: template.name },
-      script: { schema: 'studio-script/1', template: template.id, title: row.title, language: row.language, audio: original ? { mode: 'original' } : { mode: 'tts', voice: row.voice, speed: row.speed }, ...data, ...(look ? { look } : {}) },
+      script: { schema: 'studio-script/1', template: template.id, title: row.title, language: row.language, audio: original ? { mode: 'original' } : { mode: 'tts', voice: row.voice, speed: row.speed }, ...data, ...(look ? { look } : {}), ...(Object.keys(dress).length ? { dress } : {}) },
       ...(original ? { mediaId: row.media_id, words } : {}),
     };
     const job = prepareQueuedJob(db, { type: 'psychology-studio-render', title: `${template.name} · ${row.title.slice(0, 40)} (${ratio})`, payload: { renderId: id, importSource: source, spec }, createdBy: user.username });
@@ -539,18 +542,22 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
   if (get && sub === '/templates') {
-    const [styles, made, hidden] = await Promise.all([
+    const [styles, made, hidden, looks] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
       q(db, "SELECT template_id,ratio,video_asset_id,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio", user.id).all(),
       hiddenTemplates(db, user.id),
+      looksOf(db, user.id),
     ]);
     return json({
       voices: VOICES, aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
-      templates: STUDIO_TEMPLATES.map(({ sample, parked, ...template }) => ({ ...template, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
+      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, parked: undefined, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
+        casts: looks(template).filter((look) => look.on).map(({ id, name }) => ({ id, name })), looks: looks(template),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });
   }
+  const sheets = get && sub.match(/^\/templates\/([a-z0-9-]{2,60})\/looks$/);
+  if (sheets) return json({ sheets: lookSheets(sheets[1]) });
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
     const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
@@ -591,6 +598,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (again) return again;
   if (method === 'POST' && sub === '/finds/remove') return removeFinds(db, user.id, body);
   if (method === 'POST' && sub === '/scripts/remove') return json({ ok: true, removed: await removeScripts(db, user.id, chosenIds(body.ids)) });
+  const dressing = method === 'POST' && sub.match(/^\/templates\/([a-z0-9-]{2,60})\/looks\/([a-z0-9-]{1,60})$/);
+  if (dressing) return changeLook(db, user.id, dressing[1], dressing[2], body);
   const shelf = sub.match(/^\/templates\/([a-z0-9-]{2,60})$/);
   if (shelf && method === 'POST') return hideTemplate(db, user.id, shelf[1], body.hidden);
   if (method === 'POST' && sub === '/finds') return importFinds(env, user, body);
