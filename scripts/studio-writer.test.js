@@ -66,3 +66,13 @@ test('errors of the programs are told apart from bad replies', () => {
   assert.equal(pauseReason('超过 10 分钟没有写完'), '');
   assert.equal(readReply('no'), null);
 });
+
+test('a lost connection does not lose the result of a job', async (t) => {
+  const { complete } = await import('./factory-cloud-worker.js'), sent = [], context = { settings: { url: 'https://factory.test', token: 'x' }, workerId: 'pc' };
+  const answers = [() => { throw new TypeError('fetch failed'); }, () => new Response('{}', { status: 502 }), () => Response.json({ ok: true })];
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => { sent.push(JSON.parse(body)); return answers.shift()(); });
+  await complete(context, 'job', { percent: 100 }, async () => {});
+  assert.deepEqual(sent.map((body) => body.retry), [undefined, true, true]);
+  answers.push(() => Response.json({ error: 'no' }, { status: 409 }));
+  await assert.rejects(complete(context, 'job', {}, async () => {}), /no/);
+});

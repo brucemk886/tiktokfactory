@@ -979,8 +979,18 @@ function killProcessTree(pid) {
   try { process.kill(safePid, "SIGTERM"); } catch { /* already stopped */ }
 }
 
-async function complete(context, jobId, body) {
-  await request(context, `/api/worker/jobs/${encodeURIComponent(jobId)}/complete`, { method: "POST", body });
+/** Reports the end of a job. Without this report the job would show as running for ever, so a lost connection is tried again for about ten minutes. */
+export async function complete(context, jobId, body, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      // `retry` lets the cloud ignore a report that arrived although its answer was lost.
+      return await request(context, `/api/worker/jobs/${encodeURIComponent(jobId)}/complete`, { method: "POST", timeoutMs: 60000, body: attempt ? { ...body, retry: true } : body });
+    } catch (error) {
+      if (attempt >= 13 || (error.statusCode && error.statusCode < 500 && error.statusCode !== 429)) throw error;
+      console.error(`任务结果没有报上去，稍后重试（${jobId}）：`, error.message || error);
+      await wait(Math.min(60000, 2000 * 2 ** attempt));
+    }
+  }
 }
 
 async function request(context, pathname, { method = "GET", body, timeoutMs } = {}) {

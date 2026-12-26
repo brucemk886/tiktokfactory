@@ -50,6 +50,9 @@ async function request(db, owner, body) {
   return json({ ok: true, created, skipped }, created.length ? 201 : 200);
 }
 
+/** Asks again for the text and film of a request that failed. */
+export const orderRemix = (db, owner, row) => request(db, owner, { scriptIds: [row.script_id], depth: row.depth, count: row.amount, note: row.note, film: JSON.parse(row.film_json) });
+
 /** Hands out the oldest waiting request, of any owner when `owner` is empty. Returns null when there is none. */
 export async function claimRemix(db, owner, writer) {
   const stamp = Date.now(), stale = stamp - CLAIM_LIFE;
@@ -77,7 +80,7 @@ export async function finishRemix(env, user, id, body) {
   // The order may have come while the text was being written.
   const { film_json: film } = await q(db, 'SELECT film_json FROM psychology_studio_remixes WHERE id=?', id).first();
   if (film) {
-    try { await startRenders(env, user, { boards: 'wait', items: ids.map((scriptId) => ({ scriptId, ...JSON.parse(film) })) }); } catch (error) {
+    try { await startRenders(env, user, { boards: 'wait', remixId: id, items: ids.map((scriptId) => ({ scriptId, ...JSON.parse(film) })) }); } catch (error) {
       if (!error.statusCode) throw error;
       await q(db, 'UPDATE psychology_studio_remixes SET message=? WHERE id=?', line(`新文案写好了，但没有开始出片：${error.message}`, 200), id).run();
     }

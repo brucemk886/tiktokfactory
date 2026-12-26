@@ -53,14 +53,14 @@ export async function writeBoard(env, row, template) {
 }
 
 /** Lets a film wait for its storyboard. A text has one open task per template, which collects the ratios. Returns its id. */
-export async function waitForBoard(db, owner, { scriptId, template, ratios, look, sound }) {
+export async function waitForBoard(db, owner, { scriptId, template, ratios, look, sound, remixId = '' }) {
   const stamp = Date.now(), open = await q(db, "SELECT id,ratios_json FROM psychology_studio_board_tasks WHERE script_id=? AND template=? AND status IN ('waiting','writing')", scriptId, template).first();
   if (open) {
     await q(db, "UPDATE psychology_studio_board_tasks SET ratios_json=?,look=CASE WHEN ?='' THEN look ELSE ? END,sound_json=?,updated_at=? WHERE id=?", JSON.stringify([...new Set([...JSON.parse(open.ratios_json), ...ratios])]), look, look, JSON.stringify(sound), stamp, open.id).run();
     return open.id;
   }
   const id = newId('bt');
-  await q(db, 'INSERT INTO psychology_studio_board_tasks(id,owner_id,script_id,template,ratios_json,look,sound_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', id, owner, scriptId, template, JSON.stringify(ratios), look, JSON.stringify(sound), stamp, stamp).run();
+  await q(db, 'INSERT INTO psychology_studio_board_tasks(id,owner_id,script_id,template,ratios_json,look,sound_json,remix_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', id, owner, scriptId, template, JSON.stringify(ratios), look, JSON.stringify(sound), remixId, stamp, stamp).run();
   return id;
 }
 
@@ -69,7 +69,7 @@ export async function filmWaiting(env, user, scriptId, template, writer = '') {
   const db = env.DB, task = await q(db, `UPDATE psychology_studio_board_tasks SET status='done',message='',writer=CASE WHEN ?='' THEN writer ELSE ? END,updated_at=?
     WHERE script_id=? AND template=? AND status IN ('waiting','writing') RETURNING id,ratios_json,look,sound_json`, writer, writer, Date.now(), scriptId, template).first();
   if (!task) return null;
-  try { return await startRenders(env, user, { items: [{ scriptId, template, ratios: JSON.parse(task.ratios_json), look: task.look, ...JSON.parse(task.sound_json) }] }); }
+  try { return await startRenders(env, user, { taskId: task.id, items: [{ scriptId, template, ratios: JSON.parse(task.ratios_json), look: task.look, ...JSON.parse(task.sound_json) }] }); }
   catch (error) {
     await q(db, "UPDATE psychology_studio_board_tasks SET status='failed',message=?,updated_at=? WHERE id=?", line(error.message, 200), Date.now(), task.id).run();
     return json({ error: error.message }, error.statusCode || 500);

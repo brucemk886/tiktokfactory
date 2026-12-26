@@ -555,3 +555,55 @@ test('a remix ordered with a film is filmed as soon as it is written', async (t)
   assert.equal((await call('/scripts/' + made)).script.boardTask.status, 'waiting');
   assert.equal((await call('/board-tasks/claim', {})).task.scriptId, made);
 });
+
+test('the film records show each film with its steps, and a failed one is ordered again as it was', async (t) => {
+  const { call, claim, sqlite, upload } = await setup(t), template = 'stickman-story', film = { template, ratios: ['9:16'], look: 'chalk', voice: 'af_heart', audio: 'tts' };
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words: WORDS });
+  const names = (row) => row.steps.map((step) => step.name), newest = async (state = '') => (await call('/films?state=' + state)).films[0];
+  await call('/remixes', { scriptIds: [id], film });
+  assert.deepEqual([(await newest()).kind, (await newest()).status, names(await newest())], ['remix', 'waiting', ['等 AI 写新文案']]);
+  const { remix } = await call('/remixes/claim', { writer: 'gpt' });
+  await call(`/remixes/${remix.id}/finish`, { items: [REMIX] });
+  let row = await newest('busy');
+  assert.deepEqual([row.kind, names(row), row.canRetry], ['board', ['等 AI 写新文案', '写新文案', '等 AI 写画面'], false]);
+  assert.match(row.sourceUrl, /library\/media/, 'a remix is compared with the video it came from');
+
+  await call(`/board-tasks/${(await call('/board-tasks/claim', {})).task.id}/finish`, { error: '写不了' });
+  row = await newest('failed');
+  assert.deepEqual([row.message, row.canRetry, row.audio], ['写不了', true, { mode: 'tts', voice: 'af_heart' }]);
+  await new Promise((resolve) => setTimeout(resolve, 3));
+  assert.equal((await call(`/films/${row.id}/retry`, {})).waiting.length, 1);
+  assert.match((await call(`/films/${row.id}/retry`, {})).error, /已经重新提交/);
+
+  const { task } = await call('/board-tasks/claim', {}), says = REMIX.narration.split('. ').map((say, i, list) => ({ say: i < list.length - 1 ? say + '.' : say }));
+  assert.equal((await call(`/board-tasks/${task.id}/finish`, { board: { shots: says } })).created.length, 1);
+  await claim();
+  row = await newest('busy');
+  assert.deepEqual([row.kind, row.status, names(row)], ['film', 'running', ['等 AI 写画面', '写画面', '排队', '出片']]);
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='failed',error='KeyError'").run();
+  await new Promise((resolve) => setTimeout(resolve, 3));
+  assert.equal((await call(`/films/${row.id}/retry`, {})).created.length, 1);
+  const last = JSON.parse(sqlite.prepare('SELECT spec_json FROM psychology_studio_renders ORDER BY rowid DESC LIMIT 1').get().spec_json);
+  assert.deepEqual([last.look, last.audio.voice], ['chalk', 'af_heart']);
+  const { counts, films } = await call('/films');
+  assert.deepEqual([counts, films.filter((one) => one.retried).length], [{ total: 3, busy: 1, done: 0, failed: 2 }, 2]);
+});
+
+test('a report that is sent again changes nothing', async (t) => {
+  const { call, claim, worker, sqlite } = await setup(t);
+  const { id } = await call('/scripts', { narration: NARRATION, boards: { 'stickman-story': BOARD } });
+  await call('/renders', { items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  const { job } = await claim(), end = (body) => worker(`/api/worker/jobs/${job.id}/complete`, body), state = () => sqlite.prepare('SELECT status FROM factory_jobs WHERE id=?').get(job.id).status;
+  assert.equal((await end({ error: 'first', retry: true })).duplicate, undefined, 'a running job still takes a repeated report');
+  assert.deepEqual([(await end({ result: {}, percent: 100, retry: true })).duplicate, state()], [true, 'failed']);
+});
+
+test('a prop needs its parameters and somebody in the shot who can hold it', () => {
+  const problem = (shot) => boardProblem({ ...BOARD, shots: [{ ...BOARD.shots[0], ...shot }, BOARD.shots[1]] }, NARRATION, stickman);
+  const inside = { cast: [{ who: 'boy' }, { who: 'mini', in: 'thought' }] }, thought = { type: 'thought', who: 'boy', x: 0, z: 2.6, start: '@start' };
+  assert.equal(problem({ ...inside, props: [thought, { type: 'phone', who: 'mini', hand: 'R' }] }), '');
+  assert.match(problem({ ...inside, props: [thought, { type: 'rope', who: 'mini', start: '@start' }] }), /rope 不能给想法/);
+  assert.match(problem(inside), /没有 thought 道具/);
+  assert.match(problem({ props: [{ type: 'phone', who: 'girl', hand: 'R' }] }), /不在这个镜头里的人物 girl/);
+  assert.match(problem({ props: [{ type: 'sparkle', who: 'boy' }] }), /sparkle 没写 start/);
+});

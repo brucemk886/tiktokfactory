@@ -10,9 +10,10 @@ import { filmWaiting, studioBoardTasks, waitForBoard, writeBoard } from './studi
 import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
 import { pcWriters } from './studio-pc-writer.js';
+import { studioFilms } from './studio-films.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
-const MEDIA_READ = '/api/psychology-studio/library/media/';
+export const MEDIA_READ = '/api/psychology-studio/library/media/';
 const WORKER_READ = '/api/worker/studio-media/';
 const MEDIA_MAX = 95 * 1024 * 1024;
 const MEDIA_TYPES = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
@@ -388,14 +389,14 @@ export async function startRenders(env, user, body) {
       ...(original ? { mediaId: row.media_id, words } : {}),
     };
     const job = prepareQueuedJob(db, { type: 'psychology-studio-render', title: `${template.name} · ${row.title.slice(0, 40)} (${ratio})`, payload: { renderId: id, importSource: source, spec }, createdBy: user.username });
-    statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,percent,message,import_source,created_at,updated_at)
-      VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
-      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, opening: openingOf(row.narration), ...(look ? { look } : {}) }), source, stamp, stamp));
+    statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,task_id,percent,message,import_source,created_at,updated_at)
+      VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
+      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, opening: openingOf(row.narration), audio: spec.script.audio, ...(look ? { look } : {}) }), body.taskId || '', source, stamp, stamp));
     created.push(id);
   }
   if (statements.length) await db.batch(statements);
   const waiting = [];
-  for (const wait of waits) waiting.push(await waitForBoard(db, user.id, wait));
+  for (const wait of waits) waiting.push(await waitForBoard(db, user.id, { ...wait, remixId: body.remixId }));
   return json({ ok: true, created, skipped, waiting }, created.length || waiting.length ? 201 : 200);
 }
 
@@ -554,6 +555,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
     return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
+  if (get && sub === '/films') return studioFilms(env, user, 'GET', sub, url.searchParams, formatRender, async () => { const [status, pc] = await Promise.all([workerStatus(), pcWriters(db)]); return { workerStatus: status, pcWriters: pc }; });
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 
   if (get && sub === '/results') return studioResults(db, user.id, url.searchParams);
@@ -583,7 +585,9 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     if (saved.audio_mode === 'original' && saved.media_id && saved.words_json === '[]') await startListening(env, user, saved);
     return json({ id }, 201);
   }
-  if (method === 'POST' && sub === '/renders') return startRenders(env, user, body);
+  if (method === 'POST' && sub === '/renders') return startRenders(env, user, { items: body.items, boards: body.boards });
+  const again = await studioFilms(env, user, method, sub, url.searchParams);
+  if (again) return again;
   if (method === 'POST' && sub === '/finds/remove') return removeFinds(db, user.id, body);
   if (method === 'POST' && sub === '/scripts/remove') return json({ ok: true, removed: await removeScripts(db, user.id, chosenIds(body.ids)) });
   const shelf = sub.match(/^\/templates\/([a-z0-9-]{2,60})$/);
