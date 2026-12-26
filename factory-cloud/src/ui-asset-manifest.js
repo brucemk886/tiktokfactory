@@ -87,7 +87,7 @@ export const UI_ASSETS = {
   "/psychology-imported-photos.css": "b438229dd8668aedbb5b",
   "/psychology-imported-photos.js": "e3fe1ad1cb6435af78d8",
   "/psychology-library.css": "4ee3aa2866b012ffb905",
-  "/psychology-library.js": "4296507516202d7d36fa",
+  "/psychology-library.js": "beeabe82bbd8fcc824f6",
   "/psychology-lines.css": "ab6acd93f8df526f30f5",
   "/psychology-lines.js": "aa3857c22c2baddfe667",
   "/psychology-management-api.css": "ab5abd8a4247066053da",

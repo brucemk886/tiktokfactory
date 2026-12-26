@@ -607,3 +607,28 @@ test('a prop needs its parameters and somebody in the shot who can hold it', () 
   assert.match(problem({ props: [{ type: 'phone', who: 'girl', hand: 'R' }] }), /不在这个镜头里的人物 girl/);
   assert.match(problem({ props: [{ type: 'sparkle', who: 'boy' }] }), /sparkle 没写 start/);
 });
+
+test('misheard words are corrected before a film is made from them', async (t) => {
+  const { call, upload, worker } = await setup(t), heard = 'He pulls away. But U2 wait for him.', words = heard.split(' ').map((text, i) => ({ text, start: i, end: i + 0.8 }));
+  const { id } = await call('/scripts', { narration: heard, audio: { mode: 'original' }, mediaId: await upload(), words });
+  const edited = (await call('/scripts', { narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words })).id;
+  await call('/renders', { boards: 'wait', items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  const take = async (more = {}) => (await worker('/api/worker/studio-writer/claim', { writers: [{ name: 'Claude', ready: true, note: '' }], ...more })).work;
+  const finish = async (work, body) => { try { return await worker('/api/worker/studio-writer/finish', { ...work, ...body }); } catch (error) { return { status: error.statusCode, error: error.message }; } };
+  const work = await take();
+  assert.deepEqual([work.kind, work.id, /4:U2/.test(work.prompt)], ['proof', id, true]);
+  assert.match((await finish(work, { items: [{ at: 3, old: ['U2'], new: ['you'] }] })).error, /那里是 But/);
+  assert.match((await finish(work, { items: [{ at: 0, old: words.slice(0, 8).map((word) => word.text), new: Array(11).fill('no') }] })).error, /改动太多/);
+  await finish(work, { later: '额度用完' });
+  assert.equal((await take()).id, id, 'it is read again later');
+  assert.equal((await take({ fresh: true })).id, id, 'a restart frees it too');
+  assert.equal((await finish(work, { items: [{ at: 4, old: ['U2'], new: ['you', 'two'] }] })).corrected, 1);
+  const { script } = await call('/scripts/' + id);
+  assert.deepEqual([script.narration, script.proof.note], ['He pulls away. But you two wait for him.', 'U2 → you two']);
+  assert.deepEqual(script.words.slice(4, 7).map(({ start, end }) => [start, end]), [[4, 4.4], [4.4, 4.8], [5, 5.8]]);
+  assert.equal((await finish(work, { items: [] })).status, 409);
+
+  assert.equal((await take()).kind, 'board', 'the storyboard is written from the corrected text');
+  assert.equal(await take(), null, 'a text that somebody edited is left alone');
+  assert.equal((await call('/scripts/' + edited)).script.narration, NARRATION);
+});
