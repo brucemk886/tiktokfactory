@@ -1,5 +1,6 @@
 """S04 情绪图鉴：深色晕影背景，大头描边的火柴小人，手写体标签，下方两行粗体白字。"""
 import math
+from pathlib import Path
 
 import skia
 
@@ -32,6 +33,8 @@ class Film(K.Film):
         for s in self.shots:
             if getattr(s, 'world', 'navy') not in WORLDS:
                 raise ValueError(f'{s.where}: unknown world {s.world}')
+            if getattr(s, 'picture', ''):
+                self.photo(s)
             s.people = [K.Track(a, s.start, x=540, y=1290, size=1.0, look='you', pose='stand', face='calm', gray=0.0, turn=1, gx=0.0, gy=0.0) for a in getattr(s, 'actors', [])]
             for a in getattr(s, 'actors', []):
                 if a.get('look', 'you') not in LOOKS:
@@ -76,8 +79,30 @@ class Film(K.Film):
                 c.drawCircle(noise(i, 12) * self.W, noise(i, 11) * self.H, 1.4 + 2.2 * noise(i, 13), fill('#FFFFFF', .30 * noise(i, 14)))
         return self.cached(('back', name), self.W, self.H, paint)
 
+    def photo(self, shot):
+        """生成的背景图，铺满画面。四周和字幕后面压暗，人物和字幕才跳得出来。"""
+        folder = self.script.get('imageFolder')
+        file = Path(folder or '.') / Path(shot.picture).name
+        if not folder or not file.is_file():
+            raise ValueError(f'{shot.where}: picture {shot.picture} is missing')
+
+        def paint(c):
+            pic = skia.Image.open(str(file))
+            k = max(self.W / pic.width(), self.H / pic.height())
+            w, h = pic.width() * k, pic.height() * k
+            c.drawImageRect(pic, skia.Rect.MakeXYWH((self.W - w) / 2, (self.H - h) / 2, w, h), skia.SamplingOptions(skia.CubicResampler.Mitchell()))
+            c.drawRect(box(0, 0, self.W, self.H), radial((540, 860), 1250, [(0, '#0A0814', .06), (.6, '#0A0814', .22), (1, '#0A0814', .66)]))
+            c.drawRect(box(0, 1300, self.W, self.H), K.linear((0, 1300), (0, 1560), [(0, '#0A0814', 0), (1, '#0A0814', .5)]))
+        return self.cached(('photo', file.name), self.W, self.H, paint)
+
     def draw(self, c, shot, t):
-        c.drawImage(self.back(getattr(shot, 'world', 'navy')), 0, 0)
+        if getattr(shot, 'picture', '') and not styles.bare():
+            u = clamp((t - shot.start) / max(1, shot.end - shot.start))
+            z = 1.02 + .06 * u                                   # 背景推得比人物快一点，画面有前后层次
+            c.save(); c.translate(540, 860); c.scale(z, z); c.translate(-540, -860)
+            c.drawImage(self.photo(shot), 0, 0, skia.SamplingOptions(skia.FilterMode.kLinear)); c.restore()
+        else:
+            c.drawImage(self.back(getattr(shot, 'world', 'navy')), 0, 0)
         if getattr(shot, 'dim', 0):
             c.drawColor(K.col('#FFFFFF' if styles.bare() else '#050710', shot.dim))
         L = shot.lens.state(t)

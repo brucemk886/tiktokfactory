@@ -48,3 +48,9 @@ Keep text out of the top 150 px and bottom 340 px in 9:16, where the TikTok inte
   `render.py` aligns it with the narration first, so a word that was recognised or tokenised differently still gets a time.
 
 Stick-figure positions are metres: x = 0 is the centre, a person is about 1.8 m tall, and z is the height above the floor.
+
+## Pictures
+
+In `emotion-atlas`, a shot may name a full-screen background: `"picture": "night.png"`. Pass the folder with `--images folder`.
+People, props and captions are still drawn by the template. A script that names a missing picture is refused before rendering.
+The factory does not generate or send pictures to the film workers yet.
