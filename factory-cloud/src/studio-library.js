@@ -87,7 +87,7 @@ function formatScript(row, boards = [], full = false) {
     mediaId: row.media_id, mediaUrl: row.media_id ? MEDIA_READ + row.media_id : '', hasWords: words.length > 0, listenState: row.listen_state,
     templateHint: templateFor(row.template_hint)?.id || '', sourceUrl: row.source_url, source: sourceOf(row), remixOf: row.remix_of ? { id: row.remix_of, title: row.remix_title } : null,
     remixes: { count: row.remix_count, status: row.remix_last?.split('|')[0] || '', message: row.remix_last?.slice(row.remix_last.indexOf('|') + 1) || '' }, seconds: seconds(row, words), problem: scriptProblem(row, words),
-    boardTask: boardTaskOf(row.board_last),
+    boardTask: boardTaskOf(row.board_last), proof: { state: row.proof_state, note: row.proof_note },
     boards: boards.map((board) => {
       const data = JSON.parse(board.board_json);
       return { template: board.template, revision: board.revision, shots: data.shots.length, problem: boardProblem(data, row.narration, templateFor(board.template)), ...(full ? { board: data } : {}) };
@@ -269,7 +269,7 @@ export async function syncListening(db, job, heard) {
   if (job.status === 'done') {
     try { words = cleanWords(heard?.words); state = words.length ? '' : '没有听到人声'; } catch (error) { state = error.message; }
   }
-  await q(db, 'UPDATE psychology_studio_scripts SET listen_state=?,words_json=?,narration=?,language=?,revision=revision+1,updated_at=? WHERE id=?',
+  await q(db, "UPDATE psychology_studio_scripts SET listen_state=?,proof_state='',proof_note='',words_json=?,narration=?,language=?,revision=revision+1,updated_at=? WHERE id=?",
     state, words.length ? JSON.stringify(words) : row.words_json, row.narration || line(words.map((word) => word.text).join(' '), 12000),
     words.length && !row.narration ? line(heard.language, 12) || row.language : row.language, Date.now(), row.id).run();
 }

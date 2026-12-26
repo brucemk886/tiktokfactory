@@ -5,6 +5,7 @@ import { kvGet, kvSet } from './kv.js';
 import { videoHitUser } from './psychology-video-hits.js';
 import { claimBoard, finishBoard } from './studio-boards.js';
 import { claimRemix, finishRemix } from './studio-remix.js';
+import { claimProof, finishProof, releaseProof } from './studio-proof.js';
 import { check, line, q } from './studio-library.js';
 
 const ROUTE = '/api/worker/studio-writer/', STATUS = 'studio-pc-writers', PC = '本机 AI';
@@ -28,19 +29,27 @@ async function report(db, input) {
 const putBack = (db, kind, note, id = '') => q(db, `UPDATE ${TABLES[kind]} SET status='waiting',claimed_at=0,message=?,updated_at=? WHERE status='writing' AND writer=? AND (?='' OR id=?)`, note, Date.now(), PC, id, id).run();
 
 async function claim(db, body) {
-  if (body.fresh === true) for (const kind of Object.keys(TABLES)) await putBack(db, kind, '');
+  if (body.fresh === true) { for (const kind of Object.keys(TABLES)) await putBack(db, kind, ''); await releaseProof(db); }
   const writers = await report(db, body.writers);
   if (!writers.some((row) => row.ready)) return json({ work: null });
+  // A recognised text is proofread before anything is made from it; the others follow when there is time.
+  const wanted = await claimProof(db, true);
+  if (wanted) return json({ work: wanted });
   for (const [kind, take] of [['board', claimBoard], ['remix', claimRemix]]) {
     const row = await take(db, '', PC);
     if (row) return json({ work: { kind, id: row.id, title: row.title, prompt: row.prompt } });
   }
-  return json({ work: null });
+  return json({ work: await claimProof(db, false) });
 }
 
 async function finish(env, body) {
   const db = env.DB, kind = String(body.kind), id = String(body.id || '');
-  check(Object.hasOwn(TABLES, kind), 'kind 只能是 board 或 remix');
+  if (kind === 'proof') {
+    if (!body.later) return finishProof(db, id, body);
+    await releaseProof(db, id);
+    return json({ ok: true });
+  }
+  check(Object.hasOwn(TABLES, kind), 'kind 只能是 board、remix 或 proof');
   const task = await q(db, `SELECT owner_id,status,writer FROM ${TABLES[kind]} WHERE id=?`, id).first();
   // After a lost claim another AI may be at work on it.
   check(task?.status === 'writing' && task.writer === PC, '这条任务已经不归本机写了', 409);
