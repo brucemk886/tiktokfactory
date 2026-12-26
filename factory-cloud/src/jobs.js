@@ -275,6 +275,8 @@ async function handleWorkerApi(request, env, url, ctx) {
   if(url.pathname==='/api/worker/psychology-cloud-photo/probe')return (await import('./psychology-cloud-probe.js')).handleCloudPhotoProbe(request,env,url);
   const studioUpload = await (await import('./psychology-studio.js')).handleStudioWorkerUpload(request, env, url);
   if (studioUpload) return studioUpload;
+  const written = await (await import('./studio-pc-writer.js')).handlePcWriter(request, env, url);
+  if (written) return written;
   const cleanup=await (await import('./psychology-video-hit-cleanup.js')).handleVideoHitWorkerCleanup(request,env,url);
   if(cleanup)return cleanup;
   const remixAsset=await (await import('./psychology-video-hit-assets.js')).handleVideoHitWorkerAsset(request,env,url);

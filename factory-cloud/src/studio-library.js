@@ -9,6 +9,7 @@ import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
 import { filmWaiting, studioBoardTasks, waitForBoard, writeBoard } from './studio-boards.js';
 import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
+import { pcWriters } from './studio-pc-writer.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -338,6 +339,19 @@ function lookPicker(db, owner) {
   };
 }
 
+/** What a film order says besides its text. `audio: 'tts'` speaks the text anew instead of using its original soundtrack. */
+export async function filmOrder(db, owner, item, hidden) {
+  const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], look = String(item?.look || ''), audio = String(item?.audio || ''), voice = String(item?.voice || '');
+  check(usable(template), '这个模板还在制作中，暂时不能出片');
+  check(!(hidden || await hiddenTemplates(db, owner)).has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
+  check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
+  check(!look || template.casts?.some((cast) => cast.id === look), '这个模板没有这套角色');
+  check(['', 'tts'].includes(audio), 'audio 只能是 tts，不填则按文案的设置');
+  check(!voice || VOICES.some((row) => row.id === voice), '没有这个配音音色');
+  return { template, ratios, look, sound: { ...(audio ? { audio } : {}), ...(voice ? { voice } : {}) } };
+}
+const spokenAs = (row, { audio, voice }) => ({ ...row, ...(audio ? { audio_mode: audio } : {}), ...(voice ? { voice } : {}) });
+
 /** With `boards: 'wait'` a film without a storyboard waits until an AI has written one; otherwise it is refused. */
 export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
@@ -345,21 +359,16 @@ export async function startRenders(env, user, body) {
   await videoHitUser(db, user); // Finished videos go into the publishing library.
   const plans = [], waits = [], pickLook = lookPicker(db, user.id), hidden = await hiddenTemplates(db, user.id);
   for (const item of items) {
-    const row = await scriptRow(db, String(item?.scriptId || ''), user.id), template = templateFor(item.template);
-    check(usable(template), '这个模板还在制作中，暂时不能出片');
-    check(!hidden.has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
-    const ratios = [...new Set(Array.isArray(item.ratios) ? item.ratios : [])];
-    check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
-    const asked = String(item.look || '');
-    check(!asked || template.casts?.some((look) => look.id === asked), '这个模板没有这套角色');
+    const { template, ratios, look: asked, sound } = await filmOrder(db, user.id, item, hidden);
+    const row = spokenAs(await scriptRow(db, String(item?.scriptId || ''), user.id), sound);
     check(row.status === 'ready', `《${row.title}》还没有审核通过`, 409);
     const words = JSON.parse(row.words_json), problem = scriptProblem(row, words);
     check(!problem, `《${row.title}》${problem}`, 409);
     const board = await q(db, 'SELECT * FROM psychology_studio_boards WHERE script_id=? AND template=?', row.id, template.id).first();
     const data = board && JSON.parse(board.board_json), flaw = boardProblem(data, row.narration, template);
-    if (flaw && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked }); continue; }
+    if (flaw && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked, sound }); continue; }
     check(!flaw, `《${row.title}》${flaw}`, 409);
-    for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}` });
+    for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}${sound.audio ? `.${row.voice}` : ''}` });
   }
   const { results: active } = await q(db, "SELECT script_id,template_id,ratio FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status IN ('queued','running')", user.id).all();
   const busy = new Set(active.map((row) => `${row.script_id} ${row.template_id} ${row.ratio}`));
@@ -542,14 +551,14 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
-    const [{ results }, status] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus()]);
-    return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
+    const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
+    return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 
   if (get && sub === '/results') return studioResults(db, user.id, url.searchParams);
 
-  if (get && sub === '/remixes') return studioRemixes(db, user.id, 'GET', sub, url.searchParams);
+  if (get && sub === '/remixes') return studioRemixes(env, user, 'GET', sub, url.searchParams);
 
   if (get && sub === '/board-tasks') return studioBoardTasks(env, user, 'GET', sub, url.searchParams);
 
@@ -562,7 +571,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
 
   const body = await readJson(request), stamp = Date.now();
   check(body && typeof body === 'object' && !Array.isArray(body), '请提交 JSON 对象');
-  const remixed = await studioRemixes(db, user.id, method, sub, url.searchParams, body);
+  const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
   if (remixed) return remixed;
   const boarded = await studioBoardTasks(env, user, method, sub, url.searchParams, body);
   if (boarded) return boarded;
@@ -595,7 +604,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     const template = templateFor(one[3]);
     check(usable(template), '这个模板还在制作中，暂时不能写分镜');
     check(method === (one[4] ? 'POST' : 'PUT'), '不支持此方法', 405);
-    const problem = scriptProblem(row, JSON.parse(row.words_json));
+    const problem = scriptProblem(body.audio === 'tts' ? spokenAs(row, body) : row, JSON.parse(row.words_json));
     if (one[4]) check(!problem, problem, 409);
     const board = one[4] ? await writeBoard(env, row, template) : readBoard(template, body.board);
     if (one[4]) check((await scriptRow(db, row.id, user.id)).revision === row.revision, '写分镜期间文案被修改了，请再试一次', 409);

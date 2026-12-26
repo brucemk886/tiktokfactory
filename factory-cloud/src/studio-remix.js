@@ -2,7 +2,7 @@
 // request waits until any AI (Claude, GPT, Gemini, …) claims it through the API and hands in the texts.
 import { json } from './http.js';
 import { REMIX_DEPTHS, remixProblem, remixPrompt } from '../../scripts/studio-remix.js';
-import { SCRIPT_START, check, insertScript, line, newId, q, readScript, scriptRow } from './studio-library.js';
+import { SCRIPT_START, check, filmOrder, insertScript, line, newId, q, readScript, scriptRow, startRenders } from './studio-library.js';
 
 /** A writer that claimed a request and disappeared loses it after this time. */
 const CLAIM_LIFE = 30 * 60 * 1000;
@@ -30,34 +30,41 @@ async function request(db, owner, body) {
   check(ids.length >= 1 && ids.length <= 20, '每次选择 1–20 条文案');
   check(Object.hasOwn(REMIX_DEPTHS, body.depth ?? 'angle'), 'depth 只能是 same、angle 或 topic');
   check(Number.isInteger(amount) && amount >= 1 && amount <= 5, '每条可以写 1–5 条');
+  let film = '';
+  if (body.film) { // Made as soon as the text is written.
+    const { template, ratios, look, sound } = await filmOrder(db, owner, body.film);
+    film = JSON.stringify({ template: template.id, ratios, look, ...sound });
+  }
   const depth = body.depth ?? 'angle', note = line(body.note, 600), stamp = Date.now(), created = [], skipped = [], statements = [];
   for (const scriptId of ids) {
     const row = await scriptRow(db, scriptId, owner);
     check(row.narration, `《${row.title}》还没有文案`, 409);
-    if (await q(db, "SELECT id FROM psychology_studio_remixes WHERE script_id=? AND status IN ('waiting','writing')", scriptId).first()) { skipped.push(scriptId); continue; }
+    const open = await q(db, "SELECT id FROM psychology_studio_remixes WHERE script_id=? AND status IN ('waiting','writing')", scriptId).first();
+    if (open && film) { statements.push(q(db, 'UPDATE psychology_studio_remixes SET film_json=?,updated_at=? WHERE id=?', film, stamp, open.id)); created.push(open.id); continue; }
+    if (open) { skipped.push(scriptId); continue; }
     const id = newId('rx');
-    statements.push(q(db, 'INSERT INTO psychology_studio_remixes(id,owner_id,script_id,depth,amount,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)', id, owner, scriptId, depth, amount, note, stamp, stamp));
+    statements.push(q(db, 'INSERT INTO psychology_studio_remixes(id,owner_id,script_id,depth,amount,note,film_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', id, owner, scriptId, depth, amount, note, film, stamp, stamp));
     created.push(id);
   }
   if (statements.length) await db.batch(statements);
   return json({ ok: true, created, skipped }, created.length ? 201 : 200);
 }
 
-/** Hands the oldest waiting request to whoever asks. */
-async function claim(db, owner, body) {
-  const writer = line(body.writer, 40), stamp = Date.now(), stale = stamp - CLAIM_LIFE;
+/** Hands out the oldest waiting request, of any owner when `owner` is empty. Returns null when there is none. */
+export async function claimRemix(db, owner, writer) {
+  const stamp = Date.now(), stale = stamp - CLAIM_LIFE;
   const open = "(status='waiting' OR (status='writing' AND claimed_at<?))";
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const row = await q(db, `${REMIXES} WHERE r.id IN (SELECT id FROM psychology_studio_remixes WHERE owner_id=? AND ${open}) ORDER BY r.created_at,r.id LIMIT 1`, owner, stale).first();
-    if (!row) return json({ remix: null });
-    const taken = await q(db, `UPDATE psychology_studio_remixes SET status='writing',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
-    if (taken.meta.changes) return json({ remix: { ...format({ ...row, status: 'writing', writer }), narration: row.narration, prompt: remixPrompt(row), expiresAt: stamp + CLAIM_LIFE } });
+    const row = await q(db, `${REMIXES} WHERE r.id IN (SELECT id FROM psychology_studio_remixes WHERE (?='' OR owner_id=?) AND ${open}) ORDER BY r.created_at,r.id LIMIT 1`, owner, owner, stale).first();
+    if (!row) return null;
+    const taken = await q(db, `UPDATE psychology_studio_remixes SET status='writing',message='',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
+    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: remixPrompt(row), expiresAt: stamp + CLAIM_LIFE };
   }
-  return json({ remix: null });
+  return null;
 }
 
-async function finish(db, owner, id, body) {
-  const task = await q(db, 'SELECT * FROM psychology_studio_remixes WHERE id=? AND owner_id=?', id, owner).first(), stamp = Date.now();
+export async function finishRemix(env, user, id, body) {
+  const db = env.DB, owner = user.id, task = await q(db, 'SELECT * FROM psychology_studio_remixes WHERE id=? AND owner_id=?', id, owner).first(), stamp = Date.now();
   check(task, '二创任务不存在', 404);
   check(['waiting', 'writing'].includes(task.status), '这条二创已经交过了', 409);
   const writer = line(body.writer, 40) || task.writer;
@@ -67,11 +74,20 @@ async function finish(db, owner, id, body) {
   }
   const { ids, statements } = await newScripts(db, owner, await scriptRow(db, task.script_id, owner), body.items, task.amount);
   await db.batch([...statements, q(db, "UPDATE psychology_studio_remixes SET status='done',message='',writer=?,updated_at=? WHERE id=?", writer, stamp, id)]);
+  // The order may have come while the text was being written.
+  const { film_json: film } = await q(db, 'SELECT film_json FROM psychology_studio_remixes WHERE id=?', id).first();
+  if (film) {
+    try { await startRenders(env, user, { boards: 'wait', items: ids.map((scriptId) => ({ scriptId, ...JSON.parse(film) })) }); } catch (error) {
+      if (!error.statusCode) throw error;
+      await q(db, 'UPDATE psychology_studio_remixes SET message=? WHERE id=?', line(`新文案写好了，但没有开始出片：${error.message}`, 200), id).run();
+    }
+  }
   return json({ ok: true, scriptIds: ids }, 201);
 }
 
 /** Routes below /remixes, and /scripts/:id/remix for an AI that brings its texts along. Returns null for other paths. */
-export async function studioRemixes(db, owner, method, sub, params, body) {
+export async function studioRemixes(env, user, method, sub, params, body) {
+  const db = env.DB, owner = user.id;
   if (sub === '/remixes' && method === 'GET') {
     const status = line(params.get('status'), 12);
     const { results } = await q(db, `${REMIXES} WHERE r.owner_id=? AND (?='' OR r.status=?) ORDER BY r.created_at DESC LIMIT 100`, owner, status, status).all();
@@ -79,9 +95,9 @@ export async function studioRemixes(db, owner, method, sub, params, body) {
   }
   if (method !== 'POST') return null;
   if (sub === '/remixes') return request(db, owner, body);
-  if (sub === '/remixes/claim') return claim(db, owner, body);
+  if (sub === '/remixes/claim') return json({ remix: await claimRemix(db, owner, line(body.writer, 40)) });
   const done = sub.match(/^\/remixes\/(rx-[0-9a-f-]{36})\/finish$/), direct = sub.match(/^\/scripts\/(sc-[0-9a-f-]{36})\/remix$/);
-  if (done) return finish(db, owner, done[1], body);
+  if (done) return finishRemix(env, user, done[1], body);
   if (!direct) return null;
   const { ids, statements } = await newScripts(db, owner, await scriptRow(db, direct[1], owner), body.items, 10);
   await db.batch(statements);
