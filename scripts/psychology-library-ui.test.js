@@ -45,6 +45,10 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const finds = new URL(origin + '/api/psychology-studio/library/finds');
   await handlePsychologyStudio(new Request(finds, { method: 'POST', body: JSON.stringify({ items: [find('1', { likeCount: 90000, template: 'stickman-story' }), find('3', { title: 'Picture post', transcript: '' }), find('2', { playCount: 2500000, style: { key: 'paper-cutout', name: '剪纸小人', reason: '模板库里没有剪纸画风' } })] }) }), env, finds, { user });
 
+  sqlite.prepare("INSERT INTO psychology_studio_media(id,owner_id,file_name,content_type,size,digest,r2_key,created_at) VALUES('m1',?,'a.mp4','video/mp4',1,'','k',1)").run(user.id);
+  sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE title='Hit 2'").run(JSON.stringify(NARRATION.split(' ').map((text, i) => ({ text, start: i, end: i + 0.5 }))));
+  env.ARCHIVE = { async get() { return { body: Buffer.from('x'), size: 1 }; } };
+
   const { default: puppeteer } = await import('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
   t.after(() => browser.close());
@@ -118,6 +122,10 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog [value="16:9"]');
   assert.match(await page.$eval('dialog [name=template]', (el) => el.selectedOptions[0].textContent), /^2 .*主力/, 'the best ranked template is suggested');
   await page.select('dialog [name=template]', 'stickman-story');
+  assert.equal(await page.$eval('dialog [value=original]', (el) => el.disabled), true, 'no original video');
+  await press('dialog [data-submit]');
+  await page.waitForFunction(() => document.querySelector('dialog .wf-note').textContent === '请选择声音');
+  await press('dialog [value=tts]');
   await shot('film');
   await press('dialog [value="16:9"]');
   await press('dialog [data-submit]');
@@ -139,12 +147,24 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await open('/psychology-studio-scripts', '有 1 条二创');
   await shot('remixed');
   await on('Hit 1', '[data-do=film]');
-  await page.waitForSelector('dialog [data-version="16:9"]');
-  const chosen = (ratio) => page.$eval(`dialog [data-version="${ratio}"]`, (el) => el.selectedOptions[0].textContent);
-  assert.match(await chosen('9:16'), /^原版/);
-  assert.equal(await chosen('16:9'), '二创：Fresh take');
+  await page.waitForSelector('dialog [value=remix]');
+  await press('dialog [value=remix]');
+  assert.equal(await page.$eval('dialog [name=text]', (el) => el.selectedOptions[0].textContent), '用已有的：Fresh take');
   await shot('versions');
   await press('dialog [data-close]');
+  await on('Hit 2', '[data-do=film]');
+  await page.waitForSelector('dialog [value=remix]');
+  assert.equal(await page.$eval('dialog [name=sound]:checked', (el) => el.value), 'original', 'the original soundtrack is the default');
+  await shot('original');
+  await press('dialog [value=remix]');
+  assert.equal(await page.$eval('dialog [name=writer]', (el) => el.offsetParent), null);
+  await page.select('dialog [name=template]', 'stickman-story');
+  await page.select('dialog [name=voice]', 'af_heart');
+  await shot('new-remix');
+  await press('dialog [data-submit]');
+  await has('已发给电脑上的 AI 写新文案');
+  assert.deepEqual(JSON.parse(sqlite.prepare("SELECT film_json FROM psychology_studio_remixes WHERE film_json<>''").get().film_json), { template: 'stickman-story', ratios: ['9:16'], look: '', audio: 'tts', voice: 'af_heart' });
+  await api(`/remixes/${(await api('/remixes/claim', {})).remix.id}/finish`, { error: '测试' });
   await press('[data-remixes]');
   await titles(['Fresh take']);
   await has('二创，来自《Hit 1》');
@@ -159,6 +179,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.select('dialog [name=template]', 'stickman-story');
   await page.waitForSelector('dialog [name=look] [value=chalk]');
   await page.select('dialog [name=look]', 'chalk');
+  await press('dialog [value=tts]');
   await page.select('dialog [name=writer]', 'wait');
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');

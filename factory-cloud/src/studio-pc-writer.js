@@ -46,7 +46,7 @@ async function finish(env, body) {
   check(task?.status === 'writing' && task.writer === PC, '这条任务已经不归本机写了', 409);
   if (body.later) { await putBack(db, kind, line(body.later, 200), id); return json({ ok: true }); }
   const user = await videoHitUser(db, { id: task.owner_id });
-  return kind === 'board' ? finishBoard(env, user, id, body) : finishRemix(db, user.id, id, body);
+  return kind === 'board' ? finishBoard(env, user, id, body) : finishRemix(env, user, id, body);
 }
 
 /** The caller has checked the worker's token. Returns null for other paths. */

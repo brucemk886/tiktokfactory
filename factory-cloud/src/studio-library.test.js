@@ -521,3 +521,37 @@ test('the PC takes waiting storyboards and remixes by itself', async (t) => {
   assert.equal((await finish({ ...remix, writer: 'Claude', items: [REMIX] })).scriptIds.length, 1);
   assert.equal((await take()).work, null);
 });
+
+test('a film uses the original soundtrack unless the order asks for a new voice', async (t) => {
+  const { call, upload, sqlite } = await setup(t), template = 'stickman-story', ratios = ['9:16'];
+  const { id } = await call('/scripts', { narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words: WORDS, boards: { [template]: BOARD } });
+  const last = () => JSON.parse(sqlite.prepare("SELECT payload_json FROM factory_jobs WHERE payload_json LIKE '%\"film\"%' ORDER BY rowid DESC LIMIT 1").get().payload_json).spec;
+  const free = () => sqlite.prepare("UPDATE psychology_studio_renders SET status='done'").run();
+  await call('/renders', { items: [{ scriptId: id, template, ratios }] });
+  assert.deepEqual([last().script.audio.mode, Boolean(last().mediaId)], ['original', true]);
+  free();
+  assert.match((await call('/renders', { items: [{ scriptId: id, template, ratios, audio: 'tts', voice: 'nobody' }] })).error, /音色/);
+  await call('/renders', { items: [{ scriptId: id, template, ratios, audio: 'tts', voice: 'af_heart' }] });
+  assert.deepEqual([last().script.audio, last().mediaId], [{ mode: 'tts', voice: 'af_heart', speed: 1 }, undefined]);
+  assert.equal((await call('/scripts/' + id)).script.audio.mode, 'original', 'the text keeps its setting');
+
+  // A text without its original video can still be spoken anew, also after waiting for a storyboard.
+  const silent = (await call('/scripts', { narration: NARRATION, audio: { mode: 'original' } })).id;
+  assert.match((await call('/renders', { boards: 'wait', items: [{ scriptId: silent, template, ratios }] })).error, /原视频/);
+  await call('/renders', { boards: 'wait', items: [{ scriptId: silent, template, ratios, audio: 'tts', voice: 'af_heart' }] });
+  const { task } = await call('/board-tasks/claim', {});
+  assert.equal((await call(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
+  assert.equal(last().script.audio.voice, 'af_heart');
+});
+
+test('a remix ordered with a film is filmed as soon as it is written', async (t) => {
+  const { call } = await setup(t), film = { template: 'stickman-story', ratios: ['9:16'], voice: 'af_heart', audio: 'tts' };
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
+  assert.match((await call('/remixes', { scriptIds: [id], film: { ...film, ratios: [] } })).error, /竖版/);
+  const [plain] = (await call('/remixes', { scriptIds: [id] })).created;
+  assert.deepEqual((await call('/remixes', { scriptIds: [id], film })).created, [plain], 'an open request takes the film along');
+  const { remix } = await call('/remixes/claim', {});
+  const [made] = (await call(`/remixes/${remix.id}/finish`, { items: [REMIX] })).scriptIds;
+  assert.equal((await call('/scripts/' + made)).script.boardTask.status, 'waiting');
+  assert.equal((await call('/board-tasks/claim', {})).task.scriptId, made);
+});

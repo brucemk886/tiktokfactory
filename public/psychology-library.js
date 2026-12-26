@@ -107,7 +107,7 @@
     const dlg = dialog(s ? '修改文案' : '新增文案', `${s?.source ? stats(s.source) : ''}
       <label>标题<input name="title" maxlength="120" value="${esc(s?.title)}" placeholder="不填会用文案开头"></label>
       <div class="wf-grid"><label>配音方式<select name="mode">${options([['tts', 'AI 配音（免费）'], ['original', '用原声']], audio.mode)}</select></label>
-      <label data-tts>音色<select name="voice">${options(bank.voices.map((v) => [v.id, `${v.name} · ${v.gender === 'male' ? '男' : '女'} · ${v.language === 'en-gb' ? '英音' : '美音'}`]), audio.voice)}</select></label>
+      <label data-tts>音色<select name="voice">${options(voices(), audio.voice)}</select></label>
       <label data-tts>语速<input name="speed" type="number" min="0.7" max="1.4" step="0.05" value="${audio.speed}"></label>
       <label>用于<select name="form">${options([['short', '短视频'], ['long', '长视频']], s?.form || filter.form)}</select></label>
       <label>语言<input name="language" maxlength="12" value="${esc(s?.language || 'en')}"></label></div>
@@ -127,17 +127,16 @@
     $('[name=mode]', dlg).onchange = sync; sync();
   }
 
-  /** Queues films. Missing storyboards are written now, one by one, or wait for an AI (`wait`). `orders` is [{ script, ratios }]. */
-  async function film(orders, templateId, wait, look) {
+  /** Queues films. Missing storyboards are written now, one by one, or wait for an AI (`wait`). `orders` is [{ script, ratios }], `order` holds template, look and sound. */
+  async function film(orders, order, wait) {
     const items = [], failed = [];
     working = true;
     for (const [i, { script: s, ratios }] of orders.entries()) {
-      const board = s.boards.find((b) => b.template === templateId);
+      const board = s.boards.find((b) => b.template === order.template);
       try {
         if (s.status !== 'ready') throw new Error('还是草稿');
-        if (s.problem) throw new Error(s.problem);
-        if (!wait && (!board || board.problem)) { say(`正在准备画面 ${i + 1}/${orders.length}：${s.title}`); await api(`/scripts/${s.id}/boards/${templateId}/generate`, {}); }
-        items.push({ scriptId: s.id, template: templateId, ratios, ...(look ? { look } : {}) });
+        if (!wait && (!board || board.problem)) { say(`正在准备画面 ${i + 1}/${orders.length}：${s.title}`); await api(`/scripts/${s.id}/boards/${order.template}/generate`, order.audio ? { audio: order.audio } : {}); }
+        items.push({ scriptId: s.id, ratios, ...order });
       } catch (error) { failed.push(`《${s.title}》${error.message}`); }
     }
     let done = { created: [], skipped: [], waiting: [] };
@@ -155,47 +154,71 @@
     return [...(source ? [source] : []), ...made.scripts];
   }
 
-  /** TikTok starts with the original soundtrack and YouTube with the newest remix; both can be changed. */
+  const DEPTHS = [['same', '换说法：意思和结构不变，逐句重写'], ['angle', '换角度：保留开头钩子和节奏，换例子和场景'], ['topic', '换话题：只借结构，写一个相近的新话题']];
+  const voices = () => bank.voices.map((v) => [v.id, `${v.name} · ${v.gender === 'male' ? '男' : '女'} · ${v.language === 'en-gb' ? '英音' : '美音'}`]);
+
+  /** Why a text cannot be filmed with a kind of sound, or ''. */
+  const SOUNDS = {
+    original: (v) => (!v ? '原文案已删除' : v.status !== 'ready' ? '还是草稿' : !v.mediaId ? '没有原视频文件，要先在“修改”里上传' : v.audio.mode !== 'original' ? '这条设成了 AI 配音，要先在“修改”里改成用原声' : v.problem ? `${v.problem}${v.listenState === 'running' ? '' : '，请打开这条文案点“重新识别”'}` : ''),
+    tts: (v) => (!v ? '原文案已删除' : v.status !== 'ready' ? '还是草稿' : !v.narration ? '还没有文案' : v.language !== 'en' ? 'AI 配音只支持英文，可以用二创写成英文' : ''),
+    remix: (v) => (!v ? '原文案已删除' : v.narration ? '' : '还没有文案'),
+  };
+
+  /** The original soundtrack is the default. Another sound is only used when it is chosen here. */
   async function filmDialog(chosen) {
-    const families = await Promise.all(chosen.map(versionsOf)), [s] = chosen, single = chosen.length === 1, versions = families[0];
+    // One entry per original text, also when several of its remixes were picked.
+    const families = [...new Map((await Promise.all(chosen.map(async (s) => ({ s, versions: await versionsOf(s) })))).map((f) => [f.s.remixOf?.id || f.s.id, f])).values()]
+      .map(({ s, versions }) => ({ s, source: versions.find((v) => !v.remixOf), remixes: versions.filter((v) => v.remixOf && !SOUNDS.tts(v)) }));
+    const [s] = chosen, single = families.length === 1, [{ remixes }] = families;
     const current = [query.get('template'), single && template(s.templateHint)?.tier !== 'paused' && s.templateHint, single && s.boards[0]?.template].find((id) => template(id)?.ready);
     const wide = query.has('ratio') ? query.get('ratio') === '16:9' : filter.form === 'long';
-    const usable = (v) => v.status === 'ready' && !v.problem, isRemix = (v) => Boolean(v.remixOf);
-    const name = (v) => (isRemix(v) ? `二创：${v.title}` : `原版（${v.audio.mode === 'original' ? '原音频' : 'AI 配音'}）`);
-    const rows = [['9:16', '竖版 9:16（TikTok）', !wide, false], ['16:9', '横版 16:9（YouTube）', wide, true]].map(([id, text, on, remix]) => {
-      const first = single && (isRemix(s) ? s : versions.find((v) => usable(v) && isRemix(v) === remix) || s);
-      const choices = single ? versions.map((v) => [v.id, name(v) + (usable(v) ? '' : ' · 还不能出片')]) : [['original', '用原版'], ['remix', '用二创版，没有二创的用原版']];
-      return `<div class="lb-order"><label class="wf-check"><input type="checkbox" value="${id}" ${on ? 'checked' : ''}>${text}</label><select data-version="${id}" aria-label="${text}用哪一版文案">${options(choices, single ? first.id : remix ? 'remix' : 'original')}</select></div>`;
+    const ratioBoxes = [['9:16', '竖版 9:16（TikTok）', !wide], ['16:9', '横版 16:9（YouTube）', wide]].map(([id, text, on]) => `<label class="wf-check"><input type="checkbox" name="ratio" value="${id}" ${on ? 'checked' : ''}>${text}</label>`).join('');
+    const blocked = Object.fromEntries(Object.entries(SOUNDS).map(([kind, why]) => [kind, families.map((f) => ({ f, title: (f.source || f.s).title, why: kind === 'remix' && f.remixes.length ? '' : why(f.source) })).filter((row) => row.why)]));
+    const open = (kind) => blocked[kind].length < families.length;
+    const start = single && s.remixOf ? 'remix' : open('original') ? 'original' : '';
+    const sounds = [['original', '原音频', '原视频的声音和文案'], ['tts', '重新配音', '文案不变，换成 AI 英文配音'], ['remix', '二创 + 新配音', '用改写的新文案，配 AI 英文配音']].map(([kind, name, hint]) => {
+      const rows = blocked[kind], why = !rows.length ? '' : single ? rows[0].why : `${rows.length} 条用不了，会跳过：${rows.slice(0, 3).map((row) => `《${row.title}》${row.why}`).join('；')}${rows.length > 3 ? '…' : ''}`;
+      return `<label class="lb-sound"><input type="radio" name="sound" value="${kind}" ${open(kind) ? '' : 'disabled'} ${start === kind ? 'checked' : ''}><span><strong>${name}</strong><small>${hint}</small>${why ? `<small class="lb-why">${esc(why)}</small>` : ''}</span></label>`;
     }).join('');
+    const texts = single ? [...remixes.map((v) => [v.id, `用已有的：${v.title}`]), ['new', '现在写一条新的']] : [['auto', '有二创用最新的，没有就现在写'], ['new', '每条都写新的']];
     const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '发给我电脑上的 AI 写（用已登录的 GPT、Claude，不用 KIE）']];
-    const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, `${label(t)}（${TIERS[t.tier]}）`]), current)}</select></label>
+    const dlg = dialog(`出片 ${families.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, `${label(t)}（${TIERS[t.tier]}）`]), current)}</select></label>
       <label data-looks>角色<select name="look"></select></label>
-      <div class="lb-orders"><span>画幅和文案版本</span>${rows}</div>
-      <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。</small>
-      <label>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
+      <div class="lb-orders"><span>画幅</span><div class="lb-ratios">${ratioBoxes}</div></div>
+      <div class="lb-orders"><span>声音</span><div class="lb-sounds">${sounds}</div></div>
+      <div class="lb-choices" data-voiced><label data-remix>用哪条新文案<select name="text">${options(texts, single && s.remixOf && remixes.some((v) => v.id === s.id) ? s.id : texts[0][0])}</select></label>
+      <label data-new>改写幅度<select name="depth">${options(DEPTHS, 'angle')}</select></label>
+      <label>音色<select name="voice">${options([['', '按文案的设置'], ...voices()], '')}</select></label></div>
+      <small data-new>点“开始”后，电脑上的 AI 先写新文案，再写画面、配音、出片，中间不用你操作。</small>
+      <label data-writer>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
       <small data-now>写的时候不要关闭页面。已经写过画面的文案会直接出片。</small>
-      <div data-wait><small>点“开始”就行：电脑自动领取，一个 AI 写不了就换下一个，写好后自动出片，页面可以关闭。已经写过画面的文案会直接出片。</small><small data-pc>${esc(pcNote())}</small><small>想让别处的 AI 来写，也可以把说明复制给它。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
-      const ratios = all('input:checked', d).map((el) => el.value), orders = new Map();
+      <div data-wait><small>点“开始”就行：电脑自动领取，一个 AI 写不了就换下一个，写好后自动出片，页面可以关闭。已经写过画面的文案会直接出片。</small> <small data-pc>${esc(pcNote())}</small> <small>想让别处的 AI 来写，也可以把说明复制给它。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
+      const value = (name) => $(`[name=${name}]`, d).value, ratios = all('[name=ratio]:checked', d).map((el) => el.value), kind = $('[name=sound]:checked', d)?.value;
       if (!ratios.length) throw new Error('请至少选一种画幅');
-      for (const ratio of ratios) {
-        const pick = $(`[data-version="${ratio}"]`, d).value;
-        for (const family of families) {
-          const original = family.find((v) => !isRemix(v)) || family[0];
-          const script = single ? family.find((v) => v.id === pick) : pick === 'remix' ? family.find((v) => isRemix(v) && usable(v)) || original : original;
-          const order = orders.get(script.id) || { script, ratios: [] };
-          if (!order.ratios.includes(ratio)) order.ratios.push(ratio);
-          orders.set(script.id, order);
-        }
+      if (!kind) throw new Error('请选择声音');
+      const usable = families.filter((f) => !blocked[kind].some((row) => row.f === f)), orders = [], fresh = [];
+      for (const f of usable) {
+        const script = kind !== 'remix' ? f.source : value('text') === 'new' ? null : single ? f.remixes.find((v) => v.id === value('text')) : f.remixes[0];
+        if (script) orders.push({ script, ratios }); else fresh.push(f.source);
       }
-      const writer = $('[name=writer]', d).value;
-      localStorage.setItem('lb-writer', writer);
-      film([...orders.values()], $('[name=template]', d).value, writer === 'wait', $('[name=look]', d).value); // Progress shows on the page, so the dialog can close.
-      return '已开始。';
+      if (fresh.some((v) => !v)) throw new Error('原文案已删除，不能再写新的二创');
+      const sound = kind === 'original' ? {} : { audio: 'tts', ...(value('voice') ? { voice: value('voice') } : {}) };
+      const wait = value('writer') === 'wait', order = { template: value('template'), ...(value('look') ? { look: value('look') } : {}), ...sound };
+      if (orders.length) localStorage.setItem('lb-writer', value('writer'));
+      if (fresh.length) await api('/remixes', { scriptIds: fresh.map((v) => v.id), depth: value('depth'), count: 1, film: { ...order, ratios } });
+      if (orders.length) film(orders, order, wait); else picked.clear(); // Progress shows on the page, so the dialog can close.
+      return fresh.length ? `${fresh.length} 条已发给电脑上的 AI 写新文案，写好后自动写画面、配音和出片。` : '已开始。';
     });
-    const sync = () => { const wait = $('[name=writer]', dlg).value === 'wait'; $('[data-now]', dlg).hidden = wait; $('[data-wait]', dlg).hidden = !wait; };
-    $('[name=writer]', dlg).onchange = sync; sync();
+    const sync = () => {
+      const kind = $('[name=sound]:checked', dlg)?.value, text = $('[name=text]', dlg).value, fresh = kind === 'remix' && (text === 'new' || (text === 'auto' && families.some((f) => !f.remixes.length)));
+      const only = kind === 'remix' && (text === 'new' || (text === 'auto' && families.every((f) => !f.remixes.length))), wait = only || $('[name=writer]', dlg).value === 'wait';
+      const show = (name, on) => all(`[data-${name}]`, dlg).forEach((el) => { el.hidden = !on; });
+      show('voiced', kind === 'tts' || kind === 'remix'); show('remix', kind === 'remix'); show('new', fresh); show('writer', !only); show('now', !wait); show('wait', wait);
+    };
+    all('[name=sound],[name=text],[name=writer]', dlg).forEach((el) => { el.onchange = sync; }); sync();
     const cast = () => {
-      const casts = template($('[name=template]', dlg).value)?.casts || [];
+      const { casts = [], ratios = [] } = template($('[name=template]', dlg).value) || {};
+      all('[name=ratio]', dlg).forEach((el) => { el.disabled = !ratios.includes(el.value); if (el.disabled) el.checked = false; el.parentElement.title = el.disabled ? '这个模板没有这种画幅' : ''; });
       $('[data-looks]', dlg).hidden = !casts.length;
       $('[name=look]', dlg).innerHTML = options([['', '自动轮换，选最久没用过的一套'], ...casts.map((look) => [look.id, look.name])], '');
     };
@@ -236,7 +259,7 @@
   }
 
   function mainAction(s) {
-    return s.status === 'draft' ? '<button type="button" class="primary-action" data-do="approve">转为可用</button>' : `<button type="button" class="primary-action" data-do="film" ${s.problem ? 'disabled' : ''} title="${esc(s.problem)}">出片</button>`;
+    return s.status === 'draft' ? '<button type="button" class="primary-action" data-do="approve">转为可用</button>' : `<button type="button" class="primary-action" data-do="film" ${s.narration || s.mediaId ? '' : 'disabled'} title="${esc(s.problem)}">出片</button>`;
   }
 
   /** Where a text came from and what was written from it. */
@@ -276,7 +299,7 @@
     dlg.dataset.id = s.id;
     dlg.innerHTML = `<header><h2>${esc(s.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-side">${s.mediaUrl ? `<video controls preload="metadata" src="${esc(s.mediaUrl)}"></video>` : '<div class="lb-wait">没有原视频</div>'}</div>
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
-      ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
+      ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(s.problem)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : s.remixes.status === 'done' && s.remixes.message ? `<p class="lb-note">${esc(s.remixes.message)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
       <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${mainAction(s)}</footer>`;
     document.body.append(dlg);
@@ -389,7 +412,7 @@
   function remixDialog(chosen) {
     const [s] = chosen, single = chosen.length === 1;
     const dlg = dialog(single ? '二创' : `二创 ${chosen.length} 条`, `<div class="lb-remix"><section><h3>原文案</h3>${single ? `<p class="lb-full">${esc(s.narration)}</p>` : `<ul class="lb-full">${chosen.map((row) => `<li>${esc(row.title)}</li>`).join('')}</ul>`}</section>
-      <section><h3>改写要求</h3><label>改写幅度<select name="depth">${options([['same', '换说法：意思和结构不变，逐句重写'], ['angle', '换角度：保留开头钩子和节奏，换例子和场景'], ['topic', '换话题：只借结构，写一个相近的新话题']], 'angle')}</select></label>
+      <section><h3>改写要求</h3><label>改写幅度<select name="depth">${options(DEPTHS, 'angle')}</select></label>
       <label>每条写几个版本<select name="count">${options([['1', '1 个'], ['2', '2 个'], ['3', '3 个']], '1')}</select></label>
       <label>补充要求（可不填）<textarea name="note" rows="4" maxlength="600" placeholder="例如：换成女生视角，结尾引导评论"></textarea></label>
       <small>每个版本存成新的英文文案，原文案不动。原声对不上新内容，所以二创用 AI 配音。</small>
