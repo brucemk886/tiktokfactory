@@ -87,8 +87,8 @@ export function readReply(text) {
   try { return JSON.parse(value.slice(value.indexOf('{'), value.lastIndexOf('}') + 1)); } catch { return null; }
 }
 
-/** `post(path, body)` talks to the cloud and throws errors with a statusCode. */
-export function createStudioWriter({ post, dir, proxy = '', order = Object.keys(WRITERS), writers = WRITERS, log = console.log, clock = Date.now }) {
+/** `post(path, body)` talks to the cloud and throws errors with a statusCode. `hear(recording)` returns the timed words that it says. */
+export function createStudioWriter({ post, hear, dir, proxy = '', order = Object.keys(WRITERS), writers = WRITERS, log = console.log, clock = Date.now }) {
   const tools = order.filter((id) => writers[id]).map((id) => ({ ...writers[id], id, note: '还没检查', until: 0 }));
   let fresh = true;
   const ready = (tool) => !tool.note;
@@ -119,17 +119,29 @@ export function createStudioWriter({ post, dir, proxy = '', order = Object.keys(
     }
   }
 
+  /** A text to proofread comes with its recording: a second listening shows where the first one went wrong. */
+  async function listenAgain(work) {
+    if (!work.listen || !hear) return null;
+    const started = clock();
+    try {
+      const words = await hear(work.listen);
+      log(`再听一遍《${work.title}》：${Math.round((clock() - started) / 1000)} 秒，${words.length} 个词`);
+      return words.length ? words : null;
+    } catch (error) { log(`《${work.title}》没能再听一遍，只按文字校对：${line(error.message)}`); return null; }
+  }
+
   async function write(work) {
-    const failed = [];
+    const failed = [], heard = await listenAgain(work);
+    const task = heard ? `${work.prompt}\n${work.listen.intro}\n${heard.map((word) => word.text).join(' ')}` : work.prompt;
     for (const tool of tools.filter(ready)) {
-      let prompt = work.prompt, problem = '';
+      let prompt = task, problem = '';
       try {
         for (let attempt = 0; attempt <= CORRECTIONS; attempt += 1) {
           const started = clock(), { text, tokens } = await tool.write(prompt, dir, proxy), reply = readReply(text);
           log(`${tool.name} 写《${work.title}》第 ${attempt + 1} 稿：${Math.round((clock() - started) / 1000)} 秒，读 ${tokens?.read || 0} / 写 ${tokens?.wrote || 0} tokens`);
-          problem = reply ? await hand(work, { writer: tool.name, ...(work.kind === 'board' ? { board: reply } : { items: reply.items }) }) : '返回的不是 JSON';
+          problem = reply ? await hand(work, { writer: tool.name, ...(work.kind === 'board' ? { board: reply } : { items: reply.items, ...(heard ? { heard } : {}) }) }) : '返回的不是 JSON';
           if (!problem) return;
-          prompt = `${work.prompt}\n\nYour previous reply was rejected: ${problem}\nPrevious reply: ${String(text).slice(0, 60000)}\nReply with the whole corrected JSON object.`;
+          prompt = `${task}\n\nYour previous reply was rejected: ${problem}\nPrevious reply: ${String(text).slice(0, 60000)}\nReply with the whole corrected JSON object.`;
         }
       } catch (error) {
         if (error.cloud) throw error;
@@ -157,11 +169,11 @@ const line = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 9
 
 /** Runs beside rendering for as long as the factory program runs. In config.json `studioWriters: []` turns it off,
  * and `studioWriterProxy` is the address of a proxy for the AI programs alone. */
-export async function runStudioWriter({ post, workDir, order, proxy }) {
+export async function runStudioWriter({ post, hear, workDir, order, proxy }) {
   if (order?.length === 0) return;
   const dir = path.join(workDir, 'studio-writer'); // Empty, so that the programs find no project of ours to read.
   fs.mkdirSync(dir, { recursive: true });
-  const writer = createStudioWriter({ post, dir, order, proxy });
+  const writer = createStudioWriter({ post, hear, dir, order, proxy });
   while (true) {
     let busy = false;
     try { busy = await writer.step(); } catch (error) { console.error('本机 AI 写作：', error.message || error); }

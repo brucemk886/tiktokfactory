@@ -26,6 +26,7 @@ import { normalizePublishProvider, PUBLISH_PROVIDER_OFFICIAL } from "./publish-p
 import { readConfig } from "./video-core.js";
 import { resolveStorageDirs } from "./storage-paths.js";
 import { runStudioWriter } from "./studio-writer.js";
+import { hearWords } from "./psychology-film-render.js";
 
 const SCRIPT_BY_TYPE = {
   generate: "render-job.js",
@@ -74,7 +75,7 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
   }
   // Only the main computer writes: a helper that takes chosen jobs has no signed-in AI.
   if (!settings.assignedOnly && !settings.renderJobTypes.length) {
-    runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
+    runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), hear: (spec) => hearWords({ spec, root, workDir: resolvedWorkDir, config }), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("本机 AI 写作退出：", error));
   }
   return { running: true, workerId, lanes: lanes.map((lane) => ({ name: lane.name, concurrency: lane.concurrency })) };

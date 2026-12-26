@@ -59,6 +59,21 @@ test('a storyboard survives a broken connection, a withdrawn task does not matte
   assert.equal(writer.asked.length, 1);
 });
 
+test('a text to proofread is heard once more, and is proofread without that when it fails', async () => {
+  const listen = { mediaUrl: 'https://factory.test/x', mediaName: 'a.mp4', intro: 'SECOND' }, heard = [{ text: 'you', start: 0, end: 1 }, { text: 'two', start: 1, end: 2 }];
+  const run = async (hear) => {
+    const { post, done } = cloud([{ ...task('a', 'proof'), listen }]), writer = tool('Claude', ['no json', '{"items":[]}']);
+    await make(post, { claude: writer }, { hear }).step();
+    return [writer.asked, done];
+  };
+  let times = 0;
+  const [asked, done] = await run(async (spec) => { times += 1; assert.equal(spec.mediaName, 'a.mp4'); return heard; });
+  assert.deepEqual([times, asked[0], asked[1].startsWith('PROMPT a\nSECOND\nyou two\n')], [1, 'PROMPT a\nSECOND\nyou two', true]);
+  assert.deepEqual(done, [{ kind: 'proof', id: 'a', writer: 'Claude', items: [], heard }]);
+  const [alone, sent] = await run(async () => { throw new Error('no model'); });
+  assert.deepEqual([alone[0], sent[0].heard], ['PROMPT a', undefined]);
+});
+
 test('errors of the programs are told apart from bad replies', () => {
   assert.equal(pauseReason("You've hit your usage limit. Try again at 3pm"), 'limit');
   assert.equal(pauseReason('Not logged in · Please run /login'), 'login');

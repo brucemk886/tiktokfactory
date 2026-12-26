@@ -5,6 +5,7 @@ import { fixture } from './psychology-cloud-test-fixture.js';
 import { handleJobs } from './jobs.js';
 import { handlePsychologyStudio } from './psychology-studio.js';
 import { prepareFilmPayload } from './studio-library.js';
+import { correct } from './studio-proof.js';
 import { executeFactoryInput } from './factory-api.js';
 import { boardProblem } from '../../scripts/studio-script.js';
 import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
@@ -608,6 +609,17 @@ test('a prop needs its parameters and somebody in the shot who can hold it', () 
   assert.match(problem({ props: [{ type: 'sparkle', who: 'boy' }] }), /sparkle 没写 start/);
 });
 
+test('corrected words get the time at which the second listening heard them', () => {
+  const timed = (rows) => rows.map(([text, start, end]) => ({ text, start, end }));
+  const words = timed([['when', 0, 0.2], ['they', 0.2, 0.3], ['Their', 1.2, 1.3], ['emotions.', 1.3, 2], ['Thank', 3.5, 3.6], ['you.', 3.6, 3.7]]);
+  const heard = timed([['express', 0.5, 1], ['their', 1, 1.32], ['emotions', 1.32, 1.8], ['to', 1.8, 2], ['you.', 2, 2.2], ['their', 9, 9.5]]);
+  const fixed = (items, again) => correct(words, items, again).words.map((word) => [word.text, word.start, word.end]);
+  const their = { at: 2, old: ['Their'], new: ['express', 'their'] }, end = { at: 3, old: ['emotions.', 'Thank', 'you.'], new: ['emotions', 'to', 'you.'] };
+  assert.deepEqual(fixed([their, end], heard).slice(2), [['express', 0.5, 1], ['their', 1, 1.3], ['emotions', 1.32, 1.8], ['to', 1.8, 2], ['you.', 2, 2.2]]);
+  assert.deepEqual(fixed([their], heard)[3], ['their', 1, 1.3], 'they never reach into the next word');
+  assert.equal(fixed([{ at: 0, old: ['when'], new: ['express', 'their'] }], timed([['express', 5, 6], ['their', 6, 7]]))[0][1], 0, 'words heard elsewhere do not count');
+});
+
 test('misheard words are corrected before a film is made from them', async (t) => {
   const { call, upload, worker } = await setup(t), heard = 'He pulls away. But U2 wait for him.', words = heard.split(' ').map((text, i) => ({ text, start: i, end: i + 0.8 }));
   const { id } = await call('/scripts', { narration: heard, audio: { mode: 'original' }, mediaId: await upload(), words });
@@ -622,7 +634,8 @@ test('misheard words are corrected before a film is made from them', async (t) =
   await finish(work, { later: '额度用完' });
   assert.equal((await take()).id, id, 'it is read again later');
   assert.equal((await take({ fresh: true })).id, id, 'a restart frees it too');
-  assert.equal((await finish(work, { items: [{ at: 4, old: ['U2'], new: ['you', 'two'] }] })).corrected, 1);
+  assert.match(work.listen.mediaUrl, /^https:.*sig=[0-9a-f]{64}$/, 'the PC can hear the recording again');
+  assert.equal((await finish(work, { heard: 'broken', items: [{ at: 4, old: ['U2'], new: ['you', 'two'] }] })).corrected, 1);
   const { script } = await call('/scripts/' + id);
   assert.deepEqual([script.narration, script.proof.note], ['He pulls away. But you two wait for him.', 'U2 → you two']);
   assert.deepEqual(script.words.slice(4, 7).map(({ start, end }) => [start, end]), [[4, 4.4], [4.4, 4.8], [5, 5.8]]);
