@@ -7,9 +7,9 @@ import { generateKokoroSpeech } from './kokoro-tts.js';
 
 const lastLine = (text) => String(text).trim().split(/\r?\n/).filter(Boolean).pop() || '';
 
-function runPython(python, args, onLine = () => {}) {
+function runPython(python, args, { onLine = () => {}, timeout } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(python, args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' } });
+    const child = spawn(python, args, { windowsHide: true, timeout, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' } });
     let rest = '', errors = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => {
       const lines = (rest + chunk).split(/\r?\n/);
@@ -18,7 +18,7 @@ function runPython(python, args, onLine = () => {}) {
     });
     child.stderr.setEncoding('utf8').on('data', (chunk) => { errors = (errors + chunk).slice(-4000); });
     child.on('error', (error) => reject(new Error(error.code === 'ENOENT' ? `找不到 Python：${python}` : error.message)));
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(lastLine(errors) || `Python 退出码 ${code}`))));
+    child.on('close', (code, signal) => (code === 0 ? resolve() : reject(signal ? new Error('Python 超时，已停止') : new Error(lastLine(errors) || `Python 退出码 ${code}`))));
   });
 }
 
@@ -61,19 +61,25 @@ export async function renderFilm({ spec, root, workDir, jobDir, outputPath, ffmp
   const args = [path.join(root, 'studio-engine', 'render.py'), '--script', file('script.json'), '--words', file('words.json'), '--audio', audio, '--ratio', spec.ratio, '--out', outputPath, '--ffmpeg', ffmpeg, '--ffprobe', ffprobe];
   if (config.studioJobs) args.push('--jobs', String(config.studioJobs));
   let shown = 0;
-  await runPython(config.studioPython || 'python', args, (text) => {
+  await runPython(config.studioPython || 'python', args, { onLine: (text) => {
     const [, done, total] = text.match(/^progress (\d+)\/(\d+)/) || [];
     if (!total) return;
     const percent = 10 + Math.round((done / total) * 72);
     if (percent > shown) patch({ percent: shown = percent, message: `正在绘制画面 ${Math.round((done / total) * 100)}%` });
-  });
+  } });
 }
 
-export async function listen({ spec, root, jobDir, config = {}, patch }) {
+export async function listen({ spec, root, jobDir, config = {}, patch = () => {}, timeout }) {
   patch({ percent: 10, message: '正在识别原声文案…' });
   const source = path.join(jobDir, `source${path.extname(spec.mediaName || '') || '.mp4'}`), out = path.join(jobDir, 'heard.json');
   await download(spec.mediaUrl, source);
-  await runPython(config.whisperPython || config.studioPython || 'python', [path.join(root, 'studio-engine', 'listen.py'), '--media', source, '--out', out, ...(config.whisperModel ? ['--model', config.whisperModel] : [])]);
+  await runPython(config.whisperPython || config.studioPython || 'python', [path.join(root, 'studio-engine', 'listen.py'), '--media', source, '--out', out, ...(config.whisperModel ? ['--model', config.whisperModel] : [])], { timeout });
   const { language, words } = JSON.parse(fs.readFileSync(out, 'utf8'));
   return { language, words };
+}
+
+/** Listens beside the queue, for proofreading, and leaves no files behind. */
+export async function hearWords({ spec, root, workDir, config }) {
+  const jobDir = fs.mkdtempSync(path.join(workDir, 'listen-again-'));
+  try { return (await listen({ spec, root, jobDir, config, timeout: 10 * 60 * 1000 })).words; } finally { fs.rmSync(jobDir, { recursive: true, force: true }); }
 }

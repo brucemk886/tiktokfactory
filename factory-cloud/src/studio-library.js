@@ -40,7 +40,7 @@ function webUrl(value) {
   return text;
 }
 
-function cleanWords(value) {
+export function cleanWords(value) {
   check(Array.isArray(value), 'words 应为 [{text,start,end}]');
   check(value.length <= 3000, '单条文案最多 3000 个词');
   let last = 0;

@@ -28,18 +28,19 @@ async function report(db, input) {
 /** Puts back what the PC holds: everything after a restart, or one task that it cannot write now. */
 const putBack = (db, kind, note, id = '') => q(db, `UPDATE ${TABLES[kind]} SET status='waiting',claimed_at=0,message=?,updated_at=? WHERE status='writing' AND writer=? AND (?='' OR id=?)`, note, Date.now(), PC, id, id).run();
 
-async function claim(db, body) {
+async function claim(env, body) {
+  const db = env.DB;
   if (body.fresh === true) { for (const kind of Object.keys(TABLES)) await putBack(db, kind, ''); await releaseProof(db); }
   const writers = await report(db, body.writers);
   if (!writers.some((row) => row.ready)) return json({ work: null });
   // A recognised text is proofread before anything is made from it; the others follow when there is time.
-  const wanted = await claimProof(db, true);
+  const wanted = await claimProof(env, true);
   if (wanted) return json({ work: wanted });
   for (const [kind, take] of [['board', claimBoard], ['remix', claimRemix]]) {
     const row = await take(db, '', PC);
     if (row) return json({ work: { kind, id: row.id, title: row.title, prompt: row.prompt } });
   }
-  return json({ work: await claimProof(db, false) });
+  return json({ work: await claimProof(env, false) });
 }
 
 async function finish(env, body) {
@@ -63,6 +64,6 @@ export async function handlePcWriter(request, env, url) {
   if (request.method !== 'POST' || !url.pathname.startsWith(ROUTE)) return null;
   const body = await readJson(request), action = url.pathname.slice(ROUTE.length);
   check(body && typeof body === 'object', '请提交 JSON 对象');
-  if (action === 'claim') return claim(env.DB, body);
+  if (action === 'claim') return claim(env, body);
   return action === 'finish' ? finish(env, body) : null;
 }
