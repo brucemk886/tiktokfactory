@@ -76,6 +76,8 @@
 
   // ---- Copy library ----
   const picked = new Set();
+  let selectedPlan = '', lastForm = 'short';
+  const scriptTab = () => filter.form === 'plans' ? 'plans' : filter.sort === 'priority' ? 'priority' : filter.form;
   const PAGE = 20, SORT = { plays: '播放', daily: '日均播放', likes: '点赞', comments: '评论', shares: '分享', published: '发布时间', found: '抓取时间' };
   const FILTERS = {
     days: ['发布时间', [['3', '近 3 天'], ['7', '近 7 天'], ['30', '近 30 天']]],
@@ -96,12 +98,20 @@
   function setFilter(change) {
     filter = { ...filter, page: 1, ...change };
     picked.clear();
-    all('[data-tab]', tools).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === filter.form)));
+    all('[data-tab]', tools).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === scriptTab())));
     all('[data-filter]', tools).forEach((el) => { el.value = filter[el.dataset.filter]; el.classList.toggle('is-on', Boolean(filter[el.dataset.filter])); });
     if (document.activeElement !== $('[type=search]', tools)) $('[type=search]', tools).value = filter.q;
-    $('[data-priority]').textContent = filter.sort === 'priority' ? '推荐中 · 按日均播放和互动排序' : '推荐选题';
+    const plans = scriptTab() === 'plans';
+    if (['short', 'long'].includes(filter.form)) lastForm = filter.form;
+    $('[data-new]').hidden = plans;
+    $('#lbHits').hidden = plans;
+    $('#lbBatch').hidden = true;
+    $('[data-context]', tools).innerHTML = [
+      scriptTab() === 'priority' ? `推荐${filter.form === 'long' ? '长' : '短'}视频文案 · 按日均播放和互动加权排序` : '',
+      selectedPlan && !plans && !silent() ? `已选方案 · ${esc(selectedPlan)} <button type="button" data-clear-plan>取消套用</button>` : '',
+    ].filter(Boolean).join('　');
     $('[data-reset]', tools).hidden = !(filter.sort === 'priority' || filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]));
-    $('.lb-filters', tools).hidden = silent();
+    $('.lb-filters', tools).hidden = silent() || plans;
     const address = new URLSearchParams(query);
     for (const [key, value] of Object.entries(filter)) { const name = key === 'template' ? 'fit' : key; if (String(value) === String(START[key])) address.delete(name); else address.set(name, value); }
     history.replaceState(null, '', location.pathname + (String(address) ? '?' + address : ''));
@@ -367,6 +377,11 @@
       field('text').selectedIndex = saved.fresh ? field('text').options.length - 1 : 0;
       sync(); feedback.textContent = '已套用方案，请核对设置。';
     };
+    if (selectedPlan && !redo) {
+      plan.value = selectedPlan;
+      if (plan.value) plan.onchange();
+      else { selectedPlan = ''; feedback.textContent = '方案已删除，请重新选择。'; }
+    }
     copyGuide(dlg, BOARD_GUIDE);
   }
 
@@ -504,7 +519,25 @@
     });
   }
 
+  async function loadPlans() {
+    const asked = filter, { presets } = await api('/presets');
+    if (asked !== filter || watching()) return;
+    const sound = { original: '原音频', tts: '重新配音', remix: '二创 + 新配音' };
+    const title = (id) => template(id) ? label(template(id)) : id;
+    const rows = presets.map(({ name, settings: config }) => {
+      const weights = Object.entries(config.weights || {});
+      const templates = weights.length ? weights.map(([id, n]) => title(id) + ' × ' + n).join('、') : title(config.template);
+      return `<tr><td><strong>${esc(name)}</strong></td><td>${esc(templates)}</td><td>${esc(config.ratios.join('、'))}</td>
+        <td>${esc(sound[config.sound])}</td><td><div class="lb-actions"><button type="button" data-use="${esc(name)}">选文案出片</button>
+        <button type="button" class="lb-danger" data-discard="${esc(name)}">删除</button></div></td></tr>`;
+    });
+    shown = '';
+    list.innerHTML = `<div class="lb-head"><p class="lb-meta">${rows.length ? '共 ' + rows.length + ' 个方案。' : '还没有保存的方案。'}选好文案后，在出片窗口配置模板、画幅和声音，点击「保存为方案」。</p>
+      <button type="button" data-choose>去选文案</button></div>` + (rows.length ? `<div class="lb-table"><table><thead><tr><th>方案名称</th><th>模板与权重</th><th>画幅</th><th>声音</th><th>操作</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '');
+  }
+
   async function loadScripts() {
+    if (filter.form === 'plans') return loadPlans();
     if (silent()) return loadSilent();
     const asked = filter, sent = Object.fromEntries(Object.entries({ ...filter, pageSize: PAGE }).filter(([, value]) => value));
     if (sent.sort === 'new') delete sent.sort;
@@ -592,6 +625,21 @@
 
   async function onScripts(event) {
     const box = event.target.closest('[data-pick]'), hit = (name) => event.target.closest(`[data-${name}]`)?.dataset[name];
+    if (filter.form === 'plans') {
+      if (hit('discard')) {
+        const name = hit('discard');
+        if (!confirm('删除方案「' + name + '」？')) return;
+        await api('/presets', { name, remove: true });
+        if (selectedPlan === name) selectedPlan = '';
+        return load();
+      }
+      if (hit('use') || event.target.closest('[data-choose]')) {
+        selectedPlan = hit('use') || '';
+        setFilter({ ...START, form: lastForm });
+        return load();
+      }
+      return;
+    }
     if (box) { const id = box.closest('[data-id]').dataset.id; if (box.checked) picked.add(id); else picked.delete(id); return batchBar(); }
     if (event.target.closest('[data-every]')) {
       picked.clear();
@@ -971,15 +1019,12 @@
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {
-    actions.innerHTML = '<a href="/psychology-studio-films?state=pending">成片审核</a><button type="button" data-priority title="未出片爆款，按日均播放和互动加权排序">推荐选题</button><button type="button" class="primary-action" data-new disabled>＋ 新增文案</button>';
+    actions.innerHTML = '<button type="button" class="primary-action" data-new disabled>＋ 新增文案</button>';
     const count = (id) => `<span class="lb-total" data-count="${id}"></span>`;
-    tools.innerHTML = `${tabs('文案类型', [['short', '短视频文案' + count('short')], ['long', '长视频文案' + count('long')], ['silent', '没有文案的爆款' + count('silent')]], filter.form)}
+    tools.innerHTML = `${tabs('文案类型', [['short', '短视频文案' + count('short')], ['long', '长视频文案' + count('long')], ['silent', '没有文案的爆款' + count('silent')], ['priority', '推荐选题'], ['plans', '出片方案']], scriptTab())}
+      <div class="lb-meta" data-context></div>
       <p class="lb-hits" id="lbHits"></p><div class="lb-filters"><input type="search" placeholder="搜索标题、文案或账号" aria-label="搜索标题、文案或账号">${Object.entries(FILTERS).map(([key, [name, rows]]) => `<select data-filter="${key}" aria-label="${name}">${options([['', name], ...rows], filter[key])}</select>`).join('')}<button type="button" data-reset hidden>清空筛选</button></div>
       <div class="lb-bar lb-batch" id="lbBatch" hidden></div>`;
-    $('[data-priority]').onclick = () => {
-      setFilter({ ...START, form: silent() ? 'short' : filter.form, sort: 'priority', film: 'none', origin: 'hit' });
-      load();
-    };
     $('[data-new]').onclick = () => editScript();
     let typing;
     tools.addEventListener('change', (e) => { const key = e.target.dataset.filter; if (key) { setFilter({ [key]: e.target.value }); load(); } });
@@ -987,7 +1032,19 @@
     setFilter({ page: Number(filter.page) || 1 });
     tools.addEventListener('click', async (e) => {
       const tab = e.target.closest('[data-tab]'), batch = e.target.closest('[data-batch]')?.dataset.batch;
-      if (tab) { setFilter({ form: tab.dataset.tab }); return load(); }
+      if (e.target.closest('[data-clear-plan]')) {
+        selectedPlan = '';
+        e.target.closest('[data-context]').innerHTML = filter.sort === 'priority' ? '按日均播放和互动加权排序' : '';
+        return;
+      }
+      if (tab) {
+        clearTimeout(typing);
+        const next = tab.dataset.tab;
+        all('video', list).forEach((v) => v.pause());
+        if (next === 'priority') setFilter({ ...START, form: lastForm, sort: 'priority', film: 'none', origin: 'hit' });
+        else setFilter({ ...(['priority', 'plans'].includes(scriptTab()) || next === 'plans' ? START : {}), form: next });
+        return load();
+      }
       if (e.target.closest('[data-reset]')) { setFilter({ ...START, form: filter.form, sort: filter.sort === 'priority' ? 'plays' : filter.sort }); return load(); }
       if (!batch || working) return;
       if (batch === 'film') return void filmDialog(scripts.filter((s) => picked.has(s.id))).catch((error) => say(error.message, true));

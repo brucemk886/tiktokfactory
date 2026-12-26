@@ -77,7 +77,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await shot('templates');
   await press('[data-tab="16:9"]');
   await has('横版待做');
-  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('可出片')).length), 1);
+  assert.equal(await page.$$eval('.lb-card', (cards) => cards.filter((card) => card.innerText.includes('选文案出片')).length), 1);
   await shot('templates-wide');
 
   // Characters: see them, change colours and hair at once, switch one for another.
@@ -206,6 +206,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.select('dialog [name=template]', 'stickman-story');
   await page.select('dialog [name=voice]', 'af_heart');
   await shot('new-remix');
+  page.once('dialog', (box) => box.accept());
   await press('dialog [data-submit]');
   await has('已发给电脑上的 AI 写新文案');
   assert.deepEqual(JSON.parse(sqlite.prepare("SELECT film_json FROM psychology_studio_remixes WHERE film_json<>''").get().film_json), { template: 'stickman-story', ratios: ['9:16'], look: '', audio: 'tts', voice: 'af_heart' });
@@ -213,13 +214,13 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await press('[data-remixes]');
   await titles(['Fresh take']);
   await has('二创，来自《Hit 1》');
-  for (let i = 0; i < 9; i += 1) { const url = new URL(origin + '/api/psychology-studio/library/scripts'); await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify({ title: 'Extra ' + i, narration: NARRATION }) }), env, url, { user }); }
-  await open('/psychology-studio-scripts', '共 13 条');
-  assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 10);
+  for (let i = 0; i < 19; i += 1) { const url = new URL(origin + '/api/psychology-studio/library/scripts'); await handlePsychologyStudio(new Request(url, { method: 'POST', body: JSON.stringify({ title: 'Extra ' + i, narration: NARRATION }) }), env, url, { user }); }
+  await open('/psychology-studio-scripts', '共 23 条');
+  assert.equal(await page.$$eval('.lb-item', (rows) => rows.length), 20);
   await shot('page');
   await page.reload();
-  await has('Extra 8');
-  await on('Extra 8', '[data-do=film]');
+  await has('Extra 18');
+  await on('Extra 18', '[data-do=film]');
   await page.waitForSelector('dialog [name=writer]');
   await page.select('dialog [name=template]', 'stickman-story');
   await page.waitForSelector('dialog [name=look] [value=chalk]');
@@ -229,6 +230,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.select('dialog [name=writer]', 'wait');
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');
+  page.once('dialog', (box) => box.accept());
   await press('dialog [data-submit]');
   await has('已发给电脑上的 AI 写画面，写好后自动出片');
   assert.equal(await page.$eval('#lbStatus a', (el) => el.getAttribute('href')), '/psychology-studio-films');
