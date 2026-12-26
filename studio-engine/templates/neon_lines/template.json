@@ -353,20 +353,22 @@
    }
   },
   {
-   "id": "mesh",
-   "name": "紫色点线人",
-   "cast": {
-    "me": {
-     "style": "mesh"
-    }
-   }
-  },
-  {
    "id": "circuit",
    "name": "红色电路机器人",
    "cast": {
     "me": {
      "style": "circuit"
+    }
+   }
+  }
+ ],
+ "parked": [
+  {
+   "id": "mesh",
+   "name": "紫色点线人",
+   "cast": {
+    "me": {
+     "style": "mesh"
     }
    }
   }

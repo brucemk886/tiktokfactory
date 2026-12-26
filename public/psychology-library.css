@@ -152,4 +152,34 @@ html body.library-page main .lb-open{width:100%;justify-content:flex-start!impor
 .library-page .lb-steps small{color:var(--lf-muted)}
 .library-page .lb-steps [data-step=busy]{background:var(--lf-brand-soft);color:var(--lf-accent-hover)}
 .library-page .lb-steps [data-step=failed]{background:#fdecea;color:#b3352b}
+html body.library-page .lb-role .lb-look{display:block;width:100%;height:auto;min-height:0!important;padding:0!important;border:0!important;border-radius:10px;background:none!important;overflow:hidden;cursor:zoom-in}
+.library-page .lb-zoom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.library-page .lb-zoom img{width:100%;border-radius:12px;display:block}
+.library-page .lb-role>.lb-look img,.library-page .lb-role>canvas{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 68%;border-radius:10px;background:#0c0d12}
+.library-page .lb-role>canvas{object-fit:contain}
+.library-page .lb-scenes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:-4px}
+.library-page .lb-scenes img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 68%;border-radius:8px;display:block}
+.library-page .lb-role.is-off :is(img,canvas){filter:saturate(.35);opacity:.8}
+.library-page .lb-swap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.library-page dialog .lb-swap label{position:relative;padding:10px;border:1px solid var(--lf-line);border-radius:12px;text-align:center;cursor:pointer}
+.library-page dialog .lb-swap label:has(:checked){border-color:var(--lf-accent);background:var(--lf-brand-soft)}
+.library-page .lb-swap img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 68%;border-radius:8px}
+html body.library-page dialog .lb-swap input{position:absolute;opacity:0;width:1px!important;min-height:0!important;padding:0!important}
+.library-page dialog .lb-swap label:has(:focus-visible){outline:2px solid var(--lf-accent);outline-offset:2px}
+.library-page .lb-people{display:flex;gap:8px;overflow-x:auto;padding:2px}
+html body.library-page dialog .lb-people button{flex:none;display:grid;gap:4px;justify-items:center;width:92px;height:auto!important;padding:6px!important;border:1px solid var(--lf-line)!important;border-radius:10px;background:#fff!important;color:var(--lf-text)!important;font-size:12.5px;white-space:normal}
+html body.library-page dialog .lb-people button[aria-pressed=true]{border-color:var(--lf-accent)!important;background:var(--lf-brand-soft)!important}
+.library-page .lb-people canvas{width:78px;border-radius:7px;display:block}
+.library-page .lb-dress{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:24px;align-items:start}
+.library-page .lb-before{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.library-page .lb-before figure{margin:0;display:grid;gap:6px;text-align:center;font-size:13px;color:var(--lf-muted)}
+.library-page .lb-before canvas{width:100%;border-radius:12px;display:block}
+.library-page .lb-parts{display:grid;gap:12px}
+.library-page .lb-parts b{font-size:13px}
+.library-page .lb-parts p{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 0}
+html body.library-page dialog .lb-parts [data-shape]{min-height:32px!important;padding:4px 11px!important;font-size:13px}
+html body.library-page dialog .lb-parts [data-shape][aria-pressed=true]{border-color:var(--lf-accent)!important;background:var(--lf-brand-soft)!important;color:var(--lf-accent-hover)!important}
+html body.library-page dialog .lb-parts .lb-color{width:30px;height:30px;min-width:0!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%;box-shadow:0 0 0 1px var(--lf-line-strong)!important}
+html body.library-page dialog .lb-parts .lb-color[aria-pressed=true]{box-shadow:0 0 0 3px var(--lf-accent)!important}
+html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px;min-height:0;padding:2px;cursor:pointer}
 @media (max-width:700px){.library-page .lb-tabs{overflow-x:auto}.library-page .lb-tabs button{flex:none;padding:9px 10px!important}.library-page .lb-film{grid-template-columns:minmax(0,1fr)}}

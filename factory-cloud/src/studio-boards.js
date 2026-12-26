@@ -13,7 +13,7 @@ const format = (row) => ({ id: row.id, scriptId: row.script_id, title: row.title
 
 /** Everything a writer has to know about a template. */
 export function boardRules(template) {
-  const { sample, casts, ...rules } = template;
+  const { sample, casts, parked, ...rules } = template;
   const { schema, template: _, title, language, audio, ...example } = sample;
   return [
     'You are the storyboard director of short animated psychology videos. Reply with ONE JSON object and nothing else.',

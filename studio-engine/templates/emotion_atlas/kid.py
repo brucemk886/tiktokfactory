@@ -17,6 +17,8 @@ LOOKS = {
     'gus': ('#FFD9BD', '#C9CDD6', 'beard', '#4E9FE0'), 'lia': ('#8F5B3C', '#3A2530', 'wrap', '#F2C14E'),
 }
 NAMES = list(LOOKS)
+BASE = dict(LOOKS)
+FIELDS = ('skin', 'hairColor', 'hair', 'scarf')
 _K = {}
 
 

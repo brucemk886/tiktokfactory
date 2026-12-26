@@ -23,7 +23,7 @@ class Film(K.Film):
         body.OTHERS.clear()
         body.ME.clear()
         self.cast = {**base, **{k: {**base.get(k, {}), **v} for k, v in (self.script.get('cast') or {}).items()}}
-        self.ink = self.script.get('ink') or self.cast.get('me', {}).get('ink') or '#FF8A1F'
+        self.ink = (self.script.get('dress') or {}).get('me', {}).get('ink') or self.script.get('ink') or self.cast.get('me', {}).get('ink') or '#FF8A1F'
         self.shade = mix(BLACK, self.ink, self.script.get('shade', .36))
         self.captions = K.Caption(self.groups, self.W, 420, 92, 'Outfit-SemiBold', color='#FFFFFF', ink=self.ink, width=.86, upper=False, gap=1.12)
         if self.world:
