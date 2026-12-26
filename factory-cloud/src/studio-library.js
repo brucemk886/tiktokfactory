@@ -281,6 +281,17 @@ function publishCaption(row) {
   return (row.caption || `${row.title}\n\n#psychology #psychologyfacts #relationships #selfgrowth`).slice(0, 2000);
 }
 
+const disabledTemplates = async (db, owner) => new Set((await q(db, 'SELECT template FROM psychology_studio_disabled_templates WHERE owner_id=?', owner).all()).results.map((row) => row.template));
+
+async function setAvailability(db, owner, id, enabled) {
+  check(usable(templateFor(id)), '仅已完成的模板可设置可用状态');
+  check(typeof enabled === 'boolean', 'enabled 必须是布尔值');
+  await q(db, enabled
+    ? 'DELETE FROM psychology_studio_disabled_templates WHERE owner_id=? AND template=?'
+    : 'INSERT OR IGNORE INTO psychology_studio_disabled_templates(owner_id,template) VALUES(?,?)', owner, id).run();
+  return json({ ok: true, enabled });
+}
+
 const hiddenTemplates = async (db, owner) => new Set((await q(db, 'SELECT template FROM psychology_studio_hidden_templates WHERE owner_id=?', owner).all()).results.map((row) => row.template));
 
 /** Takes a template off the list, or puts it back. Films already ordered or made are not touched. */
@@ -344,11 +355,12 @@ function lookPicker(db, owner, looks) {
 }
 
 /** What a film order says besides its text. `audio: 'tts'` speaks the text anew instead of using its original soundtrack. */
-export async function filmOrder(db, owner, item, hidden) {
+export async function filmOrder(db, owner, item, hidden, disabled) {
   const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], audio = String(item?.audio || ''), voice = String(item?.voice || '');
   const look = String(item?.look || '');
   check(usable(template), '这个模板还在制作中，暂时不能出片');
   check(!(hidden || await hiddenTemplates(db, owner)).has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
+  check(!(disabled || await disabledTemplates(db, owner)).has(template.id), '模板不可用，请先在视频模板页设为可用', 409);
   check(ratios.length && ratios.every((ratio) => template.ratios.includes(ratio)), '请选择竖版 9:16 或横版 16:9');
   check(!look || [...(template.casts || []), ...(template.parked || [])].some((cast) => cast.id === look), '这个模板没有这套角色');
   check(['', 'tts'].includes(audio), 'audio 只能是 tts，不填则按文案的设置');
@@ -363,8 +375,10 @@ export async function startRenders(env, user, body) {
   check(items.length >= 1 && items.length <= 20, '每次选择 1–20 条文案');
   await videoHitUser(db, user); // Finished videos go into the publishing library.
   const plans = [], waits = [], pickLook = lookPicker(db, user.id, await looksOf(db, user.id)), hidden = await hiddenTemplates(db, user.id);
+  // Existing storyboard and remix orders keep their original authorization.
+  const disabled = body.taskId || body.remixId ? new Set() : await disabledTemplates(db, user.id);
   for (const item of items) {
-    const { template, ratios, look: asked, sound } = await filmOrder(db, user.id, item, hidden);
+    const { template, ratios, look: asked, sound } = await filmOrder(db, user.id, item, hidden, disabled);
     const row = spokenAs(await scriptRow(db, String(item?.scriptId || ''), user.id), sound);
     check(row.status === 'ready', `《${row.title}》还没有审核通过`, 409);
     const words = JSON.parse(row.words_json), problem = scriptProblem(row, words);
@@ -542,15 +556,16 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
   if (get && sub === '/templates') {
-    const [styles, made, hidden, looks] = await Promise.all([
+    const [styles, made, hidden, disabled, looks] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
       q(db, "SELECT template_id,ratio,video_asset_id,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio", user.id).all(),
       hiddenTemplates(db, user.id),
+      disabledTemplates(db, user.id),
       looksOf(db, user.id),
     ]);
     return json({
       voices: VOICES, aiConfigured: Boolean(String(env.KIE_API_KEY || '').trim()),
-      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, parked: undefined, ready: Boolean(sample) && !hidden.has(template.id), hidden: hidden.has(template.id),
+      templates: STUDIO_TEMPLATES.map(({ sample, ...template }) => ({ ...template, parked: undefined, disabled: disabled.has(template.id), ready: Boolean(sample) && !hidden.has(template.id) && !disabled.has(template.id), hidden: hidden.has(template.id),
         casts: looks(template).filter((look) => look.on).map(({ id, name }) => ({ id, name })), looks: looks(template),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
@@ -601,6 +616,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   const dressing = method === 'POST' && sub.match(/^\/templates\/([a-z0-9-]{2,60})\/looks\/([a-z0-9-]{1,60})$/);
   if (dressing) return changeLook(db, user.id, dressing[1], dressing[2], body);
   const shelf = sub.match(/^\/templates\/([a-z0-9-]{2,60})$/);
+  if (shelf && method === 'POST' && Object.hasOwn(body, 'enabled')) return setAvailability(db, user.id, shelf[1], body.enabled);
   if (shelf && method === 'POST') return hideTemplate(db, user.id, shelf[1], body.hidden);
   if (method === 'POST' && sub === '/finds') return importFinds(env, user, body);
   const style = sub.match(/^\/styles\/([a-z0-9-]{2,60})$/);

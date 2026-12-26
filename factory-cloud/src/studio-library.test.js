@@ -468,6 +468,15 @@ test('removed hits, texts and templates stay away, and films stay', async (t) =>
   await order(one);
   await worker(`/api/worker/jobs/${(await claim()).job.id}/progress`, { percent: 40, message: 'x' });
   await order(three);
+  const availability = (enabled) => call('/templates/stickman-story', { enabled });
+  assert.equal((await availability('false')).status, 400);
+  assert.equal((await availability(false)).ok, true);
+  const paused = (await call('/templates')).templates[0];
+  assert.deepEqual([paused.ready, paused.hidden, paused.disabled], [false, false, true]);
+  assert.match((await order(three)).error, /不可用/);
+  assert.equal((await call('/renders')).renders.length, 2);
+  assert.equal((await availability(true)).ok, true);
+  assert.equal((await call('/templates')).templates[0].ready, true);
   assert.equal((await call('/templates/stickman-story', { hidden: true })).ok, true);
   assert.match((await order(three)).error, /已移除/);
   const shelf = async () => (({ ready, hidden }) => [ready, hidden])((await call('/templates')).templates[0]);
@@ -553,6 +562,8 @@ test('a remix ordered with a film is filmed as soon as it is written', async (t)
   assert.match((await call('/remixes', { scriptIds: [id], film: { ...film, ratios: [] } })).error, /竖版/);
   const [plain] = (await call('/remixes', { scriptIds: [id] })).created;
   assert.deepEqual((await call('/remixes', { scriptIds: [id], film })).created, [plain], 'an open request takes the film along');
+  await call('/templates/stickman-story', { enabled: false });
+  assert.match((await call('/remixes', { scriptIds: [id], film })).error, /不可用/);
   const { remix } = await call('/remixes/claim', {});
   const [made] = (await call(`/remixes/${remix.id}/finish`, { items: [REMIX] })).scriptIds;
   assert.equal((await call('/scripts/' + made)).script.boardTask.status, 'waiting');

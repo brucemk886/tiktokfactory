@@ -185,6 +185,7 @@
 
   /** The original soundtrack is the default. Another sound is only used when it is chosen here. */
   async function filmDialog(chosen) {
+    if (!ready().length) return say('暂无可用模板，请先在视频模板页启用模板。', true);
     // One entry per original text, also when several of its remixes were picked.
     const families = [...new Map((await Promise.all(chosen.map(async (s) => ({ s, versions: await versionsOf(s) })))).map((f) => [f.s.remixOf?.id || f.s.id, f])).values()]
       .map(({ s, versions }) => ({ s, source: versions.find((v) => !v.remixOf), remixes: versions.filter((v) => v.remixOf && !SOUNDS.tts(v)) }));
@@ -508,10 +509,10 @@
     if (roles) return showRoles(roles);
     const wide = ratio === '16:9', name = wide ? '横版' : '竖版';
     const card = (t) => {
-      const ok = t.ready && t.ratios.includes(ratio), state = ok ? '可出片' : wide ? '横版待做' : '制作中', url = ok && t.previews[ratio];
+      const built = t.ready || t.disabled, ok = t.ready && t.ratios.includes(ratio), state = t.disabled ? '不可用' : ok ? '可用' : wide ? '横版待做' : '制作中', url = t.previews[ratio];
       return `<article class="lb-card"><div class="lb-shot">${url ? `<video controls preload="metadata" src="${esc(url)}"></video>` : `<div class="lb-wait">${ok ? `出第一条${name}视频后，这里会显示成片` : state}</div>`}</div>
-      <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta"><b class="lb-tier" data-tier="${t.tier}">${TIERS[t.tier]}</b> ${ok ? `${name} ${ratio} · 原声或 AI 配音${t.casts?.length ? ` · ${t.casts.length} 套角色` : ''}` : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
-      <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}${t.ready && t.looks.length ? `<button type="button" data-roles="${esc(t.id)}">管理角色</button>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
+      <div class="lb-head"><div><h2>${esc(label(t))}</h2><p class="lb-meta"><b class="lb-tier" data-tier="${t.tier}">${TIERS[t.tier]}</b> ${ok ? `${name} ${ratio} · 原声或 AI 配音${t.casts?.length ? ` · ${t.casts.length} 套角色` : ''}` : t.disabled ? '已暂停新出片，已有任务继续执行' : '做好画面、你确认样片后开放'}</p></div><span class="wf-stage" data-status="${ok ? 'done' : ''}">${state}</span></div>
+      <p class="lb-text">${esc(t.description || '')}</p><div class="lb-actions">${ok ? `<a href="/psychology-studio-scripts?template=${esc(t.id)}&amp;ratio=${ratio}">选文案出片 →</a>` : ''}${built ? `<button type="button" data-availability="${esc(t.id)}">${t.disabled ? "设为可用" : "设为不可用"}</button>` : ""}${built && t.looks.length ? `<button type="button" data-roles="${esc(t.id)}">管理角色</button>` : ''}<button type="button" class="lb-danger" data-hide="${esc(t.id)}">删除</button></div></article>`;
     };
     const gone = bank.templates.filter((t) => t.hidden);
     list.innerHTML = `${newStyles()}<div class="lb-grid">${ranked(bank.templates.filter((t) => !t.hidden)).map(card).join('') || '<p class="wf-empty">模板都已删除，可以在下面恢复。</p>'}</div>${!wide && bank.wanted.length ? `<h2 class="lb-section">已确认、等待制作的新画风</h2><div class="lb-grid">${bank.wanted.map((w) => `<article class="lb-card"><h2>${esc(w.name)}</h2><p class="lb-text">${esc(w.reason)}</p><p class="lb-meta">画风要先做出绘制程序，才能用来出片。</p><div class="lb-actions"><button type="button" class="lb-danger" data-drop-style="${esc(w.id)}">删除</button></div></article>`).join('')}</div>` : ''}${gone.length ? `<h2 class="lb-section">已删除的模板</h2><div class="lb-gone">${gone.map((t) => `<p><strong>${esc(label(t))}</strong><button type="button" data-restore="${esc(t.id)}">恢复</button></p>`).join('')}</div>` : ''}`;
@@ -520,6 +521,17 @@
   async function onTemplates(event) {
     const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style'), decide = hit('decide');
     if (rolesOf) return onRoles(hit);
+    const id = hit('availability');
+    if (id) {
+      const enabled = template(id).disabled, button = event.target.closest('button');
+      button.disabled = true;
+      try {
+        await api('/templates/' + id, { enabled });
+        await load();
+        say(enabled ? '模板已设为可用。' : '模板已设为不可用，已提交的任务继续执行。');
+      } finally { button.disabled = false; }
+      return;
+    }
     if (hit('roles')) return openRoles(hit('roles'));
     if (decide) {
       await api('/styles/' + hit('style'), { decision: decide });
@@ -765,7 +777,7 @@
   const heads = {
     scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。一条文案可以套不同模板，竖版和横版各出一条。'],
     films: ['出片记录', '每条视频走到哪一步、用了多久，都在这里。页面自动更新，提交后可以关掉。'],
-    templates: ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图。'],
+    templates: ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {
