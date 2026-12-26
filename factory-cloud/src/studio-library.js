@@ -9,6 +9,7 @@ import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
 import { filmWaiting, studioBoardTasks, waitForBoard, writeBoard } from './studio-boards.js';
 import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
+import { pcWriters } from './studio-pc-writer.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -542,8 +543,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
-    const [{ results }, status] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus()]);
-    return json({ workerStatus: status, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
+    const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
+    return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 

@@ -45,7 +45,7 @@ export const CATALOG={
   'studio.remixes.list':studio('GET','remixes','读取二创任务及状态（waiting / writing / done / failed）',['status']),
   'studio.boards.write':studio('PUT','scripts/:id/boards/:template','写入一条文案在某个模板里的分镜',[],{id:'sc-ID',template:'stickman-story',body:{board:{cast:{},shots:[{say:'Full narration text.'}]}}},'返回 problem 说明还不能出片的原因，空字符串表示可以出片。'),
   'studio.boards.generate':studio('POST','scripts/:id/boards/:template/generate','调用模型自动写分镜并检查',[],{id:'sc-ID',template:'stickman-story',body:{}},'会消耗模型额度，并覆盖该模板已有的分镜。'),
-  'studio.boards.claim':studio('POST','board-tasks/claim','领取下一条等分镜的出片，返回文案和写作要求 prompt；没有时 task 为 null',[],{body:{}},'任何 AI 都可以领取；writer 可填个名字，只用于显示。30 分钟内没有提交会重新放出。'),
+  'studio.boards.claim':studio('POST','board-tasks/claim','领取下一条等分镜的出片，返回文案和写作要求 prompt；没有时 task 为 null',[],{body:{}},'任何 AI 都可以领取；电脑上的工厂程序也会自动领取；writer 可填个名字，只用于显示。30 分钟内没有提交会重新放出。'),
   'studio.boards.finish':studio('POST','board-tasks/:id/finish','提交领取的分镜，通过检查后自动排队出片；或用 error 说明写不了',[],{id:'bt-ID',body:{board:{cast:{},shots:[{say:'Full narration text.'}]}}},'被拒绝时按提示改好再交。只出片，不发布。'),
   'studio.boards.tasks':studio('GET','board-tasks','读取等分镜的出片及状态（waiting / writing / done / failed）',['status']),
   'studio.renders.create':studio('POST','renders','批量出片；每条文案可同时出竖版和横版',[],{body:{items:[{scriptId:'sc-ID',template:'stickman-story',ratios:['9:16','16:9']}]}},'每次最多 20 条文案。模板有多套角色（casts）时会自动轮换最久没用的一套，也可以在 item 里写 look:"角色 id" 指定。还没有分镜时默认拒绝；加 boards:"wait" 则等任意 AI 用 studio.boards.claim 写好后自动出片，任务 id 在 waiting 里。正在排队的同一条会放进 skipped。完成后自动进入素材库。'),

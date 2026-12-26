@@ -1,5 +1,7 @@
 # Current State
 
+- The factory program on the PC writes waiting storyboards and remixes by itself with the signed-in Claude Code and Codex. See docs/handoffs/2026-12-26-pc-writer.md.
+
 - Extra Windows computers can draw studio films from a copied folder. They fetch the live engine by themselves. See docs/STUDIO-NODES.md.
 
 - 效果排名 (`/psychology-studio-results`, API `studio.results.list`) ranks films published from the template library by template, opening and characters. See docs/handoffs/2026-12-24-studio-results.md.

@@ -491,3 +491,33 @@ test('several topics are removed at once', async (t) => {
   assert.equal((await topics()).length, before.length - 3);
   assert.equal((await send('/api/psychology-studio/topics/remove', 'POST', { ids: [] })).status, 400);
 });
+
+test('the PC takes waiting storyboards and remixes by itself', async (t) => {
+  const { call, worker, sqlite } = await setup(t);
+  const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION });
+  await call('/renders', { boards: 'wait', items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  await call('/remixes', { scriptIds: [id] });
+  assert.deepEqual((await call('/renders')).pcWriters, { online: false, writers: [] });
+  const take = (more = {}) => worker('/api/worker/studio-writer/claim', { writers: [{ name: 'Claude', ready: true, note: '' }], ...more });
+  const finish = async (body) => { try { return await worker('/api/worker/studio-writer/finish', body); } catch (error) { return { status: error.statusCode, error: error.message }; } };
+  assert.equal((await take({ writers: [{ name: 'Claude', ready: false, note: '没有登录' }] })).work, null, 'nothing is held while no program works');
+  assert.deepEqual((await call('/renders')).pcWriters, { online: true, writers: [{ name: 'Claude', ready: false, note: '没有登录' }] });
+
+  const { work } = await take({ fresh: true });
+  assert.equal(work.kind, 'board');
+  assert.ok(work.prompt.includes(NARRATION));
+  await finish({ ...work, later: 'Claude：额度用完' });
+  assert.deepEqual((({ status, message }) => [status, message])((await call('/scripts/' + id)).script.boardTask), ['waiting', 'Claude：额度用完']);
+  await take();
+  assert.equal((await take({ fresh: true })).work.id, work.id, 'a restart frees what the PC held');
+  const wrong = await finish({ ...work, writer: 'Claude', board: { ...BOARD, shots: BOARD.shots.slice(1) } });
+  assert.deepEqual([wrong.status, /对不上/.test(wrong.error)], [400, true]);
+  assert.equal((await finish({ ...work, writer: 'Claude', board: BOARD })).created.length, 1);
+  assert.equal((await finish({ ...work, writer: 'Claude', board: BOARD })).status, 409);
+  assert.equal(sqlite.prepare('SELECT writer FROM psychology_studio_board_tasks').get().writer, 'Claude');
+
+  const { work: remix } = await take();
+  assert.equal(remix.kind, 'remix');
+  assert.equal((await finish({ ...remix, writer: 'Claude', items: [REMIX] })).scriptIds.length, 1);
+  assert.equal((await take()).work, null);
+});

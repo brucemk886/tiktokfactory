@@ -86,7 +86,7 @@
   const LANGUAGES = { en: '英语', es: '西班牙语', pt: '葡萄牙语', fr: '法语', de: '德语', zh: '中文' }, language = (id) => LANGUAGES[id] || id;
   const START = { form: 'short', sort: 'plays', q: '', remixOf: '', page: 1, ...Object.fromEntries(Object.keys(FILTERS).map((key) => [key, ''])) };
   const silent = () => filter.form === 'silent';
-  let hits = [], scripts = [], renders = [], total = 0, shown = '', filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
+  let hits = [], scripts = [], renders = [], pc = { online: false, writers: [] }, total = 0, shown = '', filter = Object.fromEntries(Object.entries(START).map(([key, value]) => [key, query.get(view === 'scripts' && key === 'template' ? 'fit' : key) || value]));
 
   /** Changes the filters, shows them in the controls and keeps them in the address, so a reload or a link opens the same list. */
   function setFilter(change) {
@@ -145,7 +145,7 @@
     working = false;
     picked.clear();
     await load();
-    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.waiting.length ? `${done.waiting.length} 条文案等 AI 写画面，写好后自动出片。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0);
+    say([done.created.length ? `已排队 ${done.created.length} 条视频。` : '', done.waiting.length ? `${done.waiting.length} 条文案已发给电脑上的 AI 写画面，写好后自动出片。` : '', done.skipped.length ? `${done.skipped.length} 条已经在排队。` : '', failed.join('；')].filter(Boolean).join(' '), failed.length > 0);
   }
 
   /** A text with its remixes: the original first, then the remixes from new to old. */
@@ -167,14 +167,14 @@
       const choices = single ? versions.map((v) => [v.id, name(v) + (usable(v) ? '' : ' · 还不能出片')]) : [['original', '用原版'], ['remix', '用二创版，没有二创的用原版']];
       return `<div class="lb-order"><label class="wf-check"><input type="checkbox" value="${id}" ${on ? 'checked' : ''}>${text}</label><select data-version="${id}" aria-label="${text}用哪一版文案">${options(choices, single ? first.id : remix ? 'remix' : 'original')}</select></div>`;
     }).join('');
-    const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '等我的 AI 来写（Claude、GPT、Gemini 都可以，不用 KIE）']];
+    const writers = [...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : []), ['wait', '发给我电脑上的 AI 写（用已登录的 GPT、Claude，不用 KIE）']];
     const dlg = dialog(`出片 ${chosen.length} 条`, `<label>模板<select name="template">${options(ready().map((t) => [t.id, `${label(t)}（${TIERS[t.tier]}）`]), current)}</select></label>
       <label data-looks>角色<select name="look"></select></label>
       <div class="lb-orders"><span>画幅和文案版本</span>${rows}</div>
       <small>原版用原视频的声音和文案，二创版用改写后的文案和 AI 配音。</small>
       <label>新文案的画面由谁写<select name="writer">${options(writers, localStorage.getItem('lb-writer') || 'now')}</select></label>
       <small data-now>写的时候不要关闭页面。已经写过画面的文案会直接出片。</small>
-      <div data-wait><small>AI 从接口领取，交回后自动开始出片，页面可以关闭。已经写过画面的文案会直接出片。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
+      <div data-wait><small>点“开始”就行：电脑自动领取，一个 AI 写不了就换下一个，写好后自动出片，页面可以关闭。已经写过画面的文案会直接出片。</small><small data-pc>${esc(pcNote())}</small><small>想让别处的 AI 来写，也可以把说明复制给它。</small> <button type="button" data-guide>复制给 AI 的说明</button></div>`, '开始', async (d) => {
       const ratios = all('input:checked', d).map((el) => el.value), orders = new Map();
       if (!ratios.length) throw new Error('请至少选一种画幅');
       for (const ratio of ratios) {
@@ -214,6 +214,12 @@
   const voice = (s) => (s.audio.mode === 'original' ? '原声' : `AI 配音 ${esc(bank.voices.find((v) => v.id === s.audio.voice)?.name || s.audio.voice)}`);
   const length = (n) => (n >= 60 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : `${n} 秒`);
 
+  /** What the AI programs on the owner's PC can do now. */
+  function pcNote() {
+    if (!pc.online) return '现在：电脑上的工厂程序没有在线。可以先提交，启动后会自动开始写。';
+    return `现在：${pc.writers.map((w) => `${w.name} ${w.ready ? '可用' : w.note}`).join('；')}${pc.writers.some((w) => w.ready) ? '' : '。可以先提交，恢复后会自动开始写'}。`;
+  }
+
   /** One word on where a text stands, newest film first. */
   function stage(s) {
     const [film] = filmsOf(s), task = s.boardTask;
@@ -238,7 +244,7 @@
     const { count, status, message } = s.remixes;
     return (s.remixOf ? `<button type="button" class="is-remix" data-family="${esc(s.remixOf.id)}" title="来自《${esc(s.remixOf.title)}》">二创，来自《${esc(s.remixOf.title)}》</button>` : '')
       + (count ? `<button type="button" class="is-remix" data-remixes="${esc(s.id)}">有 ${count} 条二创</button>` : '')
-      + (writing(s) ? `<span class="is-busy">${status === 'writing' ? '二创正在写' : '二创等 AI 领取'}</span>` : status === 'failed' ? `<span class="is-failed" title="${esc(message)}">二创没写成</span>` : '');
+      + (writing(s) ? `<span class="is-busy">${status === 'writing' ? '二创正在写' : '二创等 AI 写'}</span>` : status === 'failed' ? `<span class="is-failed" title="${esc(message)}">二创没写成</span>` : '');
   }
   const canRemix = (s) => Boolean(s.narration) && !writing(s);
   const writing = (s) => ['waiting', 'writing'].includes(s.remixes.status);
@@ -341,7 +347,7 @@
     if (filter.page > pages) { setFilter({ page: pages }); return loadScripts(); }
     const waiting = work.renders.some((r) => ['queued', 'running'].includes(r.status)) || page.scripts.some((s) => s.listenState === 'running' || writing(s) || ['waiting', 'writing'].includes(s.boardTask.status));
     if (watching()) return waiting;
-    scripts = page.scripts; renders = work.renders; total = page.total;
+    scripts = page.scripts; renders = work.renders; pc = work.pcWriters; total = page.total;
     for (const id of picked) if (!scripts.some((s) => s.id === id)) picked.delete(id);
     all('[data-count]', tools).forEach((el) => { el.textContent = page.totals[el.dataset.count]; });
     hitsNote(page.hits);
@@ -351,6 +357,7 @@
     const head = (...keys) => `<th class="lb-num" ${keys.includes(filter.sort) ? 'aria-sort="descending"' : ''}>${keys.map(sorter).join('<br>')}</th>`;
     const filtered = filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]);
     const html = (work.renders.some((r) => ['queued', 'running'].includes(r.status)) && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
+      + (page.scripts.some((s) => s.boardTask.status === 'waiting' || s.remixes.status === 'waiting') && !(pc.online && pc.writers.some((w) => w.ready)) ? `<p class="lb-note">有文案在等 AI 写。${esc(pcNote())}</p>` : '')
       + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${['plays', 'daily', 'likes', 'comments', 'shares'].map((key) => head(key)).join('')}${head('published', 'found')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
         : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，每天抓到的爆款文案也会自动放进来。'}</p>`);
     if (html !== shown) list.innerHTML = shown = html; // Unchanged rows keep their loaded pictures.
@@ -386,11 +393,11 @@
       <label>每条写几个版本<select name="count">${options([['1', '1 个'], ['2', '2 个'], ['3', '3 个']], '1')}</select></label>
       <label>补充要求（可不填）<textarea name="note" rows="4" maxlength="600" placeholder="例如：换成女生视角，结尾引导评论"></textarea></label>
       <small>每个版本存成新的英文文案，原文案不动。原声对不上新内容，所以二创用 AI 配音。</small>
-      <small>提交后等 AI 从接口领取，Claude、GPT、Gemini 都可以写。要让它们知道怎么做，把说明复制给它们。</small><div><button type="button" data-guide>复制给 AI 的说明</button></div></section></div>`, '提交二创', async (d) => {
+      <small>提交后由你电脑上已登录的 AI 自动写。${esc(pcNote())}</small><small>想让别处的 AI 来写，也可以把说明复制给它。</small><div><button type="button" data-guide>复制给 AI 的说明</button></div></section></div>`, '提交二创', async (d) => {
       const value = (name) => $(`[name=${name}]`, d).value;
       const done = await api('/remixes', { scriptIds: chosen.map((row) => row.id), depth: value('depth'), count: Number(value('count')), note: value('note') });
       picked.clear();
-      return `已提交 ${done.created.length} 条二创，等 AI 领取${done.skipped.length ? `，${done.skipped.length} 条之前已提交` : ''}。写好后，原文案下面会出现“有几条二创”。`;
+      return `已提交 ${done.created.length} 条二创，电脑上的 AI 会自动写${done.skipped.length ? `，${done.skipped.length} 条之前已提交` : ''}。写好后，原文案下面会出现“有几条二创”。`;
     });
     copyGuide(dlg, REMIX_GUIDE);
     return dlg;

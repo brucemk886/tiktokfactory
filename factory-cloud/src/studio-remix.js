@@ -43,20 +43,20 @@ async function request(db, owner, body) {
   return json({ ok: true, created, skipped }, created.length ? 201 : 200);
 }
 
-/** Hands the oldest waiting request to whoever asks. */
-async function claim(db, owner, body) {
-  const writer = line(body.writer, 40), stamp = Date.now(), stale = stamp - CLAIM_LIFE;
+/** Hands out the oldest waiting request, of any owner when `owner` is empty. Returns null when there is none. */
+export async function claimRemix(db, owner, writer) {
+  const stamp = Date.now(), stale = stamp - CLAIM_LIFE;
   const open = "(status='waiting' OR (status='writing' AND claimed_at<?))";
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const row = await q(db, `${REMIXES} WHERE r.id IN (SELECT id FROM psychology_studio_remixes WHERE owner_id=? AND ${open}) ORDER BY r.created_at,r.id LIMIT 1`, owner, stale).first();
-    if (!row) return json({ remix: null });
-    const taken = await q(db, `UPDATE psychology_studio_remixes SET status='writing',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
-    if (taken.meta.changes) return json({ remix: { ...format({ ...row, status: 'writing', writer }), narration: row.narration, prompt: remixPrompt(row), expiresAt: stamp + CLAIM_LIFE } });
+    const row = await q(db, `${REMIXES} WHERE r.id IN (SELECT id FROM psychology_studio_remixes WHERE (?='' OR owner_id=?) AND ${open}) ORDER BY r.created_at,r.id LIMIT 1`, owner, owner, stale).first();
+    if (!row) return null;
+    const taken = await q(db, `UPDATE psychology_studio_remixes SET status='writing',message='',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
+    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: remixPrompt(row), expiresAt: stamp + CLAIM_LIFE };
   }
-  return json({ remix: null });
+  return null;
 }
 
-async function finish(db, owner, id, body) {
+export async function finishRemix(db, owner, id, body) {
   const task = await q(db, 'SELECT * FROM psychology_studio_remixes WHERE id=? AND owner_id=?', id, owner).first(), stamp = Date.now();
   check(task, '二创任务不存在', 404);
   check(['waiting', 'writing'].includes(task.status), '这条二创已经交过了', 409);
@@ -79,9 +79,9 @@ export async function studioRemixes(db, owner, method, sub, params, body) {
   }
   if (method !== 'POST') return null;
   if (sub === '/remixes') return request(db, owner, body);
-  if (sub === '/remixes/claim') return claim(db, owner, body);
+  if (sub === '/remixes/claim') return json({ remix: await claimRemix(db, owner, line(body.writer, 40)) });
   const done = sub.match(/^\/remixes\/(rx-[0-9a-f-]{36})\/finish$/), direct = sub.match(/^\/scripts\/(sc-[0-9a-f-]{36})\/remix$/);
-  if (done) return finish(db, owner, done[1], body);
+  if (done) return finishRemix(db, owner, done[1], body);
   if (!direct) return null;
   const { ids, statements } = await newScripts(db, owner, await scriptRow(db, direct[1], owner), body.items, 10);
   await db.batch(statements);

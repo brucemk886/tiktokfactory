@@ -133,7 +133,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await on('Hit 1', '[data-do=remix]');
   await shot('remix');
   await press('dialog [data-submit]');
-  await has('二创等 AI 领取');
+  await has('二创等 AI 写');
   const { remix } = await api('/remixes/claim', { writer: 'gpt' });
   await api(`/remixes/${remix.id}/finish`, { writer: 'gpt', items: [{ title: 'Fresh take', narration: 'One quiet evening her questions simply ended. No anger, no speeches, only peace. That silence cost you everything.' }] });
   await open('/psychology-studio-scripts', '有 1 条二创');
@@ -163,7 +163,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   assert.equal(await page.$eval('dialog [data-guide]', (el) => el.offsetParent !== null), true);
   await shot('waiting-dialog');
   await press('dialog [data-submit]');
-  await has('等 AI 写画面，写好后自动出片');
+  await has('已发给电脑上的 AI 写画面，写好后自动出片');
   const { task } = await api('/board-tasks/claim', {});
   await open('/psychology-studio-scripts', 'AI 在写画面');
   assert.equal((await api(`/board-tasks/${task.id}/finish`, { board: BOARD })).created.length, 1);
