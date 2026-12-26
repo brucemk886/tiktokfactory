@@ -8,7 +8,7 @@ from . import styles
 from ..scene_kit import box, clamp, dark, ease, fill, line, noise, pop, pose_at, radial
 from ..scene_kit.casts import pack
 from .icons import ICONS
-from .kid import INK, LOOKS, kid
+from .kid import BASE, FIELDS, INK, LOOKS, kid
 from .places import SCENES
 from .props import DEFAULTS, HAND, PROPS, label
 
@@ -25,6 +25,8 @@ class Film(K.Film):
     def setup(self):
         styles.STYLE.update(cast=self.pack['cast'], world=self.pack.get('world'))
         bare = styles.bare()
+        if not bare:                                              # 深色版的人物外形在 kid.LOOKS，改过的颜色和发型盖上去
+            LOOKS.update({k: tuple({**dict(zip(FIELDS, v)), **self.pack['cast'].get(k, {})}[q] for q in FIELDS) for k, v in BASE.items()})
         self.captions = K.Caption(self.groups, self.W, 1470, 104, 'TitanOne-Regular', color=INK if bare else '#FFFFFF', ink=INK if bare else '#FFFFFF', width=.5, dim=0.0, gap=.98, lines=2, stroke='#FFFFFF' if bare else '#120E1A', stroke_w=20)
         if bare:
             self.faces()

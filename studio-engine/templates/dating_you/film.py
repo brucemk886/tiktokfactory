@@ -16,7 +16,7 @@ class Film(K.Film):
     def setup(self):
         chosen = pack(__file__, self.script); look = chosen['cast']
         self.places = {**PLACES, **WORLDS.get(chosen.get('world'), {})}; self.mirror = bool(chosen.get('mirror'))
-        self.cast = {k: dict(look.get(k) or v) for k, v in CAST.items()}
+        self.cast = {k: dict(look.get(k) or v) if chosen.get('world') else {**v, **look.get(k, {})} for k, v in CAST.items()}
         for k, v in (self.script.get('cast') or {}).items():
             self.cast[k] = {**self.cast.get(k, self.cast['you']), **v}
             if not chosen.get('world') and (self.cast[k]['hair'] not in HAIR or self.cast[k]['top'] not in TOPS):

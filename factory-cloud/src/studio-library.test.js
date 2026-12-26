@@ -159,7 +159,7 @@ test('the ten old templates are gone and the library lists the new ones', async 
     const { casts, parked } = templates.find((item) => item.number === number);
     assert.equal(new Set(casts.map((look) => look.id)).size, 3);
     assert.equal(parked, undefined);
-    assert.ok(casts.every((look) => look.name && look.cast));
+    assert.ok(casts.every((look) => look.name && look.id));
   }
   assert.ok(voices.length > 5 && voices.every((voice) => voice.language.startsWith('en')));
   assert.equal((await send('/api/psychology-studio/library/templates', 'GET', undefined, {}, { ...ADMIN, role: 'operator' })).status, 403);
