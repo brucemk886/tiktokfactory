@@ -1,15 +1,17 @@
-"""一个模板的多套角色。template.json 的 casts 是列表 [{id, name, cast}]，第一项是默认；脚本顶层的 look 选用哪一套。"""
+"""一个模板的多套角色。template.json 的 casts 是列表 [{id, name, cast}]，第一项是默认；脚本顶层的 look 选用哪一套。
+parked 是停用的造型：新片子不再选用，已经用过它的片子还能照原样重渲。"""
 import json
 from pathlib import Path
 
 
 def pack(film, script):
     """film 是模板 film.py 的 __file__。返回整套造型：cast 是 {人物 id: 外形}，其余字段（world 场景、mirror 左右对调等）由各模板自己解释。"""
-    casts = json.loads((Path(film).parent / 'template.json').read_text(encoding='utf-8')).get('casts') or [{'id': '', 'cast': {}}]
+    template = json.loads((Path(film).parent / 'template.json').read_text(encoding='utf-8'))
+    casts = template.get('casts') or [{'id': '', 'cast': {}}]
     want = script.get('look')
     if not want:
         return casts[0]
-    for one in casts:
+    for one in casts + template.get('parked', []):
         if one['id'] == want:
             return one
     raise ValueError(f"unknown look {want!r}, use one of {[one['id'] for one in casts]}")

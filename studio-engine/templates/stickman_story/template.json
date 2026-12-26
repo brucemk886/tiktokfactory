@@ -190,48 +190,6 @@
    }
   },
   {
-   "id": "gummy",
-   "name": "白天胖橡皮人",
-   "world": "day",
-   "cast": {
-    "boy": {
-     "kind": "gummy",
-     "color": "#4FA8F0",
-     "head": "spikes",
-     "tip": "#2F6FD0"
-    },
-    "girl": {
-     "kind": "gummy",
-     "color": "#FF8FB8",
-     "head": "curl",
-     "tip": "#E0457F",
-     "skirt": "#FFD24D",
-     "bow": 0
-    },
-    "guy": {
-     "kind": "gummy",
-     "color": "#6CCB6A",
-     "head": "horn",
-     "tip": "#FFE28A"
-    },
-    "pal1": {
-     "kind": "gummy",
-     "color": "#FFB347",
-     "head": "sprout",
-     "tip": "#5BB55A",
-     "skirt": "#8E6BE0",
-     "glasses": 1
-    },
-    "pal2": {
-     "kind": "gummy",
-     "color": "#B78BF0",
-     "head": "ears",
-     "tip": "#F0D2FF",
-     "skirt": "#FF7F6B"
-    }
-   }
-  },
-  {
    "id": "things",
    "name": "梦境物件脑袋",
    "world": "dusk",
@@ -317,6 +275,50 @@
      "hair": "pony",
      "hairColor": "#8FE8DA",
      "skirt": "#FFD56B"
+    }
+   }
+  }
+ ],
+ "parked": [
+  {
+   "id": "gummy",
+   "name": "白天胖橡皮人",
+   "world": "day",
+   "cast": {
+    "boy": {
+     "kind": "gummy",
+     "color": "#4FA8F0",
+     "head": "spikes",
+     "tip": "#2F6FD0"
+    },
+    "girl": {
+     "kind": "gummy",
+     "color": "#FF8FB8",
+     "head": "curl",
+     "tip": "#E0457F",
+     "skirt": "#FFD24D",
+     "bow": 0
+    },
+    "guy": {
+     "kind": "gummy",
+     "color": "#6CCB6A",
+     "head": "horn",
+     "tip": "#FFE28A"
+    },
+    "pal1": {
+     "kind": "gummy",
+     "color": "#FFB347",
+     "head": "sprout",
+     "tip": "#5BB55A",
+     "skirt": "#8E6BE0",
+     "glasses": 1
+    },
+    "pal2": {
+     "kind": "gummy",
+     "color": "#B78BF0",
+     "head": "ears",
+     "tip": "#F0D2FF",
+     "skirt": "#FF7F6B"
     }
    }
   }
