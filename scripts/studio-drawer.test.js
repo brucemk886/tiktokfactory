@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createStudioDrawer, drawFilm, joined, pieces } from './studio-drawer.js';
+import { createStudioDrawer, drawFilm, joined, merged, pieces } from './studio-drawer.js';
 import { createArtists } from './studio-artists.js';
 import { plainEnv } from './studio-drawn-film.js';
 import { sameIdea } from './studio-style.js';
@@ -12,7 +12,7 @@ const block = (code) => '```python\n' + code + '\n```';
 const WORK = { id: 'bt-1', title: 'T', narration: 'He pulls away. She waits.', before: { recent: [{ title: 'Old', visuals: ['a man rides a rocket'] }], siblings: [] } };
 const WORDS = ['He', 'pulls', 'away.', 'She', 'waits.'].map((text, i) => ({ text, start: i, end: i + 0.5 }));
 const plan = (...visuals) => '```json\n' + JSON.stringify({ scenes: [{ say: 'He pulls away.', visual: visuals[0] }, { say: 'She waits.', visual: visuals[1] }] }) + '\n```';
-const SCENES = block('PAD = 4\ndef helper(x):\n    return x\ndef scene_02(cv, t, d):\n    helper(2)\ndef scene_01(cv, t, d):\n    helper(1)');
+const SCENES = block('PAD = 4\ndef helper(x):\n    return x\ndef scene_02(cv, t, d):\n    helper(2)\ndef scene_01(cv, t, d):\n    helper(PAD)');
 
 function setup(t, replies, results = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drawer-')), asked = [], played = [];
@@ -29,7 +29,7 @@ function setup(t, replies, results = {}) {
 test('a film is planned, drawn, looked at and corrected in one conversation', async (t) => {
   const { draw, asked } = setup(t, [
     plan('the man rides a rocket', 'a snail on a clock'), plan('a rubber boat drifts off', 'a snail on a clock'), SCENES,
-    block('def scene_01(cv, t, d):\n    helper(11)'), block('def scene_02(cv, t, d):\n    broken('), block('def scene_02(cv, t, d):\n    helper(22)'), block('PAD = 5'), block('PAD = 6'),
+    block('def scene_01(cv, t, d):\n    helper(PAD, 11)'), block('def scene_02(cv, t, d):\n    broken('), block('def scene_02(cv, t, d):\n    helper(22)'), block('PAD = 5'), block('PAD = 6'),
   ], { check: [{ code: 0 }, { code: 0 }, { code: 1, text: 'SyntaxError' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] });
   const { shots, code } = await draw();
   assert.match(asked[1].prompt, /开头画面和《Old》太像/);
@@ -38,7 +38,7 @@ test('a film is planned, drawn, looked at and corrected in one conversation', as
   assert.deepEqual(asked[3].images, ['look1-1.jpg', 'look1-2.jpg', 'look1-10.jpg']);
   assert.deepEqual(asked.slice(1).map((row) => row.thread), Array(7).fill('one'));
   assert.deepEqual(shots.map((shot) => shot.visual), ['a rubber boat drifts off', 'a snail on a clock']);
-  assert.equal(code, 'def helper(x):\n    return x\n\n\nPAD = 6\n\n\ndef scene_01(cv, t, d):\n    helper(11)\n\n\ndef scene_02(cv, t, d):\n    helper(22)\n');
+  assert.equal(code, 'def helper(x):\n    return x\n\n\nPAD = 6\n\n\ndef scene_01(cv, t, d):\n    helper(PAD, 11)\n\n\ndef scene_02(cv, t, d):\n    helper(22)\n');
 });
 
 test('an interrupted drawing goes on where it stopped', async (t) => {
@@ -82,8 +82,27 @@ test('scenes see no keys, and similar ideas are recognised', () => {
   assert.deepEqual(Object.keys(plainEnv({ PATH: '/bin', WORKER_TOKEN: 'x', OPENAI_API_KEY: 'y' })).sort(), ['OPENBLAS_NUM_THREADS', 'PATH', 'PYTHONDONTWRITEBYTECODE', 'PYTHONUTF8']);
   assert.ok(sameIdea('A giant hammer crushes the man', 'the man is crushed... a giant hammer crushes a man'));
   assert.ok(!sameIdea('a giant hammer crushes the man', 'a man paints a tiny house'));
-  assert.deepEqual(Object.keys(pieces(block('import os\nA, B = 1, 2\ndef f(x):\n    return x'))), ['A, B', 'f']);
+  assert.deepEqual(Object.keys(pieces(block('import os\nA, B = 1, 2\ndef f(x):\n    return x')).found), ['A, B', 'f']);
   assert.equal(joined({ scene_01: 'def scene_01():\n    pass\n' }), 'def scene_01():\n    pass\n');
+});
+
+test('corrections leave nothing old behind', async (t) => {
+  const parts = pieces(block('A, B = 1, 2\nTABLE = [\n    B,\n]\ndef old():\n    bad\ndef scene_01(cv, t, d):\n    old(TABLE)\nprint(1)'));
+  assert.deepEqual(parts.loose, ['print(1)']);
+  const now = merged(parts.found, pieces(block('B, A = 3, 4\ndef new():\n    pass\ndef scene_01(cv, t, d):\n    new(TABLE)')).found);
+  assert.equal(joined(now), 'def new():\n    pass\n\n\nB, A = 3, 4\n\n\nTABLE = [\n    B,\n]\n\n\ndef scene_01(cv, t, d):\n    new(TABLE)\n');
+
+  // A review that cannot be repaired is undone; the film is still made.
+  const fail = (n) => Array.from({ length: n }, () => ({ code: 1, text: 'NameError' })), ideas = plan('a rubber boat drifts off', 'a snail on a clock');
+  const review = setup(t, [ideas, SCENES, ...Array(5).fill(block('PAD = 99')), block('PAD = 5'), block('PAD = 6')], { check: [{ code: 0 }, ...fail(5)] });
+  assert.match((await review.draw()).code, /PAD = 6/);
+  assert.equal(review.asked.length, 9);
+
+  // Drawing that never works goes to another AI, and fails when there is none.
+  const crew = (ids) => { const made = createArtists({ ids, log() {}, artists: Object.fromEntries(ids.map((id) => { const replies = id === 'bad' ? [ideas, ...Array(5).fill(block('X = 1'))] : [SCENES, block('PAD = 1'), block('PAD = 2'), block('PAD = 3')]; return [id, { name: id, check: async () => '', ask: async () => ({ text: replies.shift(), thread: id }) }]; })) }); return made.check().then(() => made.ask); };
+  const film = async (ids) => { const { dir, play } = setup(t, []); return drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask: await crew(ids), play, beat: async () => {}, jobs: 2 }); };
+  assert.equal((await film(['bad', 'good'])).who, 'good');
+  await assert.rejects(film(['bad']), /改了 4 次还不能运行：Missing: scene_01, scene_02/);
 });
 
 test('another AI goes on with a film when one is used up, and knows what was planned and drawn', async (t) => {
@@ -114,7 +133,7 @@ test('another AI goes on with a film when one is used up, and knows what was pla
 
 test('an AI that works on files gets errors and frames in its folder, and the next one takes over when it fails', async (t) => {
   const { dir, play } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [], threads = [];
-  const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = joined(pieces(SCENES));
+  const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = joined(pieces(SCENES).found);
   let crash = false, now = 0;
   const first = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES];
   const files = { name: 'Files', check: async () => (now ? '' : { note: '额度用完', until: 500 }), async make({ folder, thread }) {

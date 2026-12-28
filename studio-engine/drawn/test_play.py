@@ -54,7 +54,10 @@ match cv:\n        case object(getSurface=s): s()
 while True: pass
 import os
 yield 1
-W.real.__class__'''.splitlines()
+W.real.__class__
+__x = 1
+x = [1]; x._y
+x = lambda: cv; x().getSurface()'''.splitlines()
 FINE = {
     'chubby-crew': '''with at(cv, 5, 5, 3): cv.drawCircle(0, 0, 9, paint(RED))
 cv.save(); cv.translate(3, 3); cv.skew(.1, 0); cv.restore()
@@ -105,6 +108,7 @@ def main():
             run(line, f'def scene_01(cv, t, d):\n    {code}\n', 'Error' if line.startswith(("font(50, '..", "cv.save('")) else 'Refused')
         for line in FINE.get(STYLE.name, '').splitlines():
             run(line, f'def scene_01(cv, t, d):\n    {line}\n', '')
+        run('a name with one underscore', 'def _part(x):\n    return x\n\n\ndef scene_01(cv, t, d):\n    _part(1)\n', '')
         say, code = example()
         spoken = [dict(text=word, start=.1 + i * .4, end=.4 + i * .4) for i, word in enumerate(say.split())]
         (job / 'words.json').write_text(json.dumps(dict(end=len(spoken) * .4 + 1, words=spoken)))

@@ -80,25 +80,37 @@ class Canvas:
 
 
 def inspect(source):
-    tree = ast.parse(source, 'scenes.py')
-    for node in ast.walk(tree):
-        line = getattr(node, 'lineno', 0)
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            raise Refused(f'line {line}: no imports. The toolkit, math, random and skia are already there')
-        if isinstance(node, NOT_EXPRESSIONS) or not isinstance(node, SYNTAX):
-            raise Refused(f'line {line}: {type(node).__name__} is not allowed in scenes')
-        name = node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else node.name if isinstance(node, ast.FunctionDef) else ''
-        if name in BANNED or (name.startswith('_') and name != '_'):
-            raise Refused(f'line {line}: {name} is not allowed')
-        if isinstance(node, ast.Attribute) and name not in ATTRIBUTES:
-            raise Refused(f'line {line}: .{name} is not available in scenes' + (', use f-strings' if name == 'format' else ''))
-        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
-            raise Refused(f'line {line}: attributes cannot be changed')
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'random' and name != 'Random':
-            raise Refused(f'line {line}: random.{name} makes every frame different. Use random.Random(number)')
-    for node in tree.body:
-        if not isinstance(node, (ast.FunctionDef, ast.Assign)):
-            raise Refused(f'line {node.lineno}: only functions and constants at the top level')
+    """Refuses code outside the allowed language, with every reason at once and the line itself: the writer never sees line numbers of the merged file."""
+    tree, reasons = ast.parse(source, 'scenes.py'), {}
+    for top in tree.body:
+        if not isinstance(top, (ast.FunctionDef, ast.Assign)):
+            reasons[top.lineno, 'only functions and constants at the top level'] = ''
+            continue
+        owner = f'{top.name}: ' if isinstance(top, ast.FunctionDef) else ''
+        for node in ast.walk(top):
+            for reason in refusals(node):
+                reasons.setdefault((getattr(node, 'lineno', top.lineno), reason), owner)
+    if reasons:
+        raise Refused('\n'.join(f'{owner}{reason}. The line: {source_line(source, n)}' for (n, reason), owner in sorted(reasons.items())[:40]))
+
+
+def refusals(node):
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        yield 'no imports, the toolkit, math, random and skia are already there'
+    elif isinstance(node, NOT_EXPRESSIONS) or not isinstance(node, SYNTAX):
+        yield f'"{type(node).__name__}" is Python syntax that scenes may not use'
+    name = node.id if isinstance(node, ast.Name) else node.name if isinstance(node, ast.FunctionDef) else ''
+    if name in BANNED:
+        yield f'"{name}" is not available in scenes'
+    if name.startswith('__'):
+        yield f'"{name}": names may not start with two underscores'
+    if isinstance(node, ast.Attribute):
+        if node.attr in BANNED or node.attr not in ATTRIBUTES:
+            yield f'".{node.attr}" is not available in scenes' + (', use f-strings' if node.attr == 'format' else '')
+        if not isinstance(node.ctx, ast.Load):
+            yield 'attributes cannot be changed'
+        if isinstance(node.value, ast.Name) and node.value.id == 'random' and node.attr != 'Random':
+            yield f'"random.{node.attr}" makes every frame different, use random.Random(number)'
 
 
 def load(job):
@@ -201,7 +213,7 @@ def run_scene(film, scene):
         return [(a + d * u, film.frame(a + d * u)) for u in (.02, .2, .4, .6, .8, .97)], ''
     except Exception as error:
         rows = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == 'scenes.py']
-        where = f' (line {rows[-1].lineno}: {source_line(film.source, rows[-1].lineno)})' if rows else ''
+        where = f' (in {rows[-1].name}, the line: {source_line(film.source, rows[-1].lineno)})' if rows else ''
         return [], f'scene_{scene["n"]:02d}: {type(error).__name__}: {error}{where}'
 
 
@@ -296,7 +308,9 @@ def main():
         film.space = load(job)
         problems = check(film) if command == 'check' else []
     except (Refused, SyntaxError, ValueError, KeyError, TypeError, NameError, AttributeError, IndexError, ZeroDivisionError) as error:
-        problems = [f'{type(error).__name__}: {error}']
+        rows = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == 'scenes.py']
+        where = f' (the line: {source_line(film.source, rows[-1].lineno)})' if rows else f' (the line: {(error.text or "").strip()[:200]})' if isinstance(error, SyntaxError) else ''
+        problems = [f'{type(error).__name__}: {error}{where}']
     if problems:
         print('\n'.join(problems)); sys.exit(1)
     if command == 'sheets':

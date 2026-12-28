@@ -16,21 +16,38 @@ const POLL = 20 * 1000, BEAT = 60 * 1000, KEEP = 3 * 24 * 60 * 60 * 1000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sceneName = (n) => `scene_${String(n).padStart(2, '0')}`;
 
-/** Splits a reply into its functions and constants, so that a correction only has to bring what changed. */
+const NAMES = /\b[A-Za-z_]\w*/g, isFunction = (text) => text.startsWith('def '), isScene = (key) => /^scene_\d+$/.test(key), definedIn = (key) => key.split(/\s*,\s*/);
+const unfinished = (text) => (text.match(/[([{]/g) || []).length > (text.match(/[)\]}]/g) || []).length || (text.match(/"""|'''/g) || []).length % 2 === 1;
+
+/** Splits a reply into its functions and constants, so that a correction only has to bring what changed. `loose` are lines that are neither. */
 export function pieces(reply) {
-  const code = [...String(reply).matchAll(/```(?:python|py)?\s*\n([\s\S]*?)```/g)].map((match) => match[1]).join('\n').replace(/\r/g, ''), found = {};
+  const code = [...String(reply).matchAll(/```(?:python|py)?[ \t]*\r?\n([\s\S]*?)```/g)].map((match) => match[1]).join('\n').replace(/\r/g, ''), found = {}, loose = [];
   let name = '';
   for (const line of code.split('\n')) {
-    const head = line.match(/^def (\w+)|^(\w+(?:\s*,\s*\w+)*)\s*=[^=]/);
-    if (head) { name = head[1] || head[2]; found[name] = ''; } else if (/^(import|from) /.test(line)) name = '';
+    const inside = name && unfinished(found[name]), head = !inside && line.match(/^def (\w+)|^(\w+(?:\s*,\s*\w+)*)\s*=[^=]/);
+    if (head) { name = head[1] || head[2]; found[name] = ''; } else if (!inside && /^[^\s)\]}#]/.test(line)) { name = ''; if (!/^(import|from) /.test(line)) loose.push(line); }
     if (name) found[name] += `${line}\n`;
   }
-  return found;
+  return { found, loose };
 }
 
+/** Adds what is new. `A, B = 1, 2` gives way when A and B come back in another line-up. */
+export function merged(parts, found) {
+  const gone = (key) => Object.keys(found).some((name) => name !== key && definedIn(key).every((item) => definedIn(name).includes(item)));
+  return { ...Object.fromEntries(Object.entries(parts).filter(([key]) => !gone(key))), ...found };
+}
+
+/** The program: the scenes and what they really use. A helper that was renamed or dropped in a correction stays out, or its old
+ * mistake would be reported for ever. A constant comes after those that it is made from. */
 export function joined(parts) {
-  const rows = Object.entries(parts), isFunction = ([, text]) => text.startsWith('def '), isScene = ([key]) => key.startsWith('scene_');
-  return [...rows.filter((row) => isFunction(row) && !isScene(row)), ...rows.filter((row) => !isFunction(row)), ...rows.filter((row) => isFunction(row) && isScene(row)).sort(([a], [b]) => (a < b ? -1 : 1))].map(([, text]) => text.trimEnd()).join('\n\n\n') + '\n';
+  const owner = Object.fromEntries(Object.keys(parts).flatMap((key) => definedIn(key).map((name) => [name, key]))), kept = new Set(), placed = new Set(), constants = [];
+  const uses = (key) => [...new Set(parts[key].match(NAMES))].filter((name) => Object.hasOwn(owner, name)).map((name) => owner[name]);
+  const keep = (key) => { if (!kept.has(key)) { kept.add(key); uses(key).forEach(keep); } };
+  const place = (key) => { if (!placed.has(key)) { placed.add(key); uses(key).forEach(place); if (!isFunction(parts[key])) constants.push(key); } };
+  const scenes = Object.keys(parts).filter(isScene).sort();
+  scenes.forEach(keep);
+  kept.forEach(place);
+  return [...[...kept].filter((key) => isFunction(parts[key]) && !isScene(key)), ...constants, ...scenes].map((key) => parts[key].trimEnd()).join('\n\n\n') + '\n';
 }
 
 const PLAN = `Do not write code yet. Understand the whole text first: what is it about, what does it claim, where are the turns? Then cut it into scenes of about 1.5 to 5 seconds, one per sentence or half sentence. A list may stay one scene when the picture changes with every item. For each scene think of at least three very different pictures, throw away the obvious one, and keep the one that shows the meaning best and looks unlike all other scenes.
@@ -53,7 +70,7 @@ const known = ({ recent = [], siblings = [] }) => {
  * `ask` is a turn with an artist, see studio-artists.js; `play` is the drawing program; `beat(message)` throws when the film is no longer wanted. */
 export async function drawFilm({ work, words, end, dir, guide, ask, play, beat, jobs, log = () => {} }) {
   const file = (name) => path.join(dir, name), read = (name, usual) => (fs.existsSync(file(name)) ? JSON.parse(fs.readFileSync(file(name), 'utf8')) : usual);
-  const state = read('state.json', { who: '', thread: '', skip: [], done: {}, parts: {}, shots: null });
+  const state = read('state.json', { who: '', thread: '', skip: [], why: '', pending: null, done: {}, parts: {}, shots: null });
   const save = () => fs.writeFileSync(file('state.json'), JSON.stringify(state));
   writeJob(dir, { words, end, shots: state.shots });
   let current = ''; // The step that is being worked on.
@@ -83,20 +100,30 @@ Use no tools and read no files: everything you need is in these messages, and yo
     ...(Object.keys(state.parts).length ? [`This is the code so far:\n\n\`\`\`python\n${joined(state.parts)}\`\`\``] : []), '# Your next step'].join('\n\n');
   const must = async (...args) => { const run = await play(...args); if (run.code !== 0) throw new Error(run.text); return run.text; };
   const isDone = (step) => state.done[step], finish = (step) => { state.done[step] = true; save(); };
-  /** Asks for code until it runs. */
-  async function code(step, label, prompt, images) {
+  /** Asks for code until it runs. `needed` are the scenes that the step has to bring. */
+  async function code(step, label, prompt, images, needed = []) {
     if (isDone(step)) return;
     current = step;
-    let reply = await turn(label, prompt, images);
-    for (let fix = 1; ; fix += 1) {
-      const found = pieces(reply), parts = { ...state.parts, ...found };
+    // A reply that has arrived is kept: after a restart it is not asked for again.
+    const get = async (fix, ...args) => { const reply = await turn(...args); state.pending = { step, fix, reply, before: state.pending?.step === step ? state.pending.before : state.parts }; save(); };
+    if (state.pending?.step !== step) await get(0, label, prompt, images);
+    while (true) {
+      const { fix, reply, before } = state.pending, { found, loose } = pieces(reply), parts = merged(state.parts, found), missing = needed.filter((name) => !parts[name]);
       fs.writeFileSync(file('scenes.py'), joined(parts));
-      const run = Object.keys(found).length ? await play('check') : { code: 1, text: 'There was no ```python block with functions in the reply.' };
+      let problem = !Object.keys(found).length ? 'There was no ```python block with functions in the reply.' : missing.length ? `Missing: ${missing.join(', ')}` : '';
+      if (!problem) { const run = await play('check'); problem = run.code === 0 ? '' : run.text || 'The program stopped without a message.'; }
       state.parts = parts;
-      if (run.code === 0) break;
-      if (fix > FIXES) throw new Error(`画面程序改了 ${FIXES} 次还不能运行：${run.text.slice(0, 160)}`);
-      reply = await turn(`${label}，修正第 ${fix} 次`, `The program stopped:\n\n${run.text.slice(0, 4000)}\n\nReply with one \`\`\`python block that holds the complete corrected version of every function that must change. Nothing else.`);
+      if (!problem) break;
+      if (loose.length) problem += `\nThese lines at the top level were left out, only functions and constants are possible there:\n${loose.slice(0, 5).join('\n')}`;
+      if (fix >= FIXES) {
+        state.parts = before;
+        if (needed.length) throw Object.assign(new Error(`画面程序改了 ${FIXES} 次还不能运行：${problem.slice(0, 160)}`), { unfit: true });
+        log(`《${work.title}》${label}没有改好，退回改之前的画面`);
+        break;
+      }
+      await get(fix + 1, `${label}，修正第 ${fix + 1} 次`, `The program stopped:\n\n${problem.slice(0, 4000)}\n\nReply with one \`\`\`python block that holds the complete corrected version of every function that must change. When you rename a helper or a constant, send every function that uses it. Nothing else.`);
     }
+    state.pending = null;
     finish(step);
   }
   const pictures = (name) => fs.readdirSync(dir).filter((item) => new RegExp(`^${name}-\\d+\\.jpg$`).test(item)).sort((a, b) => Number(a.match(/-(\d+)\./)[1]) - Number(b.match(/-(\d+)\./)[1]));
@@ -168,7 +195,7 @@ Then write scenes.py: \`def scene_01(cv, t, d):\` and so on, one function per sc
     const text = (name) => { const target = path.join(folder, name), found = fs.lstatSync(target, { throwIfNoEntry: false }); return found?.isFile() && found.size < 2e6 ? fs.readFileSync(target, 'utf8') : ''; };
     let scenes;
     try { ({ scenes } = JSON.parse(text('plan.json'))); } catch { return 'plan.json is missing or is not JSON.'; }
-    const problem = await planProblem(scenes), parts = pieces(`\`\`\`python\n${text('scenes.py')}\n\`\`\``);
+    const problem = await planProblem(scenes), { found: parts } = pieces(`\`\`\`python\n${text('scenes.py')}\n\`\`\``);
     if (problem) return `The plan cannot be used: ${problem}`;
     const missing = state.shots.map((_, i) => sceneName(i + 1)).filter((name) => !parts[name]);
     if (missing.length) return `scenes.py lacks ${missing.join(', ')}.`;
@@ -201,7 +228,7 @@ Then improve ${round === 1 ? 'every scene that is not excellent' : 'the weakest 
         let problem;
         try { problem = await planProblem(JSON.parse(text).scenes); } catch (error) { problem = error.message; }
         if (!problem) break;
-        if (fix > FIXES) throw new Error(`画面设计没有通过检查：${problem.slice(0, 160)}`);
+        if (fix > FIXES) throw Object.assign(new Error(`画面设计没有通过检查：${problem.slice(0, 160)}`), { unfit: true });
         reply = await turn(`设计画面，修正第 ${fix} 次`, `The plan cannot be used: ${problem}\n\n${text.slice(0, 20000)}\n\nReply with the whole corrected JSON object.`);
       }
       finish('plan');
@@ -214,7 +241,7 @@ Then improve ${round === 1 ? 'every scene that is not excellent' : 'the weakest 
 
 ${shots.slice(from - 1, to).map((shot, i) => `${sceneName(from + i)}: ${shot.say}`).join('\n')}
 
-${RICH} Reply with one \`\`\`python block that holds complete functions, no imports, and nothing else.`);
+${RICH} Reply with one \`\`\`python block that holds complete functions, no imports, and nothing else.`, [], shots.slice(from - 1, to).map((_, i) => sceneName(from + i)));
     }
     for (let round = 1; round <= REVIEWS; round += 1) {
       if (isDone(`review${round}`)) continue;
@@ -227,7 +254,7 @@ ${RICH} Reply with one \`\`\`python block that holds complete functions, no impo
       let problem = await drawFrames(play, dir, jobs, Math.round(end * 30));
       if (!problem) {
         const { flicker } = JSON.parse(await must('flicker'));
-        if (flicker.length) problem = `These seconds of the film flicker, because something jumps away and back from one frame to the next: ${flicker.slice(0, 40).join(', ')}. Make these movements slower or smaller.`;
+        if (flicker.length) problem = `These seconds of the film flicker, because something jumps away and back from one frame to the next: ${flicker.slice(0, 40).join(', ')}. The scenes begin with these words: ${shots.map((shot, i) => `${sceneName(i + 1)} "${shot.say.split(' ').slice(0, 4).join(' ')}"`).join(', ')}. Make these movements slower or smaller.`;
       }
       fs.rmSync(file('frames'), { recursive: true, force: true });
       if (!problem) { finish('steady'); break; }
@@ -238,7 +265,14 @@ ${RICH} Reply with one \`\`\`python block that holds complete functions, no impo
   }
 
   while (true) {
-    try { return await steps(); } catch (error) { if (!error.make) throw error; await inFolder(error); }
+    try { return await steps(); } catch (error) {
+      if (error.make) { await inFolder(error); continue; }
+      if (error.alone) throw new Error(state.why || error.message);
+      if (!error.unfit) throw error;
+      // This AI cannot do it. Another one may.
+      Object.assign(state, { skip: [...state.skip, state.who], who: '', thread: '', pending: null, why: error.message });
+      save();
+    }
   }
 }
 

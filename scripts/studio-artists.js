@@ -63,7 +63,8 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
    * when the next artist works on files. Throws an error with `later` when the film has to wait for an artist. */
   async function ask({ prompt, images = [], who = '', thread = '', story = '', skip = [], folder }) {
     const mine = tools.filter((tool) => !skip.includes(tool.id)).sort((a, b) => (b.id === who) - (a.id === who));
-    let last = mine.length ? null : new Error('能用的 AI 都没有画成这条');
+    // With one AI that failed already, waiting for a closed or empty one could last for ever: a person has to look.
+    let last = skip.length ? Object.assign(new Error('能用的 AI 都没有画成这条'), { alone: true }) : null;
     for (const tool of mine) {
       if (tool.note) continue;
       if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
