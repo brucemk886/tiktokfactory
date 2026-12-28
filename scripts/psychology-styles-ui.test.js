@@ -30,7 +30,7 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
       } else if (url.pathname.startsWith('/api/')) response = Response.json({});
       else {
         const file = path.join(root, pageFileFor(url.pathname) || url.pathname.slice(1));
-        response = fs.existsSync(file) && fs.statSync(file).isFile() ? new Response(fs.readFileSync(file), { headers: { 'content-type': { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' }[path.extname(file)] || 'text/html' } }) : new Response('', { status: 404 });
+        response = fs.existsSync(file) && fs.statSync(file).isFile() ? new Response(fs.readFileSync(file), { headers: { 'content-type': { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webp': 'image/webp' }[path.extname(file)] || 'text/html' } }) : new Response('', { status: 404 });
       }
     } catch (error) { response = Response.json({ error: error.message }, { status: error.statusCode || 500 }); }
     res.writeHead(response.status, Object.fromEntries(response.headers));
@@ -61,10 +61,17 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await open('/psychology-studio-templates', '彩色胖小人');
   await says('#lbList', '图解手绘');
   assert.equal(await page.$('[data-hide],[data-roles]'), null, 'the old templates are out of sight');
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll('.lb-sample video')]; return all.length === 3 && all.every((v) => !v.paused && v.muted && v.currentTime > 0); });
+  await page.click('[data-channel=duo-drama] [data-play]');
+  await page.waitForFunction(() => { const v = document.querySelector('.lb-player video'); return v && !v.muted && v.currentTime > 0; });
+  await shot('示例播放');
+  await page.click('.lb-player [data-close]');
+  await page.click('[data-channel=chubby-crew] summary');
+  await shot('视频画风_展开');
   await page.click('[data-channel=chubby-crew] [data-channel-edit]');
   await page.type('dialog [name=account]', '@mindfacts');
   await page.click('dialog [data-submit]');
-  await says('[data-channel=chubby-crew]', '@mindfacts');
+  await page.waitForFunction(() => document.querySelector('[data-channel=chubby-crew]').textContent.includes('@mindfacts'));
   await shot('视频画风');
 
   await open('/psychology-studio-scripts', 'Pulling away');
@@ -85,7 +92,7 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await says('#lbStatus', '已提交 1 条视频');
 
   // Text 1 is made in the first style, text 2 is long, text 3 has no recording.
-  for (const box of await page.$$('[data-pick]')) await box.click();
+  await page.evaluate(() => document.querySelectorAll('[data-pick]').forEach((box) => box.click())); // At once: the list may be drawn again in between.
   await page.click('[data-batch=styles]');
   await says('dialog [data-sum]', '将出 0 条视频，1 条已出过会跳过');
   await says('.wf-dialog', '有 1 条还不能出片');
