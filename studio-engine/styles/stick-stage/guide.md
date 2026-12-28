@@ -1,0 +1,116 @@
+A dark theatre: white stick people with big round heads, short thick limbs and black outlines, lit from above, with their reflection on a shiny floor. Everything that is not a person is a coloured prop, and one warm glow fills the room.
+
+How this differs from other films:
+
+- **The picture is dark at its edges and bright in the middle.** This replaces the rule about bright backgrounds. Every scene has one large glow (`room`), mostly warm: orange, red, gold; blue or grey only where the text is cold or sad. Neighbouring scenes have glows of clearly different colours. Never plain black: something lit fills at least half of the picture.
+- **The people are white and always the same two**: he has round glasses and a swoosh of hair, she has a knot of hair with a red ribbon and a dress. So the rule about changing the main person means here: change who acts, the place and the light. Extra people are the same two again; `fill` makes somebody grey who is left out or a shadow.
+- **Every scene is a place on this stage**, made of two to four props: a night window, a curtain with a neon sign, a street in the rain, a hill under stars, a couch in front of a screen, a door, a scale. Not a person on an empty floor.
+- **The props carry the colour**: strong, flat, with the black outline of the people (`solid`). At most three colours besides white in a scene.
+- The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel. Fold or stretch the whole body, do not only move the arms.
+- The captions are white capital letters at y 1580, one word at a time. Keep y 1500 to 1660 free of props.
+- Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
+- Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.
+
+# The toolkit
+
+Already there, no imports: `math`, `random` (only `random.Random(n)`), and these names:
+
+```
+W, H = 1080, 1920      BLACK, WHITE, RED, PINK, ORANGE, GOLD, GREEN, BLUE, PURPLE, WOOD, STEEL
+                       No other names for colours exist. Write any other colour as '#RRGGBB'.
+FLOOR = 1338           y of the floor, where people stand
+
+cue('word', nth=1)     seconds after the start of the scene at which this word is spoken in this scene
+lerp(a, b, u)  lerp2((x, y), (x, y), u)  mix('#hex', '#hex', u)  ease(u)
+seg(t, a, b)           0 before a, eased to 1 at b          grow(t, start, duration)   the same without easing
+pop(t, start, d=.26)   0 -> a bit over 1 -> 1, as a scale   bump(t, start, d=.3)       0 -> 1 -> 0
+hop(t, phase=0, height=26, speed=8)   an offset for y: bounces on the spot
+shake(t, start, d=.35, amount=16)     (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
+
+with at(cv, x, y, angle, sx, sy):          draw around a new origin, rotated and scaled
+with camera(cv, zoom, x, y, angle):        zoom and pan: looks at the point (x, y)
+with clip(cv, path):                       draw only inside a path
+
+room(cv, light='#6A4420', x=540, y=800, strength=.55, wall='#1B1720', top='#0B0A10')   always first: dark walls and one large glow at (x, y)
+floor(cv, fill='#2A2018', edge='#8A6238')  the floor. Leave it out for a hill, a slope or a close-up
+mirror(cv, people)                         calls people() twice: as a reflection in the floor and standing on it. people is a function you define in the scene
+lamp(cv, x, strength=.6, width=330, shift=0, fill='#FFDCA0')   a spotlight with its pool of light; width is half of the pool
+window(cv, x, y, w, h)  garland(cv, t, y=330)  curtain(cv, fill)  stars(cv, seed)  rain(cv, t)    things for the background
+neon(cv, 'TEXT', y, size, fill=RED, on=1)  a neon sign of one to three words; on fades it
+bubble(cv, 'text', x, y, size=60, scale=1, side=1)   white speech bubble; side 1 or -1: where the tail goes. Above the head, never on the face
+solid(cv, path, fill, line=14)             a prop: a coloured shape with the black outline
+icon(cv, name, x, y, r, angle=0, scale=1, fill=None)
+
+halo(cv, x, y, r, fill, alpha=.5)          a soft round light
+cone(cv, x, top, bottom, y0, y1, fill, alpha, shift=0)   a beam of light; top and bottom are its half widths
+linear((x, y), (x, y), [fills], [alphas])  a gradient for paint(…, shader=…)
+poly(points, close=True)  smooth(points, close=False)  rrect(x, y, w, h, r)  oval(x, y, rx, ry)  heart(x, y, r)  star(r)   paths; x, y of rrect is the corner, of oval the centre
+brain(s=1)                                 (outline, [folds]) as paths, 300 wide
+paint(fill, alpha=1, stroke=0, blur=0, shader=None)   for cv.drawPath, cv.drawLine, cv.drawCircle, cv.drawRect, cv.drawArc …
+text(cv, 'text', x, y, size, fill, alpha=1, weight='Black', outline=0, align='center')   y is the base line; weight 'Black' or 'Bold'
+skia                                       Path, Rect, RRect, GradientShader, BlendMode, PathOp, Op … (drawing only, skia-python)
+```
+
+`cv` is a skia canvas. Loops are `for` loops, `while` is not allowed.
+
+## The two people
+
+```
+j = boy(cv, t, x, y, size, keys, yaw=0, lean=0, squash=0, walk=0, legs='stand', fill=WHITE, glasses=True)
+j = girl(cv, t, x, y, size, keys, yaw=0, lean=0, squash=0, walk=0, legs='stand', fill=WHITE)
+keys: [(0, 'hips upR smug'), (cue('falls') - .1, 'cheer cheer shock')]      (x, y) between the feet, size from the feet to the top of the head, without the hair
+```
+
+- A key is (second, 'left right face'): one word for the arm on the left of the picture, one for the arm on the right, one for the face. It is held until the next key and the change takes 0.2 seconds. The poster shows every pose, face with its exact name.
+- Arms, mirrored for the two sides: down up cheer out hips chest head carry press back shrug hold low. Arms that point to one side of the picture, whichever arm it is: toR toL upR upL lowR lowL pushR pushL.
+- Put things into hands: `j = boy(…)`, then draw at `j['handR']`. `j['head']` is the middle of the face; the head is about 0.35 × size wide.
+- `lean` in degrees, `squash` presses the body (0.08 for a hit, negative stretches), `walk=12` moves the legs (change x at the same time), `legs`: stand wide push sit kneel jump tuck kick. `yaw` -1 to 1 turns the face to the left or right.
+- The whole person can be thrown, spun or dropped: change x and y, or draw inside `with at(cv, x, y, angle, scale):` with the feet at (0, 0).
+
+## An example of the expected quality
+
+For another video, the sentence "He says he is fine, then he disappears." The picture: He stands in the light and waves everything away; then the floor opens under him and she is alone in a room that turns cold.
+
+```python
+def scene_01(cv, t, d):
+    fine, then, gone = cue('fine'), cue('then'), cue('disappears')
+    cold = seg(t, gone, gone + .5)
+    fall = grow(t, gone, .45)
+    dx, dy = shake(t, gone + .05, .35, 14)
+    cv.translate(dx, dy)
+    room(cv, mix('#B0562A', '#2C4486', cold), lerp(720, 330, cold), 760, .62, mix('#2A1712', '#121A30', cold))
+    window(cv, 90, 300, 300, 400)
+    solid(cv, rrect(800, 560, 230, FLOOR - 560, 10), '#7A4326')                       # the door that he does not use
+    solid(cv, rrect(836, 610, 158, 270, 8), '#5E3119', 8); solid(cv, rrect(836, 930, 158, 320, 8), '#5E3119', 8)
+    cv.drawCircle(830, 960, 15, paint(GOLD))
+    floor(cv, mix('#33200F', '#141A2E', cold), mix('#C27A3E', '#4B5C9A', cold))
+    lamp(cv, lerp(690, 330, cold), .5, 330, 0, mix('#FFD79A', '#A9C4FF', cold))
+    opens = pop(t, gone - .12, .2)
+    if opens > .05:                                                                   # the hole in the floor
+        cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint('#000000')); cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint(ORANGE, 1, 9))
+        for q in (-1, 1):                                                             # its two flaps
+            with at(cv, 690 + q * 220, FLOOR + 24, q * 62 * opens):
+                solid(cv, rrect(min(0, q * 150), -12, 150, 24, 5), WOOD)
+
+    def people():
+        lean = 5 * math.sin(t * 5) if t < then else -6 * seg(t, then, gone)
+        girl(cv, t, lerp(210, 300, seg(t, gone + .15, gone + .45)), FLOOR, 760, [(0, 'shrug hold sad'), (fine, 'hips toR calm'), (gone, 'cheer cheer shock'), (gone + .5, 'head head cry')], yaw=.8, lean=lerp(3, 13, seg(t, gone + .1, gone + .4)), squash=.06 * bump(t, gone + .05, .3))
+        if not fall:
+            boy(cv, t, 690, FLOOR - 40 * bump(t, fine, .3), 830, [(0, 'hips upL joy'), (fine, 'shrug shrug smug'), (then, 'down upR smug')], yaw=-.5, lean=lean)
+    mirror(cv, people)
+    if fall and fall < 1:
+        hole = skia.Path(); hole.addRect(skia.Rect.MakeLTRB(350, -200, 1030, FLOOR + 34)); hole.addOval(skia.Rect.MakeLTRB(475, FLOOR - 20, 905, FLOOR + 80))
+        with clip(cv, hole):                                                          # he falls through it
+            boy(cv, t, 690, FLOOR + 1150 * fall * fall, 830 * (1 + .08 * fall), [(0, 'press press shock')], legs='jump', lean=8 * fall, squash=-.1 * fall)
+    for n in range(7):                                                                # dust from the hole
+        u = grow(t, gone + .28, .6)
+        if 0 < u < 1:
+            cv.drawCircle(690 + (n - 3) * (60 + 60 * u), FLOOR - (60 + 50 * (n % 3)) * u, 34 + 44 * u, paint('#C9A98A', .6 * (1 - u)))
+    if fall > .4:                                                                     # his glasses come down last, beside the hole
+        u = grow(t, gone + .3, .4)
+        with at(cv, lerp(720, 975, u), lerp(480, FLOOR + 34, u * u) - 50 * bump(t, gone + .7, .25), 360 * grow(t, gone + .3, .4)):
+            for q in (-1, 1):
+                cv.drawCircle(q * 36, 0, 28, paint(WHITE, 1, 9))
+            cv.drawLine(-9, 0, 9, 0, paint(WHITE, 1, 9))
+    bubble(cv, "I'm fine.", 700, 345, 74, pop(t, cue('says'), .2) * (1 - seg(t, gone - .1, gone)), -1)
+```

@@ -89,12 +89,17 @@ def letters(folder, usual):
     def width(s, size, name=usual):
         return font(name, size).measureText(s)
 
-    def text(cv, s, x, y, size, fill, name=usual, alpha=1.0, align='center'):
-        """y is the middle of the capital letters."""
+    def text(cv, s, x, y, size, fill, name=usual, alpha=1.0, align='center', glow=0):
+        """y is the middle of the capital letters. glow: how far the letters shine."""
         f = font(name, size)
         if align == 'center':
             x -= f.measureText(s) / 2
-        cv.drawString(s, x, y + (f.getMetrics().fCapHeight or size * .7) / 2, f, paint(fill, alpha))
+        y += (f.getMetrics().fCapHeight or size * .7) / 2
+        if glow:
+            light = paint(fill, alpha * .55)
+            light.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, glow))
+            cv.drawString(s, x, y, f, light)
+        cv.drawString(s, x, y, f, paint(fill, alpha))
     return text, width
 
 

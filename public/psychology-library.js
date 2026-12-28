@@ -634,12 +634,12 @@
     if (!good.length) return say(blocked.length > 1 ? `选中的 ${blocked.length} 条都还不能出片：${blocked[0].why}${new Set(blocked.map((row) => row.why)).size > 1 ? '等' : ''}。` : `《${blocked[0].s?.title || chosen[0].title}》还不能出片：${blocked[0].why}。`, true);
     const mine = new Set(good.map((s) => s.id)), first = (usable.find((c) => c.id === (redo?.template || query.get('template'))) || usable[0]).id, name = (s) => `《${esc(s.title)}》`;
     const mute = OLD && good.length === 1 ? SOUNDS.original(good[0]) : '';
-    const rows = usable.map((c) => {
+    const rows = families(usable, (c) => {
       const made = c.made.filter((id) => mine.has(id)).length;
       return `<div class="lb-style" data-style="${esc(c.id)}"><label class="wf-check"><input type="checkbox" name="style" value="${esc(c.id)}" ${c.id === first ? 'checked' : ''}>${sample(c)}<span><strong>${esc(c.name)}${c.account ? ` · ${esc(c.account)}` : ''}</strong><small>${esc(c.form)}，${esc(c.fit)}</small>
         ${made ? `<small class="lb-why">${good.length === 1 ? '这条文案已经用这套画风出过' : `${made} 条已经用这套画风出过`}</small>` : ''}</span></label>
         ${OLD ? `<label>文案和声音<select name="sound">${options([['original', '原文案 + 原音频'], ['remix', `二创 + ${bank.voices.find((v) => v.id === c.voice)?.name || c.voice} 配音`]], mute ? 'remix' : 'original')}</select></label>` : ''}</div>`;
-    }).join('');
+    });
     const dlg = dialog(good.length > 1 ? `出片 · ${good.length} 条文案` : '出片', `<p class="lb-meta">${good.slice(0, 3).map(name).join('、')}${good.length > 3 ? ' 等' : ''}</p>
       ${blocked.length ? `<p class="lb-note">有 ${blocked.length} 条还不能出片，这次不提交：${blocked.slice(0, 3).map(({ s, why }) => `${s ? name(s) : ''}${esc(why)}`).join('；')}${blocked.length > 3 ? ' 等' : ''}</p>` : ''}
       <div class="lb-orders"><span>用哪套画风</span><div class="lb-styles-pick">${rows}</div></div>
@@ -748,6 +748,12 @@
   /** A short sample of a style, moving without sound. */
   const sample = (c) => `<video src="/studio-styles/${esc(c.id)}.mp4" poster="/studio-styles/${esc(c.id)}.webp" autoplay muted loop playsinline disablepictureinpicture aria-hidden="true"></video>`;
 
+  /** The styles with a title over each family, such as the stick figures. `card` draws one style. */
+  const families = (list, card) => [...new Set(list.map((c) => c.family))].map((family) => {
+    const own = list.filter((c) => c.family === family);
+    return `${family ? `<h2 class="lb-section">${esc(family)}<small>${own.length} 款</small></h2>` : ''}${own.map(card).join('')}`;
+  }).join('');
+
   function playSample(c) {
     const dlg = document.createElement('dialog');
     dlg.className = 'wf-dialog lb-player';
@@ -767,11 +773,11 @@
     accounts = data.channels;
     const { drawer } = data, trouble = !drawer.online || !drawer.ready;
     paint(`${trouble ? `<p class="lb-note">${esc(drawerNote(drawer))}</p>` : ''}
-      <div class="lb-grid lb-samples">${accounts.map((c) => `<article class="lb-card" data-channel="${esc(c.id)}"><button type="button" class="lb-sample" data-play aria-label="播放${esc(c.name)}示例，带声音">${sample(c)}<span aria-hidden="true">▶ 听声音</span></button>
+      <div class="lb-grid lb-samples">${families(accounts, (c) => `<article class="lb-card" data-channel="${esc(c.id)}"><button type="button" class="lb-sample" data-play aria-label="播放${esc(c.name)}示例，带声音">${sample(c)}<span aria-hidden="true">▶ 听声音</span></button>
         <div class="lb-head"><div><h2>${esc(c.name)}</h2><p class="lb-meta">${esc(c.fit)} · 已出 ${c.films} 条</p></div>${c.ready ? '' : '<span class="wf-stage">制作中</span>'}</div>
         <details><summary>更多</summary><dl class="lb-own"><div><dt>账号备注</dt><dd>${esc(c.account || '没填')} <button type="button" data-channel-edit>修改</button><small>记一下打算发到哪个账号，只给你自己看，可以不填。</small></dd></div>
           <div><dt>防重复记录</dt><dd>${c.used.length ? `${c.used.length} 条片 <button type="button" data-channel-used>查看</button>` : '还没有'}<small>画新片时自动避开最近用过的画面，不用你操作。</small></dd></div>
-          ${OLD ? `<div><dt>AI 配音</dt><dd>${esc(voices().find(([id]) => id === c.voice)?.[1] || c.voice)}${c.speed === 1 ? '' : ` · ${c.speed} 倍速`}</dd></div>` : ''}</dl></details></article>`).join('')}</div>`);
+          ${OLD ? `<div><dt>AI 配音</dt><dd>${esc(voices().find(([id]) => id === c.voice)?.[1] || c.voice)}${c.speed === 1 ? '' : ` · ${c.speed} 倍速`}</dd></div>` : ''}</dl></details></article>`)}</div>`);
   }
 
   function editChannel(c) {

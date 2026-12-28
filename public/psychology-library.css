@@ -189,6 +189,8 @@ html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px
 
 .library-page .lb-styles-pick{display:grid;gap:8px}
 .library-page .lb-style{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;align-items:center;padding:10px 14px;border:1px solid #e3e6ec;border-radius:10px}
+.library-page .lb-styles-pick:not(:has(select)){grid-template-columns:repeat(3,minmax(0,1fr))}
+.library-page .lb-styles-pick:not(:has(select)) .lb-style{grid-template-columns:minmax(0,1fr)}
 .library-page .lb-style:has([name=style]:checked){border-color:#6b7cff;background:#f7f8ff}
 .library-page .lb-style strong,.library-page .lb-style small{display:block}
 .library-page .lb-own{display:grid;gap:4px;margin:0;font-size:13px}
@@ -199,6 +201,8 @@ html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px
 .library-page .lb-own dd{margin:0}
 .library-page .lb-visuals{margin:6px 0 10px;padding-left:22px;font-size:13px;line-height:1.7}
 .library-page .lb-samples{grid-template-columns:repeat(3,minmax(0,320px))}
+.library-page :is(.lb-samples,.lb-styles-pick) .lb-section{grid-column:1/-1}
+.library-page .lb-section small{margin-left:8px;color:#7b8494;font-size:13px;font-weight:400}
 .library-page .lb-samples summary{cursor:pointer;color:#7b8494;font-size:13px}
 .library-page .lb-samples .lb-own{margin-top:8px}
 .library-page .lb-card button.lb-sample{position:relative;display:block;width:100%;aspect-ratio:9/16;height:auto;padding:0!important;border:0!important;border-radius:12px;overflow:hidden;background:#0c0d12;cursor:pointer}
