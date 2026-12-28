@@ -598,7 +598,7 @@ test('a remix ordered with a film is filmed as soon as it is written', async (t)
 });
 
 test('the film records show each film with its steps, and a failed one is ordered again as it was', async (t) => {
-  const { call, claim, sqlite, upload } = await setup(t), template = 'stickman-story', film = { template, ratios: ['9:16'], look: 'chalk', voice: 'af_heart', audio: 'tts' };
+  const { env, call, claim, sqlite, upload } = await setup(t), template = 'stickman-story', film = { template, ratios: ['9:16'], look: 'chalk', voice: 'af_heart', audio: 'tts' };
   const { id } = await call('/scripts', { title: 'Pulling away', narration: NARRATION, audio: { mode: 'original' }, mediaId: await upload(), words: WORDS });
   const names = (row) => row.steps.map((step) => step.name), newest = async (state = '') => (await call('/films?state=' + state)).films[0];
   await call('/remixes', { scriptIds: [id], film });
@@ -628,6 +628,23 @@ test('the film records show each film with its steps, and a failed one is ordere
   assert.deepEqual([last.look, last.audio.voice], ['chalk', 'af_heart']);
   const { counts, films } = await call('/films');
   assert.deepEqual([counts, films.filter((one) => one.retried).length], [{ total: 3, busy: 1, done: 0, failed: 2 }, 2]);
+  const dismiss = id => call('/films/'+id+'/dismiss', {});
+  const active = await newest('busy');
+  assert.equal((await dismiss(active.id)).status,409);
+  const { dismissFailure } = await import('./studio-films.js');
+  await assert.rejects(dismissFailure(env.DB, 'other', row.id), {statusCode:409});
+  for (const failed of films.filter(f=>f.status==='failed')) {
+    assert.equal((await dismiss(failed.id)).ok,true);
+    assert.equal((await call('/films/'+failed.id+'/retry',{})).status,404);
+  }
+  assert.deepEqual((await call('/films')).counts,{total:1,busy:1,done:0,failed:0});
+  assert.equal((await newest('busy')).id,active.id);
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='cancelled' WHERE id=?").run(active.id);
+  assert.equal((await dismiss(active.id)).ok,true);
+  assert.equal((await call('/films')).total,0);
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='done' WHERE id=?").run(active.id);
+  assert.equal((await newest('done')).id,active.id);
+  assert.equal((await dismiss(active.id)).status,409);
 });
 
 test('a report that is sent again changes nothing', async (t) => {
