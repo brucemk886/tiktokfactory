@@ -91,7 +91,7 @@ async function around(db, rows) {
 
 export async function listFilms(db, owner, params, formatRender) {
   const state = line(params.get('state'), 10), page = Math.max(1, Math.round(Number(params.get('page')) || 1));
-  const review = ['pending', 'approved', 'rejected'].includes(state);
+  const review = ['pending', 'approved'].includes(state);
   check(!state || review || Object.hasOwn(STATES, state), '未知出片状态');
   const where = review ? "WHERE x.status='done' AND r.review=?4" : state ? `WHERE x.status IN ${STATES[state]}` : '';
   const more = review ? [state] : [];
@@ -103,8 +103,7 @@ export async function listFilms(db, owner, params, formatRender) {
       LEFT JOIN studio_comparisons c ON c.id=r.id AND c.asset=r.video_asset_id
       ${where} ORDER BY x.at DESC,x.id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE, ...more).all(),
     db.prepare(`SELECT COUNT(*) total,${Object.entries(STATES).map(([name, list]) => `COALESCE(SUM(status IN ${list}),0) ${name}`).join(',')} FROM (${ROWS})`).bind(owner).first(),
-    q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved,
-      COUNT(*) FILTER(WHERE review='rejected') rejected FROM psychology_studio_renders
+    q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved FROM psychology_studio_renders
       WHERE owner_id=? AND removed_at<=0 AND script_id<>'' AND status='done'`, owner).first(),
   ]);
   const context = await around(db, rows);

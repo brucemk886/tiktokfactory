@@ -130,7 +130,7 @@ html body.library-page main .lb-open{width:100%;justify-content:flex-start!impor
 .library-page #lbStatus a{color:var(--lf-accent);font-weight:600;margin-left:6px}
 .library-page .lb-state{white-space:nowrap}
 .library-page .lb-table .lb-state button{display:block;margin-top:6px;padding:0!important;min-height:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--lf-accent)!important;font-size:12.5px;font-weight:600;cursor:pointer}
-.library-page .lb-film{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;padding:16px 20px;background:#fff;border:1px solid var(--lf-line);border-radius:14px}
+.library-page .lb-film{display:grid;grid-template-columns:18px auto minmax(0,1fr);gap:20px;padding:16px 20px;background:#fff;border:1px solid var(--lf-line);border-radius:14px}
 .library-page .lb-views{display:grid;grid-template-columns:auto auto;gap:8px 10px;width:240px;justify-content:start;align-content:start;align-items:end}
 .library-page .lb-views button{grid-column:1/-1;min-height:32px!important;padding:4px 10px!important;font-size:12.5px}
 .library-page .lb-view{display:grid;gap:4px;margin:0;font-size:12px;color:var(--lf-muted)}
@@ -215,3 +215,8 @@ html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px
 .library-page .lb-joined figcaption{text-align:center}
 .library-page dialog.lb-compare{width:min(92vw,1000px);max-width:92vw}
 .library-page .lb-compare video{display:block;width:100%;max-height:72vh;background:#101116;border-radius:10px}
+
+.library-page .lb-select input,.library-page #allFilms{width:16px;height:16px;accent-color:var(--lf-accent);margin:0;cursor:pointer}
+.library-page .lb-film.is-selected{border-color:var(--lf-accent);background:#f7faff}
+.library-page #filmSelection{position:sticky;top:8px;z-index:3}
+.library-page .lb-delete-list{max-height:32vh;overflow:auto;overflow-wrap:anywhere}

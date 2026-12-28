@@ -655,7 +655,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     return json({ matches: results });
   }
   if (method === 'POST' && sub === '/review') {
-    const allowed = ['pending','approved','rejected'];
+    const allowed = ['pending','approved'];
     check(allowed.includes(body.review) && allowed.includes(body.previous) && typeof body.id === 'string');
     const row = await q(db, `UPDATE psychology_studio_renders SET review=? WHERE id=? AND owner_id=? AND removed_at=0 AND status='done'
       AND script_id<>'' AND review=? RETURNING id`, body.review, body.id, user.id, body.previous).first();

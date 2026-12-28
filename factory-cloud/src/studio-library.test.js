@@ -552,12 +552,13 @@ test('saved plans, recommendation, history and owner-scoped review decisions', a
   assert.equal((await call('/preflight', { ids: [id] })).matches[0].template, template);
   assert.equal((await call('/films?state=pending')).total, 1);
   assert.equal((await review('pending','approved')).ok, true);
-  assert.equal((await review('pending','rejected')).status, 409);
+  assert.equal((await review('pending','pending')).status, 409);
   assert.equal((await call('/films?state=approved')).films[0].review, 'approved');
-  assert.equal((await review('approved','rejected')).ok, true);
-  assert.equal((await call('/films?state=rejected')).reviews.pending, 0);
+  assert.equal((await review('approved','rejected')).status, 400);
+  assert.equal((await review('approved','pending')).ok, true);
+  assert.equal((await call('/films?state=pending')).reviews.pending, 1);
   sqlite.prepare("UPDATE psychology_studio_renders SET owner_id='other'").run();
-  assert.equal((await review('rejected','pending')).status, 409);
+  assert.equal((await review('pending','approved')).status, 409);
   assert.deepEqual((await call('/preflight', { ids: [id] })).matches, []);
 });
 
