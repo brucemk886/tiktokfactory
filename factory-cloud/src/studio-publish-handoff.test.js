@@ -155,3 +155,26 @@ test('approved vertical film creates all three tasks once and Reels uses an expi
   assert.equal((await (await call()).json()).accounts.length,0);
   assert.deepEqual(requests,[]);
 });
+
+test('delete only a finished owned studio film, protect active uploads and resume storage cleanup', async t => {
+  const {env,sqlite,render} = await sample(t);
+  const {removeFilm} = await import('./studio-films.js');
+  const {listFilms} = await import('./studio-films.js');
+  sqlite.exec("UPDATE psychology_studio_renders SET script_id='sc-test'");
+  const remove = () => removeFilm(env,user.id,render.id);
+  await assert.rejects(removeFilm(env,'other',render.id),{statusCode:404});
+  sqlite.exec("INSERT INTO yt_channels(owner,channel,title,cipher,iv) VALUES('admin','yt','Title','x','y')");
+  sqlite.prepare("INSERT INTO yt_uploads(id,owner,channel,asset,title,description,privacy,publish_at,kids,synthetic,created,updated) VALUES('job','admin','yt',?,'a','','private',0,0,0,0,0)").run(render.videoAssetId);
+  await assert.rejects(remove(),{statusCode:409});
+  sqlite.exec("UPDATE yt_uploads SET state='uploaded'");
+  env.ARCHIVE.delete=async()=>{throw Error('offline');};
+  await assert.rejects(remove(),{statusCode:503});
+  let keys;
+  env.ARCHIVE.delete=async items=>{keys=items;};
+  assert.equal((await remove()).status,200);
+  assert.ok(keys[0].includes(render.videoAssetId));
+  assert.equal((await listFilms(env.DB,user.id,new URLSearchParams(),()=>({}))).total,0);
+  assert.equal(sqlite.prepare('SELECT state FROM yt_uploads').get().state,'uploaded');
+  assert.equal(sqlite.prepare('SELECT cleanup_state FROM psychology_video_assets').get().cleanup_state,'deleted');
+  assert.equal((await remove()).status,200);
+});

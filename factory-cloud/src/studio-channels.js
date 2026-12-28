@@ -13,14 +13,14 @@ const IDS = STUDIO_STYLES.map((style) => `'${style.id}'`).join(',');
 const VISUALS = "(SELECT json_group_array(json_extract(j.value,'$.visual')) FROM json_each(b.board_json,'$.shots') j)";
 /** Films and open orders of a text in a style: of the text itself, or of a version that was written for the style. */
 const MADE = `SELECT DISTINCT CASE WHEN n.remix_of<>'' AND n.style<>'' THEN n.remix_of ELSE n.id END source,f.template FROM (
-    SELECT script_id,template_id template FROM psychology_studio_renders WHERE status IN ('queued','running','done')
+    SELECT script_id,template_id template FROM psychology_studio_renders WHERE removed_at=0 AND status IN ('queued','running','done')
     UNION ALL SELECT script_id,template FROM psychology_studio_board_tasks WHERE status IN ('waiting','writing')
   ) f JOIN psychology_studio_scripts n ON n.id=f.script_id WHERE n.owner_id=?1 AND f.template IN (${IDS})
   AND CASE WHEN n.remix_of<>'' AND n.style<>'' THEN n.remix_of ELSE n.id END IN (SELECT value FROM json_each(?2))
   UNION SELECT script_id,style FROM psychology_studio_remixes WHERE owner_id=?1 AND style<>'' AND status IN ('waiting','writing') AND script_id IN (SELECT value FROM json_each(?2))`;
 
 /** The same, but only films with the sound of the original video. */
-const HEARD = `SELECT script_id source,template_id template FROM psychology_studio_renders WHERE owner_id=?1 AND template_id IN (${IDS}) AND status IN ('queued','running','done')
+const HEARD = `SELECT script_id source,template_id template FROM psychology_studio_renders WHERE removed_at=0 AND owner_id=?1 AND template_id IN (${IDS}) AND status IN ('queued','running','done')
     AND json_extract(spec_json,'$.audio.mode')='original' AND script_id IN (SELECT value FROM json_each(?2))
   UNION SELECT b.script_id,b.template FROM psychology_studio_board_tasks b JOIN psychology_studio_scripts s ON s.id=b.script_id WHERE b.owner_id=?1 AND b.template IN (${IDS}) AND b.status IN ('waiting','writing')
     AND s.audio_mode='original' AND coalesce(json_extract(b.sound_json,'$.audio'),'')<>'tts' AND b.script_id IN (SELECT value FROM json_each(?2))`;
@@ -77,7 +77,7 @@ async function list(db, owner, params) {
   const [made, heard, counts, films, drawer] = await Promise.all([
     q(db, MADE, owner, JSON.stringify(scripts)).all(),
     q(db, HEARD, owner, JSON.stringify(scripts)).all(),
-    q(db, `SELECT template_id style,COUNT(*) n FROM psychology_studio_renders WHERE owner_id=? AND status='done' AND template_id IN (${IDS}) GROUP BY template_id`, owner).all(),
+    q(db, `SELECT template_id style,COUNT(*) n FROM psychology_studio_renders WHERE removed_at=0 AND owner_id=? AND status='done' AND template_id IN (${IDS}) GROUP BY template_id`, owner).all(),
     q(db, `SELECT * FROM (SELECT b.template style,s.title,s.narration,${VISUALS} visuals,b.updated_at at,ROW_NUMBER() OVER(PARTITION BY b.template ORDER BY b.updated_at DESC) nth
       FROM psychology_studio_boards b JOIN psychology_studio_scripts s ON s.id=b.script_id WHERE s.owner_id=? AND b.template IN (${IDS})) WHERE nth<=${RECENT} ORDER BY nth`, owner).all(),
     drawerStatus(db),

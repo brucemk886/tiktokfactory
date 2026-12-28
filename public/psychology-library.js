@@ -1013,7 +1013,8 @@
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
       <div class="lb-actions"><span class="lb-meta">${when(f.createdAt)} 提交 · ${f.endedAt ? '共用' : '已用'} ${spent((f.endedAt || now) - f.createdAt)}</span>
       ${f.canRetry ? '<button type="button" class="primary-action" data-retry>重试</button>' : f.retried ? '<span class="lb-meta">已重新提交，见更新的记录</span>' : f.scriptDeleted && mood === 'failed' ? '<span class="lb-meta">文案已删除，不能重试</span>' : ''}
-      ${f.previewUrl ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
+      ${f.kind === 'film' && f.status === 'done' ? `<button type="button" class="lb-danger" data-delete-film>${f.removing ? '重试删除' : '删除成片'}</button>` : ''}
+      ${f.previewUrl && !f.removing ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
   }
 
   async function loadFilms() {
@@ -1130,6 +1131,12 @@
 
   async function onFilms(event) {
     const card = event.target.closest('[data-film]'), current = films.find((f) => f.id === card?.dataset.film);
+    if (current && event.target.closest('[data-delete-film]')) {
+      return confirmRemoval('删除成片', `<p>确定删除《${esc(current.title)}》的这条成片和出片记录？</p><small>成片文件将永久删除，无法恢复。保留原视频和文案。</small>`, async () => {
+        await api('/films/' + encodeURIComponent(current.id) + '/remove', {});
+        return '成片和出片记录已删除。';
+      });
+    }
     if (current && event.target.closest('[data-qc]')) return inspectVideo(card, current);
     if (current && event.target.closest('[data-redo],[data-revise]')) {
       const { script } = await api('/scripts/' + current.scriptId);

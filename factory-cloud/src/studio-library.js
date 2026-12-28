@@ -398,7 +398,7 @@ export async function startRenders(env, user, body) {
     check(!flaw, `《${row.title}》${flaw}`, 409);
     for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}${sound.audio ? `.${row.voice}` : ''}` });
   }
-  const { results: active } = await q(db, "SELECT script_id,template_id,ratio FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status IN ('queued','running')", user.id).all();
+  const { results: active } = await q(db, "SELECT script_id,template_id,ratio FROM psychology_studio_renders WHERE owner_id=? AND removed_at=0 AND script_id<>'' AND status IN ('queued','running')", user.id).all();
   const busy = new Set(active.map((row) => `${row.script_id} ${row.template_id} ${row.ratio}`));
   const stamp = Date.now(), statements = [], created = [], skipped = [], looks = new Map();
   for (const { row, template, ratio, asked, words, data, version } of plans) {
@@ -518,7 +518,7 @@ const DAILY = `CASE WHEN ${HIT('publishedAt')}>0 THEN ${HIT('playCount')}/max(1.
 // Cap engagement so a handful of views cannot dominate the daily audience.
 const PRIORITY = `coalesce(${DAILY},0) * (1 + min(1.0, (coalesce(${HIT('likeCount')},0) + 3*coalesce(${HIT('commentCount')},0) + 5*coalesce(${HIT('shareCount')},0))*1.0/max(1,${HIT('playCount')})))`;
 const SORTS = { priority: `${PRIORITY} DESC`, daily: `${DAILY} DESC`, found: 'f.created_at DESC', plays: `${HIT('playCount')} DESC`, likes: `${HIT('likeCount')} DESC`, comments: `${HIT('commentCount')} DESC`, shares: `${HIT('shareCount')} DESC`, published: `${HIT('publishedAt')} DESC` };
-const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.status IN (${states}))`;
+const FILMED = (states) => `EXISTS(SELECT 1 FROM psychology_studio_renders r WHERE r.script_id=s.id AND r.removed_at=0 AND r.status IN (${states}))`;
 const WAITS = "EXISTS(SELECT 1 FROM psychology_studio_board_tasks b WHERE b.script_id=s.id AND b.status IN ('waiting','writing'))";
 const FILM_STATES = { none: `NOT ${FILMED("'queued','running','done'")} AND NOT ${WAITS}`, busy: `(${FILMED("'queued','running'")} OR ${WAITS})`, done: FILMED("'done'") };
 
@@ -580,7 +580,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (get && sub === '/templates') {
     const [styles, made, hidden, disabled, looks] = await Promise.all([
       q(db, "SELECT * FROM psychology_studio_styles WHERE owner_id=? AND decision='import' ORDER BY decided_at", user.id).all(),
-      q(db, `SELECT template_id,ratio,video_asset_id,${hasCover('video_asset_id')} cover,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND status='done' GROUP BY template_id,ratio`, user.id).all(),
+      q(db, `SELECT template_id,ratio,video_asset_id,${hasCover('video_asset_id')} cover,MAX(updated_at) FROM psychology_studio_renders WHERE owner_id=? AND removed_at=0 AND script_id<>'' AND status='done' GROUP BY template_id,ratio`, user.id).all(),
       hiddenTemplates(db, user.id),
       disabledTemplates(db, user.id),
       looksOf(db, user.id),
@@ -599,7 +599,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (sheets) return json({ sheets: lookSheets(sheets[1]) });
   if (get && sub === '/scripts') return listScripts(db, user.id, url.searchParams);
   if (get && sub === '/renders') {
-    const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
+    const [{ results }, status, pc] = await Promise.all([q(db, "SELECT * FROM psychology_studio_renders WHERE owner_id=? AND removed_at=0 AND script_id<>'' AND (?='' OR script_id=?) ORDER BY created_at DESC LIMIT 100", user.id, url.searchParams.get('scriptId') || '', url.searchParams.get('scriptId') || '').all(), workerStatus(), pcWriters(db)]);
     return json({ workerStatus: status, pcWriters: pc, renders: results.map((row) => ({ ...formatRender(row), review: row.review, scriptId: row.script_id, fileUrl: row.status === 'done' && row.video_asset_id ? `/api/integrations/psychology/video-hits/videos/${row.video_asset_id}/file` : '' })) });
   }
   if (get && sub === '/films') return studioFilms(env, user, 'GET', sub, url.searchParams, formatRender, async () => { const [status, pc] = await Promise.all([workerStatus(), pcWriters(db)]); return { workerStatus: status, pcWriters: pc }; });
@@ -639,7 +639,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
       CASE WHEN s.id=old.id OR lower(trim(s.narration))=lower(trim(old.narration)) THEN 'same'
         WHEN old.remix_of=s.id THEN 'remix' ELSE 'opening' END reason,
       EXISTS(SELECT 1 FROM ops_task_facts f WHERE r.video_source_id<>'' AND f.source=r.video_source_id||':v1' AND f.state='published') published
-      FROM psychology_studio_scripts s JOIN psychology_studio_renders r ON r.owner_id=s.owner_id
+      FROM psychology_studio_scripts s JOIN psychology_studio_renders r ON r.owner_id=s.owner_id AND r.removed_at=0
       JOIN psychology_studio_scripts old ON old.id=r.script_id AND old.owner_id=s.owner_id
       WHERE s.owner_id=? AND s.id IN (SELECT value FROM json_each(?)) AND r.status IN ('done','queued','running')
       AND (s.id=old.id OR old.remix_of=s.id OR (s.narration<>'' AND lower(trim(s.narration))=lower(trim(old.narration)))
@@ -655,7 +655,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (method === 'POST' && sub === '/review') {
     const allowed = ['pending','approved','rejected'];
     check(allowed.includes(body.review) && allowed.includes(body.previous) && typeof body.id === 'string');
-    const row = await q(db, `UPDATE psychology_studio_renders SET review=? WHERE id=? AND owner_id=? AND status='done'
+    const row = await q(db, `UPDATE psychology_studio_renders SET review=? WHERE id=? AND owner_id=? AND removed_at=0 AND status='done'
       AND script_id<>'' AND review=? RETURNING id`, body.review, body.id, user.id, body.previous).first();
     check(row, '记录已变化，请刷新后重试', 409);
     return json({ ok: true });

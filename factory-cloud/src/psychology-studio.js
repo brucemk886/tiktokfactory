@@ -677,7 +677,7 @@ function formatRenderRow(row) {
 async function listRenders(db, ownerId) {
   try {
     const res = await db
-      .prepare('SELECT * FROM psychology_studio_renders WHERE owner_id = ? ORDER BY created_at DESC LIMIT 80')
+      .prepare('SELECT * FROM psychology_studio_renders WHERE removed_at=0 AND owner_id = ? ORDER BY created_at DESC LIMIT 80')
       .bind(ownerId)
       .all();
     return (res.results || []).map(formatRenderRow);

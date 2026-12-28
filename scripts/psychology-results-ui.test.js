@@ -60,6 +60,10 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   await has('审核已更新');
   await page.click('[data-tab=approved]');
   await has('撤销审核');
+  await page.click('[data-delete-film]');
+  await has('成片文件将永久删除');
+  await page.click('dialog [data-close]');
+  await page.waitForSelector('dialog',{hidden:true});
   await studio('scripts');
   await page.click('[data-tab=priority]');
   await has('按日均播放和互动加权排序');
