@@ -8,12 +8,15 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import threading
 import urllib.error
 import urllib.request
-
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 ROOT = Path(r"H:\VideoFactory")
+# One manifest uses one Symphony account. Measured on 2026-12-26: 3 at once did not slow each image.
+PARALLEL = 3
 RATIOS = {"16:9":16/9, "9:16":9/16, "1:1":1}
 FAILURES = ("verification", "not_free", "timeout", "unavailable", "failed")
 INSTRUCTIONS = r"""
@@ -65,6 +68,43 @@ def image_path(root, name):
     return path
 
 
+def save_image(root, task, row, path, reason, fetch):
+    from PIL import Image
+    payload = dict(task=task, file=path.name, prompt=row["prompt"], ratio=row["ratio"],
+                   transparent=row.get("transparent",False), reason=reason)
+    if row.get("reference"):
+        ref = image_path(root,row["reference"])
+        if ref.stat().st_size > 3*1024*1024:
+            raise ValueError("Reference exceeds 3 MB")
+        payload["reference"] = base64.b64encode(ref.read_bytes()).decode()
+    if path.exists():
+        raise ValueError("Another worker wrote the image; recheck manifest")
+    data = fetch(payload)
+    if data is None:
+        return False
+    if reason == "auto":
+        try:
+            with Image.open(io.BytesIO(data)) as preview:
+                validate(preview,row)
+        except (ValueError,OSError):
+            data = fetch(dict(payload,reason="invalid_image"))
+            if data is None:
+                return False
+    with Image.open(io.BytesIO(data)) as img:
+        validate(img,row)
+        with tempfile.NamedTemporaryFile(dir=root,delete=False) as tmp:
+            temp = Path(tmp.name)
+        try:
+            img.save(temp,format="PNG")
+            if os.name == "nt":
+                os.rename(temp,path)  # Windows refuses replacement.
+            else:
+                os.link(temp,path)
+        finally:
+            temp.unlink(missing_ok=True)
+    return True
+
+
 def run(manifest, reason=None, fetch=request_image):
     from PIL import Image
     root = manifest.resolve().parent
@@ -90,44 +130,34 @@ def run(manifest, reason=None, fetch=request_image):
         reason = "auto"
     if reason not in (*FAILURES, "auto"):
         raise ValueError("Invalid reason")
-    for row,path in jobs:
-        payload = dict(task=task, file=path.name, prompt=row["prompt"], ratio=row["ratio"],
-                       transparent=row.get("transparent",False), reason=reason)
-        if row.get("reference"):
-            ref = image_path(root,row["reference"])
-            if ref.stat().st_size > 3*1024*1024:
-                raise ValueError("Reference exceeds 3 MB")
-            payload["reference"] = base64.b64encode(ref.read_bytes()).decode()
-        if path.exists():
-            raise ValueError("Another worker wrote the image; recheck manifest")
+    stop = threading.Event()
+
+    def produce(job):
+        """Return True once saved, False when still queued in Gemini Batch or never sent."""
+        row, path = job
+        if stop.is_set():
+            return False
         try:
-            data = fetch(payload)
-            if data is None:
-                continue
-            if reason == "auto":
-                try:
-                    with Image.open(io.BytesIO(data)) as preview:
-                        validate(preview,row)
-                except (ValueError,OSError):
-                    data = fetch(dict(payload,reason="invalid_image"))
-                    if data is None:
-                        continue
-        except urllib.error.HTTPError as error:
-            return {"stage":"paused","status":error.code,"missing":missing,
-                    "error":{403:"检查 Symphony 登录、启用状态和复刻权限",409:"请检查任务或已有请求",422:"请检查素材要求和 Gemini 回退设置",429:"今日次数已用完"}.get(error.code,"补图失败，请检查后台")}
-        with Image.open(io.BytesIO(data)) as img:
-            validate(img,row)
-            with tempfile.NamedTemporaryFile(dir=root,delete=False) as tmp:
-                temp = Path(tmp.name)
+            return save_image(root, task, row, path, reason, fetch)
+        except BaseException:
+            # Let requests already in flight finish and save, but send no more.
+            stop.set()
+            raise
+
+    failure = None
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        futures = {pool.submit(produce,job): job[1].name for job in jobs}
+        for future in as_completed(futures):
             try:
-                img.save(temp,format="PNG")
-                if os.name == "nt":
-                    os.rename(temp,path)  # Windows refuses replacement.
-                else:
-                    os.link(temp,path)
-            finally:
-                temp.unlink(missing_ok=True)
-        missing.remove(path.name)
+                if future.result():
+                    missing.remove(futures[future])
+            except Exception as error:
+                failure = failure or error
+    if isinstance(failure, urllib.error.HTTPError):
+        return {"stage":"paused","status":failure.code,"missing":missing,
+                "error":{403:"检查 Symphony 登录、启用状态和复刻权限",409:"请检查任务或已有请求",422:"请检查素材要求和 Gemini 回退设置",429:"今日次数已用完"}.get(failure.code,"补图失败，请检查后台")}
+    if failure:
+        raise failure
     return {"stage":"batch" if missing else "ready","missing":missing}
 
 

@@ -74,7 +74,7 @@ export function symphonyClient(env, {cookie, deviceId}) {
           do {
             const result=await singleOutput(api,remote);
             if(result.urls.length===1) return await download(send,result.urls[0]);
-            await new Promise(resolve=>setTimeout(resolve,4000));
+            await new Promise(resolve=>setTimeout(resolve,2000));
           } while(Date.now()<until);
           requireResult(false,'画布尚未返回结果，请稍后继续查询',false);
         } catch(error) {
