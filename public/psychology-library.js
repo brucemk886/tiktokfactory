@@ -1013,7 +1013,7 @@
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
       <div class="lb-actions"><span class="lb-meta">${when(f.createdAt)} 提交 · ${f.endedAt ? '共用' : '已用'} ${spent((f.endedAt || now) - f.createdAt)}</span>
       ${f.canRetry ? '<button type="button" class="primary-action" data-retry>重试</button>' : f.retried ? '<span class="lb-meta">已重新提交，见更新的记录</span>' : f.scriptDeleted && mood === 'failed' ? '<span class="lb-meta">文案已删除，不能重试</span>' : ''}
-      ${f.previewUrl ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : '去发布'}</a>` : ''}` : ''}</div></div></article>`;
+      ${f.previewUrl ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
   }
 
   async function loadFilms() {
@@ -1101,6 +1101,33 @@
     }
   }
 
+  async function networks() {
+    async function call(body) {
+      const r = await fetch('/api/shorts',body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {});
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || '读取失败');
+      return data;
+    }
+    const data = await call();
+    const labels = {queued:'已排期',sending:'处理中',processing:'转码中',ready:'待发布',publishing:'发布中',published:'已发布',failed:'失败',unknown:'需核对'};
+    const dlg = dialog('多平台发布', `<p>已审核的竖版成片 → 去发布 → 选择 TikTok 账号和同步平台。各平台独立执行。</p>
+      <div class="lb-actions"><a href="/psychology-publish">TikTok 发布记录</a><a href="/youtube">连接 YouTube</a><a href="/youtube-records">YouTube 发布记录</a></div>
+      <h3>Instagram Reels</h3>
+      ${query.get('instagram') === 'failed' ? '<p class="lb-note">未完成授权，请检查应用设置后重试。</p>' : ''}
+      ${data.configured ? '<button type="button" data-connect>连接 Instagram 专业账号</button>' : '<p class="lb-note">尚未配置 Meta 应用。配置后可连接 Instagram 创作者或企业账号。</p>'}
+      ${data.accounts.map((a) => `<div class="lb-actions"><strong>@${esc(a.username)}</strong> 授权${a.expires<Date.now()?'已过期':'至 '+when(a.expires)} <button type="button" data-disconnect="${esc(a.account)}">断开</button></div>`).join('')}
+      <h3>最近的 Reels 任务</h3>${data.jobs.map((j)=>`<p>${esc(j.title)} · @${esc(j.username)} · ${when(j.publish_at)} · <strong>${esc(labels[j.state])}</strong> ${esc(j.note)}</p>`).join('') || '<small>暂无任务</small>'}`, '完成', async()=> '');
+    dlg.addEventListener('click',async e=>{
+      const account=e.target.dataset.disconnect;
+      try {
+        if (e.target.hasAttribute('data-connect')) location.assign((await call({action:'connect'})).url);
+        if (account && confirm('断开将移除本账号授权、未发布的 Reels 任务及本地记录。已经提交到平台的内容不受影响。继续吗？')) {
+          await call({action:'disconnect',account}); dlg.close(); await networks();
+        }
+      } catch(error) { $('.wf-note',dlg).textContent=error.message; }
+    });
+  }
+
   async function onFilms(event) {
     const card = event.target.closest('[data-film]'), current = films.find((f) => f.id === card?.dataset.film);
     if (current && event.target.closest('[data-qc]')) return inspectVideo(card, current);
@@ -1185,7 +1212,9 @@
     });
   }
   if (view === 'films') {
-    actions.innerHTML = '<button type="button" class="primary-action" data-order>去选文案出片</button>';
+    actions.innerHTML = '<button type="button" data-networks>多平台发布</button><button type="button" class="primary-action" data-order>去选文案出片</button>';
+    $('[data-networks]').onclick = () => networks().catch((error) => say(error.message,true));
+    if (query.has('instagram') || query.has('networks')) $('[data-networks]').click();
     $('[data-order]').onclick = () => { location.href = '/psychology-studio-scripts'; };
     tools.innerHTML = '<p id="lbOverview" class="lb-meta"></p>' + tabs('出片状态', STATES.map(([id, name]) => [id, `${name}<span class="lb-total" data-count="${id}"></span>`]), state);
     tools.addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) showFilms({ state: tab.dataset.tab }); });

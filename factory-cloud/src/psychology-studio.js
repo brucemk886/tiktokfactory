@@ -664,7 +664,7 @@ function formatRenderRow(row) {
     importSource,
     previewUrl: ready ? `/api/psychology-video-hits/ready/media/${encodeURIComponent(row.video_asset_id)}/file` : '',
     publishLinks: ready ? {
-      tiktokNormal: sourceId ? `/psychology-publish?create=normal&readySource=${encodeURIComponent(sourceId)}&readyVersion=1&readyRevision=1&readyType=video&trackId=${encodeURIComponent(importSource)}` : '/psychology-publish?create=normal',
+      tiktokNormal: sourceId ? `/psychology-publish?create=normal&studioShort=${row.ratio === '9:16' && row.review === 'approved' ? '1' : '0'}&readySource=${encodeURIComponent(sourceId)}&readyVersion=1&readyRevision=1&readyType=video&trackId=${encodeURIComponent(importSource)}` : '/psychology-publish?create=normal',
       tiktokOne: sourceId ? `/tiktok-one?readySource=${encodeURIComponent(sourceId)}&readyVersion=1&readyRevision=1&readyType=video` : '/tiktok-one',
       youtube: `/youtube?asset=${encodeURIComponent(row.video_asset_id)}`,
       materialLibrary: `/psychology-video-hits?importSource=${encodeURIComponent(importSource)}`,

@@ -1,5 +1,7 @@
 # Current State
 
+- Approved vertical studio videos can add Reels and YouTube to a single official TikTok schedule. Instagram requires Meta app setup before use. See docs/handoffs/2026-12-26-studio-shorts.md.
+
 - Library lists show covers that the main PC cuts, and load no videos. See docs/handoffs/2026-12-26-page-speed.md.
 - Studio orders support owner presets and duplicate warnings. Review completed films under 出片记录 before opening the studio publish links. See docs/handoffs/2026-12-26-studio-review.md.
 

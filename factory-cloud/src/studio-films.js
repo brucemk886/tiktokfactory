@@ -40,7 +40,7 @@ function format(row, { tasks, remixes, jobs, scripts, newer }, formatRender) {
     else steps.push(step(over ? '出片' : '排队', row.queued_at, over ? row.updated_at : 0));
   }
   const failed = ['failed', 'cancelled'].includes(row.status), retried = failed && newer(row);
-  const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, status: row.status }) : {};
+  const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, ratio: JSON.parse(row.ratios)[0], status: row.status }) : {};
   return {
     review: row.review, publication: row.publication, id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
     status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '', sourceCover: coverUrl(script?.media, script?.cover), sourceLink: script?.source_link || '', coverUrl: coverUrl(row.video_asset_id, row.cover),
