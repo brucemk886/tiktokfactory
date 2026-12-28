@@ -57,6 +57,7 @@ function renderSources(){
   $('#photoOptions').hidden=state.mediaType!=='photo'||hitPhotos();
   if(hitPhotos()){$('#count').readOnly=true;$('#count').value=photoPicker.refs().length;}else if(fixedHitVideo()){$('#count').readOnly=true;$('#count').value=1;}else if($('#count').readOnly){$('#count').readOnly=false;$('#count').value=3;}
   $('#selection').closest('label').hidden=hitPhotos()||fixedHitVideo();$('#query').closest('label').hidden=hitPhotos()||fixedHitVideo();
+  if ($('#crossPost')) $('#crossPost').hidden=!fixedHitVideo();
   $('#readyFixedVideo').hidden=!fixedHitVideo();$('#readyFixedVideo').innerHTML=fixedHitVideo()?'<div class="ready-fixed-card"><video class="ready-fixed-video" controls playsinline preload="metadata" src="'+esc(state.readyVideo.previewUrl)+'"></video><div class="ready-fixed-meta"><span class="ready-fixed-kicker">已选择待发布视频</span><strong>'+esc(state.readyVideo.title)+'</strong><p>'+esc(state.readyVideo.caption)+'</p><a href="/psychology-video-hits">返回选择其他素材 →</a></div></div>':'';
   $('#photoOptions summary small').textContent='20套样式';$('#styleMode').closest('label').hidden=hitPhotos();$('#styleId').closest('label').hidden=hitPhotos();
   $('#template').disabled=hits||picker.active;
@@ -343,7 +344,8 @@ $('#batchForm').addEventListener('submit',async event=>{
   const hitVideoImportSource=sourceType()==='video-hits'&&!hitPhotos()&&!fixedHitVideo()?String($('#hitVideoImportSource')?.value||'').trim().toLowerCase():'';
   const body=state.submittedInput||{...(photoReceivers.enabled()?{mentionReceiver:true}:{}),...(hitVideoImportSource?{importSource:hitVideoImportSource}:{}),...(state.minFollowers?{minFollowers:state.minFollowers}:{}),...(tiktokOne?{tiktokOne}:{}),styleMode:$('#styleMode').value,styleId:$('#styleId').value,...(sourceType()==='video-hits'?{isAiGenerated:hitPhotos()?$('#hitPhotoAi').checked:$('#hitVideoAi').checked,...(hitPhotos()?{photoVersions:photoPicker.refs()}:fixedHitVideo()?{videoVersions:[state.readyVideo.ref]}:{} )}:{}),allowPeerReuse:sourceType()!=='video-hits'&&$('#allowPeerReuse').value==='yes',requestId:state.requestId,name:$('#batchName').value,mediaType:state.mediaType,template:sourceType()==='video-hits'?(hitPhotos()?'selected-photo':'selected-video'):$('#template').value,sourceType:sourceType(),...(sourceType()==='copy-library'?{libraryMediaType:$('#libraryMediaType').value}:{}),onlyUnused:sourceType()==='topic-bank'&&$('#onlyUnused').checked,count,connectionIds:ids,selection:$('#selection').value,query:$('#query').value,scheduleAt:Math.floor(parsePublishInput($('#scheduleAt').value)/1000),intervalMinutes:Number($('#intervalMinutes').value),rewriteCopy:state.mediaType==='photo'&&$('#rewriteCopy')?.checked===true,musicIds:state.mediaType==='photo'?musicPool():[]};
   if(hitPhotos()&&!confirm('确认发布所选 '+body.count+' 条二创图文？将按图片顺序直接发布，使用已保存文案，并按已选账号轮流分配。'+(body.mentionReceiver?'每条随机 @ 一个其他承接账号并追加引导文案。':'')+'每个二创版本只提交一次。'))return;
-  if(body.sourceType==='video-hits'&&body.mediaType==='video'&&!confirm((body.videoVersions?'确认发布已选的 '+body.count+' 条二创成片？':'确认从视频爆款抽取 '+body.count+' 条二创成片并发布？')+'\n将使用已保存的二创文案，按已选账号分配。'+(body.mentionReceiver?'每条随机 @ 一个其他承接账号并追加引导文案。':'')+'每个二创只提交一次。'))return;
+  if(!syncShorts(body))return;
+  if(!body.shorts&&body.sourceType==='video-hits'&&body.mediaType==='video'&&!confirm((body.videoVersions?'确认发布已选的 '+body.count+' 条二创成片？':'确认从视频爆款抽取 '+body.count+' 条二创成片并发布？')+'\n将使用已保存的二创文案，按已选账号分配。'+(body.mentionReceiver?'每条随机 @ 一个其他承接账号并追加引导文案。':'')+'每个二创只提交一次。'))return;
   state.submittedInput=body;state.busy=true;$('#closeCreateBatch').disabled=true;
   const controls=[...$('#batchForm').querySelectorAll('input,select,textarea,button')];controls.forEach(n=>n.disabled=true);
   message(body.tiktokOne?'正在检查账号并申请加入项目，随后创建任务…':hitPhotos()?'正在核对二创图片并创建图文发布任务…':'正在抽取选题并创建自动发布任务…');
@@ -478,9 +480,45 @@ async function applyReadySelection(){
    if(mediaType==='photo')photoPicker.preselect(row);else state.readyVideo=row;
    document.querySelectorAll('[data-media]').forEach(b=>{const on=b.dataset.media===mediaType;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
    renderTemplates();summary();
+   if (mediaType==='video' && p.get('studioShort')==='1' && creationMode==='normal') await mountShorts(row);
   }
   message('已带入「'+row.title+'」。请选择账号与发布时间后提交任务。');
  }catch(e){state.readyError=e.message;message(e.message,true);}finally{state.readyLoading=false;}
+}
+async function mountShorts(row){
+ const box=document.createElement('section');
+ box.id='crossPost';box.className='wide hit-source-note';
+ $('#readyFixedVideo').after(box);
+ let data;
+ try{data=await api('/api/shorts');}catch{box.textContent='无法读取同步账号，仍可单独发布到 TikTok。';return;}
+ const targets=(list,key,title)=>'<option value="">不同步</option>'+list.map(a=>'<option value="'+esc(a[key])+'">'+esc(a[title])+'</option>').join('');
+ box.innerHTML=`<div class="section-title"><h3>同步发布短视频</h3><a href="/psychology-studio-films?networks=1" target="_blank" rel="noopener">管理账号与记录 ↗</a></div>
+ <p class="field-hint">默认只发布到 TikTok。选中的平台共用下方发布时间，按平台独立执行，实际公开时间可能不同。</p>
+ <label>Instagram Reels<select id="crossIg">${targets(data.configured?data.accounts.filter(a=>a.expires>Date.now()):[],'account','username')}</select></label>
+ <p class="field-hint">${!data.configured?'尚未配置 Meta 应用':!data.accounts.length?'请先连接 Instagram 专业账号':''}</p>
+ <div id="igFields" hidden><label>Reels 文案<textarea id="crossCaption" maxlength="2200">${esc(row.caption||'')}</textarea></label></div>
+ <label>YouTube Shorts<select id="crossYt">${targets(data.channels,'channel','title')}</select></label>
+ ${!data.channels.length?'<p class="field-hint">请先授权 YouTube 频道，或检查 YouTube 权限。</p>':''}
+ <div id="ytFields" hidden>
+ <label>视频标题<input id="crossTitle" maxlength="100" value="${esc(row.title||'')}"></label>
+ <label>描述<textarea id="crossDescription">${esc(row.caption||'')}</textarea></label>
+ <label>儿童定向内容<select id="crossKids"><option value="">请选择</option><option value="yes">是</option><option value="no">否</option></select></label>
+ <label>逼真的篡改或合成内容<select id="crossSynthetic"><option value="">请选择</option><option value="yes">是</option><option value="no">否</option></select></label></div>`;
+ const sync=()=>{resetAccountInput();$('#igFields').hidden=!$('#crossIg').value;$('#ytFields').hidden=!$('#crossYt').value;};
+ box.addEventListener('change',sync);box.addEventListener('input',resetAccountInput);
+}
+function syncShorts(body){
+ if(!fixedHitVideo() || !$('#crossIg') || !body.videoVersions)return true;
+ const instagram=$('#crossIg').value,youtube=$('#crossYt').value;
+ if(!instagram&&!youtube)return true;
+ if(youtube&&(!$('#crossKids').value||!$('#crossSynthetic').value||!$('#crossTitle').value.trim())){
+   message('请填写 YouTube 标题并确认受众和合成内容声明。',true);return false;
+ }
+ const names=['TikTok',instagram&&'Instagram @'+$('#crossIg').selectedOptions[0].textContent,youtube&&'YouTube '+$('#crossYt').selectedOptions[0].textContent].filter(Boolean);
+ if(!confirm('确认将此成片排期公开发布到 '+names.join('、')+'？各平台独立执行，取消其中一个不会取消其他平台。'))return false;
+ body.shorts={approved:true,...(instagram?{instagram,caption:$('#crossCaption').value}:{}),
+   ...(youtube?{youtube,title:$('#crossTitle').value,description:$('#crossDescription').value,kids:$('#crossKids').value==='yes',synthetic:$('#crossSynthetic').value==='yes'}:{})};
+ return true;
 }
 const creationMode=new URLSearchParams(globalThis.location.search).get('create')||(isStandaloneOnePath?'one':null);
 if(creationMode)setInterval(()=>{if(!document.hidden)updateScheduleHint();},30000);

@@ -62,6 +62,7 @@ export function hitPublishStatements(db,hit,id,stamp){
 export async function commitVideoBatch(env,user,config,batchId,entries,accounts,internal={}){
  await ensurePsychologyOneMembers(env,user,config,accounts);
  const db=env.DB,stamp=Date.now(),statements=[...readyScheduleStatements(db,internal,batchId,entries.map(e=>e.connectionId),stamp),...(entries.some(entry=>entry.photoReceiver)?[photoReceiverGuard(db,user,{revision:entries.find(entry=>entry.photoReceiver).photoReceiver.settingsRevision})]:[]),db.prepare('INSERT INTO psychology_publish_batches(id,created_by,config_json,created_at) VALUES(?,?,?,?)').bind(batchId,user.username,JSON.stringify(config),stamp)];
+ if(config.shorts)statements.push(...await (await import('./shorts.js')).crossPosts(env,user,config,batchId,entries));
  for(let i=0;i<entries.length;i+=20)statements.push(db.prepare('INSERT INTO psychology_publish_groups(id,batch_id,ordinal,expected_count) VALUES(?,?,?,?)').bind(batchId+'-group-'+Math.floor(i/20),batchId,Math.floor(i/20),Math.min(20,entries.length-i)));
  entries.forEach((entry,index)=>{
   const id=batchId+'-'+String(index).padStart(3,'0'),groupId=batchId+'-group-'+Math.floor(index/20),hit=entry.hit,asset=hit?hit.asset:entry.asset,account=accounts.find(a=>String(a.connectionId||a.id)===entry.connectionId)||{};

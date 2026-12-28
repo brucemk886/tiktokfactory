@@ -28,6 +28,8 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/api/psychology-video-hits/photo-library'){
   const p=Number(url.searchParams.get('page')||1);data={page:p,pageSize:12,total:13,hasMore:p===1,items:(p===1?[1,2,3]:[4]).map(i=>({ref:{sourceId:'vh-'+String(i).repeat(32),version:1,revision:3},title:'Signs of a healthy connection '+i,name:'版本 1',caption:'Saved photo caption '+i+' #psychology',frameCount:i===3?16:12,eligible:i!==3,reason:i===3?'每条图文需要 1–15 张二创图片，请调整版本后再发布。':'',frames:Array.from({length:12},(_,n)=>({index:n+1,previewUrl:'/photo-qa.svg?n='+n}))}))};
  }
+ else if(url.pathname==='/api/shorts')data={configured:true,accounts:[{username:'test',account:'123',expires:Date.now()+900000}],channels:[{channel:'channel',title:'Test channel'}]};
+ else if(url.pathname==='/api/psychology-video-hits/ready')data={canPublish:true,items:[{ref:{sourceId:'vh-'+ '1'.repeat(32),version:1,revision:1},title:'Studio clip',caption:'Test caption',previewUrl:'/clip.mp4'}]};
  else if(url.pathname==='/api/auth/me')data={user:{username:'QA',role:'admin',sidebarModules:SIDEBAR_MODULES.map(m=>m.id)},sidebarModules:SIDEBAR_MODULES};
  else if(url.pathname==='/api/psychology-auto-publish')data={batches:[],pagination:{page:1,total:0}};
  else if(url.pathname==='/api/psychology-auto-publish/options')data={templates:AUTO_TEMPLATES,canUseTopics:true,canUseVideoHits:true,topicCounts:{},counts:{}};
@@ -52,10 +54,24 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:process.env.SHORTS_ONLY?['--no-sandbox']:[]});
 try{
  const page=await browser.newPage();await page.emulateTimezone('Asia/Taipei');const clickPhoto=async selector=>{await page.$eval(selector,n=>n.scrollIntoView({block:'center'}));await page.click(selector);};let approve=false,dialogCount=0;page.on('dialog',d=>{dialogCount++;return approve?d.accept():d.dismiss();});page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width:1440,height:1050});
  await page.setRequestInterception(true);page.on('request',r=>new URL(r.url()).hostname==='127.0.0.1'?r.continue():r.abort());
+ await page.goto('http://127.0.0.1:'+server.address().port+'/psychology-publish?create=normal&studioShort=1&readyType=video&readySource=vh-'+ '1'.repeat(32),{waitUntil:'networkidle0'});
+ await page.waitForSelector('#crossIg',{visible:true,timeout:5000});
+ assert.equal(await page.$eval('#crossIg',n=>n.value),'');
+ await page.select('#crossIg','123');await page.select('#crossYt','channel');
+ await page.select('#crossKids','no');await page.select('#crossSynthetic','yes');
+ await page.click('#accounts input[value="a"]');
+ approve=true;await page.click('#submitBatch');
+ await page.waitForFunction(()=>!location.search.includes('create='),{timeout:5000});
+ const submittedShort=calls.find(c=>c.path==='/api/psychology-auto-publish'&&c.method==='POST');
+ assert.deepEqual(submittedShort.body.shorts,{approved:true,instagram:'123',caption:'Test caption',youtube:'channel',title:'Studio clip',description:'Test caption',kids:false,synthetic:true});
+ assert.deepEqual(errors,[]);
+ approve=false;dialogCount=0;calls.length=0;
+ if(process.env.SHORTS_ONLY)console.log('Desktop cross-post passed');
+ else {
  await page.goto('http://127.0.0.1:'+server.address().port+'/psychology-publish',{waitUntil:'networkidle0'});await Promise.all([page.waitForNavigation({waitUntil:'networkidle0'}),page.click('#newOneBatch')]);
  assert.match(page.url(),/create=one/);assert.equal(await page.$eval('#createBatchDialog',n=>n.tagName),'SECTION');
  await page.waitForSelector('[data-pick]');
@@ -215,4 +231,5 @@ try{
  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await page.waitForFunction(()=>document.querySelector('#badCover').poster.startsWith('blob:'));
  assert.equal(calls.filter(c=>c.method==='POST').length,writesBeforeCoverQA,'cover loading never submits publication');
  assert.deepEqual(errors,[]);console.log('PASS saved photo albums: ordered preview, page-select/clear, cross-page preservation, over-limit disabled, desktop/mobile, confirmation payload and real PNG conversion; decoded cover before playback and cached selection reuse; visible account checkboxes, select-all/clear and scoped bulk joins; first-account failure continues to next success; cancellation, retry and project isolation, no publish on join, plus video preview, direct randomized balanced publishing and frozen retries on desktop/mobile; no real publishing APIs.');
+}
 }catch(error){console.error('Page errors:',errors);const pages=await browser.pages();const p=pages.at(-1);if(process.env.PSYCHOLOGY_SELECTED_CAPTURE_DIR)await p.screenshot({path:path.join(process.env.PSYCHOLOGY_SELECTED_CAPTURE_DIR,'failure.png')});console.error(await p.evaluate(()=>({message:document.querySelector('#message')?.textContent,invalid:[...document.querySelectorAll(':invalid')].map(n=>({id:n.id,disabled:n.disabled,value:n.value,reason:n.validationMessage})),submit:document.querySelector('#submitBatch')?.outerHTML,status:document.querySelector('#hitPhotoStatus')?.textContent,photos:document.querySelector('#hitPhotoCards')?.innerHTML,photoPage:document.querySelector('#hitPhotoPage')?.textContent,button:document.querySelector('#hitPhotoSelectAll')?.outerHTML,picks:[...document.querySelectorAll('[data-pick]')].map(n=>({checked:n.checked,disabled:n.disabled})),mapping:document.querySelector('#videoMapping')?.innerHTML})));throw error;}finally{await browser.close();await new Promise(r=>server.close(r));if(path.dirname(tmp)!==os.tmpdir()||!path.basename(tmp).startsWith('psy-selection-'))throw new Error('Unexpected temporary path');fs.rmSync(tmp,{recursive:true,force:true});}

@@ -97,11 +97,13 @@ export default {
         return await handleSignalDeskIntegration(request, env, url);
       }
 
+      if (url.pathname.startsWith('/api/shorts/file/')) return await (await import('./shorts.js')).reelFile(request,env);
       if (url.pathname.startsWith("/api/")) {
         const session = await getSession(request, env.DB);
         if (!session && !url.pathname.startsWith("/api/worker/") && !projectImageRead(request, url)) {
           return errorJson("请先登录。", 401);
         }
+        if(['/api/shorts','/api/shorts/callback'].includes(url.pathname))return await (await import('./shorts.js')).shorts(request,env,session.user);
         if(url.pathname==='/api/youtube'||url.pathname.startsWith('/api/youtube/'))return await (await import('./youtube.js')).youtube(request,env,session.user,ctx);
         if(url.pathname==='/api/ai-studio')return await (await import('./ai-studio.js')).studio(request,env,session.user,ctx);
         if(url.pathname==='/api/ai-video')return await (await import('./ai-video.js')).manage(request,env,session.user,ctx);
@@ -159,7 +161,8 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    if(controller.cron==='* * * * *'){ctx.waitUntil(import('./youtube.js').then(m=>m.tickYoutube(env)));
+    if(controller.cron==='* * * * *'){ctx.waitUntil(import('./shorts.js').then(m=>m.tickReels(env)));
+      ctx.waitUntil(import('./youtube.js').then(m=>m.tickYoutube(env)));
       ctx.waitUntil(runScheduledSteps(controller.cron,[['ai-video',async()=> (await import('./ai-video.js')).tick(env)],['ai-images',async()=> (await import('./ai-studio.js')).tickImages(env)]]));
       await runScheduledSteps(controller.cron,[['imported-photos',async()=> (await import('./psychology-imported-photos.js')).dispatchImportedPhotos(env)],['psychology-operating-check',async()=> (await import('./psychology-production-checks.js')).runProductionCheck(env)],['adaptive-generation',async()=> (await import('./psychology-adaptive-production.js')).dispatchAdaptiveProduction(env)],['cloud-photos',async()=> (await import('./psychology-cloud-queue.js')).dispatchCloudPhotos(env)],['psychology-comments',()=>runScheduledComments(env)],['psychology-auto-replies',()=>dispatchAutoReplies(env)],['psychology-copy-library',()=>dispatchCopyExtractions(env)],['ops-report-facts',async()=> (await import('./psychology-report-facts.js')).backfillReportFacts(env)],['photo-factory',async()=> (await import('./photo-factory-execution.js')).tickPhotoFactory(env)]]);await runPendingAutopilotFill(env);return;}
     if(controller.cron==='*/5 * * * *'){

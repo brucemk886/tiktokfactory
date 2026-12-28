@@ -86,3 +86,72 @@ test('Studio render links resolve the exact TikTok material and prefill only its
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM yt_uploads').get().n, 0);
   assert.deepEqual(requests, []);
 });
+
+import { shorts, tickReels, reelFile } from './shorts.js';
+import { input } from './psychology-cloud-test-fixture.js';
+import { handlePsychologyAutoPublish } from './psychology-auto-publish.js';
+
+test('approved vertical film creates all three tasks once and Reels uses an expiring single-file URL', async t => {
+  const {env,sqlite,render,requests} = await sample(t);
+  Object.assign(env,{INSTAGRAM_APP_ID:'mock',INSTAGRAM_APP_SECRET:'test',IMAGE_KEY_MASTER:Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
+    YOUTUBE_CLIENT_ID:'mock',YOUTUBE_CLIENT_SECRET:'test'});
+  const headers = {origin,'content-type':'application/json'};
+  const call = (b,u=user)=>shorts(new Request(origin+'/api/shorts',b?{method:'POST',headers,body:JSON.stringify(b)}:{}),env,u);
+  await assert.rejects(call(null,{...user,role:'user'}),{statusCode:403});
+  const auth = await (await call({action:'connect'})).json();
+  const state = new URL(auth.url).searchParams.get('state');
+  const previous = globalThis.fetch;
+  let download, published=0;
+  t.mock.method(globalThis,'fetch',async (address,opts)=>{
+    const u = new URL(address);
+    if(!u.hostname.endsWith('.instagram.com')) return previous(address,opts);
+    if(u.pathname.endsWith('access_token'))return Response.json({access_token:'private-test',expires_in:5000000});
+    if(u.pathname.endsWith('/me'))return Response.json({username:'tester',user_id:'123'});
+    assert.equal(opts.headers.Authorization,'Bearer private-test');
+    if(u.pathname.endsWith('/media')){download=opts.body.get('video_url');return Response.json({id:'456'});}
+    if(u.pathname.endsWith('/456'))return Response.json({status_code:'FINISHED'});
+    if(u.pathname.endsWith('/media_publish')){published++;if(published>1)throw Error('lost response');return Response.json({id:'789'});}
+    throw Error('unexpected request');
+  });
+  const callback = () => shorts(new Request(origin+'/api/shorts/callback?code=mock&state='+state),env,user);
+  assert.match((await callback()).headers.get('location'),/connected/);
+  assert.match((await callback()).headers.get('location'),/failed/);
+  assert.doesNotMatch(await (await call()).text(),/private-test|cipher/);
+  sqlite.prepare("INSERT INTO yt_channels(owner,channel,title,cipher,iv) VALUES('admin','channel','Title','x','y')").run();
+  sqlite.exec("UPDATE psychology_studio_renders SET duration_sec=25,ratio='9:16'");
+  const body = input({sourceType:'video-hits',template:'selected-video',count:1,connectionIds:['a'],isAiGenerated:true,
+    videoVersions:[{sourceId:render.videoSourceId,version:1,revision:1}],
+    shorts:{approved:true,instagram:'123',caption:'Test',youtube:'channel',title:'Short',description:'Description',kids:false,synthetic:true}});
+  const url = new URL(origin+'/api/psychology-auto-publish');
+  const submit = ()=>handlePsychologyAutoPublish(new Request(url,{method:'POST',headers,body:JSON.stringify(body)}),env,url,{user});
+  await assert.rejects(submit(),/审核/);
+  sqlite.exec("UPDATE psychology_studio_renders SET review='approved'");
+  body.shorts.youtube='other';
+  await assert.rejects(submit(),/频道/);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM psychology_publish_items').get().n,0);
+  body.shorts.youtube='channel';
+  assert.equal((await submit()).status,202);
+  assert.equal((await (await submit()).json()).duplicate,true);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM psychology_publish_items').get().n,1);
+  assert.equal(sqlite.prepare('SELECT publish_at FROM yt_uploads').get().publish_at,body.scheduleAt*1000);
+  assert.equal(sqlite.prepare('SELECT publish_at FROM ig_reels').get().publish_at,body.scheduleAt*1000);
+  await tickReels(env);assert.equal(download,undefined);
+  sqlite.exec('UPDATE ig_reels SET publish_at=1');
+  await tickReels(env);
+  assert.ok(download);
+  const head=()=>reelFile(new Request(download,{method:'HEAD'}),env);
+  assert.equal((await head()).status,200);
+  sqlite.exec('UPDATE ig_reels SET updated=1');
+  await tickReels(env);await tickReels(env);
+  assert.equal(published,1);
+  assert.equal((await head()).status,404);
+  assert.equal((await (await call()).json()).jobs[0].state,'published');
+  // Simulate a lost response after a publish request. The scheduler must not resubmit.
+  sqlite.exec("UPDATE ig_reels SET state='ready',media=NULL,updated=1");
+  await tickReels(env);await tickReels(env);
+  assert.equal(published,2);
+  assert.equal((await (await call()).json()).jobs[0].state,'unknown');
+  await call({action:'disconnect',account:'123'});
+  assert.equal((await (await call()).json()).accounts.length,0);
+  assert.deepEqual(requests,[]);
+});

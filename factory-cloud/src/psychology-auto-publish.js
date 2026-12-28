@@ -432,6 +432,7 @@ export async function handlePsychologyAutoPublish(request, env, url, session, in
   }
   if (url.pathname !== BASE || request.method !== 'POST') return errorJson('不支持此请求。', 405);
   const input = await readJson(request);
+  if(input.shorts && (request.headers.get('origin')!==url.origin || !request.headers.get('content-type')?.startsWith('application/json'))) fail('同步发布须从工厂页面确认',403);
   // Validate idempotency before relative scheduling validation, so a retry tomorrow still finds its original batch.
   if (!/^[0-9a-f-]{36}$/i.test(String(input.requestId || ''))) fail('提交编号无效。');
   const batchId = 'psy-auto-' + (await sha256Hex(user.username + ':' + input.requestId)).slice(0, 32);

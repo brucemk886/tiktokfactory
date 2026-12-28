@@ -278,6 +278,7 @@ async function deleteUserRecord(env, id, currentUserId) {
     const admins = await db.prepare("SELECT COUNT(*) AS count FROM factory_users WHERE role = 'admin' AND active = 1").first();
     if (Number(admins?.count || 0) <= 1) throw Object.assign(new Error("至少需要保留一个启用中的管理员账号。"), { statusCode: 400 });
   }
+  await (await import("./shorts.js")).eraseInstagram(env,row.id);
   await (await import("./youtube.js")).eraseYoutube(env,row.id);
   await db.prepare("DELETE FROM factory_sessions WHERE user_id = ?").bind(row.id).run();
   await db.prepare("DELETE FROM factory_users WHERE id = ?").bind(row.id).run();
