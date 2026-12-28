@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { fixture } from './psychology-cloud-test-fixture.js';
 import { handlePsychologyStudio } from './psychology-studio.js';
 import { handleJobs } from './jobs.js';
@@ -206,4 +208,9 @@ test('settings, unfinished styles, restarts and retries', async (t) => {
   assert.equal(await take(), null, 'a drawing that still reports keeps its claim');
   await call(`/scripts/${version}/remove`, { revision: 1 });
   assert.equal((await worker('studio-drawer/beat', { id: work.id })).ok, false, 'a removed text stops the drawing');
+});
+
+test('every style has a sample that is published with the site', () => {
+  const files = execFileSync('git', ['ls-files', 'public/studio-styles'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8' }).split('\n');
+  for (const { id } of STUDIO_STYLES) for (const type of ['mp4', 'webp']) assert.ok(files.includes(`public/studio-styles/${id}.${type}`), `${id}.${type} is not in Git`);
 });
