@@ -21,6 +21,7 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   const server = http.createServer(async (req, res) => {
     const url = new URL('http://127.0.0.1:' + server.address().port + req.url), file = path.join(root, pageFileFor(url.pathname) || url.pathname.slice(1));
     const response = url.pathname === '/api/auth/me' ? Response.json({ user, home: '/', sidebarModules: publicSidebarModules() })
+      : url.pathname.startsWith('/api/psychology-video-hits/ready/media/') ? new Response('video-data',{headers:{'content-type':'video/mp4'}})
       : url.pathname.startsWith('/api/psychology-studio') ? await handlePsychologyStudio(new Request(url, { method: req.method, ...(req.method === 'POST' ? { body: req, duplex: 'half' } : {}) }), env, url, { user })
         : url.pathname.startsWith('/api/') ? Response.json({})
           : fs.existsSync(file) && fs.statSync(file).isFile() ? new Response(fs.readFileSync(file), { headers: { 'content-type': TYPES[path.extname(file)] || 'text/plain' } }) : new Response('', { status: 404 });
@@ -54,8 +55,34 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   await page.waitForFunction(() => location.search.includes('days=7'));
   assert.ok(await page.$('.side-tabs a[href="/psychology-studio-results"]'), 'the page is in the menu');
   const studio = (pageName) => page.goto(`http://127.0.0.1:${server.address().port}/psychology-studio-${pageName}`);
+  sqlite.exec("UPDATE psychology_studio_renders SET video_asset_id='clip-'||id");
   await studio('films?state=pending');
   await has('审核通过');
+  assert.equal(await page.$('[data-qc],[data-redo],[data-revise],[data-review=rejected],[data-tab=rejected],.lb-steps'), null);
+  await page.evaluate(()=>{
+    window.saved = [];
+    window.showDirectoryPicker = async()=>({
+      async getFileHandle(name,options) {
+        if(!options?.create) throw new DOMException('missing','NotFoundError');
+        return {createWritable: async()=>new WritableStream({write(data){window.saved.push([name,new TextDecoder().decode(data)]);}})};
+      }
+    });
+  });
+  await page.click('#allFilms');
+  assert.ok(await page.$$eval('[data-film-pick]',els=>els.length>2 && els.every(el=>el.checked)));
+  await page.click('[data-film-batch=clear]');
+  await page.evaluate(()=>[...document.querySelectorAll('[data-film-pick]')].slice(0,2).forEach(el=>el.click()));
+  await has('已选 2 条');
+  await page.click('[data-film-batch=previewUrl]');
+  await has('已保存 2 个视频');
+  const saved=await page.evaluate(()=>window.saved);
+  assert.equal(new Set(saved.map(row=>row[0])).size,2);
+  assert.ok(saved.every(([name,data])=>name.endsWith('_成片.mp4') && data==='video-data'));
+  await page.click('[data-film-batch=delete]');
+  await has('将永久删除 2 条成片');
+  await page.click('dialog[open] [data-close]');
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+  await page.click('[data-film-batch=clear]');
   await page.click('[data-review=approved]');
   await has('审核已更新');
   await page.click('[data-tab=approved]');
@@ -64,6 +91,16 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   await has('成片文件将永久删除');
   await page.click('dialog [data-close]');
   await page.waitForSelector('dialog',{hidden:true});
+  sqlite.exec("UPDATE psychology_studio_renders SET status='failed' WHERE id IN ('psf-0','psf-1')");
+  await studio('films?state=failed');
+  await has('删除记录');
+  await page.click('#allFilms');
+  await page.click('[data-film-batch=delete]');
+  await has('确定删除选中的 2 条记录');
+  await page.click('dialog[open] [data-submit]');
+  await has('已删除 2 条记录');
+  await has('这里没有记录');
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM studio_removed_failures').get().n,2);
   await studio('scripts');
   await page.click('[data-tab=priority]');
   await has('按日均播放和互动加权排序');

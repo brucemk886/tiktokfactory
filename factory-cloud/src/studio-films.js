@@ -9,7 +9,7 @@ const SIZE = 20;
 const STATES = { busy: "('waiting','writing','queued','running')", done: "('done')", failed: "('failed','cancelled')" };
 
 /** One row per film. An order that has no film yet is one row for all its ratios: first as a remix, then as a storyboard. */
-const ROWS = `
+const RECORDS = `
   SELECT 'film' kind,r.id,r.script_id,r.template_id template,json_array(r.ratio) ratios,r.status,r.percent,r.message,r.error,r.title,r.updated_at,r.created_at queued_at,
     COALESCE(x.created_at,b.created_at,r.created_at) at,b.id task,x.id remix,r.video_asset_id,r.video_source_id,r.import_source,r.job_id,r.duration_sec,r.spec_json,'{}' sound_json
   FROM psychology_studio_renders r LEFT JOIN psychology_studio_board_tasks b ON b.id=r.task_id LEFT JOIN psychology_studio_remixes x ON x.id=b.remix_id WHERE r.owner_id=?1 AND r.removed_at<=0 AND r.script_id<>''
@@ -19,6 +19,21 @@ const ROWS = `
   UNION ALL
   SELECT 'remix',x.id,x.script_id,json_extract(x.film_json,'$.template'),json_extract(x.film_json,'$.ratios'),CASE x.status WHEN 'done' THEN 'failed' ELSE x.status END,0,x.message,'',s.title,x.updated_at,0,x.created_at,NULL,x.id,'','','','',0,'{}',x.film_json
   FROM psychology_studio_remixes x JOIN psychology_studio_scripts s ON s.id=x.script_id WHERE x.owner_id=?1 AND x.film_json<>'' AND (x.status<>'done' OR x.message<>'')`;
+
+// Keep the underlying job for its retry chain. A later successful result must remain visible.
+const ROWS = `SELECT records.* FROM (${RECORDS}) records
+  WHERE records.status NOT IN ${STATES.failed} OR NOT EXISTS (
+    SELECT 1 FROM studio_removed_failures d WHERE d.owner_id=?1 AND d.record_id=records.id
+  )`;
+
+export async function dismissFailure(db, owner, id) {
+  const result = await q(db, `INSERT INTO studio_removed_failures(owner_id,record_id,removed_at)
+    SELECT ?1,id,?3 FROM (${RECORDS}) WHERE id=?2 AND status IN ${STATES.failed}
+    ON CONFLICT(owner_id,record_id) DO UPDATE SET removed_at=excluded.removed_at
+    RETURNING record_id`, owner, id, Date.now()).first();
+  check(result, '只能删除自己的失败或已取消记录，请刷新后重试', 409);
+  return json({ok:true});
+}
 
 /** A step with its times. `to` is 0 while it goes on. */
 const step = (name, from, to, by = '') => ({ name, from, to, by });
@@ -76,7 +91,7 @@ async function around(db, rows) {
 
 export async function listFilms(db, owner, params, formatRender) {
   const state = line(params.get('state'), 10), page = Math.max(1, Math.round(Number(params.get('page')) || 1));
-  const review = ['pending', 'approved', 'rejected'].includes(state);
+  const review = ['pending', 'approved'].includes(state);
   check(!state || review || Object.hasOwn(STATES, state), '未知出片状态');
   const where = review ? "WHERE x.status='done' AND r.review=?4" : state ? `WHERE x.status IN ${STATES[state]}` : '';
   const more = review ? [state] : [];
@@ -88,8 +103,7 @@ export async function listFilms(db, owner, params, formatRender) {
       LEFT JOIN studio_comparisons c ON c.id=r.id AND c.asset=r.video_asset_id
       ${where} ORDER BY x.at DESC,x.id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE, ...more).all(),
     db.prepare(`SELECT COUNT(*) total,${Object.entries(STATES).map(([name, list]) => `COALESCE(SUM(status IN ${list}),0) ${name}`).join(',')} FROM (${ROWS})`).bind(owner).first(),
-    q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved,
-      COUNT(*) FILTER(WHERE review='rejected') rejected FROM psychology_studio_renders
+    q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved FROM psychology_studio_renders
       WHERE owner_id=? AND removed_at<=0 AND script_id<>'' AND status='done'`, owner).first(),
   ]);
   const context = await around(db, rows);
@@ -160,6 +174,8 @@ export async function studioFilms(env, user, method, sub, params, formatRender, 
     const [list, more] = await Promise.all([listFilms(env.DB, user.id, params, formatRender), status()]);
     return json({ ...list, ...more });
   }
+  const dismiss = method === 'POST' && sub.match(/^\/films\/([a-zA-Z0-9_-]{1,80})\/dismiss$/);
+  if (dismiss) return dismissFailure(env.DB,user.id,dismiss[1]);
   const remove = method === 'POST' && sub.match(/^\/films\/([a-zA-Z0-9_-]{1,80})\/remove$/);
   if (remove) return removeFilm(env,user.id,remove[1]);
   const one = method === 'POST' && sub.match(/^\/films\/((?:psf|bt|rx)-[0-9a-f-]{36})\/retry$/);

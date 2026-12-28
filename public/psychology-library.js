@@ -212,18 +212,18 @@
   };
 
   /** The original soundtrack is the default. Another sound is only used when it is chosen here. */
-  async function filmDialog(chosen, redo) {
+  async function filmDialog(chosen) {
     if (!ready().length) return say('暂无可用模板，请先在视频模板页启用模板。', true);
     // One entry per original text, also when several of its remixes were picked.
     const families = [...new Map((await Promise.all(chosen.map(async (s) => ({ s, versions: await versionsOf(s) })))).map((f) => [f.s.remixOf?.id || f.s.id, f])).values()]
       .map(({ s, versions }) => ({ s, source: versions.find((v) => !v.remixOf), remixes: versions.filter((v) => v.remixOf && !SOUNDS.tts(v)) }));
     const [s] = chosen, single = families.length === 1, [{ remixes }] = families;
-    const current = [redo?.template, query.get('template'), single && template(s.templateHint)?.tier !== 'paused' && s.templateHint, single && s.boards[0]?.template].find((id) => template(id)?.ready);
-    const wide = redo ? redo.ratios.includes('16:9') : query.has('ratio') ? query.get('ratio') === '16:9' : filter.form === 'long';
+    const current = [query.get('template'), single && template(s.templateHint)?.tier !== 'paused' && s.templateHint, single && s.boards[0]?.template].find((id) => template(id)?.ready);
+    const wide = query.has('ratio') ? query.get('ratio') === '16:9' : filter.form === 'long';
     const ratioBoxes = [['9:16', '竖版 9:16（TikTok）', !wide], ['16:9', '横版 16:9（YouTube）', wide]].map(([id, text, on]) => `<label class="wf-check"><input type="checkbox" name="ratio" value="${id}" ${on ? 'checked' : ''}>${text}</label>`).join('');
     const blocked = Object.fromEntries(Object.entries(SOUNDS).map(([kind, why]) => [kind, families.map((f) => ({ f, title: (f.source || f.s).title, why: kind === 'remix' && f.remixes.length ? '' : why(f.source) })).filter((row) => row.why)]));
     const open = (kind) => blocked[kind].length < families.length;
-    const start = single && s.remixOf ? 'remix' : redo?.audio.mode === 'tts' && open('tts') ? 'tts' : open('original') ? 'original' : '';
+    const start = single && s.remixOf ? 'remix' : open('original') ? 'original' : '';
     const sounds = [['original', '原音频', '原视频的声音和文案'], ['tts', '重新配音', '文案不变，换成 AI 英文配音'], ['remix', '二创 + 新配音', '用改写的新文案，配 AI 英文配音']].map(([kind, name, hint]) => {
       const rows = blocked[kind], why = !rows.length ? '' : single ? rows[0].why : `${rows.length} 条用不了，会跳过：${rows.slice(0, 3).map((row) => `《${row.title}》${row.why}`).join('；')}${rows.length > 3 ? '…' : ''}`;
       return `<label class="lb-sound"><input type="radio" name="sound" value="${kind}" ${open(kind) ? '' : 'disabled'} ${start === kind ? 'checked' : ''}><span><strong>${name}</strong><small>${hint}</small>${why ? `<small class="lb-why">${esc(why)}</small>` : ''}</span></label>`;
@@ -231,7 +231,7 @@
     const texts = single ? [...remixes.map((v) => [v.id, `用已有的：${v.title}`]), ['new', '现在写一条新的']] : [['auto', '有二创用最新的，没有就现在写'], ['new', '每条都写新的']];
     const writers = [['wait', '发给我电脑上的 AI 写（用已登录的 GPT、Claude，不用 KIE）'], ...(bank.aiConfigured ? [['now', '工厂马上写（用 KIE 额度，每条约 1 分钟）']] : [])];
     const plans = (await api('/presets')).presets;
-    if (query.get('template') && !template(query.get('template'))?.ready && !redo) {
+    if (query.get('template') && !template(query.get('template'))?.ready) {
       if (!confirm('链接指定的模板当前不可用。要改选其他模板吗？')) return;
     }
     const dlg = dialog(`出片 ${families.length} 条`, `<div class="lb-actions"><select aria-label="出片方案" data-plan></select>
@@ -394,7 +394,7 @@
       field('text').selectedIndex = saved.fresh ? field('text').options.length - 1 : 0;
       sync(); feedback.textContent = '已套用方案，请核对设置。';
     };
-    if (selectedPlan && !redo) {
+    if (selectedPlan) {
       plan.value = selectedPlan;
       if (plan.value) plan.onchange();
       else { selectedPlan = ''; feedback.textContent = '方案已删除，请重新选择。'; }
@@ -624,15 +624,15 @@
     return dlg;
   }
 
-  /** One film per chosen style, with the sound of the original video and pictures drawn for this text. `redo` is a film to make again. */
-  async function styleDialog(chosen, redo) {
+  /** One film per chosen style, with the sound of the original video and pictures drawn for this text. */
+  async function styleDialog(chosen) {
     // A version stands for the text it was written from: only that one has an original sound.
     const ids = [...new Set(chosen.map((s) => s.remixOf?.id || s.id))];
     const [{ channels, drawer, longest }, ...texts] = await Promise.all([api('/channels?scripts=' + ids.join(',')), ...ids.map((id) => chosen.find((s) => s.id === id) || api('/scripts/' + id).then((data) => data.script, () => null))]);
     const usable = channels.filter((c) => c.ready), silent = (s) => (OLD && s ? '' : SOUNDS.original(s)); // With the old ways on, a text can be rewritten and spoken instead.
     const blocked = texts.map((s) => ({ s, why: silent(s) })).filter((row) => row.why), good = texts.filter((s) => !silent(s)), long = good.filter((s) => s.audio.mode === 'original' && s.seconds > longest);
     if (!good.length) return say(blocked.length > 1 ? `选中的 ${blocked.length} 条都还不能出片：${blocked[0].why}${new Set(blocked.map((row) => row.why)).size > 1 ? '等' : ''}。` : `《${blocked[0].s?.title || chosen[0].title}》还不能出片：${blocked[0].why}。`, true);
-    const mine = new Set(good.map((s) => s.id)), first = (usable.find((c) => c.id === (redo?.template || query.get('template'))) || usable[0]).id, name = (s) => `《${esc(s.title)}》`;
+    const mine = new Set(good.map((s) => s.id)), first = (usable.find((c) => c.id === query.get('template')) || usable[0]).id, name = (s) => `《${esc(s.title)}》`;
     const mute = OLD && good.length === 1 ? SOUNDS.original(good[0]) : '';
     const rows = families(usable, (c) => {
       const made = c.made.filter((id) => mine.has(id)).length;
@@ -655,7 +655,6 @@
       const total = done.versions + done.originals, left = [done.long ? `${done.long} 条原声超过 ${longest / 60} 分钟，没有提交。` : '', done.skipped ? `跳过 ${done.skipped} 条已经出过或正在做的。` : ''].join('');
       return total ? { ordered: `已提交 ${total} 条视频。${left}` } : `没有新提交。${left}`;
     });
-    if (redo) $('[name=again]', dlg).checked = true;
     const sync = () => {
       const boxes = all('.lb-style', dlg), again = $('[name=again]', dlg).checked, tooLong = new Set($('[name=long]', dlg)?.checked ? [] : long.map((s) => s.id));
       boxes.forEach((row) => { const select = $('[name=sound]', row); if (select) { $('[value=original]', select).disabled = Boolean(mute); select.disabled = !$('[name=style]', row).checked; } });
@@ -982,7 +981,7 @@
   }
 
   // ---- Film records ----
-  const REVIEW = { pending: '待审核', approved: '已通过', rejected: '已退回' };
+  const REVIEW = { pending: '待审核', approved: '已通过' };
   const STATES = [['', '全部'], ...Object.entries(REVIEW), ['busy', '进行中'], ['done', '已完成'], ['failed', '没成功']];
   let state = STATES.some(([id]) => id === query.get('state')) ? query.get('state') : '', filmPage = Math.max(1, Number(query.get('page')) || 1), films = [];
   const spent = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? `${n} 秒` : n < 3600 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : `${Math.floor(n / 3600)} 小时 ${Math.floor((n % 3600) / 60)} 分`; };
@@ -1005,25 +1004,23 @@
     const [mood, text] = filmState(f), wide = f.ratios.every((r) => r === '16:9'), last = f.steps.length - 1;
     const sound = f.audio.mode === 'original' ? '原音频' : `AI 配音${f.audio.voice ? ' ' + esc(bank.voices.find((v) => v.id === f.audio.voice)?.name || f.audio.voice) : ''}`;
     const review = f.status === 'done' && f.review ? `<div class="lb-actions"><strong>${REVIEW[f.review]}</strong>
-      ${f.previewUrl ? '<button type="button" data-qc>抽检画面与时长</button><small data-check role="status"></small>' : ''}
       ${f.review !== 'approved' ? '<button type="button" data-review="approved" class="primary-action">审核通过</button>' : ''}
-      ${f.review !== 'rejected' ? '<button type="button" data-review="rejected">退回</button>' : ''}
       ${f.review !== 'pending' ? '<button type="button" data-review="pending">撤销审核</button>' : ''}
-      ${!f.scriptDeleted ? '<button type="button" data-redo>调整设置重做</button><button type="button" data-revise>修改文案</button>' : ''}
       ${f.publication ? `<b>TikTok · ${f.publication === 'published' ? '已发布' : f.publication === 'failed' ? '发布失败' : '已有发布任务'}</b>` : ''}</div>` : '';
     const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
     const picture = (url) => url ? `<img src="${esc(url)}" loading="lazy" alt="">` : '<i></i>';
     const preview = f.comparisonUrl && !f.removing
       ? `<figure class="lb-view lb-joined"><button type="button" data-both class="lb-cover" aria-label="播放对比视频">${picture(f.sourceCover)}${picture(f.coverUrl)}<span aria-hidden="true">▶</span></button><figcaption>左 · 原视频　右 · 成片</figcaption></figure>`
       : `<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl && !f.removing ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>${f.comparisonPending ? '正在拼接对比视频' : '成片'}</figcaption></figure>`;
-    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${preview}</div>
+    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-select">${selectable(f) ? `<input type="checkbox" data-film-pick value="${esc(f.id)}" aria-label="选择《${esc(f.title)}》">` : ''}</div><div class="lb-views">${preview}</div>
       <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(labelOf(f.template))}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}${styled(f.template) && f.status === 'done' && f.seconds < 60 ? ' · 不满 1 分钟' : ''}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
       ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
-      <ol class="lb-steps">${steps}</ol>${review}
+      ${f.status === 'done' ? review : `<ol class="lb-steps">${steps}</ol>`}
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
       <div class="lb-actions"><span class="lb-meta">${when(f.createdAt)} 提交 · ${f.endedAt ? '共用' : '已用'} ${spent((f.endedAt || now) - f.createdAt)}</span>
       ${f.canRetry ? '<button type="button" class="primary-action" data-retry>重试</button>' : f.retried ? '<span class="lb-meta">已重新提交，见更新的记录</span>' : f.scriptDeleted && mood === 'failed' ? '<span class="lb-meta">文案已删除，不能重试</span>' : ''}
       ${f.comparisonUrl && !f.removing ? `<a href="${esc(f.comparisonUrl)}" download="${esc(f.title)}_对比.mp4">下载对比视频</a>` : ''}
+      ${['failed','cancelled'].includes(f.status) ? '<button type="button" class="lb-danger" data-dismiss>删除记录</button>' : ''}
       ${f.kind === 'film' && f.status === 'done' ? `<button type="button" class="lb-danger" data-delete-film>${f.removing ? '重试删除' : '删除成片'}</button>` : ''}
       ${f.previewUrl && !f.removing ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载成片</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
   }
@@ -1035,17 +1032,23 @@
     if (filmPage > pages) { filmPage = pages; return loadFilms(); }
     if (watching()) return moving;
     films = data.films; pc = data.pcWriters;
+    for (const f of films) if (chosenFilms.has(f.id)) {
+      if (selectable(f) && f.status===chosenFilms.get(f.id).status) chosenFilms.set(f.id,f);
+      else chosenFilms.delete(f.id);
+    }
     all('[data-count]', tools).forEach((el) => { el.textContent = data.counts[el.dataset.count || 'total'] ?? data.reviews[el.dataset.count]; });
-    $('#lbOverview').innerHTML = `<strong>生产总览</strong>　写作 AI · ${pc.online && pc.writers.some((w) => w.ready) ? '就绪' : '未就绪'}　出片电脑 · ${data.workerStatus.online ? '在线' : '离线'}　<a href="/psychology-studio-results">发布与效果 →</a>　<small>退回仅标记审核结果，不会撤销发布或删除视频。</small>`;
+    $('#lbOverview').innerHTML = `<strong>生产总览</strong>　写作 AI · ${pc.online && pc.writers.some((w) => w.ready) ? '就绪' : '未就绪'}　出片电脑 · ${data.workerStatus.online ? '在线' : '离线'}　<a href="/psychology-studio-results">发布与效果 →</a>`;
     const waits = (kind) => films.some((f) => (kind === 'film') === (f.kind === 'film') && ['waiting', 'queued'].includes(f.status));
     const notes = [waits('film') && !data.workerStatus.online ? '出片电脑没有在线。任务已排好，电脑上的工厂程序启动后会自动开始。' : '', waits('text') && !(pc.online && pc.writers.some((w) => w.ready)) ? `有视频在等 AI 写。${pcNote()}` : ''].filter(Boolean);
     const go = (n, text, off) => `<button type="button" data-films-page="${n}" ${off ? 'disabled' : ''}>${text}</button>`;
     paint(notes.map((text) => `<p class="lb-note">${esc(text)}</p>`).join('') + (films.length ? films.map((f) => filmRow(f, Date.now())).join('') + (pages > 1 ? `<div class="lb-pager">${go(filmPage - 1, '上一页', filmPage <= 1)}<span>第 ${filmPage} / ${pages} 页，共 ${data.total} 条</span>${go(filmPage + 1, '下一页', filmPage >= pages)}</div>` : '')
       : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“视频文案”里点“出片”，进度会显示在这里。'}</p>`));
+    filmSelection();
     return moving;
   }
 
   function showFilms(change) {
+    if (change.state !== undefined && change.state !== state) chosenFilms.clear();
     ({ state = state, page: filmPage = 1 } = change);
     all('[data-tab]', tools).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === state)));
     all('video', list).forEach((v) => v.pause());
@@ -1068,43 +1071,85 @@
     dlg.showModal();
   }
 
-  // Sample the same-origin preview without disturbing playback of the review video.
-  async function inspectVideo(card, film) {
-    const button = $('[data-qc]', card), result = $('[data-check]', card);
-    const video = document.createElement('video'), canvas = document.createElement('canvas');
-    canvas.width = 64; canvas.height = 64;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    const wait = (event) => new Promise((resolve, reject) => {
-      const timer = setTimeout(fail, 12000);
-      function clear() { clearTimeout(timer); video.onerror = null; video.removeEventListener(event, done); }
-      function fail() { clear(); reject(new Error('预览读取失败，请手动播放检查')); }
-      function done() { clear(); resolve(); }
-      video.onerror = fail;
-      video.addEventListener(event, done);
-    });
-    button.disabled = true; result.textContent = '抽检中…';
-    clearTimeout(timer);
-    try {
-      const ready = wait('loadedmetadata');
-      video.muted = true; video.preload = 'auto'; video.src = film.previewUrl;
-      await ready;
-      const issues = [];
-      if (film.seconds && Math.abs(video.duration - film.seconds) > 2) issues.push('时长与记录相差超过 2 秒');
-      if (Math.abs(video.videoWidth / video.videoHeight - (film.ratios[0] === '16:9' ? 16/9 : 9/16)) > 0.03) issues.push('画幅不符');
-      for (const fraction of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-        const seek = wait('seeked');
-        video.currentTime = video.duration * fraction;
-        await seek;
-        context.drawImage(video, 0, 0, 64, 64);
-        const pixels = context.getImageData(0, 0, 64, 64).data;
-        if (!pixels.some((n, i) => i % 4 !== 3 && n > 24)) issues.push(Math.round(video.currentTime) + ' 秒疑似黑屏');
-      }
-      result.textContent = issues.join('；') || '5 帧未发现黑屏，画幅与时长未见异常。请试听声音。';
-    } catch (error) { result.textContent = '无法完成抽检，请手动播放检查。'; }
-    finally {
-      video.removeAttribute('src'); video.load(); button.disabled = false;
-      clearTimeout(timer); timer = setTimeout(load, 60000);
+  const chosenFilms = new Map();
+  let downloading = false;
+  const selectable = f => ['done','failed','cancelled'].includes(f.status);
+  function filmSelection() {
+    const choices = films.filter(selectable), selected = [...chosenFilms.values()];
+    const every = $('#allFilms'), count = choices.filter(f => chosenFilms.has(f.id)).length;
+    every.checked = count > 0 && count === choices.length;
+    every.indeterminate = count > 0 && !every.checked;
+    every.disabled = !choices.length || downloading;
+    $('#filmSelection').hidden = !choices.length && !selected.length;
+    $('#filmCount').textContent = '已选 ' + selected.length + ' 条';
+    for (const button of all('[data-film-batch]', tools)) {
+      const key = button.dataset.filmBatch;
+      const n = key.endsWith('Url') ? selected.filter(f => f[key] && !f.removing).length : selected.length;
+      button.disabled = downloading || !n;
+      button.hidden = !selected.length || (key === 'comparisonUrl' && !n);
+      if (key.endsWith('Url')) button.textContent = (key === 'previewUrl' ? '批量下载成片' : '下载对比视频') + '（' + n + '）';
     }
+    for (const el of all('[data-film-pick]',list)) {
+      el.disabled = downloading;
+      el.checked = chosenFilms.has(el.value);
+      el.closest('article').classList.toggle('is-selected',el.checked);
+    }
+  }
+
+  function removeSelected(rows) {
+    const done = rows.filter(f => f.status === 'done').length;
+    const detail = rows.map(f => `<li>${esc(f.title)} · ${esc(labelOf(f.template))} · ${filmState(f)[1]}</li>`).join('');
+    const msg = done ? `将永久删除 ${done} 条成片及对应的对比视频，无法恢复。` : '';
+    dialog('批量删除', `<p>确定删除选中的 ${rows.length} 条记录？</p><ul class="lb-delete-list">${detail}</ul>
+      <small>${msg}保留原视频和文案，不影响重新提交的任务。</small>`, '确认删除', async (_,note) => {
+      const failures = [];
+      for (const [i,f] of rows.entries()) {
+        note(`正在删除 ${i+1} / ${rows.length}`);
+        try {
+          await api('/films/'+encodeURIComponent(f.id)+(f.status==='done'?'/remove':'/dismiss'),{});
+          chosenFilms.delete(f.id);
+        } catch (error) { failures.push('《'+f.title+'》'+error.message); }
+      }
+      return `已删除 ${rows.length-failures.length} 条记录。` + (failures.length ? `未删除 ${failures.length} 条，已保留勾选。${failures.join('；')}` : '');
+    });
+  }
+
+  async function downloadFilms(rows,key) {
+    const files = rows.filter(f => f[key] && !f.removing);
+    if (!files.length || downloading) return;
+    downloading = true;
+    filmSelection();
+    const failures = [];
+    try {
+      const folder = window.showDirectoryPicker ? await window.showDirectoryPicker({mode:'readwrite'}) : null;
+      for (const [i,f] of files.entries()) {
+        say(`正在下载 ${i+1} / ${files.length} · ${f.title}`);
+        const title = f.title.replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').trim().slice(0,80) || '视频';
+        const name = `${String(i+1).padStart(2,'0')}_${title}_${key==='comparisonUrl'?'对比':'成片'}`;
+        try {
+          const res = await fetch(f[key],{credentials:'same-origin'});
+          if (!res.ok || !res.body || !/^(video\/|application\/octet-stream)/i.test(res.headers.get('content-type')||'')) throw Error('视频不可用');
+          if (folder) {
+            let fileName = name+'.mp4';
+            for (let copy=1;;copy++) {
+              try { await folder.getFileHandle(fileName); }
+              catch (error) { if(error.name==='NotFoundError') break; throw error; }
+              fileName = name+' ('+copy+').mp4';
+            }
+            const handle = await folder.getFileHandle(fileName,{create:true});
+            await res.body.pipeTo(await handle.createWritable());
+          } else {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(await res.blob());
+            a.download = name+'.mp4';
+            a.click();
+            setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+          }
+        } catch(error) { failures.push('《'+f.title+'》'+error.message); }
+      }
+      say((folder?'已保存 ':'已请求浏览器下载 ')+(files.length-failures.length)+' 个视频。'+(failures.length?'下载失败：'+failures.join('；'):''),!!failures.length);
+    } catch(error) { say(error.name==='AbortError'?'已取消下载。':error.message,true); }
+    finally { downloading=false; filmSelection(); }
   }
 
   async function networks() {
@@ -1136,23 +1181,32 @@
 
   async function onFilms(event) {
     const card = event.target.closest('[data-film]'), current = films.find((f) => f.id === card?.dataset.film);
+    if (current && event.target.closest('[data-dismiss]')) {
+      return confirmRemoval('删除记录', `<p>确定删除《${esc(current.title)}》的这条${current.status === 'cancelled' ? '已取消' : '失败'}记录？</p><small>保留原视频和文案，不影响已重新提交的任务。</small>`, async () => {
+        await api('/films/' + encodeURIComponent(current.id) + '/dismiss', {});
+        chosenFilms.delete(current.id);
+        return '出片记录已删除。';
+      });
+    }
     if (current && event.target.closest('[data-delete-film]')) {
       return confirmRemoval('删除成片', `<p>确定删除《${esc(current.title)}》的这条成片和出片记录？</p><small>成片文件将永久删除，已有的对比视频也会删除，无法恢复。保留原视频和文案。</small>`, async () => {
         await api('/films/' + encodeURIComponent(current.id) + '/remove', {});
+        chosenFilms.delete(current.id);
         return '成片和出片记录已删除。';
       });
     }
-    if (current && event.target.closest('[data-qc]')) return inspectVideo(card, current);
-    if (current && event.target.closest('[data-redo],[data-revise]')) {
-      const { script } = await api('/scripts/' + current.scriptId);
-      if (event.target.closest('[data-revise]')) return editScript(script);
-      return !OLD || styled(current.template) ? styleDialog([script], current) : filmDialog([script], current);
+    if (current && event.target.matches('[data-film-pick]')) {
+      if (event.target.checked) chosenFilms.set(current.id,current);
+      else chosenFilms.delete(current.id);
+      filmSelection();
+      return;
     }
     const decision = event.target.closest('[data-review]');
     if (current && decision && !decision.disabled) {
       decision.disabled = true;
       try {
         await api('/review', { id: current.id, previous: current.review, review: decision.dataset.review });
+        chosenFilms.delete(current.id);
         all('video', list).forEach((v) => v.pause());
         say('审核已更新 · ' + REVIEW[decision.dataset.review]);
         await load();
@@ -1182,7 +1236,7 @@
 
   const heads = {
     scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。选一条，再选画风，就用原声出片。'],
-    films: ['出片记录', '每条视频走到哪一步、用了多久，都在这里。页面自动更新，提交后可以关掉。'],
+    films: ['出片记录', '勾选后可批量下载或删除。审核通过后可选择发布账号和时间，不会自动发布。'],
     templates: !OLD ? ['视频画风', '点视频可以听声音。出片时在“视频文案”里选一条，再选画风。'] : ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
@@ -1228,7 +1282,29 @@
     $('[data-networks]').onclick = () => networks().catch((error) => say(error.message,true));
     if (query.has('instagram') || query.has('networks')) $('[data-networks]').click();
     $('[data-order]').onclick = () => { location.href = '/psychology-studio-scripts'; };
-    tools.innerHTML = '<p id="lbOverview" class="lb-meta"></p>' + tabs('出片状态', STATES.map(([id, name]) => [id, `${name}<span class="lb-total" data-count="${id}"></span>`]), state);
+    tools.innerHTML = '<p id="lbOverview" class="lb-meta"></p>' + tabs('出片状态', STATES.map(([id, name]) => [id, `${name}<span class="lb-total" data-count="${id}"></span>`]), state) + `
+      <div class="lb-bar lb-batch" id="filmSelection" hidden>
+        <label><input type="checkbox" id="allFilms">全选本页</label><strong id="filmCount"></strong>
+        <button type="button" data-film-batch="previewUrl">批量下载成片</button>
+        <button type="button" data-film-batch="comparisonUrl">下载对比视频</button>
+        <button type="button" data-film-batch="delete" class="lb-danger">批量删除</button>
+        <button type="button" data-film-batch="clear">清空选择</button>
+      </div>`;
+    $('#allFilms').onchange = (e) => {
+      for (const f of films.filter(selectable)) {
+        if (e.target.checked) chosenFilms.set(f.id,f);
+        else chosenFilms.delete(f.id);
+      }
+      filmSelection();
+    };
+    $('#filmSelection').onclick = (e) => {
+      const action = e.target.dataset.filmBatch;
+      if (!action || downloading || !chosenFilms.size) return;
+      if (action === 'clear') { chosenFilms.clear(); return filmSelection(); }
+      const rows = [...chosenFilms.values()];
+      if (action === 'delete') return removeSelected(rows);
+      downloadFilms(rows,action);
+    };
     tools.addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) showFilms({ state: tab.dataset.tab }); });
   }
   if (view === 'templates') {
