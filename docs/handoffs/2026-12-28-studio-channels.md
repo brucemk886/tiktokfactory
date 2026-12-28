@@ -11,6 +11,7 @@ First stage: the owner ticks hits and a style, and gets films with the original 
 - Ordering a finished film again draws it anew. An order after a failed film uses the finished drawing.
 - The old templates, remixes, AI voices and saved plans are hidden in `public/psychology-library.js` (`OLD`). A browser that opens `/psychology-studio-scripts?old=1` gets them back, `?old=0` hides them. Old films and their records are shown as before, and the server still takes old orders.
 - A style is listed in `studio-engine/styles/registry.js` and goes through the pipeline as if it were a template id: remix, storyboard, film, film record.
+- The page shows every style with a sample of about ten seconds, `public/studio-styles/<id>.mp4` and `.webp` (first frame). A new style needs both. The account is only a note of the owner; it changes nothing.
 - `ready: false` hides a style from orders. The owner opened all three on 2026-12-28.
 - Account name and voice per style are in `psychology_studio_channels` (migration `0122`). Two styles cannot share a voice.
 - A remix order writes a version for its style. A repeated opening, or more than 20% repeated pictures compared with the account's last 20 films and the other versions of the text, is sent back. The rules are in `scripts/studio-style.js`.

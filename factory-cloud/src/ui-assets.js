@@ -20,7 +20,7 @@ export async function serveUiAsset(request,env,url){
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 // Pictures and sounds of the UI sit behind the login and carry no version in their address.
-export const isUiMedia=path=>/^\/(?:studio-looks|psychology-template-previews|kokoro-previews)\/[^/]+$/.test(path);
+export const isUiMedia=path=>/^\/(?:studio-looks|studio-styles|psychology-template-previews|kokoro-previews)\/[^/]+$/.test(path);
 export function cacheUiMedia(response){
  if(![200,304].includes(response.status))return response;
  const headers=new Headers(response.headers);headers.set('Cache-Control','private, max-age=3600, stale-while-revalidate=86400');

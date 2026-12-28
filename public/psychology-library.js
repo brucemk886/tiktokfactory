@@ -41,7 +41,7 @@
   /** The best styles by the plays of comparable hits come first. */
   const ranked = (rows) => [...rows].sort((a, b) => a.rank - b.rank);
   const ready = () => ranked(bank.templates.filter((t) => t.ready));
-  const watching = () => all('video').some((v) => !v.paused) || Boolean($('dialog[open]'));
+  const watching = () => all('video').some((v) => !v.paused && !v.muted) || Boolean($('dialog[open]'));
 
   /** Shows the list. Automatic refreshes come every 10 to 60 seconds; an unchanged list is left alone. */
   let shown = '';
@@ -636,7 +636,7 @@
     const mute = OLD && good.length === 1 ? SOUNDS.original(good[0]) : '';
     const rows = usable.map((c) => {
       const made = c.made.filter((id) => mine.has(id)).length;
-      return `<div class="lb-style" data-style="${esc(c.id)}"><label class="wf-check"><input type="checkbox" name="style" value="${esc(c.id)}" ${c.id === first ? 'checked' : ''}><span><strong>${esc(c.name)}${c.account ? ` · ${esc(c.account)}` : ''}</strong><small>${esc(c.description)}</small>
+      return `<div class="lb-style" data-style="${esc(c.id)}"><label class="wf-check"><input type="checkbox" name="style" value="${esc(c.id)}" ${c.id === first ? 'checked' : ''}>${sample(c)}<span><strong>${esc(c.name)}${c.account ? ` · ${esc(c.account)}` : ''}</strong><small>${esc(c.form)}，${esc(c.fit)}</small>
         ${made ? `<small class="lb-why">${good.length === 1 ? '这条文案已经用这套画风出过' : `${made} 条已经用这套画风出过`}</small>` : ''}</span></label>
         ${OLD ? `<label>文案和声音<select name="sound">${options([['original', '原文案 + 原音频'], ['remix', `二创 + ${bank.voices.find((v) => v.id === c.voice)?.name || c.voice} 配音`]], mute ? 'remix' : 'original')}</select></label>` : ''}</div>`;
     }).join('');
@@ -745,20 +745,37 @@
 
   let ratio = !OLD ? 'styles' : ['16:9', 'styles'].includes(query.get('ratio')) ? query.get('ratio') : '9:16', accounts = [];
 
+  /** A short sample of a style, moving without sound. */
+  const sample = (c) => `<video src="/studio-styles/${esc(c.id)}.mp4" poster="/studio-styles/${esc(c.id)}.webp" autoplay muted loop playsinline disablepictureinpicture aria-hidden="true"></video>`;
+
+  function playSample(c) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'wf-dialog lb-player';
+    dlg.setAttribute('aria-label', `${c.name}示例视频`);
+    dlg.innerHTML = `<header><h2>${esc(c.name)}</h2><button type="button" data-close>关闭</button></header><video src="/studio-styles/${esc(c.id)}.mp4" autoplay loop controls playsinline></video>`;
+    document.body.append(dlg);
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+    dlg.onclose = () => dlg.remove();
+    dlg.showModal();
+  }
+
   /** The styles for drawn films. Each belongs to one account and remembers what that account showed. */
   async function loadChannels() {
     const data = await api('/channels');
     if (watching() || ratio !== 'styles') return;
     accounts = data.channels;
-    paint(`<p class="lb-meta">一个账号长期只用一套画风：角色、配色、字幕和展现形式都固定，画面按每条文案现画。${accounts.some((c) => c.ready) ? '在“视频文案”里点“出片”，再选画风。' : '画风还在制作，你确认样片后开放。'}</p><p class="lb-meta">${esc(drawerNote(data.drawer))}</p>
-      <div class="lb-grid">${accounts.map((c) => `<article class="lb-card" data-channel="${esc(c.id)}"><div class="lb-head"><div><h2>${esc(c.name)}</h2><p class="lb-meta">${esc(c.form)} · 竖版 9:16 · 已出 ${c.films} 条</p></div><span class="wf-stage" data-status="${c.ready ? 'done' : ''}">${c.ready ? '可用' : '制作中'}</span></div>
-        <p class="lb-text">${esc(c.description)}</p>
-        <dl class="lb-own"><div><dt>账号</dt><dd>${esc(c.account || '还没填')}</dd></div>${OLD ? `<div><dt>AI 配音</dt><dd>${esc(voices().find(([id]) => id === c.voice)?.[1] || c.voice)}${c.speed === 1 ? '' : ` · ${c.speed} 倍速`}</dd></div>` : ''}</dl>
-        <div class="lb-actions"><button type="button" data-channel-edit>${OLD ? '改账号和声音' : '改账号'}</button><button type="button" data-channel-used ${c.used.length ? '' : 'disabled'}>用过的开头和画面${c.used.length ? `（${c.used.length} 条片）` : ''}</button></div></article>`).join('')}</div>`);
+    const { drawer } = data, trouble = !drawer.online || !drawer.ready;
+    paint(`${trouble ? `<p class="lb-note">${esc(drawerNote(drawer))}</p>` : ''}
+      <div class="lb-grid lb-samples">${accounts.map((c) => `<article class="lb-card" data-channel="${esc(c.id)}"><button type="button" class="lb-sample" data-play aria-label="播放${esc(c.name)}示例，带声音">${sample(c)}<span aria-hidden="true">▶ 听声音</span></button>
+        <div class="lb-head"><div><h2>${esc(c.name)}</h2><p class="lb-meta">${esc(c.fit)} · 已出 ${c.films} 条</p></div>${c.ready ? '' : '<span class="wf-stage">制作中</span>'}</div>
+        <details><summary>更多</summary><dl class="lb-own"><div><dt>账号备注</dt><dd>${esc(c.account || '没填')} <button type="button" data-channel-edit>修改</button><small>记一下打算发到哪个账号，只给你自己看，可以不填。</small></dd></div>
+          <div><dt>防重复记录</dt><dd>${c.used.length ? `${c.used.length} 条片 <button type="button" data-channel-used>查看</button>` : '还没有'}<small>画新片时自动避开最近用过的画面，不用你操作。</small></dd></div>
+          ${OLD ? `<div><dt>AI 配音</dt><dd>${esc(voices().find(([id]) => id === c.voice)?.[1] || c.voice)}${c.speed === 1 ? '' : ` · ${c.speed} 倍速`}</dd></div>` : ''}</dl></details></article>`).join('')}</div>`);
   }
 
   function editChannel(c) {
-    dialog(c.name, `<label>发到哪个账号<input name="account" maxlength="40" value="${esc(c.account)}" placeholder="例如 @mindfacts"></label>
+    dialog(`${c.name} · 账号备注`, `<label>打算发到哪个账号（可不填）<input name="account" maxlength="40" value="${esc(c.account)}" placeholder="例如 @mindfacts"></label>
       <div class="wf-grid" ${OLD ? '' : 'hidden'}><label>固定音色<select name="voice">${options(voices().map(([id, name]) => { const other = accounts.find((row) => row.id !== c.id && row.voice === id); return [id, other ? `${name}（${other.name}在用）` : name]; }), c.voice)}</select></label>
       <label>语速<input name="speed" type="number" min="0.7" max="1.4" step="0.05" value="${c.speed}"></label></div>${OLD ? '<small>每个账号用不同的声音。只影响以后的新视频。</small>' : ''}`, '保存', async (d) => {
       await api('/channels/' + c.id, { account: $('[name=account]', d).value, voice: $('[name=voice]', d).value, speed: Number($('[name=speed]', d).value) });
@@ -769,8 +786,8 @@
   function showUsed(c) {
     const dlg = document.createElement('dialog');
     dlg.className = 'wf-dialog';
-    dlg.setAttribute('aria-label', `${c.name}用过的开头和画面`);
-    dlg.innerHTML = `<header><h2>${esc(c.name)} · 用过的开头和画面</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><small>新片的开头不能和这些相似，重复的画面最多占两成，超过会退回重写。只看最近 20 条片。</small>
+    dlg.setAttribute('aria-label', `${c.name}防重复记录`);
+    dlg.innerHTML = `<header><h2>${esc(c.name)} · 防重复记录</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><small>下面是最近 20 条片用过的画面。画新片时程序会自动避开，不用你操作。</small>
       ${c.used.map((f) => `<details><summary>${esc(f.title)} · ${when(f.at)}</summary><p class="lb-text">开头：${esc(f.opening)}</p><ol class="lb-visuals">${f.visuals.map((v) => `<li>${esc(v)}</li>`).join('')}</ol></details>`).join('')}</div>`;
     document.body.append(dlg);
     $('[data-close]', dlg).onclick = () => dlg.close();
@@ -801,6 +818,7 @@
     const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style'), decide = hit('decide');
     if (rolesOf) return onRoles(hit);
     const own = accounts.find((c) => c.id === hit('channel'));
+    if (own && event.target.closest('[data-play]')) return playSample(own);
     if (own && event.target.closest('[data-channel-edit]')) return editChannel(own);
     if (own && event.target.closest('[data-channel-used]')) return showUsed(own);
     const id = hit('availability');
@@ -1153,7 +1171,7 @@
   const heads = {
     scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。选一条，再选画风，就用原声出片。'],
     films: ['出片记录', '每条视频走到哪一步、用了多久，都在这里。页面自动更新，提交后可以关掉。'],
-    templates: !OLD ? ['视频画风', '每套画风有固定的角色、配色和字幕，画面按每条对标视频的文案现画，声音用原声。'] : ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
+    templates: !OLD ? ['视频画风', '点视频可以听声音。出片时在“视频文案”里选一条，再选画风。'] : ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {

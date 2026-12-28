@@ -347,7 +347,7 @@ function clean(folder) {
 }
 
 /** Runs beside rendering for as long as the factory program runs. In config.json, `studioDrawer: false` turns it
- * off and `studioArtists` sets who draws and in which order, ["codex", "gemini"] without it.
+ * off and `studioArtists` sets who draws and in which order, ["gemini", "codex"] without it.
  * `studioArtistOptions` chooses models, for example { "codex": { "model": "…", "effort": "low" }, "gemini": { "model": "…" } }. */
 export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ffmpeg }) {
   if (config.studioDrawer === false) return;
