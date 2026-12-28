@@ -81,6 +81,8 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
       .catch((error) => console.error("本机 AI 写作退出：", error));
     runStudioDrawer({ root, workDir: resolvedWorkDir, config, ffmpeg: findBinary("ffmpeg", root), ffprobe: findBinary("ffprobe", root), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("现画画面退出：", error));
+    import('./studio-comparisons.js').then(m => m.runComparisons({ settings, ffmpeg: findBinary("ffmpeg", root) }))
+      .catch(error => console.error("对比视频退出：", error.message));
     runStudioCovers({ dir: path.join(resolvedWorkDir, "studio-covers"), ffmpeg: findBinary("ffmpeg", root), request: (pathname, options) => request(context, pathname, { ...options, timeoutMs: 60_000 }), download: (pathname, limit) => download(context, pathname, limit) })
       .catch((error) => console.error("视频封面退出：", error));
   }

@@ -1,5 +1,7 @@
 # Current State
 
+- 出片记录 plays one left/right comparison MP4 with film audio. Downloads and publishing keep the standalone film. The main PC builds missing comparisons. See docs/handoffs/2026-12-28-studio-comparisons.md.
+
 - Approved vertical studio videos can add Reels and YouTube to a single official TikTok schedule. Instagram requires Meta app setup before use. See docs/handoffs/2026-12-26-studio-shorts.md.
 
 - Library lists show covers that the main PC cuts, and load no videos. See docs/handoffs/2026-12-26-page-speed.md.

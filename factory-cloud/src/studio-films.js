@@ -43,6 +43,8 @@ function format(row, { tasks, remixes, jobs, scripts, newer }, formatRender) {
   const failed = ['failed', 'cancelled'].includes(row.status), retried = failed && newer(row);
   const { previewUrl = '', publishLinks = null } = film ? formatRender({ ...row, ratio: JSON.parse(row.ratios)[0], status: row.status }) : {};
   return {
+    comparisonUrl: row.comparison==='ready' && row.comparison_source===script?.media ? '/api/psychology-studio/library/comparisons/'+row.id : '',
+    comparisonPending: row.status==='done' && !row.removed_at && script?.media_type?.startsWith('video/') && !row.comparison || (row.comparison==='working' && (row.tries<3 || Date.now()-row.comparison_updated<1800000)),
     removing: row.removed_at === -1, review: row.review, publication: row.publication, id: row.id, kind: row.kind, scriptId: row.script_id, scriptDeleted: !script || script.deleted_at > 0, title: row.title, template: row.template, ratios: JSON.parse(row.ratios), audio: { mode: audio.mode, voice: audio.mode === 'tts' ? audio.voice || '' : '' },
     status: row.status, percent: row.percent, message: row.message, error: row.error, seconds: row.duration_sec, createdAt: row.at, endedAt: over ? row.updated_at : 0, steps, previewUrl, publishLinks, sourceUrl: script?.media ? MEDIA_READ + script.media : '', sourceCover: coverUrl(script?.media, script?.cover), sourceLink: script?.source_link || '', coverUrl: coverUrl(row.video_asset_id, row.cover),
     retried, canRetry: failed && !retried && Boolean(script) && !script.deleted_at && !(row.kind === 'remix' && remix?.status === 'done'),
@@ -62,7 +64,7 @@ async function around(db, rows) {
     some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_board_tasks WHERE id IN (??)', rows.map((row) => row.task)),
     some(db, 'SELECT id,status,writer,claimed_at,created_at,updated_at FROM psychology_studio_remixes WHERE id IN (??)', rows.map((row) => row.remix)),
     some(db, "SELECT id,claimed_at,json_extract(payload_json,'$.spec.script.audio.mode') mode,json_extract(payload_json,'$.spec.script.audio.voice') voice FROM factory_jobs WHERE id IN (??)", rows.map((row) => row.job_id)),
-    some(db, `SELECT s.id,s.audio_mode,s.voice,s.deleted_at,COALESCE(m.id,o.id) media,${hasCover('COALESCE(m.id,o.id)')} cover,COALESCE(NULLIF(s.source_url,''),f.source_url,'') source_link FROM psychology_studio_scripts s LEFT JOIN psychology_studio_scripts f ON f.id=s.remix_of LEFT JOIN psychology_studio_media m ON m.id=s.media_id LEFT JOIN psychology_studio_media o ON o.id=f.media_id WHERE s.id IN (??)`, ids),
+    some(db, `SELECT s.id,s.audio_mode,s.voice,s.deleted_at,COALESCE(m.id,o.id) media,COALESCE(m.content_type,o.content_type) media_type,${hasCover('COALESCE(m.id,o.id)')} cover,COALESCE(NULLIF(s.source_url,''),f.source_url,'') source_link FROM psychology_studio_scripts s LEFT JOIN psychology_studio_scripts f ON f.id=s.remix_of LEFT JOIN psychology_studio_media m ON m.id=s.media_id LEFT JOIN psychology_studio_media o ON o.id=f.media_id WHERE s.id IN (??)`, ids),
     some(db, 'SELECT id,script_id,template_id template,ratio,created_at FROM psychology_studio_renders WHERE script_id IN (??)', ids),
     some(db, 'SELECT id,script_id,template,ratios_json,created_at FROM psychology_studio_board_tasks WHERE script_id IN (??)', ids),
   ]);
@@ -79,10 +81,11 @@ export async function listFilms(db, owner, params, formatRender) {
   const where = review ? "WHERE x.status='done' AND r.review=?4" : state ? `WHERE x.status IN ${STATES[state]}` : '';
   const more = review ? [state] : [];
   const [{ results: rows }, counts, reviews] = await Promise.all([
-    db.prepare(`SELECT x.*,r.review,r.removed_at,${hasCover('x.video_asset_id')} cover,
+    db.prepare(`SELECT x.*,r.review,r.removed_at,c.state comparison,c.source comparison_source,c.tries,c.updated comparison_updated,${hasCover('x.video_asset_id')} cover,
       (SELECT f.state FROM ops_task_facts f WHERE r.video_source_id<>'' AND f.source=r.video_source_id||':v1' AND f.state<>'stopped'
        ORDER BY (f.state='published') DESC, max(f.published_at,f.schedule_at) DESC LIMIT 1) publication
       FROM (${ROWS}) x LEFT JOIN psychology_studio_renders r ON x.kind='film' AND r.id=x.id AND r.owner_id=?1
+      LEFT JOIN studio_comparisons c ON c.id=r.id AND c.asset=r.video_asset_id
       ${where} ORDER BY x.at DESC,x.id LIMIT ?2 OFFSET ?3`).bind(owner, SIZE, (page - 1) * SIZE, ...more).all(),
     db.prepare(`SELECT COUNT(*) total,${Object.entries(STATES).map(([name, list]) => `COALESCE(SUM(status IN ${list}),0) ${name}`).join(',')} FROM (${ROWS})`).bind(owner).first(),
     q(db, `SELECT COUNT(*) FILTER(WHERE review='pending') pending, COUNT(*) FILTER(WHERE review='approved') approved,
@@ -138,11 +141,13 @@ export async function removeFilm(env, owner, id) {
       throw error;
     }
   }
-  try { await env.ARCHIVE.delete([key,'studio-covers/'+asset+'.jpg']); }
+  const pair=await q(db,'SELECT lease FROM studio_comparisons WHERE id=?',id).first();
+  try { await env.ARCHIVE.delete([key,'studio-covers/'+asset+'.jpg',...(pair?['studio-comparisons/'+pair.lease+'.mp4']:[])]); }
   catch { check(false,'文件暂时未能删除，请重试',503); }
   await db.batch([
     q(db,"UPDATE psychology_video_hit_videos SET cleanup_state='deleted',cleaned_at=? WHERE id=? AND owner_id=?",now,asset,owner),
     q(db,"UPDATE psychology_video_assets SET cleanup_state='deleted',cleaned_at=? WHERE id=? AND r2_key=?",now,asset,key),
+    q(db,'DELETE FROM studio_comparisons WHERE id=?',id),
     q(db,'DELETE FROM psychology_studio_covers WHERE id=?',asset),
     q(db,'UPDATE psychology_studio_renders SET removed_at=? WHERE id=? AND owner_id=? AND removed_at=-1',now,id,owner)
   ]);

@@ -707,3 +707,29 @@ test('the PC cuts covers, and the pages offer them with the links to the videos'
   sqlite.prepare('UPDATE psychology_studio_covers SET updated_at=1').run();
   assert.equal((await worker('/api/worker/studio-covers/claim', {})).cover, null);
 });
+
+test('comparison backfill is claimed once and the single MP4 is private to the film owner',async t=>{
+  const {call,upload,worker,send,sqlite,env}=await setup(t), mediaId=await upload();
+  const {id}=await call('/scripts',{narration:NARRATION,audio:{mode:'original'},mediaId,words:WORDS,boards:{'stickman-story':BOARD}});
+  await call('/renders',{items:[{scriptId:id,template:'stickman-story',ratios:['9:16']}]});
+  const claim=async()=> (await worker('/api/worker/studio-comparisons/claim',{})).job;
+  assert.equal(await claim(),null);
+  sqlite.exec("INSERT INTO psychology_video_assets(id,owner,r2_key,file_name,file_size,content_type,status,created_at,updated_at) VALUES('v1','admin','clip','clip.mp4',8,'video/mp4','ready',1,1)");
+  sqlite.exec("UPDATE psychology_studio_renders SET status='done',video_asset_id='v1',removed_at=1");
+  assert.equal(await claim(),null);
+  sqlite.exec("UPDATE psychology_studio_renders SET removed_at=0");
+  const job=await claim();
+  assert.equal(job.source,mediaId);
+  assert.equal(await claim(),null);
+  const data=Buffer.alloc(300);
+  const url=new URL(ORIGIN+'/api/worker/studio-comparisons/'+job.lease+'?hash='+crypto.createHash('sha256').update(data).digest('hex'));
+  const req=new Request(url,{method:'PUT',headers:{authorization:'Bearer test-worker','content-type':'video/mp4','content-length':String(data.length)},body:data});
+  assert.equal((await handleJobs(req,env,url,null,{})).status,200);
+  const film=(await call('/films')).films[0];
+  assert.ok(film.comparisonUrl);
+  assert.notEqual(film.comparisonUrl,film.previewUrl);
+  assert.equal((await send(film.comparisonUrl,'GET')).status,200);
+  assert.equal((await send(film.comparisonUrl,'GET',undefined,{}, {...ADMIN,id:'else'})).status,404);
+  sqlite.exec("UPDATE psychology_studio_renders SET removed_at=-1");
+  assert.equal((await send(film.comparisonUrl,'GET')).status,404);
+});

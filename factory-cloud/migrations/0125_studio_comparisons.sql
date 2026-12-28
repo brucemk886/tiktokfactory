@@ -1,0 +1,5 @@
+CREATE TABLE studio_comparisons (
+  id TEXT PRIMARY KEY, asset TEXT NOT NULL, source TEXT NOT NULL,
+  lease TEXT NOT NULL UNIQUE, updated INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'working', tries INTEGER NOT NULL DEFAULT 1
+);

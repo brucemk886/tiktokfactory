@@ -167,12 +167,14 @@ test('delete only a finished owned studio film, protect active uploads and resum
   sqlite.prepare("INSERT INTO yt_uploads(id,owner,channel,asset,title,description,privacy,publish_at,kids,synthetic,created,updated) VALUES('job','admin','yt',?,'a','','private',0,0,0,0,0)").run(render.videoAssetId);
   await assert.rejects(remove(),{statusCode:409});
   sqlite.exec("UPDATE yt_uploads SET state='uploaded'");
+  sqlite.prepare("INSERT INTO studio_comparisons(id,asset,source,lease,updated,state) VALUES(?,?,'m','test',1,'ready')").run(render.id,render.videoAssetId);
   env.ARCHIVE.delete=async()=>{throw Error('offline');};
   await assert.rejects(remove(),{statusCode:503});
   let keys;
   env.ARCHIVE.delete=async items=>{keys=items;};
   assert.equal((await remove()).status,200);
   assert.ok(keys[0].includes(render.videoAssetId));
+  assert.ok(keys.includes('studio-comparisons/test.mp4'));
   assert.equal((await listFilms(env.DB,user.id,new URLSearchParams(),()=>({}))).total,0);
   assert.equal(sqlite.prepare('SELECT state FROM yt_uploads').get().state,'uploaded');
   assert.equal(sqlite.prepare('SELECT cleanup_state FROM psychology_video_assets').get().cleanup_state,'deleted');

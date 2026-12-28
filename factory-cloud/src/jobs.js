@@ -279,6 +279,7 @@ async function handleWorkerApi(request, env, url, ctx) {
   if (written) return written;
   const drawn = await (await import('./studio-drawer.js')).handleDrawer(request, env, url);
   if (drawn) return drawn;
+  if(url.pathname.startsWith('/api/worker/studio-comparisons/'))return (await import('./studio-comparisons.js')).comparisons(request,env,url);
   const covers = await (await import('./studio-covers.js')).handleWorkerCovers(request, env, url);
   if (covers) return covers;
   const cleanup=await (await import('./psychology-video-hit-cleanup.js')).handleVideoHitWorkerCleanup(request,env,url);

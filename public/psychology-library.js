@@ -1006,21 +1006,26 @@
       ${!f.scriptDeleted ? '<button type="button" data-redo>调整设置重做</button><button type="button" data-revise>修改文案</button>' : ''}
       ${f.publication ? `<b>TikTok · ${f.publication === 'published' ? '已发布' : f.publication === 'failed' ? '发布失败' : '已有发布任务'}</b>` : ''}</div>` : '';
     const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
-    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view">${original(f.sourceLink, f.sourceUrl, f.sourceCover)}<figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
+    const picture = (url) => url ? `<img src="${esc(url)}" loading="lazy" alt="">` : '<i></i>';
+    const preview = f.comparisonUrl && !f.removing
+      ? `<figure class="lb-view lb-joined"><button type="button" data-both class="lb-cover" aria-label="播放对比视频">${picture(f.sourceCover)}${picture(f.coverUrl)}<span aria-hidden="true">▶</span></button><figcaption>左 · 原视频　右 · 成片</figcaption></figure>`
+      : `<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl && !f.removing ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>${f.comparisonPending ? '正在拼接对比视频' : '成片'}</figcaption></figure>`;
+    return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${preview}</div>
       <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(labelOf(f.template))}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}${styled(f.template) && f.status === 'done' && f.seconds < 60 ? ' · 不满 1 分钟' : ''}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
       ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
       <ol class="lb-steps">${steps}</ol>${review}
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
       <div class="lb-actions"><span class="lb-meta">${when(f.createdAt)} 提交 · ${f.endedAt ? '共用' : '已用'} ${spent((f.endedAt || now) - f.createdAt)}</span>
       ${f.canRetry ? '<button type="button" class="primary-action" data-retry>重试</button>' : f.retried ? '<span class="lb-meta">已重新提交，见更新的记录</span>' : f.scriptDeleted && mood === 'failed' ? '<span class="lb-meta">文案已删除，不能重试</span>' : ''}
+      ${f.comparisonUrl && !f.removing ? `<a href="${esc(f.comparisonUrl)}" download="${esc(f.title)}_对比.mp4">下载对比视频</a>` : ''}
       ${f.kind === 'film' && f.status === 'done' ? `<button type="button" class="lb-danger" data-delete-film>${f.removing ? '重试删除' : '删除成片'}</button>` : ''}
-      ${f.previewUrl && !f.removing ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
+      ${f.previewUrl && !f.removing ? `<a href="${esc(f.previewUrl)}" download="${esc(f.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'film')}_${wide ? '横版' : '竖版'}.mp4">下载成片</a>${f.review === 'approved' && f.publishLinks ? `<a href="${esc(wide ? f.publishLinks.youtube : f.publishLinks.tiktokNormal)}">${f.publication && !wide ? '核对后再发布' : wide ? '去发布' : '去发布 · 可同步 IG / YouTube'}</a>` : ''}` : ''}</div></div></article>`;
   }
 
   async function loadFilms() {
     const asked = `${state} ${filmPage}`, data = await api('/films?' + new URLSearchParams({ ...(state ? { state } : {}), page: filmPage }));
     if (asked !== `${state} ${filmPage}`) return;
-    const pages = Math.max(1, Math.ceil(data.total / data.pageSize)), moving = data.counts.busy > 0;
+    const pages = Math.max(1, Math.ceil(data.total / data.pageSize)), moving = data.counts.busy > 0 || data.films.some(f => f.comparisonPending);
     if (filmPage > pages) { filmPage = pages; return loadFilms(); }
     if (watching()) return moving;
     films = data.films; pc = data.pcWriters;
@@ -1043,24 +1048,18 @@
     return load();
   }
 
-  /** Plays the original and the film next to each other from the start. Both are kept in step; only the film is heard. */
   function compare(f) {
-    const dlg = document.createElement('dialog'), wide = f.ratios.includes('16:9');
+    const dlg = document.createElement('dialog');
     dlg.className = 'wf-dialog lb-compare';
-    dlg.setAttribute('aria-label', '和原视频对比');
-    dlg.innerHTML = `<header><h2>${esc(f.title)}</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><div class="lb-pair"><figure><video playsinline muted preload="auto" src="${esc(f.sourceUrl)}"></video><figcaption>原视频</figcaption></figure>
-      <figure class="${wide ? 'is-wide' : ''}"><video playsinline controls preload="auto" src="${esc(f.previewUrl)}"></video><figcaption>成片</figcaption></figure></div>${f.audio.mode === 'original' ? '' : '<small>成片换过配音，和原视频的时间对不上，只能大致比较画面。</small>'}</div>`;
+    dlg.setAttribute('aria-label', '播放对比视频');
+    dlg.innerHTML = `<header><h2>${esc(f.title)}</h2><button type="button" data-close>关闭</button></header>
+      <div class="wf-body"><video playsinline controls autoplay src="${esc(f.comparisonUrl)}"></video>
+      <small>左边为原视频，右边为成片。仅播放成片声音。</small></div>`;
     document.body.append(dlg);
-    const [source, film] = all('video', dlg), follow = () => { if (Math.abs(source.currentTime - film.currentTime) > 0.15) source.currentTime = Math.min(film.currentTime, source.duration || film.currentTime); };
-    film.onplay = () => { follow(); source.play().catch(() => {}); };
-    film.onpause = () => source.pause();
-    film.onseeked = film.ontimeupdate = follow;
-    film.onratechange = () => { source.playbackRate = film.playbackRate; };
     $('[data-close]', dlg).onclick = () => dlg.close();
     dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
-    dlg.onclose = () => { film.pause(); source.pause(); dlg.remove(); load(); };
+    dlg.onclose = () => { $('video',dlg).pause(); dlg.remove(); load(); };
     dlg.showModal();
-    film.play().catch(() => {});
   }
 
   // Sample the same-origin preview without disturbing playback of the review video.
@@ -1132,7 +1131,7 @@
   async function onFilms(event) {
     const card = event.target.closest('[data-film]'), current = films.find((f) => f.id === card?.dataset.film);
     if (current && event.target.closest('[data-delete-film]')) {
-      return confirmRemoval('删除成片', `<p>确定删除《${esc(current.title)}》的这条成片和出片记录？</p><small>成片文件将永久删除，无法恢复。保留原视频和文案。</small>`, async () => {
+      return confirmRemoval('删除成片', `<p>确定删除《${esc(current.title)}》的这条成片和出片记录？</p><small>成片文件将永久删除，已有的对比视频也会删除，无法恢复。保留原视频和文案。</small>`, async () => {
         await api('/films/' + encodeURIComponent(current.id) + '/remove', {});
         return '成片和出片记录已删除。';
       });

@@ -570,6 +570,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (media && method === 'PUT') return putMedia(request, env, user.id, media[1]);
   if (media && get) return sendMedia(request, env, await q(db, 'SELECT * FROM psychology_studio_media WHERE id=? AND owner_id=?', media[1], user.id).first());
 
+  const comparison = get && sub.match(/^\/comparisons\/([a-zA-Z0-9_-]{1,80})$/);
+  if (comparison) return (await import('./studio-comparisons.js')).readComparison(request,env,user,comparison[1]);
   const cover = get && await readCover(request, env, user, sub);
   if (cover) return cover;
 

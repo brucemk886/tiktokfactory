@@ -256,11 +256,13 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await has('已按原来的设置重新提交');
   await has('已重新提交，见更新的记录');
   sqlite.prepare("UPDATE psychology_studio_renders SET status='done',percent=100,video_asset_id='v1',script_id=(SELECT id FROM psychology_studio_scripts WHERE title='Hit 2') WHERE rowid=(SELECT MAX(rowid) FROM psychology_studio_renders)").run();
-  await open('/psychology-studio-films?state=done', '并排播放');
+  sqlite.exec("INSERT INTO studio_comparisons(id,asset,source,lease,updated,state) SELECT r.id,'v1',s.media_id,'x',1,'ready' FROM psychology_studio_renders r JOIN psychology_studio_scripts s ON s.id=r.script_id WHERE r.video_asset_id='v1'");
+  await open('/psychology-studio-films?state=done', '下载对比视频');
   assert.equal(await page.$$eval('video', (videos) => videos.length), 0, 'the list loads no video');
-  assert.deepEqual(await page.$$eval('.lb-views a', (links) => links.map((a) => [a.getAttribute('href'), a.target])), [['https://www.tiktok.com/@x/video/2', '_blank'], ['/api/psychology-video-hits/ready/media/v1/file', '_blank']]);
+  assert.equal(await page.$$eval('.lb-views figure',nodes=>nodes.length),1);
   await press('[data-both]');
-  assert.equal(await page.$$eval('.lb-compare video', (videos) => videos.length), 2);
+  assert.equal(await page.$$eval('.lb-compare video', (videos) => videos.length), 1);
+  assert.equal(await page.$eval('.lb-compare video', v => v.src),await page.$eval('a[download$="_对比.mp4"]', a=>a.href));
   await shot('films-compare');
   await press('.lb-compare [data-close]');
 
