@@ -632,7 +632,7 @@
       ${sound ? `<small>原音频现在用不了：${esc(sound)}。</small>` : '<small>原音频最多给一个账号用，否则声音和文案会重复。</small>'}
       <label class="wf-check" data-again><input type="checkbox" name="again">已经出过的也再出一版（换新的文案和画面）</label>
       <label>补充要求（可不填，每个版本都会照做）<textarea name="note" rows="2" maxlength="600" placeholder="例如：结尾引导评论"></textarea></label>
-      <p class="lb-note" data-sum></p><small>每个版本由电脑上的 AI 各写一份新文案，换开头、例子和顺序；再由 GPT 逐句设计画面，避开这个账号最近用过的。写好后自动出片，页面可以关闭。</small>
+      <p class="lb-note" data-sum></p><small>每个版本由电脑上的 AI 各写一份新文案，换开头、例子和顺序；再由电脑上的 AI 逐句设计画面，避开这个账号最近用过的。写好后自动出片，页面可以关闭。</small>
       <small>${esc(drawerNote(drawer))}</small>`, '开始', async (d) => {
       const picks = all('.lb-style', d).filter((row) => $('[name=style]', row).checked).map((row) => ({ style: row.dataset.style, sound: $('[name=sound]', row).value }));
       if (!picks.length) throw new Error('请至少选一套画风');

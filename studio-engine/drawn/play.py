@@ -54,7 +54,7 @@ RISKY = ('dump', 'serial', 'memory', 'encode', 'decode', 'write', 'read', 'file'
 def _allowed():
     drawing = [getattr(K.safe_skia, n) for n in vars(K.safe_skia)]
     names = {n for thing in (*drawing, math, random.Random, str, list, dict, tuple, set, float, int) for n in dir(thing)} | set(vars(K.safe_skia))
-    return {n for n in names if not n.startswith('_') and not any(w in n.lower() for w in RISKY)} | CANVAS | {'draw', 'Random', 'measureText'}
+    return {n for n in names if not n.startswith('_') and not any(w in n.lower() for w in RISKY)} | CANVAS | {'draw', 'Random', 'measureText'} | set(getattr(K, 'METHODS', ()))
 
 
 ATTRIBUTES = _allowed()
@@ -148,25 +148,44 @@ class Film:
                 raise Refused(f'scene {a["n"]} is shorter than half a second')
         self.space = None
 
-    def frame(self, t, captions=True):
-        s = next(s for s in reversed(self.scenes) if s['start'] <= t + 1e-6)
+    def paint(self, cv, s, t):
+        """Draws scene s as it looks t seconds after its start."""
         draw = self.space.get(f'scene_{s["n"]:02d}')
+        if not draw:
+            return cv.drawColor(color('#FF00FF'))
+        common.now.words, common.now.start, common.now.end = s['words'], s['start'], s['end']
+        depth = cv.getSaveCount()
+        draw(Canvas(cv), max(0.0, t), s['end'] - s['start'])
+        if cv.getSaveCount() != depth:
+            raise Refused(f'scene_{s["n"]:02d}: every cv.save() needs its cv.restore()')
+
+    def frame(self, t, captions=True):
+        i = next(i for i in reversed(range(len(self.scenes))) if self.scenes[i]['start'] <= t + 1e-6)
+        s, since = self.scenes[i], t - self.scenes[i]['start']
         surface = skia.Surface(common.W, common.H)
         cv = surface.getCanvas()
-        cv.clear(color('#FF00FF' if draw is None else '#000000'))
-        if draw:
-            common.now.words, common.now.start, common.now.end = s['words'], s['start'], s['end']
+        cv.clear(color('#000000'))
+        slide = getattr(K, 'SLIDE', 0)
+        if i and since < slide:  # Both scenes are on one large sheet, and the camera moves from one to the other.
+            x = round(common.W * common.ease(since / slide))
+            for scene, moment, left in ((self.scenes[i - 1], s['start'] - self.scenes[i - 1]['start'], -x), (s, since, common.W - x)):
+                cv.save(); cv.translate(left, 0); cv.clipRect(skia.Rect.MakeWH(common.W, common.H))
+                self.paint(cv, scene, moment)
+                cv.restore()
+        else:
             cv.save()
-            if s['n'] > 1:  # A small punch on every cut.
+            if i and not slide and not hasattr(K, 'cut'):  # A small punch on every cut.
                 z = 1 + .08 * (1 - common.seg(t, s['start'], s['start'] + .16))
                 cv.translate(common.W / 2, common.H / 2); cv.scale(z, z); cv.translate(-common.W / 2, -common.H / 2)
-            depth = cv.getSaveCount()
-            draw(Canvas(cv), max(0.0, t - s['start']), s['end'] - s['start'])
-            if cv.getSaveCount() != depth:
-                raise Refused(f'scene_{s["n"]:02d}: every cv.save() needs its cv.restore()')
+            self.paint(cv, s, since)
             cv.restore()
+        if hasattr(K, 'cut'):
+            for other in self.scenes[1:]:
+                K.cut(cv, t - other['start'])
         if captions:
             K.caption(cv, self.words, t, self.end)
+        if hasattr(K, 'finish'):
+            K.finish(cv)
         return surface.makeImageSnapshot()
 
 
@@ -226,7 +245,7 @@ def grid(cells, columns, path, w=300, h=533, title=34):
     cv = surface.getCanvas(); cv.clear(color('#101018'))
     for i, (name, image) in enumerate(cells):
         x, y = i % columns * w, i // columns * (h + title)
-        text(cv, name, x + w / 2, y + 25, 22, weight='Bold')
+        text(cv, name, x + w / 2, y + 25, min(22, 22 * (w - 8) / font(22, 'Bold').measureText(name)), weight='Bold')
         cv.drawImageRect(image, skia.Rect.MakeXYWH(x + 3, y + title, w - 6, h - 3), skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear))
     path.write_bytes(bytes(surface.makeImageSnapshot().encodeToData(skia.kJPEG, 88)))
 
@@ -234,7 +253,7 @@ def grid(cells, columns, path, w=300, h=533, title=34):
 def frames(film, job, part, parts):
     folder = job / 'frames'
     folder.mkdir(exist_ok=True)
-    for i in range(part, round(film.end * FPS), parts):
+    for i in range(part, math.floor(film.end * FPS + .5), parts):  # Rounded as in studio-drawn-film.js, which counts the frames.
         (folder / f'{i:05d}.jpg').write_bytes(bytes(film.frame(i / FPS).encodeToData(skia.kJPEG, 96)))
     print('ok')
 

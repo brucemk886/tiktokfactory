@@ -10,11 +10,14 @@ The owner only grows the text library: tick texts, tick styles, press 开始 onc
 - `ready: false` hides a style from orders. All three are `false` until the owner has approved them for production.
 - Account name and voice per style are in `psychology_studio_channels` (migration `0122`). Two styles cannot share a voice. The original audio can go to one style per text.
 - Each version is rewritten for its style. A repeated opening, or more than 20% repeated pictures compared with the account's last 20 films and the other versions of the text, is sent back. The rules are in `scripts/studio-style.js`.
-- Only `scripts/studio-drawer.js` on the owner's PC takes these storyboards. GPT designs the pictures, writes the drawing code in batches, repairs errors and looks at stills for three rounds. `"studioDrawer": false` in `config.json` turns it off.
+- Only `scripts/studio-drawer.js` on the owner's PC takes these storyboards. An AI designs the pictures, writes the drawing code, repairs errors and looks at stills for three rounds. `"studioDrawer": false` in `config.json` turns it off.
+- Which AI draws is in `scripts/studio-artists.js`. An AI is either led step by step (`ask`, Codex) or gets a folder with `TASK.md` and leaves `plan.json` and `scenes.py` there (`make`, meant for Google Antigravity). One that is used up, signed out or fails is replaced by the next, which gets the plan and code so far. When none can work, the film waits. `studioArtists` in `config.json` sets the order. The film record names the AI.
+- Antigravity is listed but closed: its `make` is empty until the task folder has been tried out and its pictures are good enough.
+- Three toolkits, one way of writing scenes: `scene_01(cv, t, d)`. In `sketch-notes` a scene registers strokes on a `Page` in every frame and the hand follows the pen. A toolkit can add `SLIDE` (the camera moves over one large sheet), `cut(cv, since)` (drawn over every cut) and `finish(cv)` (over the finished frame).
 
-## Code that GPT wrote
+## Code that an AI wrote
 
-It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names and canvas methods, and blocks files outside the job folder, the network and subprocesses. It is started without keys in its environment. A `toolkit.py` must never list skia itself, a surface, an image or a typeface in `__all__`. After a change to `play.py` or a toolkit, run `python studio-engine/drawn/test_play.py --style studio-engine/styles/<id>`; CI does so for every style.
+It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names and canvas methods, and blocks files outside the job folder, the network and subprocesses. It is started without keys in its environment. A `toolkit.py` must never list skia itself, a surface, an image or a typeface in `__all__`. After a change to `play.py` or a toolkit, run `python studio-engine/drawn/test_play.py --style studio-engine/styles/<id>`; CI does so for every style. It also runs the example in the style's `guide.md`.
 
 ## Checked
 
@@ -24,7 +27,8 @@ It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names
 
 ## Not done
 
-- `duo-drama` and `sketch-notes` have samples but no `toolkit.py`. `sketch-notes` registers strokes with a start time instead of drawing every frame, so it needs a second way of writing scenes.
+- The owner has approved the samples of all three styles. They open (`ready: true`) once films that an AI made by itself are good enough.
+- Antigravity as an artist, see above.
 
 ## Going live
 

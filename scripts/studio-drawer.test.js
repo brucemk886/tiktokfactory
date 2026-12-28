@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createStudioDrawer, drawFilm, joined, pieces } from './studio-drawer.js';
+import { createArtists } from './studio-artists.js';
 import { plainEnv } from './studio-drawn-film.js';
 import { sameIdea } from './studio-style.js';
 
@@ -21,8 +22,8 @@ function setup(t, replies, results = {}) {
     if (command === 'sheets') for (const n of [10, 2, 1]) fs.writeFileSync(path.join(dir, `${args[0]}-${n}.jpg`), '');
     return results[command]?.shift() || { code: 0, text: command === 'flicker' ? '{"flicker":[]}' : '' };
   };
-  const ask = async (prompt, images, thread) => { asked.push({ prompt, images: images.map((name) => path.basename(name)), thread }); const text = replies.shift(); if (text instanceof Error) throw text; return { text, thread: 'one' }; };
-  return { dir, asked, played, replies, draw: () => drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask, play, beat: async () => {}, jobs: 2 }) };
+  const ask = async ({ prompt, images, thread }) => { asked.push({ prompt, images, thread }); const text = replies.shift(); if (text instanceof Error) throw text; return { text, thread: 'one', who: 'codex' }; };
+  return { dir, play, asked, played, replies, draw: () => drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask, play, beat: async () => {}, jobs: 2 }) };
 }
 
 test('a film is planned, drawn, looked at and corrected in one conversation', async (t) => {
@@ -54,23 +55,24 @@ test('a film that keeps flickering is not handed in', async (t) => {
   await assert.rejects(draw(), /闪烁/);
 });
 
-test('the drawer hands in films, waits for GPT and stops when a film is cancelled', async () => {
+test('the drawer hands in films, waits for an AI and stops when a film is cancelled', async () => {
   const sent = [], work = { id: 'bt-1', title: 'T' };
-  let now = 0, wanted = true, draw = async (_, beat) => { await beat('画'); return { shots: [], code: 'x' }; };
+  let wanted = true, draw = async (_, beat) => { await beat('画'); return { board: { shots: [], code: 'x' }, writer: 'Gemini' }; }, note = '';
   const post = async (address, body) => { sent.push([address.split('/').pop(), body]); return address.endsWith('claim') ? { work: body.ready ? work : null } : { ok: wanted }; };
-  const drawer = createStudioDrawer({ post, draw: (...args) => draw(...args), check: async () => '', log() {}, clock: () => now });
+  const drawer = createStudioDrawer({ post, draw: (...args) => draw(...args), check: async () => note, log() {} });
   const last = () => sent.at(-1);
   assert.equal(await drawer.step(), true);
-  assert.deepEqual(last(), ['finish', { id: 'bt-1', board: { shots: [], code: 'x' } }]);
+  assert.deepEqual(last(), ['finish', { id: 'bt-1', board: { shots: [], code: 'x' }, writer: 'Gemini' }]);
   wanted = false;
   await drawer.step();
   assert.equal(last()[0], 'beat', 'nothing is handed in for a removed text');
   wanted = true;
-  draw = async () => { throw new Error('You have hit your usage limit'); };
+  draw = async () => { throw Object.assign(new Error('x'), { later: 'GPT：额度用完' }); };
   await drawer.step();
   assert.match(last()[1].later, /额度/);
+  note = 'GPT：额度用完';
   assert.equal(await drawer.step(), false, 'no film is taken during the pause');
-  now = 31 * 60 * 1000;
+  note = '';
   draw = async () => { throw new Error('画面程序不能运行'); };
   await drawer.step();
   assert.match(last()[1].error, /不能运行/);
@@ -82,4 +84,57 @@ test('scenes see no keys, and similar ideas are recognised', () => {
   assert.ok(!sameIdea('a giant hammer crushes the man', 'a man paints a tiny house'));
   assert.deepEqual(Object.keys(pieces(block('import os\nA, B = 1, 2\ndef f(x):\n    return x'))), ['A, B', 'f']);
   assert.equal(joined({ scene_01: 'def scene_01():\n    pass\n' }), 'def scene_01():\n    pass\n');
+});
+
+test('another AI goes on with a film when one is used up, and knows what was planned and drawn', async (t) => {
+  let now = 0;
+  const seen = [], limit = { on: false };
+  const replies = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES, block('PAD = 1'), block('PAD = 2'), block('PAD = 3')];
+  const artist = (name) => ({ name, check: async () => '', async ask(prompt, images, thread) {
+    if (name === 'A' && limit.on) throw new Error('You have hit your usage limit');
+    seen.push([name, thread, images.join(), prompt]);
+    if (seen.length === 2) limit.on = true;
+    return { text: replies.shift(), thread: `${name}1` };
+  } });
+  const crew = createArtists({ ids: ['a', 'b', 'nobody'], artists: { a: artist('A'), b: artist('B') }, log() {}, clock: () => now });
+  const { dir, play } = setup(t, []);
+  assert.equal(await crew.check(), '');
+  const film = await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask: crew.ask, play, beat: async () => {}, jobs: 2 });
+  assert.deepEqual(seen.map((row) => row.slice(0, 2)), [['A', ''], ['A', 'A1'], ['B', ''], ['B', 'B1'], ['B', 'B1']]);
+  assert.match(seen[2][3], /GUIDE[\s\S]*rubber boat[\s\S]*def helper[\s\S]*art director/);
+  assert.match(seen[2][2], /^poses\.jpg,look1-1\.jpg/);
+  assert.doesNotMatch(seen[3][3], /GUIDE/);
+  assert.equal(film.who, 'b');
+  assert.equal(crew.name('b'), 'B');
+  await assert.rejects(createArtists({ ids: ['a'], artists: { a: { name: 'A', check: async () => '没有登录' } } }).ask({ prompt: 'x' }), (error) => /A：/.test(error.later));
+  now = 31 * 60 * 1000; limit.on = false; replies.push('hi');
+  await crew.check();
+  assert.equal((await crew.ask({ prompt: 'x' })).who, 'a', 'it is used again after the pause');
+});
+
+test('an AI that does whole films gets a task folder, its files are checked, and the next one takes over when it fails', async (t) => {
+  const { dir, play, played } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [];
+  const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = pieces(SCENES);
+  let broken = false;
+  const alone = { name: 'Alone', check: async () => '', async make({ folder }) {
+    if (broken) throw new Error('crashed');
+    tasks.push(fs.readFileSync(path.join(folder, 'TASK.md'), 'utf8'));
+    fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ scenes }));
+    if (tasks.length > 1) fs.writeFileSync(path.join(folder, 'scenes.py'), joined(code));
+  } };
+  const first = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES], other = { name: 'Other', check: async () => '', ask: async () => ({ text: first.shift() || block('PAD = 9'), thread: 'o' }) };
+  const crew = createArtists({ ids: ['alone', 'other'], artists: { alone, other }, log() {} });
+  await crew.check();
+  const film = await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask: crew.ask, play, beat: async () => {}, jobs: 2 });
+  assert.match(tasks[0], /GUIDE[\s\S]*plan\.json/);
+  assert.match(tasks[1], /lacks scene_01, scene_02/);
+  assert.match(tasks[2], /NameError/);
+  assert.match(tasks[3], /flicker.*1\.5/s);
+  assert.equal(tasks.length, 4);
+  assert.equal(film.who, 'alone');
+  assert.ok(!played.includes('sheets'));
+
+  const second = setup(t, []);
+  broken = true;
+  assert.equal((await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir: second.dir, guide: 'GUIDE', ask: crew.ask, play: second.play, beat: async () => {}, jobs: 2 })).who, 'other');
 });

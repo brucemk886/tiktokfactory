@@ -75,7 +75,8 @@ test('one text becomes one film per style, each with its own words, voice and pi
   assert.equal(next.style, DUO);
   assert.deepEqual(next.before.siblings.map((row) => row.visuals), [pictures]);
   assert.match((await worker('studio-drawer/finish', { id: next.id, board: film(TEXTS.b, ['balloon man hugs a giant hedgehog', 'tom hides under a dinner table']) })).error, /开头画面/);
-  assert.equal((await worker('studio-drawer/finish', { id: next.id, board: film(TEXTS.b, ['mia stacks phones into a shaky tower', 'tom hides under a dinner table']) })).created.length, 1);
+  assert.equal((await worker('studio-drawer/finish', { id: next.id, writer: 'GPT（Codex）', board: film(TEXTS.b, ['mia stacks phones into a shaky tower', 'tom hides under a dinner table']) })).created.length, 1);
+  assert.ok((await call('/films')).films.some((row) => row.steps.some((step) => step.by === 'GPT（Codex）')), 'the film record names the AI that drew');
 
   const { job } = await worker('claim', { workerId: 'pc', psychologyStudioRender: true, studioEngine: true });
   assert.deepEqual([job.payload.spec.script.template, job.payload.spec.script.code], [CHUBBY, CODE]);

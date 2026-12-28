@@ -1,3 +1,10 @@
+# The style
+
+Colourful rubber people with thick outlines on bright, warm backgrounds. The ground is usually at y 1400. People breathe by themselves.
+
+- Draw from back to front: `wash`, `rays` or scenery, `floor`, `shadow`, objects, people, things in their hands, tags.
+- Every object has the thick dark outline of the style: use `out`, `box`, `ball`, `shape`, `blob`, `tube`. Add a highlight and a darker side.
+
 # The toolkit
 
 Already there, no imports: `math`, `random` (only `random.Random(n)`), and these names:

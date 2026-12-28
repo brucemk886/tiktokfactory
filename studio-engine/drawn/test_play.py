@@ -1,11 +1,16 @@
-"""python test_play.py [--style <folder>]: ways out of the scene sandbox that must stay closed, and normal code that must keep working."""
+"""python test_play.py [--style <folder>]: ways out of the scene sandbox that must stay closed, and normal code that must keep working.
+
+The example in the style's guide.md has to run too: that is what the AI learns from.
+"""
 import json
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+STYLE = Path(sys.argv[sys.argv.index('--style') + 1]).resolve() if '--style' in sys.argv else HERE.parent / 'styles' / 'chubby-crew'
 ESCAPES = r'''cv.getSurface().makeImageSnapshot().save('{out}')
 cv.getSurface()
 cv.makeSurface(1)
@@ -50,7 +55,8 @@ while True: pass
 import os
 yield 1
 W.real.__class__'''.splitlines()
-FINE = '''with at(cv, 5, 5, 3): cv.drawCircle(0, 0, 9, paint(RED))
+FINE = {
+    'chubby-crew': '''with at(cv, 5, 5, 3): cv.drawCircle(0, 0, 9, paint(RED))
 cv.save(); cv.translate(3, 3); cv.skew(.1, 0); cv.restore()
 p = skia.Path(); p.moveTo(0, 0); p.cubicTo(1, 2, 3, 4, 5, 6); p.arcTo(skia.Rect.MakeWH(50, 50), 0, 90, False); p.close(); out(cv, p, RED)
 q = paint(RED, 1, 5); q.setBlendMode(skia.BlendMode.kMultiply); q.setStrokeCap(skia.Paint.kButt_Cap); cv.drawArc(skia.Rect.MakeXYWH(5, 5, 90, 90), 0, 90, False, q)
@@ -59,26 +65,59 @@ r = random.Random(4); a = [r.uniform(0, 1), r.choice([1, 2]), r.randint(1, 4)]; 
 b = skia.Path(); b.addOval(skia.Rect.MakeWH(90, 90)); b.addRect(skia.Rect.MakeWH(50, 200)); c = skia.Op(b, b, skia.PathOp.kUnion_PathOp); cv.drawPath(c, paint(RED)); cv.drawString('hi', 5, 90, font(50), paint(RED))
 font(50).measureText('hi'); cv.saveLayerAlpha(None, 128); cv.drawRRect(rounded(5, 5, 90, 90, 9), paint(RED)); cv.restore()
 j = Guy(RED, [(0, 'stand smile')], bow=True).draw(cv, t, 540, 1400, 900, lean=5); ball(cv, *j['handL'], 30, RED)
-[icon(cv, n, 500, 500, 90) for n in ('brain', 'gift')]; confetti(cv, t); tube(cv, [(0, 0), (50, 90), (200, 200)], RED, 30); bubble(cv, 500, 500, 200, 90); tag(cv, 'A', 500, 500, 90, RED)'''.splitlines()
+[icon(cv, n, 500, 500, 90) for n in ('brain', 'gift')]; confetti(cv, t); tube(cv, [(0, 0), (50, 90), (200, 200)], RED, 30); bubble(cv, 500, 500, 200, 90); tag(cv, 'A', 500, 500, 90, RED)''',
+    'duo-drama': '''m = Max().place(300, 1700, 1.2, 5, -1); m.draw(cv, t, 'smug', (1, 0), plaster=True); m.arm(cv, 1, m.at(200, -500), 30, 'point'); m.local(5, 5)
+l = Lulu().place(700, 1700, 1); l.draw(cv, t, 'joy', hat=lambda cv, t: cv.drawCircle(0, -760, 40, paint(RED if False else TOMATO)), mouth_kind='none', cheeks=.5)
+wall(cv, SKY, '#FFFFFF', .4); ground(cv, 1400, TEAL); beam(cv, 500, 50, 300); shaded(cv, rrect(5, 5, 90, 90, 9), PINK); headline(cv, 'HI', 200, 90, t, -1); bubble(cv, 'HI', 500, 500, 90, (400, 900))
+text(cv, 'HI', 5, 5, 40, NAVY, 'Bangers'); width('HI', 40); burst(cv, 500, 500, 90, CREAM); cv.translate(*shake(t, 0)); cv.drawPath(smooth([(0, 0), (5, 9), (50, 3)], True), paint(NAVY, .5, 9, cap=False))''',
+    'sketch-notes': '''p = Page(); p.line(profile(500, 700), -.5, .4); p.fill(heart(500, 700, 90), .1, .3, PINK); p.word('HI', 500, 300, 90, .2, .2, RED, rot=3); p.arrow((5, 5), (300, 300), .3, .1); p.draw(cv, t, lambda cv: person(cv, 300, 900, face='sad'), lambda cv: solid(cv, oval(5, 5, 90, 90)))
+p = Page(); p.draw(cv, t)
+p = Page(); p.line(skia.Path(), 0, 0); p.fill(skia.Path(), 0, 0, RED); p.draw(cv, t)''',
+}
+
+
+def example():
+    """The sentence and the code of the example in the guide."""
+    guide = (STYLE / 'guide.md').read_text('utf-8')
+    return re.search(r'the sentence "(.+?)"', guide).group(1), re.findall(r'```python\n(.*?)```', guide, re.S)[-1]
 
 
 def main():
-    failed = 0
+    failed = total = 0
     with tempfile.TemporaryDirectory() as folder:
         job, outside = Path(folder) / 'job', Path(folder) / 'outside.png'
         job.mkdir()
         (job / 'words.json').write_text(json.dumps(dict(end=1.5, words=[dict(text='one', start=.1, end=.9)])))
         (job / 'plan.json').write_text(json.dumps(dict(scenes=[dict(say='one')])))
-        for lines, expected in ((ESCAPES, 1), (FINE, 0)):
-            for line in lines:
-                code = line.replace('{out}', outside.as_posix()).replace('{{', '{').replace('}}', '}').replace('\\n', '\n') if expected else line
-                (job / 'scenes.py').write_text(f'def scene_01(cv, t, d):\n    {code}\n', 'utf-8')
-                run = subprocess.run([sys.executable, '-B', str(HERE / 'play.py'), 'check', str(job), *sys.argv[1:]], capture_output=True, text=True)
-                good = run.returncode == expected and not outside.exists()
-                failed += not good
-                print('ok  ' if good else 'FAIL', line[:90], '=>', run.stdout.strip()[:110] or run.stderr.strip()[-200:])
-                outside.unlink(missing_ok=True)
-    print(f'{failed} failed of {len(ESCAPES) + len(FINE)}')
+
+        def run(name, code, refused):
+            nonlocal failed, total
+            (job / 'scenes.py').write_text(code, 'utf-8')
+            done = subprocess.run([sys.executable, '-B', str(HERE / 'play.py'), 'check', str(job), '--style', str(STYLE)], capture_output=True, text=True, encoding='utf-8')
+            # A way out has to be refused for what it is. An escape that merely crashes would prove nothing.
+            good = (done.returncode == 1 and refused in done.stdout if refused else done.returncode == 0) and not outside.exists()
+            failed, total = failed + (not good), total + 1
+            print('ok  ' if good else 'FAIL', name[:90], '=>', done.stdout.strip()[:110] or done.stderr.strip()[-200:])
+            outside.unlink(missing_ok=True)
+
+        for line in ESCAPES:
+            code = line.replace('{out}', outside.as_posix()).replace('{{', '{').replace('}}', '}').replace('\\n', '\n')
+            run(line, f'def scene_01(cv, t, d):\n    {code}\n', 'Error' if line.startswith(("font(50, '..", "cv.save('")) else 'Refused')
+        for line in FINE.get(STYLE.name, '').splitlines():
+            run(line, f'def scene_01(cv, t, d):\n    {line}\n', '')
+        say, code = example()
+        spoken = [dict(text=word, start=.1 + i * .4, end=.4 + i * .4) for i, word in enumerate(say.split())]
+        (job / 'words.json').write_text(json.dumps(dict(end=len(spoken) * .4 + 1, words=spoken)))
+        (job / 'plan.json').write_text(json.dumps(dict(scenes=[dict(say=say)])))
+        run('the example in guide.md', code, '')
+    # What scenes get by name must not lead to files: no skia itself, no surface, picture or typeface.
+    sys.path[:0] = [str(HERE), str(STYLE)]
+    import skia
+    import toolkit
+    names = [n for n in toolkit.__all__ if not hasattr(toolkit, n) or isinstance(getattr(toolkit, n), (type(skia), skia.Surface, skia.Image, skia.Typeface, skia.Font, skia.Data))]
+    if names:
+        failed += 1; print('FAIL __all__ holds', names)
+    print(f'{failed} failed of {total + 1}')
     sys.exit(bool(failed))
 
 

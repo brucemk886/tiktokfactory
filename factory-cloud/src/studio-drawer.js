@@ -1,5 +1,5 @@
 // Films whose pictures are drawn for one text. The drawing program on the owner's PC takes them one by one, has the
-// signed-in GPT design and draw the pictures, looks at the result and hands in the drawing, which queues the film.
+// signed-in AI design and draw the pictures, looks at the result and hands in the drawing, which queues the film.
 import { json, readJson } from './http.js';
 import { kvGet, kvSet } from './kv.js';
 import { videoHitUser } from './psychology-video-hits.js';
@@ -7,7 +7,7 @@ import { finishBoard, takeBoard } from './studio-boards.js';
 import { reviewPictures, shownBefore } from './studio-channels.js';
 import { check, line, q, scriptRow } from './studio-library.js';
 
-const ROUTE = '/api/worker/studio-drawer/', STATUS = 'studio-drawer', DRAWER = '本机 GPT';
+const ROUTE = '/api/worker/studio-drawer/', STATUS = 'studio-drawer', DRAWER = '本机 AI';
 const ONLINE = 3 * 60 * 1000, REFRESH = 60 * 1000;
 
 /** Whether the PC can draw now, for the pages. */
@@ -52,7 +52,7 @@ async function finish(env, body) {
   check(task?.status === 'writing' && task.writer === DRAWER, '这条任务已经不归本机画了', 409);
   if (body.later) { await putBack(db, line(body.later, 200), id); return json({ ok: true }); }
   const user = await videoHitUser(db, { id: task.owner_id });
-  return finishBoard(env, user, id, { ...body, writer: DRAWER }, (script, board) => reviewPictures(db, task.owner_id, task.template, script, board));
+  return finishBoard(env, user, id, { ...body, writer: line(body.writer, 40) || DRAWER }, (script, board) => reviewPictures(db, task.owner_id, task.template, script, board));
 }
 
 /** The caller has checked the worker's token. Returns null for other paths. */
