@@ -123,7 +123,7 @@
     $('#lbHits').hidden = plans;
     $('#lbBatch').hidden = true;
     $('[data-context]', tools).innerHTML = [
-      scriptTab() === 'priority' ? `推荐${filter.form === 'long' ? '长' : '短'}视频文案 · 按日均播放和互动加权排序` : '',
+      scriptTab() === 'priority' ? `推荐${filter.form === 'long' ? '长' : '短'}视频 · 按日均播放和互动加权排序` : '',
       selectedPlan && !plans && !silent() ? `已选方案 · ${esc(selectedPlan)} <button type="button" data-clear-plan>取消套用</button>` : '',
     ].filter(Boolean).join('　');
     $('[data-reset]', tools).hidden = !(filter.sort === 'priority' || filter.q || filter.remixOf || Object.keys(FILTERS).some((key) => filter[key]));
@@ -580,7 +580,7 @@
     const html = (work.renders.some((r) => ['queued', 'running'].includes(r.status)) && !work.workerStatus.online ? '<p class="lb-note">出片电脑没有在线。任务已排好，电脑上的出片程序启动后会自动开始。</p>' : '')
       + (page.scripts.some((s) => s.boardTask.status === 'waiting' || s.remixes.status === 'waiting') && !(pc.online && pc.writers.some((w) => w.ready)) ? `<p class="lb-note">有文案在等 AI 写。${esc(pcNote())}</p>` : '')
       + (scripts.length ? `<div class="lb-table"><table><thead><tr><th><input type="checkbox" data-every aria-label="选择本页全部"></th><th>文案</th>${['plays', 'daily', 'likes', 'comments', 'shares'].map((key) => head(key)).join('')}${head('published', 'found')}<th>状态</th><th>操作</th></tr></thead><tbody>${scripts.map(scriptRow).join('')}</tbody></table>${pager(pages)}</div>`
-        : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频文案。可以点“新增文案”添加。' : '还没有短视频文案。可以新增一条，每天抓到的爆款文案也会自动放进来。'}</p>`);
+        : `<p class="wf-empty">${filtered ? '没有符合条件的文案，可以放宽或清空筛选。' : filter.form === 'long' ? '还没有长视频。可以点“新增文案”添加。' : '还没有短视频。可以新增一条，每天抓到的爆款文案也会自动放进来。'}</p>`);
     paint(html); // Unchanged rows keep their loaded pictures.
     batchBar();
     return waiting;
@@ -1042,7 +1042,7 @@
     const notes = [waits('film') && !data.workerStatus.online ? '出片电脑没有在线。任务已排好，电脑上的工厂程序启动后会自动开始。' : '', waits('text') && !(pc.online && pc.writers.some((w) => w.ready)) ? `有视频在等 AI 写。${pcNote()}` : ''].filter(Boolean);
     const go = (n, text, off) => `<button type="button" data-films-page="${n}" ${off ? 'disabled' : ''}>${text}</button>`;
     paint(notes.map((text) => `<p class="lb-note">${esc(text)}</p>`).join('') + (films.length ? films.map((f) => filmRow(f, Date.now())).join('') + (pages > 1 ? `<div class="lb-pager">${go(filmPage - 1, '上一页', filmPage <= 1)}<span>第 ${filmPage} / ${pages} 页，共 ${data.total} 条</span>${go(filmPage + 1, '下一页', filmPage >= pages)}</div>` : '')
-      : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“视频文案”里点“出片”，进度会显示在这里。'}</p>`));
+      : `<p class="wf-empty">${state ? '这里没有记录。' : '还没有出过片。在“爆款视频”里点“出片”，进度会显示在这里。'}</p>`));
     filmSelection();
     return moving;
   }
@@ -1235,15 +1235,15 @@
   }
 
   const heads = {
-    scripts: ['视频文案', '每天抓到的爆款文案都在这里，也可以自己新增。选一条，再选画风，就用原声出片。'],
+    scripts: ['爆款视频', '这里每天更新爆款视频，也可以手动新增文案。选好视频和画风，就能用原声出片。'],
     films: ['出片记录', '勾选后可批量下载或删除。审核通过后可选择发布账号和时间，不会自动发布。'],
-    templates: !OLD ? ['视频画风', '点视频可以听声音。出片时在“视频文案”里选一条，再选画风。'] : ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
+    templates: !OLD ? ['视频画风', '点视频可以听声音。出片时在“爆款视频”里选一条，再选画风。'] : ['视频模板', '按同类爆款的播放数据排序。同一套模板分竖版和横版，两种画幅分别构图，共用可用状态。'],
   };
   [$('#lbTitle').textContent, $('#lbLead').textContent] = heads[view];
   if (view === 'scripts') {
     actions.innerHTML = '<button type="button" class="primary-action" data-new disabled>＋ 新增文案</button>';
     const count = (id) => `<span class="lb-total" data-count="${id}"></span>`;
-    tools.innerHTML = `${tabs('文案类型', [['short', '短视频文案' + count('short')], ['long', '长视频文案' + count('long')], ['silent', '没有文案的爆款' + count('silent')], ['priority', '推荐选题'], ...(OLD ? [['plans', '出片方案']] : [])], scriptTab())}
+    tools.innerHTML = `${tabs('文案类型', [['short', '短视频' + count('short')], ['long', '长视频' + count('long')], ['silent', '没有文案的爆款' + count('silent')], ['priority', '推荐选题'], ...(OLD ? [['plans', '出片方案']] : [])], scriptTab())}
       <div class="lb-meta" data-context></div>
       <p class="lb-hits" id="lbHits"></p><div class="lb-filters"><input type="search" placeholder="搜索标题、文案或账号" aria-label="搜索标题、文案或账号">${Object.entries(FILTERS).map(([key, [name, rows]]) => `<select data-filter="${key}" aria-label="${name}">${options([['', name], ...rows], filter[key])}</select>`).join('')}<button type="button" data-reset hidden>清空筛选</button></div>
       <div class="lb-bar lb-batch" id="lbBatch" hidden></div>`;
@@ -1278,7 +1278,7 @@
     });
   }
   if (view === 'films') {
-    actions.innerHTML = '<button type="button" data-networks>多平台发布</button><button type="button" class="primary-action" data-order>去选文案出片</button>';
+    actions.innerHTML = '<button type="button" data-networks>多平台发布</button><button type="button" class="primary-action" data-order>去选爆款视频</button>';
     $('[data-networks]').onclick = () => networks().catch((error) => say(error.message,true));
     if (query.has('instagram') || query.has('networks')) $('[data-networks]').click();
     $('[data-order]').onclick = () => { location.href = '/psychology-studio-scripts'; };

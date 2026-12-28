@@ -33,6 +33,16 @@ test('published films are ranked by template, opening and characters', async (t)
   assert.equal(viaApi.rankings.template.length, 2);
 });
 
+test('current styles use the opening saved at render time', async (t) => {
+  const setup = await fixture(t);
+  await publishFilms(setup, [{ ...strong, template: 'chubby-crew', spec: { opening: 'If you feel tired.' }, text: 'Edited later.' }]);
+  const url = new URL('https://factory.test/api/psychology-studio/library/results');
+  const data = await (await handlePsychologyStudio(new Request(url), setup.env, url, { user: ADMIN })).json();
+  assert.match(data.rankings.template[0].name, /彩色胖小人/);
+  assert.equal(data.films[0].opening, 'If you feel tired.');
+  assert.equal(data.rankings.combo[0].id, 'chubby-crew/scene');
+});
+
 test('few films give no advice', async (t) => {
   const setup = await fixture(t);
   setup.sqlite.prepare('UPDATE factory_users SET sidebar_modules_json=?').run(JSON.stringify(ADMIN.sidebarModules));

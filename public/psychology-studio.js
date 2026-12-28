@@ -1844,7 +1844,7 @@
     $("#psPageTitle").textContent = isTemplates ? "视频模板" : "心理学选题库";
     $("#psPageLead").textContent = isTemplates
       ? "调试画面、玩法和节奏。版本创建时保存模板快照，后续改动不影响已有草稿。"
-      : "选题保留核心问题和备选卡片，出片请从“视频文案”开始。";
+      : "选题保留核心问题和备选卡片，出片请从“爆款视频”开始。";
 
     $("#psTopicsActions").hidden = isTemplates;
     $("#psTemplatesActions").hidden = !isTemplates;

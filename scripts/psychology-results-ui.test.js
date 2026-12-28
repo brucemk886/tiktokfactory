@@ -40,7 +40,7 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   const has = (text) => page.waitForFunction((value) => document.body.innerText.includes(value), { timeout: 8000 }, text);
   const open = () => page.goto(`http://127.0.0.1:${server.address().port}/psychology-studio-results`);
   await open();
-  await has('还没有发布过模板成片');
+  await has('当前时间范围内没有发布记录');
   await publishFilms(setup, FILMS);
   await open();
   await has('未满 48 小时');

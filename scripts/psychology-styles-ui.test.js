@@ -80,7 +80,8 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await open('/psychology-studio-scripts', 'Pulling away');
   assert.equal(await page.$('[data-do=film],[data-do=remix],[data-tab=plans],[data-filter=template]'), null);
   await says(`[data-id="${ids[2]}"]`, '没用原声');
-  await shot('视频文案');
+  assert.equal(await page.$eval('#lbTitle', el => el.textContent), '爆款视频');
+  await shot('爆款视频');
   await page.click(`[data-id="${ids[0]}"] [data-do=styles]`);
   await says('dialog [data-sum]', '将出 1 条视频');
   assert.deepEqual(await page.$$eval('dialog [name=style]', (boxes) => boxes.map((box) => box.checked)), [true, false, false, false, false, false]);
