@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { generateKokoroSpeech } from './kokoro-tts.js';
+import { renderDrawn } from './studio-drawn-film.js';
 
 const lastLine = (text) => String(text).trim().split(/\r?\n/).filter(Boolean).pop() || '';
 
@@ -29,7 +30,7 @@ async function download(url, file) {
 }
 
 /** Speaks the narration once per text, voice and speed, so both ratios share one recording. */
-function speech(script, { cacheDir, ffmpeg, config, speak }) {
+export function speech(script, { cacheDir, ffmpeg, config, speak }) {
   const text = script.shots.map((shot) => shot.say).join(' '), { voice, speed = 1 } = script.audio;
   const dir = path.join(cacheDir, crypto.createHash('sha256').update(`${voice}\0${speed}\0${text}`).digest('hex').slice(0, 20));
   const wav = path.join(dir, 'speech.wav'), done = path.join(dir, 'words.json');
@@ -56,6 +57,7 @@ export async function renderFilm({ spec, root, workDir, jobDir, outputPath, ffmp
     patch({ percent: 4, message: '正在生成 AI 配音…' });
     ({ audio, words } = speech(spec.script, { cacheDir: path.join(workDir, 'psychology-studio', 'film-voice'), ffmpeg, config, speak }));
   }
+  if (spec.script.code) return renderDrawn({ script: spec.script, words, audio, root, jobDir, outputPath, ffmpeg, ffprobe, config, patch });
   fs.writeFileSync(file('script.json'), JSON.stringify(spec.script));
   fs.writeFileSync(file('words.json'), JSON.stringify(words));
   const args = [path.join(root, 'studio-engine', 'render.py'), '--script', file('script.json'), '--words', file('words.json'), '--audio', audio, '--ratio', spec.ratio, '--out', outputPath, '--ffmpeg', ffmpeg, '--ffprobe', ffprobe];

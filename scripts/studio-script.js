@@ -1,5 +1,7 @@
 // Rules of a studio script that both the factory and the local renderer rely on. Mirrors studio-engine/core/timing.py.
 
+import { drawingProblem } from './studio-style.js';
+
 export function plain(word) {
   return String(word).toLowerCase().replace(/\u2019/g, "'").normalize('NFKD').replace(/[^\p{L}\p{N}']/gu, '');
 }
@@ -159,6 +161,18 @@ function propProblem(shot, template) {
 /** The check that fits a template, by what its shots are made of. */
 const checkFor = (template) => (template?.shot?.show ? showProblem : template?.roles && template.signs ? signProblem : template?.arms ? theatreProblem : template?.moves ? silhouetteProblem : template?.worlds ? atlasProblem : null);
 
+/** Whether the shots together say the narration, word for word. */
+function coverageProblem(shots, narration) {
+  const text = spokenWords(narration).map(plain), said = [];
+  for (const [index, shot] of shots.entries()) {
+    const words = spokenWords(shot?.say).map(plain);
+    if (!words.length) return `第 ${index + 1} 个镜头没有旁白`;
+    if (words.some((word, i) => word !== text[said.length + i])) return `第 ${index + 1} 个镜头的旁白和文案对不上`;
+    said.push(...words);
+  }
+  return said.length === text.length ? '' : '分镜没有覆盖全部文案';
+}
+
 /** The first reason why these shots cannot be filmed for this narration, or ''. */
 export function boardProblem(board, narration, template) {
   const shots = board?.shots;
@@ -178,6 +192,7 @@ export function boardProblem(board, narration, template) {
   }
   // The sets of characters dress these people and their small doubles; anyone else needs an entry in the storyboard's own cast.
   const dressed = new Set([...Object.keys(template?.casts?.[0]?.cast || {}), ...(template?.doubles || [])]);
+  if (template?.telling) return coverageProblem(shots, narration) || drawingProblem(board);
   const special = checkFor(template), text = spokenWords(narration).map(plain), said = [];
   for (const [index, shot] of shots.entries()) {
     const where = `第 ${index + 1} 个镜头`;

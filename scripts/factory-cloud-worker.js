@@ -26,6 +26,7 @@ import { normalizePublishProvider, PUBLISH_PROVIDER_OFFICIAL } from "./publish-p
 import { readConfig } from "./video-core.js";
 import { resolveStorageDirs } from "./storage-paths.js";
 import { runStudioWriter } from "./studio-writer.js";
+import { runStudioDrawer } from "./studio-drawer.js";
 import { findBinary } from "./find-binary.js";
 import { runStudioCovers } from "./studio-covers.js";
 
@@ -78,6 +79,8 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
   if (!settings.assignedOnly && !settings.renderJobTypes.length) {
     runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("本机 AI 写作退出：", error));
+    runStudioDrawer({ root, workDir: resolvedWorkDir, config, ffmpeg: findBinary("ffmpeg", root), ffprobe: findBinary("ffprobe", root), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
+      .catch((error) => console.error("现画画面退出：", error));
     runStudioCovers({ dir: path.join(resolvedWorkDir, "studio-covers"), ffmpeg: findBinary("ffmpeg", root), request: (pathname, options) => request(context, pathname, { ...options, timeoutMs: 60_000 }), download: (pathname, limit) => download(context, pathname, limit) })
       .catch((error) => console.error("视频封面退出：", error));
   }

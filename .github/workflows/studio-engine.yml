@@ -23,6 +23,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -q -r studio-engine/requirements.txt && choco install ffmpeg -y --no-progress | tail -n 2
       - run: python -m unittest discover -s studio-engine/tests
+      - name: Scenes that an AI wrote cannot leave their sandbox, and the rules for pictures are measured
+        run: |
+          python studio-engine/drawn/test_rules.py
+          for style in studio-engine/styles/*/; do python studio-engine/drawn/test_play.py --style "$style"; done
       - name: The fast skia is used
         working-directory: studio-engine
         run: python -c "from core import fast_skia; fast_skia.use(); import skia; print(skia.__file__, skia.__version__); assert skia.__version__ == fast_skia.VERSION"

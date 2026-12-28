@@ -190,3 +190,13 @@ html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px
 .library-page .lb-thumb .lb-cover span{width:22px;height:22px;font-size:9px}
 .library-page .lb-pick{display:flex;gap:14px;align-items:flex-start}
 .library-page .lb-shot.is-wide .lb-cover{aspect-ratio:16/9}
+
+.library-page .lb-styles-pick{display:grid;gap:8px}
+.library-page .lb-style{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;align-items:center;padding:10px 14px;border:1px solid #e3e6ec;border-radius:10px}
+.library-page .lb-style:has([name=style]:checked){border-color:#6b7cff;background:#f7f8ff}
+.library-page .lb-style strong,.library-page .lb-style small{display:block}
+.library-page .lb-own{display:grid;gap:4px;margin:0;font-size:13px}
+.library-page .lb-own div{display:flex;gap:10px}
+.library-page .lb-own dt{color:#7b8494}
+.library-page .lb-own dd{margin:0}
+.library-page .lb-visuals{margin:6px 0 10px;padding-left:22px;font-size:13px;line-height:1.7}
