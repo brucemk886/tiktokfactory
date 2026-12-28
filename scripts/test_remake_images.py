@@ -7,9 +7,30 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError
 from PIL import Image
+from unittest.mock import patch
+import remake_images
 from remake_images import run
 
 class Images(unittest.TestCase):
+    def test_paths_and_key_follow_the_factory_folder(self):
+        text = remake_images.INSTRUCTIONS
+        self.assertNotIn("VideoFactory",text)
+        self.assertNotIn("@",text)
+        self.assertIn(str(Path(remake_images.__file__).resolve()),text)
+        with tempfile.TemporaryDirectory() as folder, patch.object(remake_images,"ROOT",Path(folder)), \
+                patch.dict("os.environ",{"FACTORY_API_KEY":""}):
+            self.assertEqual(remake_images.pending_dir(),Path(folder)/"work"/"remake-batch-pending")
+            with self.assertRaisesRegex(ValueError,"factoryApiKey"):
+                remake_images.request_image({})
+            data = Path(folder)/"data"
+            (Path(folder)/"config.json").write_text(json.dumps(dict(workDir=str(data),factoryApiKey="k")),encoding="utf8")
+            self.assertEqual(remake_images.pending_dir(),data/"remake-batch-pending")
+            with patch("urllib.request.OpenerDirector.open") as send:
+                send.return_value.__enter__.return_value.status = 202
+                self.assertIsNone(remake_images.request_image({}))
+            self.assertEqual(send.call_args[0][0].get_header("Authorization"),"Bearer k")
+            self.assertEqual(send.call_args[0][0].full_url,"https://factory.tiktokaitool.com/api/v1/factory/remake-image")
+
     def test_auto_ratio_fallback(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"images.json"
