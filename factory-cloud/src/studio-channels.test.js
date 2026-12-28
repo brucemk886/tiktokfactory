@@ -43,7 +43,7 @@ async function setup(t, ready = true) {
 test('one text becomes one film per style, each with its own words, voice and pictures', async (t) => {
   const { call, worker, text, write, take, film } = await setup(t), id = await text();
   const picks = [CHUBBY, DUO].map((style) => ({ style, sound: 'remix' }));
-  assert.deepEqual(await call('/channels/order', { scriptIds: [id], picks }), { status: 201, ok: true, versions: 2, originals: 0, skipped: 0 });
+  assert.deepEqual(await call('/channels/order', { scriptIds: [id], picks }), { status: 201, ok: true, versions: 2, originals: 0, switched: 0, skipped: 0 });
   assert.equal((await call('/channels/order', { scriptIds: [id], picks })).skipped, 2, 'the same order is not taken twice');
 
   const first = await write(TEXTS.a);
@@ -115,6 +115,47 @@ test('the original sound goes to one account only', async (t) => {
   assert.match((await order([SKETCH, 'original'])).error, /已经给“彩色胖小人”用过/);
   const work = await take();
   assert.deepEqual([work.audio, work.words.length], [{ mode: 'original' }, words.length]);
+
+  const { id: long } = await call('/scripts', { title: 'Long', narration: SOURCE });
+  sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE id=?").run(JSON.stringify(words.map((word, i) => ({ ...word, start: i * 9, end: i * 9 + 1 }))), long);
+  const other = await call('/channels/order', { scriptIds: [long], picks: [{ style: CHUBBY, sound: 'original' }] });
+  assert.deepEqual([other.originals, other.versions, other.switched], [0, 1, 1], 'more than two minutes: a new text, no cut');
+});
+
+test('a film never lasts longer than two minutes', async (t) => {
+  const { call, worker, sqlite, write, take } = await setup(t), many = (n, start = 'Nobody') => `${start} ${Array.from({ length: n - 1 }, (_, i) => `${start}${i}`).join(' ')}.`;
+  const { id } = await call('/scripts', { title: 'Long', narration: many(500, 'source') });
+  await call('/channels/order', { scriptIds: [id], picks: [{ style: CHUBBY, sound: 'remix' }] });
+  const { remix } = await call('/remixes/claim', {});
+  assert.match(remix.prompt, /with about 285 to 330 words[\s\S]*Condense it/);
+  const finish = (narration) => call(`/remixes/${remix.id}/finish`, { items: [{ title: 'x', narration }] });
+  assert.match((await finish(many(400))).error, /400 个词.*285 到 330/);
+  const { scriptIds: [first] } = await finish(many(340)), work = await take();
+  // The voice is slower than expected: the same request writes a shorter text, with the same opening if it likes.
+  assert.equal((await worker('studio-drawer/finish', { id: work.id, seconds: 136 })).rewrite, true);
+  assert.equal((await call('/scripts/' + first)).status, 404);
+  assert.match((await call('/films')).films[0].message, /配音 136 秒/);
+  for (const [count, seconds] of [[299, 130], [270, 125]]) {
+    const next = await write(many(count));
+    assert.match(next.prompt, /took \d+ seconds/);
+    assert.equal((await worker('studio-drawer/finish', { id: (await take()).id, seconds })).rewrite, true);
+  }
+  const { remix: last } = await call('/remixes/claim', {});
+  assert.match((await call(`/remixes/${last.id}/finish`, { items: [{ title: 'x', narration: many(300) }] })).error, /300 个词/, 'counted with the measured speed');
+  await call(`/remixes/${last.id}/finish`, { items: [{ title: 'x', narration: many(255) }] });
+  await worker('studio-drawer/finish', { id: (await take()).id, seconds: 121 });
+  const { films } = await call('/films');
+  assert.deepEqual([films.length, films[0].status], [1, 'failed']);
+  assert.match(films[0].message, /超过 2 分钟/);
+
+  // Short texts stay short, and what the owner has edited is kept.
+  const { id: short } = await call('/scripts', { title: 'Short', narration: SOURCE });
+  await call('/channels/order', { scriptIds: [short], picks: [{ style: CHUBBY, sound: 'remix' }] });
+  const version = await write(TEXTS.a);
+  assert.ok(!version.prompt.includes('Condense') && version.prompt.includes('13 to 17 words'));
+  sqlite.prepare('UPDATE psychology_studio_scripts SET revision=2 WHERE id=?').run(version.scriptIds[0]);
+  await worker('studio-drawer/finish', { id: (await take()).id, seconds: 130 });
+  assert.equal((await call('/scripts/' + version.scriptIds[0])).status, 200);
 });
 
 test('settings, unfinished styles, restarts and retries', async (t) => {

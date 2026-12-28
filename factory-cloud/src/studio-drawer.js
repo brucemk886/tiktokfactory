@@ -4,7 +4,8 @@ import { json, readJson } from './http.js';
 import { kvGet, kvSet } from './kv.js';
 import { videoHitUser } from './psychology-video-hits.js';
 import { finishBoard, takeBoard } from './studio-boards.js';
-import { reviewPictures, shownBefore } from './studio-channels.js';
+import { LONGEST } from '../../scripts/studio-style.js';
+import { reviewPictures, shownBefore, writeAgain } from './studio-channels.js';
 import { check, line, q, scriptRow } from './studio-library.js';
 
 const ROUTE = '/api/worker/studio-drawer/', STATUS = 'studio-drawer', DRAWER = '本机 AI';
@@ -48,10 +49,16 @@ async function beat(db, body) {
 }
 
 async function finish(env, body) {
-  const db = env.DB, id = String(body.id || ''), task = await q(db, 'SELECT owner_id,template,status,writer FROM psychology_studio_board_tasks WHERE id=?', id).first();
+  const db = env.DB, id = String(body.id || ''), task = await q(db, 'SELECT * FROM psychology_studio_board_tasks WHERE id=?', id).first();
   check(task?.status === 'writing' && task.writer === DRAWER, '这条任务已经不归本机画了', 409);
   if (body.later) { await putBack(db, line(body.later, 200), id); return json({ ok: true }); }
   const user = await videoHitUser(db, { id: task.owner_id });
+  if (body.seconds !== undefined) { // The recording is too long, so nothing was drawn.
+    const seconds = Number(body.seconds);
+    check(Number.isFinite(seconds) && seconds > 0, 'seconds 应为秒数');
+    if (await writeAgain(db, task, await scriptRow(db, task.script_id, task.owner_id), seconds)) return json({ ok: true, rewrite: true });
+    body = { error: `配音 ${Math.round(seconds)} 秒，超过 ${LONGEST / 60} 分钟，自动压缩没有解决。请重新点“多画风出片”，勾选“已经出过的也再出一版”` };
+  }
   return finishBoard(env, user, id, { ...body, writer: line(body.writer, 40) || DRAWER }, (script, board) => reviewPictures(db, task.owner_id, task.template, script, board));
 }
 

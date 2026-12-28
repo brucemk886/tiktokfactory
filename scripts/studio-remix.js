@@ -5,16 +5,16 @@ export const REMIX_DEPTHS = {
   topic: 'Borrow only the structure and the hook mechanism. Write about a closely related new topic for the same audience.',
 };
 
-const wordsOf = (text) => String(text || '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+export const wordsOf = (text) => String(text || '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
 
-/** The complete instruction for a writing model. */
-export function remixPrompt({ title, narration, depth, amount, note }, rules = []) {
-  const length = wordsOf(narration).length;
+/** The complete instruction for a writing model. `aim` is the wanted number of words, from and to; without it the length of the source. */
+export function remixPrompt({ title, narration, depth, amount, note }, rules = [], aim) {
+  const length = wordsOf(narration).length, [from, to] = aim || [Math.round(length * 0.85), Math.round(length * 1.1)];
   return [
     'You write narrations for short animated psychology videos about relationships and human behaviour.',
     `Write ${amount} new narration${amount > 1 ? 's, clearly different from each other,' : ''} based on SOURCE, a text that already went viral.`,
     REMIX_DEPTHS[depth],
-    `Write in natural spoken American English, whatever the language of SOURCE, with about ${Math.round(length * 0.85)} to ${Math.round(length * 1.1)} words each.`,
+    `Write in natural spoken American English, whatever the language of SOURCE, with about ${from} to ${to} words each.`,
     'The first sentence must hook within three seconds. Use short sentences that a voice can read aloud. No headings, emojis, stage directions or lists.',
     ...rules,
     'Do not copy phrases of five or more words from SOURCE. Do not invent studies, statistics or quotes.',

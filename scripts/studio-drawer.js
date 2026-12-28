@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { speech } from './psychology-film-render.js';
 import { boardProblem } from './studio-script.js';
-import { visualProblem } from './studio-style.js';
+import { LONGEST, visualProblem } from './studio-style.js';
 import { drawFrames, drawingJobs, duration, player, writeJob } from './studio-drawn-film.js';
 import { createArtists } from './studio-artists.js';
 
@@ -312,7 +312,7 @@ export function createStudioDrawer({ post, draw, check, log = console.log }) {
     try { await hand(work, await draw(work, beat)); } catch (error) {
       if (error.lost) { log(`《${work.title}》${error.message}`); return true; }
       log(`《${work.title}》没有画成：${error.message}`);
-      await hand(work, error.later ? { later: error.later } : { error: String(error.message) });
+      await hand(work, error.seconds ? { seconds: error.seconds } : error.later ? { later: error.later } : { error: String(error.message) });
     } finally { clearInterval(timer); }
     return true;
   }
@@ -325,17 +325,19 @@ function clean(folder) {
 
 /** Runs beside rendering for as long as the factory program runs. In config.json, `studioDrawer: false` turns it
  * off and `studioArtists` sets who draws and in which order, ["codex", "gemini"] without it.
- * `studioGeminiModel` names the model of Antigravity. */
+ * `studioArtistOptions` chooses models, for example { "codex": { "model": "…", "effort": "low" }, "gemini": { "model": "…" } }. */
 export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ffmpeg }) {
   if (config.studioDrawer === false) return;
   const folder = path.join(workDir, 'studio-drawer'), engine = path.join(root, 'studio-engine');
   fs.mkdirSync(folder, { recursive: true });
-  const crew = createArtists({ ids: Array.isArray(config.studioArtists) ? config.studioArtists : undefined, proxy: String(config.studioWriterProxy || ''), models: { gemini: config.studioGeminiModel || undefined }, dir: folder });
+  const crew = createArtists({ ids: Array.isArray(config.studioArtists) ? config.studioArtists : undefined, proxy: String(config.studioWriterProxy || ''), options: config.studioArtistOptions || {}, dir: folder });
   const draw = async (work, beat) => {
     const spoken = work.audio.mode === 'tts', shots = [{ say: work.narration }];
     // The same recording is used again when the film is rendered.
     const sound = spoken ? speech({ shots, audio: work.audio }, { cacheDir: path.join(workDir, 'psychology-studio', 'film-voice'), ffmpeg, config }) : null;
     const words = sound?.words || work.words, end = sound ? duration(ffprobe, sound.audio) : words.at(-1).end + 0.5;
+    // Known before anything is drawn. The cloud has the text written again. An original recording is never cut.
+    if (spoken && end > LONGEST) throw Object.assign(new Error(`配音 ${end.toFixed(1)} 秒，要压缩文案`), { seconds: end });
     const dir = path.join(folder, `${work.id}-${crypto.createHash('sha256').update(JSON.stringify([work.style, words])).digest('hex').slice(0, 8)}`);
     fs.mkdirSync(dir, { recursive: true });
     const guide = [path.join(engine, 'drawn', 'guide.md'), path.join(engine, 'styles', work.style, 'guide.md')].map((name) => fs.readFileSync(name, 'utf8').replace(/\r/g, '')).join('\n\n');

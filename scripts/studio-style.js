@@ -1,10 +1,29 @@
 // Rules for films of one text in several styles, shared by the factory and the drawing program on the PC: every version
 // has its own words and pictures, and an account does not repeat its latest openings and metaphors.
+import { wordsOf } from './studio-remix.js';
 import { plain, spokenWords } from './studio-script.js';
 
 const COMMON = new Set('a an and are as at be but by for from has he her his in into is it its of on or she that the their them they this to up was with you your while who'.split(' '));
 const words = (text) => spokenWords(String(text || '').replace(/[-–—/_]/g, ' ')).map(plain);
 const MAX_CODE = 150000, REPEATS = 0.2;
+
+/** Seconds that a film may last at most. Up to there it follows its text. */
+export const LONGEST = 120;
+const AIM = [95, 110], RATE = 3; // Words per second at normal speed, until the voice was measured.
+
+/** How many words a version may have: like its source, but never more than fit into a film. `tries` are earlier texts of the
+ * same version, [{ narration, seconds }], whose recording was too long. */
+export function versionLength(source, speed = 1, tries = []) {
+  const last = tries.at(-1), rate = last ? wordsOf(last.narration).length / last.seconds : RATE * speed;
+  const most = Math.floor(LONGEST * rate), length = wordsOf(source).length, condense = Boolean(last) || length > most;
+  return { most, condense, aim: condense ? AIM.map((seconds) => Math.round(seconds * rate)) : [Math.round(length * 0.85), Math.min(most, Math.round(length * 1.1))] };
+}
+
+/** Why a new version would last too long, or ''. The recording decides later. */
+export function lengthProblem(narration, { most, aim }) {
+  const count = wordsOf(narration).length;
+  return count > most ? `文案有 ${count} 个词，念出来会超过 ${LONGEST / 60} 分钟，请写 ${aim.join(' 到 ')} 个词` : '';
+}
 
 /** Whether two short texts, openings or descriptions of a picture, are about the same. */
 export function sameIdea(a, b) {
@@ -45,9 +64,12 @@ export function drawingProblem(board) {
 }
 
 /** The part of a writing request that makes a version belong to one style and differ from all others. */
-export function versionRules({ telling, recent = [], siblings = [] }) {
+export function versionRules({ telling, recent = [], siblings = [], tries = [], condense = false }) {
+  const last = tries.at(-1);
   return [
     `This version is for one channel, which always tells its stories like this: ${telling}`,
+    ...(condense ? ['SOURCE is too long for one film. Condense it: keep the hook, the strongest ideas and the ending, and drop the rest instead of rushing through everything. It must be a complete text with a real ending.'] : []),
+    ...(last ? [`YOUR LAST TEXT took ${Math.round(last.seconds)} seconds to speak, which is too long. Shorten it to the number of words above: ${JSON.stringify(last.narration)}`] : []),
     ...(siblings.length ? [`OTHER VERSIONS of SOURCE are published by other channels. Yours must not look like one of them: open in another way, use other examples and situations, and put the ideas in another order. ${JSON.stringify(siblings)}`] : []),
     ...(recent.length ? [`OPENINGS that this channel used recently. Begin differently from all of them: ${JSON.stringify(recent)}`] : []),
   ];

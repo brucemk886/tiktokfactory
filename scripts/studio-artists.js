@@ -12,7 +12,7 @@ export const PAUSE = { limit: 30 * 60 * 1000, login: 10 * 60 * 1000, network: 5 
 const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network: '连不上它的服务器' };
 
 /** Each artist: `check` says why it cannot be used, or ''. Then one of two ways to work:
- * `ask(prompt, images, thread, { dir, proxy })` answers one step with { text, thread }, in the conversation `thread` or a new
+ * `ask(prompt, images, thread, { dir, proxy, model, effort })` answers one step with { text, thread }, in the conversation `thread` or a new
  * one. `images` are files in `dir`. The factory leads through the film step by step.
  * `make({ folder, message, thread, proxy, model })` reads TASK.md in the folder and writes its files there, and returns { thread,
  * denied }, where `denied` are actions that were refused and ended its work. It
@@ -23,9 +23,9 @@ const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network:
 export const ARTISTS = {
   codex: {
     name: WRITERS.codex.name, check: WRITERS.codex.check,
-    async ask(prompt, images, id, { dir, proxy }) {
+    async ask(prompt, images, id, { dir, proxy, model, effort = 'high' }) {
       const command = resolveCodexExecutable(), codex = new Codex({ env: subscriptionEnv(proxy), ...(command ? { codexPathOverride: command } : {}) });
-      const options = { workingDirectory: dir, skipGitRepoCheck: true, sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false, webSearchMode: 'disabled', modelReasoningEffort: 'high' };
+      const options = { workingDirectory: dir, skipGitRepoCheck: true, sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false, webSearchMode: 'disabled', modelReasoningEffort: effort, ...(model ? { model } : {}) };
       const thread = id ? codex.resumeThread(id, options) : codex.startThread(options);
       const reply = await thread.run([{ type: 'text', text: prompt }, ...images.map((image) => ({ type: 'local_image', path: path.join(dir, image) }))], { signal: AbortSignal.timeout(TURN) });
       return { text: reply.finalResponse, thread: thread.id };
@@ -39,7 +39,7 @@ export const ARTISTS = {
   },
 };
 
-export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', models = {}, dir, log = console.log, clock = Date.now }) {
+export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', options = {}, dir, log = console.log, clock = Date.now }) {
   const tools = ids.filter((id) => artists[id]).map((id) => ({ ...artists[id], id, note: '还没检查', until: 0 }));
   const notes = () => tools.map((tool) => `${tool.name}：${tool.note}`).join('；') || '没有可用的 AI';
 
@@ -71,10 +71,10 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
     let last = skip.length ? Object.assign(new Error('能用的 AI 都没有画成这条'), { alone: true }) : null;
     for (const tool of mine) {
       if (tool.note) continue;
-      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy, model: models[tool.id] }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
+      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy, ...options[tool.id] }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
       const known = tool.id === who && thread, first = known || !story;
       try {
-        const reply = await tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], known ? thread : '', { dir: folder, proxy });
+        const reply = await tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], known ? thread : '', { dir: folder, proxy, ...options[tool.id] });
         if (!String(reply.text || '').trim()) throw new Error('没有回答');
         return { text: reply.text, thread: reply.thread || '', who: tool.id };
       } catch (error) { last = failed(tool, error) || last; }

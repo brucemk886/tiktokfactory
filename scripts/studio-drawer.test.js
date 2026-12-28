@@ -140,6 +140,13 @@ test('an AI with a quota is looked at again while it can work', async () => {
   now = 100; assert.match(await crew.check(), /额度不够/);
 });
 
+test('model and effort can be set per AI', async () => {
+  const seen = [], crew = createArtists({ ids: ['a'], options: { a: { model: 'm', effort: 'low' } }, log() {}, artists: { a: { name: 'A', check: async () => '', ask: async (prompt, images, thread, how) => { seen.push(how); return { text: 'x' }; } } } });
+  await crew.check();
+  await crew.ask({ prompt: 'x', folder: '/f' });
+  assert.deepEqual(seen, [{ dir: '/f', proxy: '', model: 'm', effort: 'low' }]);
+});
+
 test('an AI that works on files gets errors and frames in its folder, and the next one takes over when it fails', async (t) => {
   const { dir, play } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [], threads = [];
   const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = joined(pieces(SCENES).found);

@@ -2,13 +2,13 @@
 // chosen style. Each version is written anew, spoken by the voice of its account and shown in other pictures.
 import { json } from './http.js';
 import { copiedShare } from '../../scripts/studio-remix.js';
-import { openingProblem, versionRules, visualProblem } from '../../scripts/studio-style.js';
+import { LONGEST, lengthProblem, openingProblem, versionLength, versionRules, visualProblem } from '../../scripts/studio-style.js';
 import { STUDIO_STYLES } from '../../studio-engine/styles/registry.js';
 import { openingOf } from './studio-results.js';
 import { drawerStatus } from './studio-drawer.js';
 import { VOICES, check, line, newId, q, scriptRow, startRenders, styleFor, usable } from './studio-library.js';
 
-const RECENT = 20;
+const RECENT = 20, REWRITES = 3;
 const IDS = STUDIO_STYLES.map((style) => `'${style.id}'`).join(',');
 const VISUALS = "(SELECT json_group_array(json_extract(j.value,'$.visual')) FROM json_each(b.board_json,'$.shots') j)";
 /** Films and open orders of a text in a style: of the text itself, or of a version that was written for the style. */
@@ -36,14 +36,20 @@ async function openings(db, owner, style) {
 /** The versions of a text that were already written for any style. */
 const versions = async (db, owner, source) => (await q(db, "SELECT narration FROM psychology_studio_scripts WHERE owner_id=? AND remix_of=? AND style<>'' ORDER BY created_at DESC LIMIT 6", owner, source).all()).results.map((row) => row.narration);
 
-/** What the writer of a version has to know besides its source. `row` is the claimed request. */
-export async function writingRules(db, row) {
+const triesOf = (row) => JSON.parse(row.spoken_json || '[]');
+/** `narration` is the text that the version is written from. */
+export const sizeOf = async (db, row, narration) => versionLength(narration, (await voiceOf(db, row.owner_id, row.style)).speed, triesOf(row));
+
+/** What the writer of a version has to know besides its source. `row` is the claimed request, `condense` says that the source is too long. */
+export async function writingRules(db, row, condense) {
   const [recent, siblings] = await Promise.all([openings(db, row.owner_id, row.style), versions(db, row.owner_id, row.script_id)]);
-  return versionRules({ telling: styleFor(row.style).telling, recent, siblings });
+  return versionRules({ telling: styleFor(row.style).telling, recent, siblings, tries: triesOf(row), condense });
 }
 
-/** Why a new version is too close to what exists, or ''. */
-export async function reviewVersion(db, owner, source, style, item) {
+/** Why a new version is too long or too close to what exists, or ''. `task` is its request. */
+export async function reviewVersion(db, task, source, item) {
+  const { owner_id: owner, style } = task, length = lengthProblem(item.narration, await sizeOf(db, task, source.narration));
+  if (length) return length;
   const [recent, siblings] = await Promise.all([openings(db, owner, style), versions(db, owner, source.id)]);
   if (siblings.some((text) => copiedShare(text, item.narration) > 0.3)) return '和这篇文案的另一个版本太像，超过三成是同样的句子';
   return openingProblem(openingOf(item.narration), { recent, siblings: siblings.map(openingOf) });
@@ -103,6 +109,21 @@ function versionRequest(db, owner, { scriptId, style, voice, ratios, note, stamp
   return { id, statement: q(db, "INSERT OR IGNORE INTO psychology_studio_remixes(id,owner_id,script_id,style,depth,amount,note,film_json,created_at,updated_at) VALUES(?,?,?,?,'angle',1,?,?,?,?)", id, owner, scriptId, style, note, film, stamp, stamp) };
 }
 
+/** The recording of a version lasts too long: the same request asks for the text again, with what was measured.
+ * `task` is the storyboard task of the version. Returns whether that is possible. */
+export async function writeAgain(db, task, script, seconds) {
+  const remix = await q(db, "SELECT * FROM psychology_studio_remixes WHERE id=? AND style<>'' AND status='done'", task.remix_id).first(), tries = remix ? triesOf(remix) : [];
+  if (!remix || tries.length >= REWRITES || script.revision !== 1) return false; // A text that the owner has edited is not thrown away.
+  const again = "EXISTS(SELECT 1 FROM psychology_studio_remixes WHERE id=? AND status='waiting')", stamp = Date.now();
+  // The old text was never shown. It has to go, or its opening would be forbidden for the new one.
+  const [reopened] = await db.batch([
+    q(db, "UPDATE OR IGNORE psychology_studio_remixes SET status='waiting',claimed_at=0,message=?,spoken_json=?,updated_at=? WHERE id=? AND status='done'", `配音 ${Math.round(seconds)} 秒，超过 ${LONGEST / 60} 分钟，正在压缩文案`, JSON.stringify([...tries, { narration: script.narration, seconds }]), stamp, remix.id),
+    q(db, `DELETE FROM psychology_studio_scripts WHERE id=? AND ${again}`, script.id, remix.id),
+    q(db, `DELETE FROM psychology_studio_board_tasks WHERE id=? AND ${again}`, task.id, remix.id),
+  ]);
+  return reopened.meta.changes > 0;
+}
+
 /** Repeats a request that failed. */
 export async function orderVersion(db, owner, row) {
   const { voice } = await voiceOf(db, owner, row.style), { ratios } = JSON.parse(row.film_json);
@@ -123,7 +144,7 @@ async function order(env, user, body) {
   }
   check(picks.filter((pick) => pick.sound === 'original').length <= 1, '原音频最多给一个账号用，其他画风请用二创');
   const settings = await settingsOf(db, owner), { results } = await q(db, MADE, owner, JSON.stringify(ids)).all(), made = new Set(results.map((row) => `${row.source} ${row.template}`));
-  const originals = [], requests = [], skipped = [], stamp = Date.now(), note = line(body.note, 600);
+  const originals = [], requests = [], skipped = [], switched = [], stamp = Date.now(), note = line(body.note, 600);
   for (const scriptId of ids) {
     const row = await scriptRow(db, scriptId, owner);
     check(row.status === 'ready', `《${row.title}》还没有审核通过`, 409);
@@ -131,7 +152,10 @@ async function order(env, user, body) {
     for (const { style, sound } of picks) {
       const { ratios } = styleFor(style);
       if (made.has(`${scriptId} ${style}`) && body.again !== true) { skipped.push({ scriptId, style }); continue; }
-      if (sound === 'remix') { requests.push(versionRequest(db, owner, { scriptId, style, voice: settings(styleFor(style)).voice, ratios, note, stamp: stamp + requests.length })); continue; }
+      // An original recording cannot be condensed, and a cut one has no ending. This account gets a new text instead.
+      const end = sound === 'original' && row.audio_mode === 'original' ? JSON.parse(row.words_json).at(-1)?.end || 0 : 0, unfit = end + 0.5 > LONGEST;
+      if (unfit) switched.push(scriptId);
+      if (sound === 'remix' || unfit) { requests.push(versionRequest(db, owner, { scriptId, style, voice: settings(styleFor(style)).voice, ratios, note, stamp: stamp + requests.length })); continue; }
       check(row.audio_mode === 'original', `《${row.title}》没有设成用原声，不能用原音频出片`, 409);
       const taken = await originalTaken(db, scriptId, style);
       check(!taken, `《${row.title}》的原音频已经给“${taken}”用过，这套画风请用二创`, 409);
@@ -142,7 +166,7 @@ async function order(env, user, body) {
   const started = originals.length ? await (await startRenders(env, user, { items: originals, boards: 'wait' })).json() : { created: [], waiting: [], skipped: [] };
   const written = requests.length ? await db.batch(requests.map((request) => request.statement)) : [];
   const versionsAsked = written.filter((done) => done.meta.changes).length;
-  return json({ ok: true, versions: versionsAsked, originals: started.created.length + started.waiting.length, skipped: skipped.length + started.skipped.length + requests.length - versionsAsked }, 201);
+  return json({ ok: true, versions: versionsAsked, originals: started.created.length + started.waiting.length, switched: switched.length, skipped: skipped.length + started.skipped.length + requests.length - versionsAsked }, 201);
 }
 
 /** Routes below /channels. Returns null for other paths. */

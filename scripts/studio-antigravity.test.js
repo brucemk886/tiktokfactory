@@ -33,8 +33,8 @@ test('only the task folder is open', (t) => {
 
 test('its quota', async (t) => {
   const usage = (...groups) => JSON.stringify({ command: { data: { groups } } }), bucket = (window, left, time) => ({ id: `gemini-${window}`, window, remaining_fraction: left, reset_time: time });
-  assert.equal(quota(usage({ name: 'Gemini Models', buckets: [bucket('weekly', 0.1), bucket('5h', 0.4)] }, { name: 'Claude and GPT models', description: 'Not Gemini', buckets: [{ window: '5h', remaining_fraction: 0 }] })), '');
-  assert.deepEqual(quota(usage({ name: 'Gemini Models', buckets: [bucket('weekly', 0.9, '2027-01-01T00:00:00Z'), bucket('5h', 0.3, '2026-12-28T05:00:00Z')] })), { note: '剩下的额度不够画一条', until: Date.parse('2026-12-28T05:00:00Z') });
+  assert.equal(quota(usage({ name: 'Gemini Models', buckets: [bucket('weekly', 0.1), bucket('5h', 0.25)] }, { name: 'Claude and GPT models', description: 'Not Gemini', buckets: [{ window: '5h', remaining_fraction: 0 }] })), '');
+  assert.deepEqual(quota(usage({ name: 'Gemini Models', buckets: [bucket('weekly', 0.9, '2027-01-01T00:00:00Z'), bucket('5h', 0.15, '2026-12-28T05:00:00Z')] })), { note: '剩下的额度不够画一条', until: Date.parse('2026-12-28T05:00:00Z') });
   assert.match(quota('please sign in'), /没有登录/);
   assert.equal(await check('/x', '', path.join(place(t).root, 'none.exe')), '没有安装');
   assert.match(await check(os.tmpdir(), '', process.execPath), /临时文件夹/);

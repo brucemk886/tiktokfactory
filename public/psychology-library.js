@@ -633,13 +633,14 @@
       <label class="wf-check" data-again><input type="checkbox" name="again">已经出过的也再出一版（换新的文案和画面）</label>
       <label>补充要求（可不填，每个版本都会照做）<textarea name="note" rows="2" maxlength="600" placeholder="例如：结尾引导评论"></textarea></label>
       <p class="lb-note" data-sum></p><small>每个版本由电脑上的 AI 各写一份新文案，换开头、例子和顺序；再由电脑上的 AI 逐句设计画面，避开这个账号最近用过的。写好后自动出片，页面可以关闭。</small>
+      <small>片长跟着文案走，最长 2 分钟，超过的文案会压缩。原音频超过 2 分钟的，会改用二创，不会剪断。</small>
       <small>${esc(drawerNote(drawer))}</small>`, '开始', async (d) => {
       const picks = all('.lb-style', d).filter((row) => $('[name=style]', row).checked).map((row) => ({ style: row.dataset.style, sound: $('[name=sound]', row).value }));
       if (!picks.length) throw new Error('请至少选一套画风');
       const done = await api('/channels/order', { scriptIds: ids, picks, note: $('[name=note]', d).value, again: $('[name=again]', d).checked });
       picked.clear();
       const total = done.versions + done.originals, skipped = done.skipped ? `跳过 ${done.skipped} 条已经出过或正在做的。` : '';
-      return total ? { ordered: `已提交 ${total} 条视频。${skipped}` } : `没有新提交。${skipped}`;
+      return total ? { ordered: `已提交 ${total} 条视频。${done.switched ? `其中 ${done.switched} 条原音频超过 2 分钟，改用二创。` : ''}${skipped}` } : `没有新提交。${skipped}`;
     });
     if (redo) $('[name=again]', dlg).checked = true;
     const sync = (event) => {
@@ -972,7 +973,7 @@
       ${f.publication ? `<b>TikTok · ${f.publication === 'published' ? '已发布' : f.publication === 'failed' ? '发布失败' : '已有发布任务'}</b>` : ''}</div>` : '';
     const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
     return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view">${original(f.sourceLink, f.sourceUrl, f.sourceCover)}<figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
-      <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(labelOf(f.template))}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
+      <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(labelOf(f.template))}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}${styled(f.template) && f.status === 'done' && f.seconds < 60 ? ' · 不满 1 分钟' : ''}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
       ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
       <ol class="lb-steps">${steps}</ol>${review}
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}

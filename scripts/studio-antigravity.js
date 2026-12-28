@@ -8,8 +8,8 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const windows = process.platform === 'win32', MINUTES = 40;
-// What has to be left to begin a film. Measured: 30 seconds of film took 4.8% of the 5 hours and 0.9% of the week; the longest film is six times that.
-const NEEDED = { '5h': 0.35, weekly: 0.08 };
+// What has to be left to begin a film. Measured: 30 seconds of film took 4.8% of the 5 hours and 0.9% of the week; the longest film is four times that.
+const NEEDED = { '5h': 0.25, weekly: 0.06 };
 export const MODEL = 'gemini-helium-high';
 // The full path: the factory's PATH does not always hold it.
 const PROGRAM = path.join(process.env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe');
@@ -101,7 +101,7 @@ export function quota(text) {
     const { groups } = JSON.parse(text).command.data, own = groups.filter((group) => /^gemini/i.test(group.name));
     buckets = (own.length ? own : groups).flatMap((group) => group.buckets);
   } catch { return '读不到额度，可能没有登录'; }
-  const empty = buckets.filter((bucket) => bucket.remaining_fraction < (NEEDED[bucket.window] ?? 0.35));
+  const empty = buckets.filter((bucket) => bucket.remaining_fraction < (NEEDED[bucket.window] ?? 0.25));
   // Without a readable time the caller asks again after its usual pause.
   return empty.length ? { note: '剩下的额度不够画一条', until: Math.max(...empty.map((bucket) => Date.parse(bucket.reset_time) || 0)) } : '';
 }
