@@ -30,6 +30,7 @@ public/studio-node/
 *.m4a
 *.aac
 *.mp4
+!public/studio-styles/*.mp4
 *.mov
 *.mkv
 *.webm
