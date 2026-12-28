@@ -159,19 +159,23 @@ Use no tools and read no files: everything you need is in these messages, and yo
 
 ${text}
 
-Your answer is files in this folder, nothing else counts: plan.json, scenes.py with every scene complete, and report.md with what you did in a few lines. Write only these. You cannot run commands: the factory runs scenes.py and tells you about errors.${problem ? `\n\n# What has to be corrected now\n\n${problem}` : ''}\n`);
+Your answer is files in this folder, nothing else counts: plan.json, scenes.py with every scene complete, and report.md with what you did in a few lines. Tools need absolute paths, so the only files that you may write are:
+${['plan.json', 'scenes.py', 'report.md'].map((name) => path.join(folder, name)).join('\n')}
+
+Write report.md last. Any attempt to write another file ends your work at once. Stay in this folder. You cannot run commands: the factory runs scenes.py and tells you about errors.${problem ? `\n\n# What has to be corrected now\n\n${problem}` : ''}\n`);
         if (state.shots) put('plan.json', JSON.stringify({ scenes: state.plan }));
         if (Object.keys(state.parts).length && !fix) put('scenes.py', joined(state.parts));
         // The old report goes, and so does all else that it left: it must not leave settings for its next start (.agents and the like).
-        fs.readdirSync(folder).filter((name) => !ours.has(name)).forEach((name) => fs.rmSync(path.join(folder, name), { recursive: true, force: true }));
+        fs.readdirSync(folder).filter((name) => !ours.has(name) || !fs.lstatSync(path.join(folder, name)).isFile()).forEach((name) => fs.rmSync(path.join(folder, name), { recursive: true, force: true }));
         await beat(fix ? `${label}，修正第 ${fix} 次` : label);
-        const reply = await make({ folder, thread, message: 'Read TASK.md in your workspace folder and do what it says.' });
+        const reply = await make({ folder, thread, message: `Read ${path.join(folder, 'TASK.md')} and do what it says.` });
         if (reply.out === 'paused') return false; // It may go on with this film later.
         if (reply.out) break;
         thread = reply.thread || '';
         // An action without permission is skipped silently, so only the files show whether anything was done.
         problem = fs.existsSync(path.join(folder, 'report.md')) ? await taken(folder) : 'Nothing was handed in: report.md is missing. Write the files.';
         if (!problem) { Object.assign(state, { who, thread }); save(); return true; }
+        if (reply.denied?.length) problem = `Your last run ended early, because you tried something that is not allowed (${reply.denied.join(', ')}). Write only the three files named above, with exactly these paths.\n\n${problem}`;
         log(`《${work.title}》${label}，交回的画面要改：${problem.slice(0, 200)}`);
       }
       state.skip = [...state.skip, who];
@@ -320,12 +324,13 @@ function clean(folder) {
 }
 
 /** Runs beside rendering for as long as the factory program runs. In config.json, `studioDrawer: false` turns it
- * off and `studioArtists` sets who draws and in which order, ["codex", "gemini"] without it. */
+ * off and `studioArtists` sets who draws and in which order, ["codex", "gemini"] without it.
+ * `studioGeminiModel` names the model of Antigravity. */
 export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ffmpeg }) {
   if (config.studioDrawer === false) return;
   const folder = path.join(workDir, 'studio-drawer'), engine = path.join(root, 'studio-engine');
   fs.mkdirSync(folder, { recursive: true });
-  const crew = createArtists({ ids: Array.isArray(config.studioArtists) ? config.studioArtists : undefined, proxy: String(config.studioWriterProxy || ''), dir: folder });
+  const crew = createArtists({ ids: Array.isArray(config.studioArtists) ? config.studioArtists : undefined, proxy: String(config.studioWriterProxy || ''), models: { gemini: config.studioGeminiModel || undefined }, dir: folder });
   const draw = async (work, beat) => {
     const spoken = work.audio.mode === 'tts', shots = [{ say: work.narration }];
     // The same recording is used again when the film is rendered.

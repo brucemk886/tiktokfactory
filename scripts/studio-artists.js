@@ -3,8 +3,10 @@
 import path from 'node:path';
 import { Codex } from '@openai/codex-sdk';
 import { resolveCodexExecutable } from './codex-brain.js';
+import { check as checkAntigravity, work as startAntigravity } from './studio-antigravity.js';
 import { WRITERS, pauseReason, subscriptionEnv } from './studio-writer.js';
 
+const GEMINI_OPEN = false; // Until its pictures have been approved.
 const TURN = 25 * 60 * 1000;
 export const PAUSE = { limit: 30 * 60 * 1000, login: 10 * 60 * 1000, network: 5 * 60 * 1000 };
 const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network: '连不上它的服务器' };
@@ -12,7 +14,8 @@ const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network:
 /** Each artist: `check` says why it cannot be used, or ''. Then one of two ways to work:
  * `ask(prompt, images, thread, { dir, proxy })` answers one step with { text, thread }, in the conversation `thread` or a new
  * one. `images` are files in `dir`. The factory leads through the film step by step.
- * `make({ folder, message, thread, proxy })` reads TASK.md in the folder and writes its files there, and returns { thread }. It
+ * `make({ folder, message, thread, proxy, model })` reads TASK.md in the folder and writes its files there, and returns { thread,
+ * denied }, where `denied` are actions that were refused and ended its work. It
  * runs nothing: the factory runs the drawing program and puts errors and frames into the next TASK.md. Its files are checked
  * like every other reply.
  * `check` may also return { note, until }: the reason, and the time at which it is worth asking again. */
@@ -29,13 +32,13 @@ export const ARTISTS = {
   },
   gemini: {
     // Google allows its own program to be started unattended, but not to be used as a plain model behind another program.
-    // So it will work on files in a task folder (`make`). Closed until its permissions and its pictures have been tested.
-    name: 'Gemini（Antigravity）', check: async () => '还在测试，没有开放',
-    make: async () => { throw new Error('还在测试，没有开放'); },
+    // So it works on files in a task folder.
+    name: 'Gemini（Antigravity）', check: async (dir, proxy) => (GEMINI_OPEN ? checkAntigravity(dir, proxy) : '还在测试，没有开放'),
+    make: startAntigravity,
   },
 };
 
-export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', dir, log = console.log, clock = Date.now }) {
+export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', models = {}, dir, log = console.log, clock = Date.now }) {
   const tools = ids.filter((id) => artists[id]).map((id) => ({ ...artists[id], id, note: '还没检查', until: 0 }));
   const notes = () => tools.map((tool) => `${tool.name}：${tool.note}`).join('；') || '没有可用的 AI';
 
@@ -52,7 +55,7 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
 
   /** What went wrong pauses the artist, or is an error of this film alone. Returns that error, or null. */
   function failed(tool, error) {
-    const message = String(error.message || error), why = pauseReason(message);
+    const message = String(error.message || error), why = error.crossed ? '' : pauseReason(message); // A file name may sound like a reason.
     if (why) { tool.until = clock() + PAUSE[why]; tool.note = PAUSED[why]; }
     log(`${tool.name}${why ? `暂停（${tool.note}）` : '没有完成这一步'}：${message.slice(0, 200)}`);
     return why ? null : new Error(`${tool.name}：${message}`);
@@ -67,7 +70,7 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
     let last = skip.length ? Object.assign(new Error('能用的 AI 都没有画成这条'), { alone: true }) : null;
     for (const tool of mine) {
       if (tool.note) continue;
-      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
+      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy, model: models[tool.id] }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
       const known = tool.id === who && thread, first = known || !story;
       try {
         const reply = await tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], known ? thread : '', { dir: folder, proxy });

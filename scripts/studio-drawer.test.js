@@ -142,7 +142,7 @@ test('an AI that works on files gets errors and frames in its folder, and the ne
     threads.push(thread);
     assert.deepEqual(fs.readdirSync(folder).filter((name) => /^\.agents|report/.test(name)), []);
     fs.mkdirSync(path.join(folder, '.agents')); put('.agents/settings.json', '{}');
-    if (n === 1) return { thread: 'f' }; // An action that was not allowed: nothing is written.
+    if (n === 1) return { thread: 'f', denied: ['write_file'] }; // An action that was not allowed: nothing is written.
     put('report.md', 'done'); put('plan.json', JSON.stringify({ scenes }));
     if (n > 2) put('scenes.py', code);
     if (n > 4 && n < 8) assert.ok(fs.existsSync(path.join(folder, `look${n - 4}-1.jpg`)));
@@ -157,7 +157,8 @@ test('an AI that works on files gets errors and frames in its folder, and the ne
   now = 501; await crew.check();
   const film = await draw(dir, play);
   assert.match(tasks[0], /Draw the whole film/);
-  assert.match(tasks[1], /report\.md is missing/);
+  assert.match(tasks[1], /not allowed \(write_file\)[\s\S]*report\.md is missing/);
+  assert.ok(tasks[1].includes(path.join(dir, 'task', 'plan.json')));
   assert.match(tasks[2], /lacks scene_01, scene_02/);
   assert.match(tasks[3], /NameError/);
   for (const n of [4, 5, 6]) assert.match(tasks[n], new RegExp(`look${n - 3}-1\\.jpg, look${n - 3}-2\\.jpg, look${n - 3}-10\\.jpg[\\s\\S]*art director`));

@@ -12,7 +12,7 @@ The owner only grows the text library: tick texts, tick styles, press 开始 onc
 - Each version is rewritten for its style. A repeated opening, or more than 20% repeated pictures compared with the account's last 20 films and the other versions of the text, is sent back. The rules are in `scripts/studio-style.js`.
 - Only `scripts/studio-drawer.js` on the owner's PC takes these storyboards. An AI designs the pictures, writes the drawing code, repairs errors and looks at stills for three rounds. `"studioDrawer": false` in `config.json` turns it off.
 - Which AI draws is in `scripts/studio-artists.js`. An AI is either asked step by step (`ask`, Codex) or works on files in a task folder (`make`, meant for Google Antigravity): `TASK.md` says what to do, it writes `plan.json`, `scenes.py` and `report.md`, and the factory runs the program and brings back errors and frames. Such an AI runs no commands. One that is used up, signed out or fails is replaced by the next, which gets the plan and code so far. When none can work, the film waits. `studioArtists` in `config.json` sets the order. The film record names the AI.
-- Antigravity is listed but closed: its `make` is empty until its permission rules have been tried out on the owner's PC and its pictures are good enough. To add then: the full path of `agy.exe`, the model from `config.json`, `--conversation`, and the quota from `agy usage --json` as `until` of `check`.
+- Antigravity is wired in `scripts/studio-antigravity.js` but closed (`GEMINI_OPEN` in `scripts/studio-artists.js`) until its pictures are approved. It may only use its task folder: `--settings` bans every neighbour on the way from the root, because `allowNonWorkspaceAccess: false` alone did not hold on the owner's PC, and the event stream is watched and stopped when a tool leaves the folder. The task folder must not be in the system's temp folder. A refused action ends a run with status SUCCESS, only `denied_actions` tells. The rules file holds folder names of the PC and is deleted after each run. `studioGeminiModel` in `config.json` changes the model. Not yet seen for real: the output of `agy usage --json`, which decides when its quota is back.
 - Three toolkits, one way of writing scenes: `scene_01(cv, t, d)`. In `sketch-notes` a scene registers strokes on a `Page` in every frame and the hand follows the pen. A toolkit can add `SLIDE` (the camera moves over one large sheet), `cut(cv, since)` (drawn over every cut) and `finish(cv)` (over the finished frame).
 
 ## Code that an AI wrote
@@ -28,7 +28,7 @@ It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names
 ## Not done
 
 - The owner has approved the samples of all three styles. They open (`ready: true`) once films that an AI made by itself are good enough.
-- Antigravity as an artist, see above.
+- Opening Antigravity, see above.
 
 ## Going live
 
