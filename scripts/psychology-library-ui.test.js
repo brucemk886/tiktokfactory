@@ -53,6 +53,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => localStorage.setItem('studio-old', '1')); // The old templates and remixes are put away, but still work.
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewport({ width: 1440, height: 1000 });
   const shots = process.env.UI_SHOTS;
@@ -153,7 +154,7 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await page.waitForSelector('dialog.lb-detail');
   await shot('detail');
   await press('dialog [data-close]');
-  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['视频文案', '出片记录', '视频模板', '效果排名', '选题库']);
+  assert.deepEqual(await page.$$eval('.side-tabs a[href^="/psychology-studio"]', (links) => links.map((a) => a.textContent.trim())), ['视频文案', '出片记录', '视频画风', '效果排名', '选题库']);
   await press('[data-new]');
   await page.type('dialog [name=title]', 'A new one');
   await page.type('dialog [name=narration]', NARRATION);

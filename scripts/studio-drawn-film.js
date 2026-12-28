@@ -5,6 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
+/** An original recording is used until shortly after its last word. The pictures are designed for this length too. */
+const TAIL = 0.8, FADE = 0.4;
+export const spokenUntil = (words) => words.at(-1).end + TAIL;
+
 const FPS = 30, FILE_MAX = 88 * 1024 * 1024; // The factory takes films up to 95 MB.
 const PLAIN = new Set(['SYSTEMROOT', 'WINDIR', 'PATH', 'TEMP', 'TMP', 'TMPDIR', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOME', 'LANG', 'NUMBER_OF_PROCESSORS']);
 /** What the scenes' process sees of the environment: enough for Python to start, and none of the factory's settings. */
@@ -48,7 +52,7 @@ export async function drawFrames(play, dir, jobs, total, onDone = () => {}) {
 }
 
 export async function renderDrawn({ script, words, audio, root, jobDir, outputPath, ffmpeg, ffprobe, config, patch }) {
-  const end = duration(ffprobe, audio), total = Math.round(end * FPS), dir = path.join(jobDir, 'drawing');
+  const full = duration(ffprobe, audio), end = script.audio?.mode === 'original' ? Math.min(full, spokenUntil(words)) : full, cut = end < full, total = Math.round(end * FPS), dir = path.join(jobDir, 'drawing');
   fs.mkdirSync(dir, { recursive: true });
   writeJob(dir, { shots: script.shots, code: script.code, words, end });
   const play = player({ python: config.studioPython, root, style: script.template, dir }), checked = await play('check');
@@ -60,7 +64,7 @@ export async function renderDrawn({ script, words, audio, root, jobDir, outputPa
     if (drawn !== total) throw new Error(`画面不完整：${drawn}/${total} 帧`);
     const peak = Math.min(20000, Math.floor(FILE_MAX * 8 / 1000 / end) - 200);
     const args = ['-y', '-v', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'frames', '%05d.jpg'), '-i', audio, '-map', '0:v', '-map', '1:a', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p',
-      '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-maxrate', `${peak}k`, '-bufsize', `${peak * 4}k`, '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', outputPath];
+      '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-maxrate', `${peak}k`, '-bufsize', `${peak * 4}k`, '-c:a', 'aac', '-b:a', '192k', ...(cut ? ['-af', `afade=t=out:st=${(end - FADE).toFixed(3)}:d=${FADE}`, '-t', end.toFixed(3)] : ['-shortest']), '-movflags', '+faststart', outputPath];
     await new Promise((resolve, reject) => {
       const child = spawn(ffmpeg, args, { windowsHide: true });
       let err = '';

@@ -377,10 +377,11 @@ export async function filmOrder(db, owner, item, hidden, disabled) {
 }
 const spokenAs = (row, { audio, voice }) => ({ ...row, ...(audio ? { audio_mode: audio } : {}), ...(voice ? { voice } : {}) });
 
-/** With `boards: 'wait'` a film without a storyboard waits until an AI has written one; otherwise it is refused. */
+/** With `boards: 'wait'` a film without a storyboard waits until an AI has written one; otherwise it is refused. An item with
+ * `redraw` gets a new storyboard in any case. */
 export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
-  check(items.length >= 1 && items.length <= 20, '每次选择 1–20 条文案');
+  check(items.length >= 1 && items.length <= (body.most || 20), '每次选择 1–20 条文案');
   await videoHitUser(db, user); // Finished videos go into the publishing library.
   const plans = [], waits = [], pickLook = lookPicker(db, user.id, await looksOf(db, user.id)), hidden = await hiddenTemplates(db, user.id);
   // Existing storyboard and remix orders keep their original authorization.
@@ -393,7 +394,7 @@ export async function startRenders(env, user, body) {
     check(!problem, `《${row.title}》${problem}`, 409);
     const board = await q(db, 'SELECT * FROM psychology_studio_boards WHERE script_id=? AND template=?', row.id, template.id).first();
     const data = board && JSON.parse(board.board_json), flaw = boardProblem(data, row.narration, template);
-    if (flaw && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked, sound }); continue; }
+    if ((flaw || item.redraw) && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked, sound }); continue; }
     check(!flaw, `《${row.title}》${flaw}`, 409);
     for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}${sound.audio ? `.${row.voice}` : ''}` });
   }

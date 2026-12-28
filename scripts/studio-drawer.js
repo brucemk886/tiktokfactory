@@ -7,7 +7,7 @@ import path from 'node:path';
 import { speech } from './psychology-film-render.js';
 import { boardProblem } from './studio-script.js';
 import { LONGEST, visualProblem } from './studio-style.js';
-import { drawFrames, drawingJobs, duration, player, writeJob } from './studio-drawn-film.js';
+import { drawFrames, drawingJobs, duration, player, writeJob, spokenUntil } from './studio-drawn-film.js';
 import { createArtists } from './studio-artists.js';
 
 /** Rounds of looking at frames, corrections of one reply, scenes per reply, attempts to remove flicker, rounds of repairing what breaks the rules. */
@@ -358,8 +358,8 @@ export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ff
     const spoken = work.audio.mode === 'tts', shots = [{ say: work.narration }];
     // The same recording is used again when the film is rendered.
     const sound = spoken ? speech({ shots, audio: work.audio }, { cacheDir: path.join(workDir, 'psychology-studio', 'film-voice'), ffmpeg, config }) : null;
-    const words = sound?.words || work.words, end = sound ? duration(ffprobe, sound.audio) : words.at(-1).end + 0.5;
-    // Known before anything is drawn. The cloud has the text written again. An original recording is never cut.
+    const words = sound?.words || work.words, end = sound ? duration(ffprobe, sound.audio) : spokenUntil(words);
+    // Known before anything is drawn. The cloud has the text written again. How long an original may last is the owner's decision.
     if (spoken && end > LONGEST) throw Object.assign(new Error(`配音 ${end.toFixed(1)} 秒，要压缩文案`), { seconds: end });
     const dir = path.join(folder, `${work.id}-${crypto.createHash('sha256').update(JSON.stringify([work.style, words])).digest('hex').slice(0, 8)}`);
     fs.mkdirSync(dir, { recursive: true });

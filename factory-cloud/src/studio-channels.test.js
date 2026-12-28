@@ -43,7 +43,7 @@ async function setup(t, ready = true) {
 test('one text becomes one film per style, each with its own words, voice and pictures', async (t) => {
   const { call, worker, text, write, take, film } = await setup(t), id = await text();
   const picks = [CHUBBY, DUO].map((style) => ({ style, sound: 'remix' }));
-  assert.deepEqual(await call('/channels/order', { scriptIds: [id], picks }), { status: 201, ok: true, versions: 2, originals: 0, switched: 0, skipped: 0 });
+  assert.deepEqual(await call('/channels/order', { scriptIds: [id], picks }), { status: 201, ok: true, versions: 2, originals: 0, long: 0, skipped: 0 });
   assert.equal((await call('/channels/order', { scriptIds: [id], picks })).skipped, 2, 'the same order is not taken twice');
 
   const first = await write(TEXTS.a);
@@ -102,24 +102,41 @@ test('an account does not repeat its latest openings and pictures', async (t) =>
   assert.equal((await worker('studio-drawer/finish', { id: work.id, board: film(TEXTS.c, ['a rubber band connects two houses', 'a hand pulls a bow']) })).status, 201);
 });
 
-test('the original sound goes to one account only', async (t) => {
-  const { call, sqlite, text, take } = await setup(t), id = await text(), words = SOURCE.split(' ').map((word, i) => ({ text: word, start: i, end: i + 0.5 }));
-  const order = (...picks) => call('/channels/order', { scriptIds: [id], picks: picks.map(([style, sound]) => ({ style, sound })) });
-  assert.match((await order([CHUBBY, 'original'], [DUO, 'original'])).error, /最多给一个账号/);
-  assert.match((await order([CHUBBY, 'original'], [DUO, 'remix'])).error, /原声/);
+test('films speak with the original sound, and the owner decides about long recordings and shared ones', async (t) => {
+  const { call, worker, sqlite, text, take, film } = await setup(t), id = await text(), words = SOURCE.split(' ').map((word, i) => ({ text: word, start: i, end: i + 0.5 }));
+  const order = (picks, more = {}) => call('/channels/order', { scriptIds: [id], picks: picks.map((style) => ({ style })), ...more });
+  assert.match((await call('/channels/order', { scriptIds: [id], picks: [{ style: CHUBBY }, { style: DUO, sound: 'remix' }] })).error, /原声/);
   assert.equal((await call('/remixes?status=waiting')).remixes.length, 0, 'a refused order leaves nothing behind');
   sqlite.prepare("INSERT INTO psychology_studio_media(id,owner_id,file_name,content_type,size,digest,r2_key,created_at) VALUES('m1','admin','a.mp4','video/mp4',1,'','k',1)").run();
-  sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE id=?").run(JSON.stringify(words), id);
-  const done = await order([CHUBBY, 'original'], [DUO, 'remix']);
-  assert.deepEqual([done.originals, done.versions], [1, 1]);
-  assert.match((await order([SKETCH, 'original'])).error, /已经给“彩色胖小人”用过/);
+  const record = (script, pace) => sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE id=?").run(JSON.stringify(words.map((word, i) => ({ ...word, start: i * pace, end: i * pace + 0.5 }))), script);
+  record(id, 1);
+  assert.deepEqual(await order([CHUBBY]), { status: 201, ok: true, versions: 0, originals: 1, long: 0, skipped: 0 });
+  assert.deepEqual((await call('/channels?scripts=' + id)).channels.map((c) => c.heard), [[id], [], []]);
+  assert.equal((await order([DUO, SKETCH])).originals, 2, 'several accounts may use it');
+  assert.equal((await order([DUO])).skipped, 1);
   const work = await take();
-  assert.deepEqual([work.audio, work.words.length], [{ mode: 'original' }, words.length]);
+  assert.deepEqual([work.style, work.audio, work.words.length], [CHUBBY, { mode: 'original' }, words.length]);
+  const board = film(SOURCE, ['a cactus man backs away', 'she sits under a giant phone']);
+  assert.equal((await worker('studio-drawer/finish', { id: work.id, board })).created.length, 1);
+
+  // Once more: drawn anew, not the same film again.
+  sqlite.prepare("UPDATE psychology_studio_renders SET status='done'").run();
+  assert.equal((await order([CHUBBY], { again: true })).originals, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM psychology_studio_board_tasks WHERE template=? AND status='waiting'").get(CHUBBY).n, 1);
+  // A film that failed uses its finished drawing.
+  sqlite.exec("UPDATE psychology_studio_renders SET status='failed'; DELETE FROM psychology_studio_board_tasks");
+  assert.equal((await order([CHUBBY])).originals, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM psychology_studio_board_tasks").get().n, 0);
 
   const { id: long } = await call('/scripts', { title: 'Long', narration: SOURCE });
-  sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE id=?").run(JSON.stringify(words.map((word, i) => ({ ...word, start: i * 9, end: i * 9 + 1 }))), long);
-  const other = await call('/channels/order', { scriptIds: [long], picks: [{ style: CHUBBY, sound: 'original' }] });
-  assert.deepEqual([other.originals, other.versions, other.switched], [0, 1, 1], 'more than two minutes: a new text, no cut');
+  record(long, 9);
+  assert.deepEqual(await call('/channels/order', { scriptIds: [long], picks: [{ style: CHUBBY }] }), { status: 201, ok: true, versions: 0, originals: 0, long: 1, skipped: 0 });
+  assert.equal((await call('/channels/order', { scriptIds: [long], picks: [{ style: CHUBBY }], long: true })).originals, 1);
+
+  // A full order: twenty texts in every style.
+  const many = [];
+  for (let i = 0; i < 20; i += 1) { many.push((await call('/scripts', { title: 'T' + i, narration: SOURCE })).id); record(many[i], 1); }
+  assert.equal((await call('/channels/order', { scriptIds: many, picks: STUDIO_STYLES.map(({ id: style }) => ({ style })) })).originals, 60);
 });
 
 test('a film never lasts longer than two minutes', async (t) => {
@@ -170,6 +187,7 @@ test('settings, unfinished styles, restarts and retries', async (t) => {
   await call('/channels/order', { scriptIds: [id], picks });
   // An ordinary remix of the same text is another request and does not take over the version.
   assert.equal((await call('/remixes', { scriptIds: [id] })).created.length, 1);
+  sqlite.prepare("UPDATE psychology_studio_remixes SET created_at=1 WHERE style<>''").run(); // Both may come in the same millisecond.
   const { remix } = await call('/remixes/claim', {});
   await call(`/remixes/${remix.id}/finish`, { error: '写不了' });
   assert.equal((await call(`/films/${remix.id}/retry`, {})).created.length, 1);

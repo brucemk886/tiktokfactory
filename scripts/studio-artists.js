@@ -1,12 +1,11 @@
 // The AI programs that can design and draw a film: they answer in one conversation and can look at pictures.
-// When one is used up or signed out, the next one goes on with the same film. To add an AI, add an entry to ARTISTS.
+// When one is used up or signed out, the next one goes on with the same film. To add an AI, add an entry to ARTISTS; the first one is asked first.
 import path from 'node:path';
 import { Codex } from '@openai/codex-sdk';
 import { resolveCodexExecutable } from './codex-brain.js';
 import { check as checkAntigravity, work as startAntigravity } from './studio-antigravity.js';
 import { WRITERS, pauseReason, subscriptionEnv } from './studio-writer.js';
 
-const GEMINI_OPEN = false; // Until its pictures have been approved.
 const TURN = 25 * 60 * 1000;
 export const PAUSE = { limit: 30 * 60 * 1000, login: 10 * 60 * 1000, network: 5 * 60 * 1000 };
 /** Seconds to wait when the network is gone, before the same step is asked for again in the same conversation. */
@@ -24,6 +23,12 @@ const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network:
  * `check` may also return { note, until }: the reason, and the time at which it is worth asking again. With `every`, an artist
  * who can work is checked again after that time, before the next film. */
 export const ARTISTS = {
+  gemini: {
+    // Google allows its own program to be started unattended, but not to be used as a plain model behind another program.
+    // So it works on files in a task folder.
+    name: 'Gemini（Antigravity）', check: checkAntigravity,
+    make: startAntigravity, every: 5 * 60 * 1000,
+  },
   codex: {
     name: WRITERS.codex.name, check: WRITERS.codex.check,
     async ask(prompt, images, id, { dir, proxy, model, effort = 'high' }) {
@@ -33,12 +38,6 @@ export const ARTISTS = {
       const reply = await thread.run([{ type: 'text', text: prompt }, ...images.map((image) => ({ type: 'local_image', path: path.join(dir, image) }))], { signal: AbortSignal.timeout(TURN) });
       return { text: reply.finalResponse, thread: thread.id };
     },
-  },
-  gemini: {
-    // Google allows its own program to be started unattended, but not to be used as a plain model behind another program.
-    // So it works on files in a task folder.
-    name: 'Gemini（Antigravity）', check: async (dir, proxy) => (GEMINI_OPEN ? checkAntigravity(dir, proxy) : '还在测试，没有开放'),
-    make: startAntigravity, every: 5 * 60 * 1000,
   },
 };
 

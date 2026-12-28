@@ -33,6 +33,7 @@ test('desktop ranking, review, saved plans and cancelling duplicate production',
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => localStorage.setItem('studio-old', '1')); // Saved plans belong to the old templates.
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 2 });
   page.on('pageerror', (error) => errors.push(error.message));
   const has = (text) => page.waitForFunction((value) => document.body.innerText.includes(value), { timeout: 8000 }, text);
