@@ -17,6 +17,7 @@
   "ttsVolume": 100,
   "elevenLabsApiKey": "",
   "kieApiKey": "",
+  "factoryApiKey": "",
   "elevenLabsVoiceId": "",
   "elevenLabsModelId": "eleven_multilingual_v2",
   "elevenLabsSttModelId": "scribe_v2",
