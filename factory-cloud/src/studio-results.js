@@ -1,7 +1,7 @@
 // How published films perform, ranked by template, opening and characters. Read only: the numbers come from the
 // TikTok facts that the operations report already keeps (ops_task_facts), joined to the film that was published.
 import { json } from './http.js';
-import { check, q, templateFor } from './studio-library.js';
+import { check, filmable, q } from './studio-library.js';
 import { looksOf } from './studio-looks.js';
 
 const DAY = 86400000;
@@ -88,9 +88,9 @@ async function readFilms(db, owner, since) {
     WHERE r.owner_id=? AND r.script_id<>'' AND r.video_source_id<>'' AND f.state<>'stopped' AND max(f.published_at,f.schedule_at)>=? ORDER BY max(f.published_at,f.schedule_at) DESC LIMIT 2000`, owner, since).all();
   const now = Date.now(), looks = await looksOf(db, owner);
   return results.map((row) => {
-    const spec = JSON.parse(row.spec_json || '{}'), template = templateFor(row.template_id), opening = spec.opening || openingOf(row.narration);
+    const spec = JSON.parse(row.spec_json || '{}'), template = filmable(row.template_id), opening = spec.opening || openingOf(row.narration);
     const look = spec.look || '', published = row.state === 'published', synced = published && row.views !== null;
-    return { id: row.id, title: row.title, template: row.template_id, templateName: template ? `${template.number} · ${template.name}` : row.template_id,
+    return { id: row.id, title: row.title, template: row.template_id, templateName: template ? `${template.number ? template.number + ' · ' : ''}${template.name}` : row.template_id,
       look, lookName: look ? looks(template).find((cast) => cast.id === look)?.name || look : '', opening, openingKind: openingKind(opening, row.language || 'en'),
       ratio: row.ratio, audio: row.audio_mode || '', remix: Boolean(row.remix_of), account: row.label || '', state: row.state, error: row.state === 'failed' ? row.error : '',
       publishedAt: row.published_at || 0, scheduleAt: row.schedule_at, syncedAt: row.synced_at || 0, synced,

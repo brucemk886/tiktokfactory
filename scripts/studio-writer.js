@@ -14,7 +14,7 @@ const SYSTEM = 'You are a writing service. Do exactly what the message asks and 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** With a key in the environment a program would bill that key instead of the signed-in subscription. */
-function subscriptionEnv(proxy) {
+export function subscriptionEnv(proxy) {
   const keep = new Set(['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_GIT_BASH_PATH', 'CODEX_HOME', 'CODEX_PATH']);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => keep.has(key.toUpperCase()) || !/^(ANTHROPIC|CLAUDE|OPENAI|CODEX)/i.test(key)));
   return proxy ? { ...env, HTTP_PROXY: proxy, HTTPS_PROXY: proxy } : env;

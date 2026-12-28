@@ -6,6 +6,7 @@ import { videoHitUser } from './psychology-video-hits.js';
 import { KOKORO_VOICES } from '../../scripts/kokoro-voices.js';
 import { boardProblem, spokenWords } from '../../scripts/studio-script.js';
 import { STUDIO_TEMPLATES } from '../../studio-engine/registry.js';
+import { STUDIO_STYLES } from '../../studio-engine/styles/registry.js';
 import { filmWaiting, studioBoardTasks, waitForBoard, writeBoard } from './studio-boards.js';
 import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
@@ -13,6 +14,7 @@ import { pcWriters } from './studio-pc-writer.js';
 import { studioFilms } from './studio-films.js';
 import { coverUrl, hasCover, readCover } from './studio-covers.js';
 import { changeLook, lookSheets, looksOf } from './studio-looks.js';
+import { studioChannels } from './studio-channels.js';
 
 export const STUDIO_MEDIA_UPLOAD = '/api/integrations/psychology/studio/media/';
 export const MEDIA_READ = '/api/psychology-studio/library/media/';
@@ -22,7 +24,7 @@ const MEDIA_TYPES = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/web
 const LINK_LIFE = 24 * 60 * 60 * 1000;
 const RATIOS = { '9:16': { platform: 'tiktok', width: 1080, height: 1920 }, '16:9': { platform: 'youtube_long', width: 1920, height: 1080 } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const VOICES = KOKORO_VOICES.filter((voice) => voice.language.startsWith('en')).map(({ id, name, gender, language }) => ({ id, name, gender, language }));
+export const VOICES = KOKORO_VOICES.filter((voice) => voice.language.startsWith('en')).map(({ id, name, gender, language }) => ({ id, name, gender, language }));
 const PAGE = 30, DAY = 24 * 60 * 60 * 1000;
 
 export function check(ok, message = '参数无效', statusCode = 400) {
@@ -31,8 +33,11 @@ export function check(ok, message = '参数无效', statusCode = 400) {
 export const q = (db, sql, ...args) => db.prepare(sql).bind(...args);
 export const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const count = (value) => Math.max(0, Math.round(Number(value) || 0));
-export const usable = (template) => Boolean(template?.sample);
+export const usable = (template) => Boolean(template?.sample || (template?.telling && template.ready));
 export const templateFor = (id) => STUDIO_TEMPLATES.find((item) => item.id === id);
+export const styleFor = (id) => STUDIO_STYLES.find((item) => item.id === id);
+/** Whatever a film can be made in: a template with ready-made scenes, or a style whose pictures are drawn for each text. */
+export const filmable = (id) => templateFor(id) || styleFor(id);
 export const newId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
 
 function webUrl(value) {
@@ -92,7 +97,7 @@ function formatScript(row, boards = [], full = false) {
     boardTask: boardTaskOf(row.board_last), proof: { state: row.proof_state, note: row.proof_note },
     boards: boards.map((board) => {
       const data = JSON.parse(board.board_json);
-      return { template: board.template, revision: board.revision, shots: data.shots.length, problem: boardProblem(data, row.narration, templateFor(board.template)), ...(full ? { board: data } : {}) };
+      return { template: board.template, revision: board.revision, shots: data.shots.length, problem: boardProblem(data, row.narration, filmable(board.template)), ...(full ? { board: data } : {}) };
     }),
     ...(full ? { words } : {}), createdAt: row.created_at, updatedAt: row.updated_at,
   };
@@ -161,9 +166,9 @@ export async function readScript(db, owner, body, before) {
 export const SCRIPT_START = { title: '', language: 'en', narration: '', caption: '', audio_mode: 'tts', voice: 'am_michael', speed: 1, media_id: '', words_json: '[]', template_hint: '', source_url: '', status: 'ready', form: 'short' };
 const SCRIPT_COLUMNS = Object.keys(SCRIPT_START);
 
-export function insertScript(db, owner, row, { id, sourceRef = null, remixOf = '', stamp }) {
-  return q(db, `INSERT INTO psychology_studio_scripts(id,owner_id,source_ref,remix_of,created_at,updated_at,${SCRIPT_COLUMNS.join(',')}) VALUES(?,?,?,?,?,?,${SCRIPT_COLUMNS.map(() => '?').join(',')})`,
-    id, owner, sourceRef, remixOf, stamp, stamp, ...SCRIPT_COLUMNS.map((key) => row[key]));
+export function insertScript(db, owner, row, { id, sourceRef = null, remixOf = '', style = '', stamp }) {
+  return q(db, `INSERT INTO psychology_studio_scripts(id,owner_id,source_ref,remix_of,style,created_at,updated_at,${SCRIPT_COLUMNS.join(',')}) VALUES(?,?,?,?,?,?,?,${SCRIPT_COLUMNS.map(() => '?').join(',')})`,
+    id, owner, sourceRef, remixOf, style, stamp, stamp, ...SCRIPT_COLUMNS.map((key) => row[key]));
 }
 
 export function readBoard(template, input) {
@@ -359,7 +364,7 @@ function lookPicker(db, owner, looks) {
 
 /** What a film order says besides its text. `audio: 'tts'` speaks the text anew instead of using its original soundtrack. */
 export async function filmOrder(db, owner, item, hidden, disabled) {
-  const template = templateFor(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], audio = String(item?.audio || ''), voice = String(item?.voice || '');
+  const template = filmable(item?.template), ratios = [...new Set(Array.isArray(item?.ratios) ? item.ratios : [])], audio = String(item?.audio || ''), voice = String(item?.voice || '');
   const look = String(item?.look || '');
   check(usable(template), '这个模板还在制作中，暂时不能出片');
   check(!(hidden || await hiddenTemplates(db, owner)).has(template.id), '这个模板已移除，请先在“视频模板”里恢复', 409);
@@ -585,6 +590,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
         casts: looks(template).filter((look) => look.on).map(({ id, name }) => ({ id, name })), looks: looks(template),
         covers: Object.fromEntries(made.results.filter((row) => row.template_id === template.id && row.cover).map((row) => [row.ratio, coverUrl(row.video_asset_id, true)])),
         previews: Object.fromEntries(made.results.filter((row) => row.template_id === template.id).map((row) => [row.ratio, `/api/psychology-video-hits/ready/media/${row.video_asset_id}/file`])) })),
+      styles: STUDIO_STYLES.map(({ id, name, form, ready }) => ({ id, name, form, ready })),
       wanted: styles.results.filter((style) => !templateFor(style.style_key)).map((style) => ({ id: style.style_key, name: style.name, reason: style.reason })),
     });
   }
@@ -599,6 +605,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   if (get && sub === '/finds') return listFinds(db, user.id, url);
 
   if (get && sub === '/results') return studioResults(db, user.id, url.searchParams);
+
+  if (get && sub === '/channels') return studioChannels(env, user, 'GET', sub, url.searchParams);
 
   if (get && sub === '/remixes') return studioRemixes(env, user, 'GET', sub, url.searchParams);
 
@@ -651,6 +659,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     check(row, '记录已变化，请刷新后重试', 409);
     return json({ ok: true });
   }
+  const channels = await studioChannels(env, user, method, sub, url.searchParams, body);
+  if (channels) return channels;
   const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
   if (remixed) return remixed;
   const boarded = await studioBoardTasks(env, user, method, sub, url.searchParams, body);

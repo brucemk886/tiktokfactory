@@ -2,7 +2,8 @@
 // or a film waits until any AI (Claude, GPT, Gemini, …) claims it through the API; its storyboard then queues the film.
 import { json } from './http.js';
 import { boardProblem } from '../../scripts/studio-script.js';
-import { check, line, newId, putBoard, q, readBoard, scriptRow, startRenders, templateFor, usable } from './studio-library.js';
+import { STUDIO_STYLES } from '../../studio-engine/styles/registry.js';
+import { check, filmable, line, newId, putBoard, q, readBoard, scriptRow, startRenders, styleFor, templateFor, usable } from './studio-library.js';
 
 /** A writer that claimed a film and disappeared loses it after this time. */
 const CLAIM_LIFE = 30 * 60 * 1000;
@@ -76,31 +77,42 @@ export async function filmWaiting(env, user, scriptId, template, writer = '') {
   }
 }
 
-/** Hands out the oldest waiting film, of any owner when `owner` is empty. Returns null when there is none. */
-export async function claimBoard(db, owner, writer) {
+const STYLES = STUDIO_STYLES.map((style) => `'${style.id}'`).join(',');
+
+/** Takes the oldest waiting film, of any owner when `owner` is empty: one of a template, or one whose pictures have to be
+ * drawn (`drawn`). A drawing takes long, so its program reports now and then, which moves updated_at. */
+export async function takeBoard(db, owner, writer, drawn = false) {
   const stamp = Date.now(), stale = stamp - CLAIM_LIFE;
-  const open = "(status='waiting' OR (status='writing' AND claimed_at<?))";
+  const open = `template ${drawn ? '' : 'NOT '}IN (${STYLES}) AND (status='waiting' OR (status='writing' AND ${drawn ? 'updated_at' : 'claimed_at'}<?))`;
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const row = await q(db, `${TASKS} WHERE b.id IN (SELECT id FROM psychology_studio_board_tasks WHERE (?='' OR owner_id=?) AND ${open}) ORDER BY b.created_at,b.id LIMIT 1`, owner, owner, stale).first();
     if (!row) return null;
     const taken = await q(db, `UPDATE psychology_studio_board_tasks SET status='writing',message='',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
-    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: `${boardRules(templateFor(row.template))}\nNARRATION ${material(row)}`, expiresAt: stamp + CLAIM_LIFE };
+    if (taken.meta.changes) return { ...row, status: 'writing', message: '', writer, claimed_at: stamp };
   }
   return null;
 }
 
-export async function finishBoard(env, user, id, body) {
+/** Hands out a film with everything a writer needs. Drawn films are left out: only the PC can draw and look at the result. */
+export async function claimBoard(db, owner, writer) {
+  const row = await takeBoard(db, owner, writer);
+  return row && { ...format(row), narration: row.narration, prompt: `${boardRules(templateFor(row.template))}\nNARRATION ${material(row)}`, expiresAt: row.claimed_at + CLAIM_LIFE };
+}
+
+/** `review` looks at a storyboard once more before it is kept and returns a problem or ''. Without it no program is accepted. */
+export async function finishBoard(env, user, id, body, review) {
   const db = env.DB, task = await q(db, 'SELECT * FROM psychology_studio_board_tasks WHERE id=? AND owner_id=?', id, user.id).first(), stamp = Date.now();
   check(task, '分镜任务不存在', 404);
   check(['waiting', 'writing'].includes(task.status), '这条分镜已经交过了', 409);
+  check(review || !styleFor(task.template), '画风类画面只能由出片电脑交回', 409);
   const writer = line(body.writer, 40);
   if (body.error) {
     await q(db, "UPDATE psychology_studio_board_tasks SET status='failed',message=?,updated_at=? WHERE id=?", line(body.error, 200), stamp, id).run();
     return json({ ok: true, created: [], skipped: [] });
   }
-  const template = templateFor(task.template);
+  const template = filmable(task.template);
   check(usable(template), '这个模板已经下架', 409);
-  const row = await scriptRow(db, task.script_id, user.id), board = readBoard(template, body.board), problem = boardProblem(board, row.narration, template);
+  const row = await scriptRow(db, task.script_id, user.id), board = readBoard(template, body.board), problem = boardProblem(board, row.narration, template) || (review ? await review(row, board) : '');
   check(!problem, problem);
   await putBoard(db, row.id, template.id, board, stamp).run();
   return await filmWaiting(env, user, row.id, template.id, writer) || json({ ok: true, created: [], skipped: [] });

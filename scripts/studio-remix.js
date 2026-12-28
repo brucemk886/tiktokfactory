@@ -8,7 +8,7 @@ export const REMIX_DEPTHS = {
 const wordsOf = (text) => String(text || '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
 
 /** The complete instruction for a writing model. */
-export function remixPrompt({ title, narration, depth, amount, note }) {
+export function remixPrompt({ title, narration, depth, amount, note }, rules = []) {
   const length = wordsOf(narration).length;
   return [
     'You write narrations for short animated psychology videos about relationships and human behaviour.',
@@ -16,6 +16,7 @@ export function remixPrompt({ title, narration, depth, amount, note }) {
     REMIX_DEPTHS[depth],
     `Write in natural spoken American English, whatever the language of SOURCE, with about ${Math.round(length * 0.85)} to ${Math.round(length * 1.1)} words each.`,
     'The first sentence must hook within three seconds. Use short sentences that a voice can read aloud. No headings, emojis, stage directions or lists.',
+    ...rules,
     'Do not copy phrases of five or more words from SOURCE. Do not invent studies, statistics or quotes.',
     'title: under 80 characters. caption: one or two sentences for the post, then 3 to 5 hashtags.',
     'Reply with ONE JSON object and nothing else: {"items":[{"title":"…","narration":"…","caption":"…"}]}.',

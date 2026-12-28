@@ -2,6 +2,7 @@
 // request waits until any AI (Claude, GPT, Gemini, …) claims it through the API and hands in the texts.
 import { json } from './http.js';
 import { REMIX_DEPTHS, remixProblem, remixPrompt } from '../../scripts/studio-remix.js';
+import { orderVersion, reviewVersion, voiceOf, writingRules } from './studio-channels.js';
 import { SCRIPT_START, check, filmOrder, insertScript, line, newId, q, readScript, scriptRow, startRenders } from './studio-library.js';
 
 /** A writer that claimed a request and disappeared loses it after this time. */
@@ -12,15 +13,15 @@ const format = (row) => ({ id: row.id, scriptId: row.script_id, title: row.title
   writer: row.writer, message: row.message, createdAt: row.created_at, updatedAt: row.updated_at });
 
 /** Statements that store the new texts next to their source. They are spoken by an AI voice: the old soundtrack says something else. */
-async function newScripts(db, owner, source, items, amount) {
-  const problem = remixProblem(source.narration, items, amount), stamp = Date.now();
+async function newScripts(db, owner, source, items, amount, style = '') {
+  const problem = remixProblem(source.narration, items, amount) || (style ? await reviewVersion(db, owner, source, style, items[0]) : ''), stamp = Date.now();
   check(!problem, problem);
-  const ids = [], statements = [];
+  const ids = [], statements = [], { voice, speed } = style ? await voiceOf(db, owner, style) : source;
   for (const item of items) {
-    const row = await readScript(db, owner, { title: item.title, narration: item.narration, caption: item.caption, templateHint: source.template_hint, form: source.form, audio: { mode: 'tts', voice: source.voice, speed: source.speed } }, SCRIPT_START);
+    const row = await readScript(db, owner, { title: item.title, narration: item.narration, caption: item.caption, templateHint: source.template_hint, form: source.form, audio: { mode: 'tts', voice, speed } }, SCRIPT_START);
     const id = newId('sc');
     ids.push(id);
-    statements.push(insertScript(db, owner, row, { id, stamp, remixOf: source.id }));
+    statements.push(insertScript(db, owner, row, { id, stamp, remixOf: source.id, style }));
   }
   return { ids, statements };
 }
@@ -39,7 +40,7 @@ async function request(db, owner, body) {
   for (const scriptId of ids) {
     const row = await scriptRow(db, scriptId, owner);
     check(row.narration, `《${row.title}》还没有文案`, 409);
-    const open = await q(db, "SELECT id FROM psychology_studio_remixes WHERE script_id=? AND status IN ('waiting','writing')", scriptId).first();
+    const open = await q(db, "SELECT id FROM psychology_studio_remixes WHERE script_id=? AND style='' AND status IN ('waiting','writing')", scriptId).first();
     if (open && film) { statements.push(q(db, 'UPDATE psychology_studio_remixes SET film_json=?,updated_at=? WHERE id=?', film, stamp, open.id)); created.push(open.id); continue; }
     if (open) { skipped.push(scriptId); continue; }
     const id = newId('rx');
@@ -51,7 +52,7 @@ async function request(db, owner, body) {
 }
 
 /** Asks again for the text and film of a request that failed. */
-export const orderRemix = (db, owner, row) => request(db, owner, { scriptIds: [row.script_id], depth: row.depth, count: row.amount, note: row.note, film: JSON.parse(row.film_json) });
+export const orderRemix = (db, owner, row) => row.style ? orderVersion(db, owner, row) : request(db, owner, { scriptIds: [row.script_id], depth: row.depth, count: row.amount, note: row.note, film: JSON.parse(row.film_json) });
 
 /** Hands out the oldest waiting request, of any owner when `owner` is empty. Returns null when there is none. */
 export async function claimRemix(db, owner, writer) {
@@ -61,7 +62,7 @@ export async function claimRemix(db, owner, writer) {
     const row = await q(db, `${REMIXES} WHERE r.id IN (SELECT id FROM psychology_studio_remixes WHERE (?='' OR owner_id=?) AND ${open}) ORDER BY r.created_at,r.id LIMIT 1`, owner, owner, stale).first();
     if (!row) return null;
     const taken = await q(db, `UPDATE psychology_studio_remixes SET status='writing',message='',writer=?,claimed_at=?,updated_at=? WHERE id=? AND ${open}`, writer, stamp, stamp, row.id, stale).run();
-    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: remixPrompt(row), expiresAt: stamp + CLAIM_LIFE };
+    if (taken.meta.changes) return { ...format({ ...row, status: 'writing', message: '', writer }), narration: row.narration, prompt: remixPrompt(row, row.style ? await writingRules(db, row) : []), expiresAt: stamp + CLAIM_LIFE };
   }
   return null;
 }
@@ -75,7 +76,7 @@ export async function finishRemix(env, user, id, body) {
     await q(db, "UPDATE psychology_studio_remixes SET status='failed',message=?,writer=?,updated_at=? WHERE id=?", line(body.error, 200), writer, stamp, id).run();
     return json({ ok: true, scriptIds: [] });
   }
-  const { ids, statements } = await newScripts(db, owner, await scriptRow(db, task.script_id, owner), body.items, task.amount);
+  const { ids, statements } = await newScripts(db, owner, await scriptRow(db, task.script_id, owner), body.items, task.amount, task.style);
   await db.batch([...statements, q(db, "UPDATE psychology_studio_remixes SET status='done',message='',writer=?,updated_at=? WHERE id=?", writer, stamp, id)]);
   // The order may have come while the text was being written.
   const { film_json: film } = await q(db, 'SELECT film_json FROM psychology_studio_remixes WHERE id=?', id).first();

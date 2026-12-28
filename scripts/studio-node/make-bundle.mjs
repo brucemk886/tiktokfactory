@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SCRIPTS = ['studio-node/node.js', 'studio-node/film.js', 'studio-node/apply-bundle.js', 'psychology-film-render.js', 'kokoro-tts.js', 'kokoro-voices.js', 'caption-cache.js', 'kokoro-generate.py'];
+const SCRIPTS = ['studio-node/node.js', 'studio-node/film.js', 'studio-node/apply-bundle.js', 'psychology-film-render.js', 'studio-drawn-film.js', 'kokoro-tts.js', 'kokoro-voices.js', 'caption-cache.js', 'kokoro-generate.py'];
 
 export function buildBundle(root = ROOT) {
   const engine = execFileSync('git', ['ls-files', '-z', 'studio-engine'], { cwd: root, encoding: 'utf8' }).split('\0').filter((file) => file && !file.startsWith('studio-engine/tests/'));

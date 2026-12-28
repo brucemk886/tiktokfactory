@@ -7,7 +7,7 @@
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const list = $('#lbList'), tools = $('#lbTools'), actions = $('#lbActions'), status = $('#lbStatus');
   const query = new URLSearchParams(location.search);
-  let bank = { templates: [], wanted: [], voices: [] }, timer, working = false;
+  let bank = { templates: [], styles: [], wanted: [], voices: [] }, timer, working = false;
 
   async function api(path, body, method = body ? 'POST' : 'GET') {
     const res = await fetch(API + path, { credentials: 'same-origin', method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
@@ -30,7 +30,9 @@
   /** Two or more views of one page. */
   const tabs = (name, rows, current) => `<div class="lb-tabs" role="group" aria-label="${name}">${rows.map(([id, text]) => `<button type="button" data-tab="${id}" aria-pressed="${id === current}">${text}</button>`).join('')}</div>`;
   const template = (id) => bank.templates.find((t) => t.id === id);
-  const label = (t) => `${t.number} · ${t.name}`;
+  const styled = (id) => bank.styles.find((s) => s.id === id);
+  const label = (t) => (t.number ? `${t.number} · ${t.name}` : t.name);
+  const labelOf = (id) => { const t = template(id) || styled(id); return t ? label(t) : id; };
   const TIERS = { main: '主力', trial: '小量试', paused: '先停用' };
   /** The best styles by the plays of comparable hits come first. */
   const ranked = (rows) => [...rows].sort((a, b) => a.rank - b.rank);
@@ -429,6 +431,9 @@
     return s.status === 'draft' ? '<button type="button" class="primary-action" data-do="approve">转为可用</button>' : `<button type="button" class="primary-action" data-do="film" ${s.narration || s.mediaId ? '' : 'disabled'} title="${esc(s.problem)}">出片</button>`;
   }
 
+  const styleReady = () => bank.styles.some((s) => s.ready);
+  const styleAction = (s) => (styleReady() && s.status === 'ready' ? `<button type="button" data-do="styles" ${s.narration ? '' : 'disabled'}>多画风出片</button>` : '');
+
   /** Where a text came from and what was written from it. */
   function remixTags(s) {
     const { count, status, message } = s.remixes;
@@ -448,7 +453,7 @@
       ${['playCount', 'dailyPlays', 'likeCount', 'commentCount', 'shareCount'].map((key) => `<td class="lb-num">${v && v[key] !== null ? number(v[key]) : '—'}</td>`).join('')}
       <td class="lb-date">${v ? `${v.publishedAt ? when(v.publishedAt) : '发布时间未知'}<small>${isToday(v.foundAt) ? '<b>新</b>' : ''}${when(v.foundAt).slice(5)} 抓取</small>` : '—'}</td>
       <td class="lb-state"><span class="wf-stage" data-status="${state}" title="${esc(why || '')}">${text}</span>${fix ? `<button type="button" data-do="${fix[0]}">${fix[1]}</button>` : ''}</td>
-      <td class="lb-do">${mainAction(s)}<button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button><button type="button" class="lb-danger" data-do="remove">删除</button></td></tr>`;
+      <td class="lb-do">${mainAction(s)}${styleAction(s)}<button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button><button type="button" class="lb-danger" data-do="remove">删除</button></td></tr>`;
   }
 
   /** Opens the remixes of a text, or the text that a remix came from. */
@@ -468,7 +473,7 @@
       <div class="lb-info"><p class="lb-tags"><span class="wf-stage" data-status="${state}">${text}</span><span>${esc(language(s.language))}</span><span>${length(s.seconds)}</span><span>${voice(s)}</span>${s.templateHint ? `<span class="is-fit">适合 ${esc(label(template(s.templateHint)))}</span>` : ''}</p>
       ${s.source ? stats(s.source) + (s.source.reason ? `<p class="lb-meta">推荐理由：${esc(s.source.reason)}</p>` : '') : ''}${s.problem ? `<p class="lb-note">${esc(blocker(s).why)}</p>` : ''}${s.boardTask.status === 'failed' ? `<p class="lb-note">上次画面没有写成：${esc(s.boardTask.message)}</p>` : ''}${s.remixOf || s.remixes.count || s.remixes.status ? `<p class="lb-tags">${remixTags(s)}</p>` : ''}${s.remixes.status === 'failed' ? `<p class="lb-note">上次二创没有写成：${esc(s.remixes.message)}</p>` : s.remixes.status === 'done' && s.remixes.message ? `<p class="lb-note">${esc(s.remixes.message)}</p>` : ''}${s.proof.state === 'done' && s.proof.note ? `<p class="lb-meta">AI 校对改了听错的词：${esc(s.proof.note)}</p>` : ''}<h3>完整文案</h3><p class="lb-full">${esc(s.narration || '（还没有文案）')}</p>
       ${films.length ? `<h3>成片</h3><div class="lb-films">${films.map(filmFigure).join('')}</div>` : ''}</div></div>
-      <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${mainAction(s)}</footer>`;
+      <footer><button type="button" class="lb-danger" data-do="remove">删除</button>${s.audio.mode === 'original' && s.mediaId ? `<button type="button" data-do="listen" ${s.listenState === 'running' ? 'disabled' : ''}>重新识别</button>` : ''}<button type="button" data-do="edit">修改</button><button type="button" data-do="remix" ${canRemix(s) ? '' : 'disabled'}>二创</button>${styleAction(s)}${mainAction(s)}</footer>`;
     document.body.append(dlg);
     dlg.onclose = () => { dlg.remove(); load(); };
     dlg.onclick = (e) => {
@@ -484,7 +489,7 @@
     const bar = $('#lbBatch');
     if (!bar) return;
     bar.hidden = !picked.size;
-    bar.innerHTML = `<strong>本页已选 ${picked.size} 条</strong>${silent() ? '' : '<button type="button" class="primary-action" data-batch="film">批量出片</button><button type="button" data-batch="remix">批量二创</button>'}<button type="button" class="lb-danger" data-batch="remove">批量删除</button><button type="button" data-batch="clear">取消选择</button>`;
+    bar.innerHTML = `<strong>本页已选 ${picked.size} 条</strong>${silent() ? '' : '<button type="button" class="primary-action" data-batch="film">批量出片</button>' + (styleReady() ? '<button type="button" data-batch="styles">多画风出片</button>' : '') + '<button type="button" data-batch="remix">批量二创</button>'}<button type="button" class="lb-danger" data-batch="remove">批量删除</button><button type="button" data-batch="clear">取消选择</button>`;
     const every = $('[data-every]', list);
     if (every) { every.checked = scripts.length > 0 && picked.size === scripts.length; every.indeterminate = picked.size > 0 && picked.size < scripts.length; }
   }
@@ -610,6 +615,49 @@
     return dlg;
   }
 
+  /** One film per chosen style, each with its own text, voice and pictures. `redo` is a film to make again. */
+  async function styleDialog(chosen, redo) {
+    // Versions belong to a text: a version that is picked stands for the text it was written from.
+    const ids = [...new Set(chosen.map((s) => s.remixOf?.id || s.id))], titles = new Map(chosen.map((s) => [s.remixOf?.id || s.id, s.remixOf?.title || s.title]));
+    const { channels, drawer } = await api('/channels?scripts=' + ids.join(','));
+    const single = ids.length === 1 && chosen[0].id === ids[0] ? chosen[0] : null, sound = single ? SOUNDS.original(single) : '';
+    const rows = channels.filter((c) => c.ready).map((c) => {
+      const made = c.made.length, on = redo ? redo.template === c.id : made < ids.length;
+      return `<div class="lb-style" data-style="${esc(c.id)}"><label class="wf-check"><input type="checkbox" name="style" value="${esc(c.id)}" ${on ? 'checked' : ''}><span><strong>${esc(c.name)}${c.account ? ` · ${esc(c.account)}` : ''}</strong><small>${esc(c.form)}</small>
+        ${made ? `<small class="lb-why">${ids.length === 1 ? '这条文案已经用这套画风出过' : `${made} 条已经用这套画风出过`}</small>` : ''}</span></label>
+        <label>文案和声音<select name="sound">${options([['remix', `二创 + ${bank.voices.find((v) => v.id === c.voice)?.name || c.voice} 配音`], ['original', '原文案 + 原音频']], 'remix')}</select></label></div>`;
+    }).join('');
+    const dlg = dialog(ids.length > 1 ? `多画风出片 · ${ids.length} 条文案` : '多画风出片', `<p class="lb-meta">${ids.length > 1 ? `已选：${[...titles.values()].slice(0, 3).map((t) => `《${esc(t)}》`).join('、')}${ids.length > 3 ? ' 等' : ''}` : `《${esc([...titles.values()][0])}》`}</p>
+      <div class="lb-orders"><span>用哪几套画风</span><div class="lb-styles-pick">${rows}</div></div>
+      ${sound ? `<small>原音频现在用不了：${esc(sound)}。</small>` : '<small>原音频最多给一个账号用，否则声音和文案会重复。</small>'}
+      <label class="wf-check" data-again><input type="checkbox" name="again">已经出过的也再出一版（换新的文案和画面）</label>
+      <label>补充要求（可不填，每个版本都会照做）<textarea name="note" rows="2" maxlength="600" placeholder="例如：结尾引导评论"></textarea></label>
+      <p class="lb-note" data-sum></p><small>每个版本由电脑上的 AI 各写一份新文案，换开头、例子和顺序；再由 GPT 逐句设计画面，避开这个账号最近用过的。写好后自动出片，页面可以关闭。</small>
+      <small>${esc(drawerNote(drawer))}</small>`, '开始', async (d) => {
+      const picks = all('.lb-style', d).filter((row) => $('[name=style]', row).checked).map((row) => ({ style: row.dataset.style, sound: $('[name=sound]', row).value }));
+      if (!picks.length) throw new Error('请至少选一套画风');
+      const done = await api('/channels/order', { scriptIds: ids, picks, note: $('[name=note]', d).value, again: $('[name=again]', d).checked });
+      picked.clear();
+      const total = done.versions + done.originals, skipped = done.skipped ? `跳过 ${done.skipped} 条已经出过或正在做的。` : '';
+      return total ? { ordered: `已提交 ${total} 条视频。${skipped}` } : `没有新提交。${skipped}`;
+    });
+    if (redo) $('[name=again]', dlg).checked = true;
+    const sync = (event) => {
+      const boxes = all('.lb-style', dlg), taken = event?.target.name === 'sound' && event.target.value === 'original' ? event.target : null;
+      // Choosing the original sound for one style takes it from the others.
+      if (taken) boxes.forEach((row) => { const other = $('[name=sound]', row); if (other !== taken) other.value = 'remix'; });
+      boxes.forEach((row) => { const select = $('[name=sound]', row); $('[value=original]', select).disabled = Boolean(sound); select.disabled = !$('[name=style]', row).checked; });
+      const chosenStyles = boxes.filter((row) => $('[name=style]', row).checked).map((row) => row.dataset.style), again = $('[name=again]', dlg).checked;
+      const made = chosenStyles.reduce((n, id) => n + channels.find((c) => c.id === id).made.length, 0), n = ids.length * chosenStyles.length - (again ? 0 : made);
+      $('[data-again]', dlg).hidden = !channels.some((c) => c.made.length);
+      $('[data-sum]', dlg).textContent = `${ids.length} 条文案 × ${chosenStyles.length} 套画风，将出 ${n} 条视频${made && !again ? `（${made} 条已出过，会跳过）` : ''}。`;
+      $('[data-submit]', dlg).disabled = n < 1;
+    };
+    dlg.addEventListener('change', sync); sync();
+    return dlg;
+  }
+  const drawerNote = (d) => `现画画面的程序：${!d.online ? '电脑没有在线，可以先提交，启动后自动开始。' : d.ready ? '可用。' : `${d.note || '暂时不可用'}。可以先提交，恢复后自动开始。`}`;
+
   function removeTexts(chosen) {
     confirmRemoval(chosen.length > 1 ? `删除 ${chosen.length} 条文案` : '删除文案', `<p>${chosen.length > 1 ? `删除选中的 ${chosen.length} 条文案？` : `删除《${esc(chosen[0].title)}》？`}</p>
       <small>还在排队的出片会取消。已经出好的视频、发布记录和数据都保留。从爆款抓来的文案，以后不会再自动写回来。</small>`, async () => {
@@ -624,6 +672,7 @@
     if (name === 'edit') return editScript(s);
     if (name === 'remix') return remixDialog([s]);
     if (name === 'film') return filmDialog([s]);
+    if (name === 'styles') return styleDialog([s]);
     if (name === 'remove') return removeTexts([s]);
     if (name === 'approve') { await approve(s); say('已转为可用。'); }
     if (name === 'listen') { await api(`/scripts/${s.id}/listen`, {}); say('已排队识别。'); }
@@ -677,7 +726,40 @@
     }).join('')}</div><h2 class="lb-section">模板</h2>`;
   }
 
-  let ratio = query.get('ratio') === '16:9' ? '16:9' : '9:16';
+  let ratio = ['16:9', 'styles'].includes(query.get('ratio')) ? query.get('ratio') : '9:16', accounts = [];
+
+  /** The styles for drawn films. Each belongs to one account and remembers what that account showed. */
+  async function loadChannels() {
+    const data = await api('/channels');
+    if (watching() || ratio !== 'styles') return;
+    accounts = data.channels;
+    paint(`<p class="lb-meta">一个账号长期只用一套画风：角色、配色、字幕、展现形式和声音都固定，画面按每条文案现画。${accounts.some((c) => c.ready) ? '在“视频文案”里点“多画风出片”，一篇文案可以同时出几套。' : '画风还在制作，你确认样片后开放。'}</p><p class="lb-meta">${esc(drawerNote(data.drawer))}</p>
+      <div class="lb-grid">${accounts.map((c) => `<article class="lb-card" data-channel="${esc(c.id)}"><div class="lb-head"><div><h2>${esc(c.name)}</h2><p class="lb-meta">${esc(c.form)} · 竖版 9:16 · 已出 ${c.films} 条</p></div><span class="wf-stage" data-status="${c.ready ? 'done' : ''}">${c.ready ? '可用' : '制作中'}</span></div>
+        <p class="lb-text">${esc(c.description)}</p>
+        <dl class="lb-own"><div><dt>账号</dt><dd>${esc(c.account || '还没填')}</dd></div><div><dt>声音</dt><dd>${esc(voices().find(([id]) => id === c.voice)?.[1] || c.voice)}${c.speed === 1 ? '' : ` · ${c.speed} 倍速`}</dd></div></dl>
+        <div class="lb-actions"><button type="button" data-channel-edit>改账号和声音</button><button type="button" data-channel-used ${c.used.length ? '' : 'disabled'}>用过的开头和画面${c.used.length ? `（${c.used.length} 条片）` : ''}</button></div></article>`).join('')}</div>`);
+  }
+
+  function editChannel(c) {
+    dialog(c.name, `<label>发到哪个账号<input name="account" maxlength="40" value="${esc(c.account)}" placeholder="例如 @mindfacts"></label>
+      <div class="wf-grid"><label>固定音色<select name="voice">${options(voices().map(([id, name]) => { const other = accounts.find((row) => row.id !== c.id && row.voice === id); return [id, other ? `${name}（${other.name}在用）` : name]; }), c.voice)}</select></label>
+      <label>语速<input name="speed" type="number" min="0.7" max="1.4" step="0.05" value="${c.speed}"></label></div><small>每个账号用不同的声音。只影响以后的新视频。</small>`, '保存', async (d) => {
+      await api('/channels/' + c.id, { account: $('[name=account]', d).value, voice: $('[name=voice]', d).value, speed: Number($('[name=speed]', d).value) });
+      return '已保存。';
+    });
+  }
+
+  function showUsed(c) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'wf-dialog';
+    dlg.setAttribute('aria-label', `${c.name}用过的开头和画面`);
+    dlg.innerHTML = `<header><h2>${esc(c.name)} · 用过的开头和画面</h2><button type="button" data-close>关闭</button></header><div class="wf-body"><small>新片的开头不能和这些相似，重复的画面最多占两成，超过会退回重写。只看最近 20 条片。</small>
+      ${c.used.map((f) => `<details><summary>${esc(f.title)} · ${when(f.at)}</summary><p class="lb-text">开头：${esc(f.opening)}</p><ol class="lb-visuals">${f.visuals.map((v) => `<li>${esc(v)}</li>`).join('')}</ol></details>`).join('')}</div>`;
+    document.body.append(dlg);
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    dlg.onclose = () => dlg.remove();
+    dlg.showModal();
+  }
 
   /** Every template is listed for both ratios; it can be used in a ratio once that composition is finished. */
   async function loadTemplates() {
@@ -686,6 +768,7 @@
     tools.hidden = Boolean(roles);
     [$('#lbTitle').textContent, $('#lbLead').textContent] = roles ? [`${label(roles)} · 角色`, '出片时在使用中的角色里自动轮换。停用和修改只影响以后的新视频，已出的片不变。'] : heads.templates;
     if (roles) return showRoles(roles);
+    if (ratio === 'styles') return loadChannels();
     const wide = ratio === '16:9', name = wide ? '横版' : '竖版';
     const card = (t) => {
       const built = t.ready || t.disabled, ok = t.ready && t.ratios.includes(ratio), state = t.disabled ? '不可用' : ok ? '可用' : wide ? '横版待做' : '制作中', url = t.previews[ratio];
@@ -700,6 +783,9 @@
   async function onTemplates(event) {
     const hit = (name) => event.target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`), hide = hit('hide'), restore = hit('restore'), style = hit('drop-style'), decide = hit('decide');
     if (rolesOf) return onRoles(hit);
+    const own = accounts.find((c) => c.id === hit('channel'));
+    if (own && event.target.closest('[data-channel-edit]')) return editChannel(own);
+    if (own && event.target.closest('[data-channel-used]')) return showUsed(own);
     const id = hit('availability');
     if (id) {
       const enabled = template(id).disabled, button = event.target.closest('button');
@@ -875,7 +961,7 @@
   }
 
   function filmRow(f, now) {
-    const [mood, text] = filmState(f), wide = f.ratios.every((r) => r === '16:9'), t = template(f.template), last = f.steps.length - 1;
+    const [mood, text] = filmState(f), wide = f.ratios.every((r) => r === '16:9'), last = f.steps.length - 1;
     const sound = f.audio.mode === 'original' ? '原音频' : `AI 配音${f.audio.voice ? ' ' + esc(bank.voices.find((v) => v.id === f.audio.voice)?.name || f.audio.voice) : ''}`;
     const review = f.status === 'done' && f.review ? `<div class="lb-actions"><strong>${REVIEW[f.review]}</strong>
       ${f.previewUrl ? '<button type="button" data-qc>抽检画面与时长</button><small data-check role="status"></small>' : ''}
@@ -886,7 +972,7 @@
       ${f.publication ? `<b>TikTok · ${f.publication === 'published' ? '已发布' : f.publication === 'failed' ? '发布失败' : '已有发布任务'}</b>` : ''}</div>` : '';
     const steps = f.steps.map((s, i) => `<li data-step="${s.to ? (i === last && mood === 'failed' ? 'failed' : 'done') : 'busy'}"><span>${esc(s.name)}</span><b>${spent((s.to || now) - s.from)}</b>${s.by && s.by !== '本机 AI' ? `<small>${esc(s.by)}</small>` : ''}</li>`).join('');
     return `<article class="lb-film" data-film="${esc(f.id)}"><div class="lb-views">${f.sourceUrl ? `<figure class="lb-view">${original(f.sourceLink, f.sourceUrl, f.sourceCover)}<figcaption>原视频</figcaption></figure>` : ''}<figure class="lb-view ${wide ? 'is-wide' : ''}">${f.previewUrl ? cover(f.previewUrl, f.coverUrl, '播放成片') : `<div class="lb-wait">${mood === 'busy' ? '还没出好' : '没有成片'}</div>`}<figcaption>成片</figcaption></figure>${f.previewUrl && f.sourceUrl ? '<button type="button" data-both>并排播放</button>' : ''}</div>
-      <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(t ? label(t) : f.template)}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
+      <div class="lb-about"><div class="lb-head"><div><h2>${esc(f.title)}</h2><p class="lb-tags"><span class="is-fit">${esc(labelOf(f.template))}</span><span>${f.ratios.map((r) => (r === '16:9' ? '横版 16:9' : '竖版 9:16')).join('、')}</span><span>${sound}</span>${f.seconds ? `<span>片长 ${length(Math.round(f.seconds))}</span>` : ''}</p></div><span class="wf-stage" data-status="${mood}">${text}</span></div>
       ${f.status === 'running' ? `<div class="lb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f.percent}" aria-label="出片进度"><i style="width:${f.percent}%"></i></div><p class="lb-meta">${esc(f.message)}</p>` : ''}
       <ol class="lb-steps">${steps}</ol>${review}
       ${mood === 'failed' ? `<p class="lb-note">原因：${esc(reason(f))}</p>` : mood === 'busy' && f.kind !== 'film' && f.message ? `<p class="lb-note">${esc(f.message)}</p>` : ''}
@@ -986,7 +1072,7 @@
     if (current && event.target.closest('[data-redo],[data-revise]')) {
       const { script } = await api('/scripts/' + current.scriptId);
       if (event.target.closest('[data-revise]')) return editScript(script);
-      return filmDialog([script], current);
+      return styled(current.template) ? styleDialog([script], current) : filmDialog([script], current);
     }
     const decision = event.target.closest('[data-review]');
     if (current && decision && !decision.disabled) {
@@ -1056,6 +1142,7 @@
       if (e.target.closest('[data-reset]')) { setFilter({ ...START, form: filter.form, sort: filter.sort === 'priority' ? 'plays' : filter.sort }); return load(); }
       if (!batch || working) return;
       if (batch === 'film') return void filmDialog(scripts.filter((s) => picked.has(s.id))).catch((error) => say(error.message, true));
+      if (batch === 'styles') return void styleDialog(scripts.filter((s) => picked.has(s.id))).catch((error) => say(error.message, true));
       if (batch === 'remix') return remixDialog(scripts.filter((s) => picked.has(s.id) && s.narration));
       if (batch === 'remove' && silent()) return removeHits([...picked]);
       if (batch === 'remove') return removeTexts(scripts.filter((s) => picked.has(s.id)));
@@ -1070,7 +1157,7 @@
   }
   if (view === 'templates') {
     addEventListener('popstate', () => { rolesOf = new URLSearchParams(location.search).get('roles') || ''; $('dialog[open]')?.close(); say(''); loadTemplates(); });
-    tools.innerHTML = tabs('画幅', [['9:16', '竖版'], ['16:9', '横版']], ratio);
+    tools.innerHTML = tabs('模板类型', [['styles', '账号画风（新）'], ['9:16', '竖版模板'], ['16:9', '横版模板']], ratio);
     tools.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-tab]');
       if (!tab) return;
