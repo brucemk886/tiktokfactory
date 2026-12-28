@@ -18,7 +18,8 @@ const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network:
  * denied }, where `denied` are actions that were refused and ended its work. It
  * runs nothing: the factory runs the drawing program and puts errors and frames into the next TASK.md. Its files are checked
  * like every other reply.
- * `check` may also return { note, until }: the reason, and the time at which it is worth asking again. */
+ * `check` may also return { note, until }: the reason, and the time at which it is worth asking again. With `every`, an artist
+ * who can work is checked again after that time, before the next film. */
 export const ARTISTS = {
   codex: {
     name: WRITERS.codex.name, check: WRITERS.codex.check,
@@ -34,7 +35,7 @@ export const ARTISTS = {
     // Google allows its own program to be started unattended, but not to be used as a plain model behind another program.
     // So it works on files in a task folder.
     name: 'Gemini（Antigravity）', check: async (dir, proxy) => (GEMINI_OPEN ? checkAntigravity(dir, proxy) : '还在测试，没有开放'),
-    make: startAntigravity,
+    make: startAntigravity, every: 5 * 60 * 1000,
   },
 };
 
@@ -45,10 +46,10 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
   /** Why no artist can work now, or ''. */
   async function check() {
     for (const tool of tools) {
-      if (!tool.note || clock() < tool.until) continue;
+      if ((!tool.note && !tool.every) || clock() < tool.until) continue;
       const answer = await tool.check(dir, proxy).catch((error) => error.message), { note, until } = typeof answer === 'string' ? { note: answer } : answer;
       tool.note = note;
-      tool.until = note ? until || clock() + PAUSE.login : 0;
+      tool.until = note ? until || clock() + PAUSE.login : clock() + (tool.every || 0);
     }
     return tools.some((tool) => !tool.note) ? '' : notes();
   }

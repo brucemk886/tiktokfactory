@@ -7,7 +7,9 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const windows = process.platform === 'win32', MINUTES = 40, EMPTY = 0.02;
+const windows = process.platform === 'win32', MINUTES = 40;
+// What has to be left to begin a film. Measured: 30 seconds of film took 4.8% of the 5 hours and 0.9% of the week; the longest film is six times that.
+const NEEDED = { '5h': 0.35, weekly: 0.08 };
 export const MODEL = 'gemini-helium-high';
 // The full path: the factory's PATH does not always hold it.
 const PROGRAM = path.join(process.env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe');
@@ -92,16 +94,16 @@ export async function work({ folder, message, thread, proxy, model = MODEL, prog
   } finally { fs.rmSync(file, { force: true }); }
 }
 
-/** Why there is nothing left to work with, from `agy usage --json`: '' or { note, until }. */
+/** Why there is not enough left for a film, from `agy usage --json`: '' or { note, until }. */
 export function quota(text) {
   let buckets;
   try {
-    const { groups } = JSON.parse(text).command.data, own = groups.filter((group) => /gemini/i.test(JSON.stringify({ ...group, buckets: undefined })));
+    const { groups } = JSON.parse(text).command.data, own = groups.filter((group) => /^gemini/i.test(group.name));
     buckets = (own.length ? own : groups).flatMap((group) => group.buckets);
   } catch { return '读不到额度，可能没有登录'; }
-  const empty = buckets.filter((bucket) => bucket.remaining_fraction <= EMPTY);
+  const empty = buckets.filter((bucket) => bucket.remaining_fraction < (NEEDED[bucket.window] ?? 0.35));
   // Without a readable time the caller asks again after its usual pause.
-  return empty.length ? { note: '额度用完', until: Math.max(...empty.map((bucket) => Date.parse(bucket.reset_time) || 0)) } : '';
+  return empty.length ? { note: '剩下的额度不够画一条', until: Math.max(...empty.map((bucket) => Date.parse(bucket.reset_time) || 0)) } : '';
 }
 
 export async function check(dir, proxy, program = PROGRAM) {

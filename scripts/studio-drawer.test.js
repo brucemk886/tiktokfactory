@@ -131,6 +131,15 @@ test('another AI goes on with a film when one is used up, and knows what was pla
   assert.equal((await crew.ask({ prompt: 'x' })).who, 'a', 'it is used again after the pause');
 });
 
+test('an AI with a quota is looked at again while it can work', async () => {
+  let now = 0, note = '';
+  const crew = createArtists({ ids: ['a'], clock: () => now, log() {}, artists: { a: { name: 'A', every: 100, check: async () => note } } });
+  assert.equal(await crew.check(), '');
+  note = '额度不够';
+  now = 99; assert.equal(await crew.check(), '');
+  now = 100; assert.match(await crew.check(), /额度不够/);
+});
+
 test('an AI that works on files gets errors and frames in its folder, and the next one takes over when it fails', async (t) => {
   const { dir, play } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [], threads = [];
   const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = joined(pieces(SCENES).found);
