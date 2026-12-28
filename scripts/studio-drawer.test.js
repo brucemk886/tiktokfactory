@@ -112,29 +112,39 @@ test('another AI goes on with a film when one is used up, and knows what was pla
   assert.equal((await crew.ask({ prompt: 'x' })).who, 'a', 'it is used again after the pause');
 });
 
-test('an AI that does whole films gets a task folder, its files are checked, and the next one takes over when it fails', async (t) => {
-  const { dir, play, played } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [];
-  const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = pieces(SCENES);
-  let broken = false;
-  const alone = { name: 'Alone', check: async () => '', async make({ folder }) {
-    if (broken) throw new Error('crashed');
-    tasks.push(fs.readFileSync(path.join(folder, 'TASK.md'), 'utf8'));
-    fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ scenes }));
-    if (tasks.length > 1) fs.writeFileSync(path.join(folder, 'scenes.py'), joined(code));
-  } };
-  const first = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES], other = { name: 'Other', check: async () => '', ask: async () => ({ text: first.shift() || block('PAD = 9'), thread: 'o' }) };
-  const crew = createArtists({ ids: ['alone', 'other'], artists: { alone, other }, log() {} });
+test('an AI that works on files gets errors and frames in its folder, and the next one takes over when it fails', async (t) => {
+  const { dir, play } = setup(t, [], { check: [{ code: 1, text: 'NameError: x' }], flicker: [{ code: 0, text: '{"flicker":[1.5]}' }] }), tasks = [], threads = [];
+  const scenes = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4)).scenes, code = joined(pieces(SCENES));
+  let crash = false, now = 0;
+  const first = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES];
+  const files = { name: 'Files', check: async () => (now ? '' : { note: '额度用完', until: 500 }), async make({ folder, thread }) {
+    if (crash) throw new Error('crashed');
+    const put = (name, text) => fs.writeFileSync(path.join(folder, name), text), n = tasks.push(fs.readFileSync(path.join(folder, 'TASK.md'), 'utf8'));
+    threads.push(thread);
+    if (n === 1) return { thread: 'f' }; // An action that was not allowed: nothing is written.
+    put('report.md', 'done'); put('plan.json', JSON.stringify({ scenes }));
+    if (n > 2) put('scenes.py', code);
+    if (n > 4 && n < 8) assert.ok(fs.existsSync(path.join(folder, `look${n - 4}-1.jpg`)));
+    return { thread: 'f' };
+  } }, other = { name: 'Other', check: async () => '', ask: async () => ({ text: first.shift() || block('PAD = 9'), thread: 'o' }) };
+  const crew = createArtists({ ids: ['files', 'other'], artists: { files, other }, log() {}, clock: () => now });
+  const draw = (at, how) => drawFilm({ work: WORK, words: WORDS, end: 5.5, dir: at, guide: 'GUIDE', ask: crew.ask, play: how, beat: async () => {}, jobs: 2 });
   await crew.check();
-  const film = await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask: crew.ask, play, beat: async () => {}, jobs: 2 });
-  assert.match(tasks[0], /GUIDE[\s\S]*plan\.json/);
-  assert.match(tasks[1], /lacks scene_01, scene_02/);
-  assert.match(tasks[2], /NameError/);
-  assert.match(tasks[3], /flicker.*1\.5/s);
-  assert.equal(tasks.length, 4);
-  assert.equal(film.who, 'alone');
-  assert.ok(!played.includes('sheets'));
-
+  now = 499; await crew.check();
+  assert.equal((await crew.ask({ prompt: 'x' })).who, 'other', 'not asked again before its quota is back');
+  first.unshift(plan('a rubber boat drifts off', 'a snail on a clock'));
+  now = 501; await crew.check();
+  const film = await draw(dir, play);
+  assert.match(tasks[0], /Draw the whole film/);
+  assert.match(tasks[1], /report\.md is missing/);
+  assert.match(tasks[2], /lacks scene_01, scene_02/);
+  assert.match(tasks[3], /NameError/);
+  for (const n of [4, 5, 6]) assert.match(tasks[n], new RegExp(`look${n - 3}-1\\.jpg, look${n - 3}-2\\.jpg, look${n - 3}-10\\.jpg[\\s\\S]*art director`));
+  assert.match(tasks[7], /flicker.*1\.5/s);
+  assert.equal(tasks.length, 8);
+  assert.deepEqual(threads, ['', ...Array(7).fill('f')]);
+  assert.equal(film.who, 'files');
   const second = setup(t, []);
-  broken = true;
-  assert.equal((await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir: second.dir, guide: 'GUIDE', ask: crew.ask, play: second.play, beat: async () => {}, jobs: 2 })).who, 'other');
+  crash = true;
+  assert.equal((await draw(second.dir, second.play)).who, 'other');
 });

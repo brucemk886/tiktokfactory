@@ -12,8 +12,10 @@ const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network:
 /** Each artist: `check` says why it cannot be used, or ''. Then one of two ways to work:
  * `ask(prompt, images, thread, { dir, proxy })` answers one step with { text, thread }, in the conversation `thread` or a new
  * one. `images` are files in `dir`. The factory leads through the film step by step.
- * `make({ folder, proxy })` gets a folder with TASK.md and does the whole film by itself: it returns when plan.json and
- * scenes.py are in the folder. Nothing in there is trusted: the factory checks it like every other reply. */
+ * `make({ folder, message, thread, proxy })` reads TASK.md in the folder and writes its files there, and returns { thread }. It
+ * runs nothing: the factory runs the drawing program and puts errors and frames into the next TASK.md. Its files are checked
+ * like every other reply.
+ * `check` may also return { note, until }: the reason, and the time at which it is worth asking again. */
 export const ARTISTS = {
   codex: {
     name: WRITERS.codex.name, check: WRITERS.codex.check,
@@ -27,7 +29,7 @@ export const ARTISTS = {
   },
   gemini: {
     // Google allows its own program to be started unattended, but not to be used as a plain model behind another program.
-    // So it will get whole films (`make`) instead of single questions. Closed until test films have reached the quality.
+    // So it will work on files in a task folder (`make`). Closed until its permissions and its pictures have been tested.
     name: 'Gemini（Antigravity）', check: async () => '还在测试，没有开放',
     make: async () => { throw new Error('还在测试，没有开放'); },
   },
@@ -41,8 +43,9 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
   async function check() {
     for (const tool of tools) {
       if (!tool.note || clock() < tool.until) continue;
-      tool.note = await tool.check(dir, proxy).catch((error) => error.message);
-      tool.until = tool.note ? clock() + PAUSE.login : 0;
+      const answer = await tool.check(dir, proxy).catch((error) => error.message), { note, until } = typeof answer === 'string' ? { note: answer } : answer;
+      tool.note = note;
+      tool.until = note ? until || clock() + PAUSE.login : 0;
     }
     return tools.some((tool) => !tool.note) ? '' : notes();
   }
@@ -57,13 +60,13 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
 
   /** One step of a film. `who` and `thread` name the artist who has it so far; anyone else first gets `story`, everything that
    * was said and drawn. `skip` names artists who already failed at this film. Returns { text, thread, who }, or { make, who }
-   * when the next artist wants the whole film. Throws an error with `later` when the film has to wait for an artist. */
+   * when the next artist works on files. Throws an error with `later` when the film has to wait for an artist. */
   async function ask({ prompt, images = [], who = '', thread = '', story = '', skip = [], folder }) {
     const mine = tools.filter((tool) => !skip.includes(tool.id)).sort((a, b) => (b.id === who) - (a.id === who));
     let last = mine.length ? null : new Error('能用的 AI 都没有画成这条');
     for (const tool of mine) {
       if (tool.note) continue;
-      if (tool.make) return { who: tool.id, make: async (dir) => { try { await tool.make({ folder: dir, proxy }); return true; } catch (error) { failed(tool, error); return false; } } };
+      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
       const known = tool.id === who && thread, first = known || !story;
       try {
         const reply = await tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], known ? thread : '', { dir: folder, proxy });
