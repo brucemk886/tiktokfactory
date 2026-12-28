@@ -1,6 +1,6 @@
 import {hitAssetScope} from './psychology-video-hit-access.js';
 import {discardExpiredVideoHitUpload} from './psychology-video-hit-cleanup.js';
-import {json} from './http.js';
+import {json,mediaCache} from './http.js';
 import {authenticate} from './factory-api.js';
 import {videoHitUser,VIDEO_HITS_BASE,guard} from './psychology-video-hits.js';
 import {UUID,fail} from '../../scripts/psychology-video-hit-contract.js';
@@ -21,7 +21,7 @@ export async function handleVideoHitVideos(request,env,url,session){
  if(!external&&!['GET','HEAD'].includes(request.method)&&((request.headers.get('origin')&&request.headers.get('origin')!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site'))fail('不允许跨站上传。',403);
  if(match[3]&&['GET','HEAD'].includes(request.method)){
   const row=await readyVideo(env.DB,user,match[2]),object=await env.ARCHIVE.get(row.r2_key,{range:request.headers});if(!object)fail('成片文件不存在。',404);
-  const headers=new Headers({'Content-Type':row.content_type,'Cache-Control':'private, no-store','Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'}),range=object.range;
+  const headers=new Headers({'Content-Type':row.content_type,...mediaCache(object),'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'}),range=object.range;
   if(range?.length){headers.set('Content-Range','bytes '+range.offset+'-'+(range.offset+range.length-1)+'/'+object.size);headers.set('Content-Length',String(range.length));}else headers.set('Content-Length',String(object.size));
   return new Response(request.method==='HEAD'?null:object.body,{status:range?.length?206:200,headers});
  }

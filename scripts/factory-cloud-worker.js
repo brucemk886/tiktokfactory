@@ -26,6 +26,8 @@ import { normalizePublishProvider, PUBLISH_PROVIDER_OFFICIAL } from "./publish-p
 import { readConfig } from "./video-core.js";
 import { resolveStorageDirs } from "./storage-paths.js";
 import { runStudioWriter } from "./studio-writer.js";
+import { findBinary } from "./find-binary.js";
+import { runStudioCovers } from "./studio-covers.js";
 
 const SCRIPT_BY_TYPE = {
   generate: "render-job.js",
@@ -76,6 +78,8 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
   if (!settings.assignedOnly && !settings.renderJobTypes.length) {
     runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("本机 AI 写作退出：", error));
+    runStudioCovers({ dir: path.join(resolvedWorkDir, "studio-covers"), ffmpeg: findBinary("ffmpeg", root), request: (pathname, options) => request(context, pathname, { ...options, timeoutMs: 60_000 }), download: (pathname, limit) => download(context, pathname, limit) })
+      .catch((error) => console.error("视频封面退出：", error));
   }
   return { running: true, workerId, lanes: lanes.map((lane) => ({ name: lane.name, concurrency: lane.concurrency })) };
 }
@@ -991,6 +995,12 @@ export async function complete(context, jobId, body, wait = (ms) => new Promise(
       await wait(Math.min(60000, 2000 * 2 ** attempt));
     }
   }
+}
+
+async function download(context, pathname, limit) {
+  const response = await fetch(`${context.settings.url}${pathname}`, { headers: { Authorization: `Bearer ${context.settings.token}`, ...(limit ? { Range: `bytes=0-${limit - 1}` } : {}) }, signal: AbortSignal.timeout(300_000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
 }
 
 async function request(context, pathname, { method = "GET", body, timeoutMs } = {}) {

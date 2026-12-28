@@ -74,3 +74,10 @@ test('asset manifest matches tracked UI content and excludes private/runtime dat
  assert.ok(Object.keys(UI_ASSETS).length>50);
  for(const key of Object.keys(UI_ASSETS))assert.match(key,/^\/[^/]+\.(js|css)$|^\/vendor\/bootstrap-icons\/[^/]+\.svg$/);
 });
+test('pictures behind the login stay in the browser for an hour and are checked with their ETag afterwards',async()=>{
+ let seen;const env={DB:db(),ASSETS:{fetch:async request=>{seen=request.headers.get('if-none-match');return new Response(null,{status:304,headers:{ETag:'"a"','Cache-Control':'public, max-age=0, must-revalidate'}});}}};
+ const request=req('/studio-looks/a-b-1.webp');request.headers.set('if-none-match','"a"');
+ const response=await worker.fetch(request,env,{});
+ assert.deepEqual([response.status,seen],[304,'"a"']);assert.match(response.headers.get('Cache-Control'),/^private, max-age=3600/);
+ assert.equal((await worker.fetch(req('/studio-looks/a-b-1.webp',false),env,{})).status,302);
+});

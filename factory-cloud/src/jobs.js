@@ -277,6 +277,8 @@ async function handleWorkerApi(request, env, url, ctx) {
   if (studioUpload) return studioUpload;
   const written = await (await import('./studio-pc-writer.js')).handlePcWriter(request, env, url);
   if (written) return written;
+  const covers = await (await import('./studio-covers.js')).handleWorkerCovers(request, env, url);
+  if (covers) return covers;
   const cleanup=await (await import('./psychology-video-hit-cleanup.js')).handleVideoHitWorkerCleanup(request,env,url);
   if(cleanup)return cleanup;
   const remixAsset=await (await import('./psychology-video-hit-assets.js')).handleVideoHitWorkerAsset(request,env,url);

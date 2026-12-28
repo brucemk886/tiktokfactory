@@ -256,6 +256,8 @@ test('daily finds, copy and templates work together in the browser', { skip: !ch
   await has('已重新提交，见更新的记录');
   sqlite.prepare("UPDATE psychology_studio_renders SET status='done',percent=100,video_asset_id='v1',script_id=(SELECT id FROM psychology_studio_scripts WHERE title='Hit 2') WHERE rowid=(SELECT MAX(rowid) FROM psychology_studio_renders)").run();
   await open('/psychology-studio-films?state=done', '并排播放');
+  assert.equal(await page.$$eval('video', (videos) => videos.length), 0, 'the list loads no video');
+  assert.deepEqual(await page.$$eval('.lb-views a', (links) => links.map((a) => [a.getAttribute('href'), a.target])), [['https://www.tiktok.com/@x/video/2', '_blank'], ['/api/psychology-video-hits/ready/media/v1/file', '_blank']]);
   await press('[data-both]');
   assert.equal(await page.$$eval('.lb-compare video', (videos) => videos.length), 2);
   await shot('films-compare');

@@ -116,3 +116,6 @@ function timingEqual(left, right) {
   for (let index = 0; index < a.length; index += 1) diff |= a.charCodeAt(index) ^ b.charCodeAt(index);
   return diff === 0;
 }
+
+/** A stored video never changes under its ID, so the signed-in browser may keep it for a day; shared caches may not. */
+export const mediaCache = (object) => ({ "Cache-Control": "private, max-age=86400", ...(object.httpEtag ? { ETag: object.httpEtag } : {}) });

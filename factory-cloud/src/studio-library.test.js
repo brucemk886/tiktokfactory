@@ -673,3 +673,37 @@ test('misheard words are corrected before a film is made from them', async (t) =
   assert.equal(await take(), null, 'a text that somebody edited is left alone');
   assert.equal((await call('/scripts/' + edited)).script.narration, NARRATION);
 });
+
+test('the PC cuts covers, and the pages offer them with the links to the videos', async (t) => {
+  const { call, upload, worker, send, sqlite, env } = await setup(t), mediaId = await upload(), jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(200)]);
+  const { id } = await call('/scripts', { narration: NARRATION, audio: { mode: 'original' }, mediaId, words: WORDS, sourceUrl: 'https://www.tiktok.com/@x/video/1' });
+  const cover = async () => (await call('/scripts?form=short')).scripts[0].coverUrl;
+  const pc = async (path, method, body, token = 'test-worker') => {
+    const url = new URL(ORIGIN + '/api/worker/studio-covers/' + path);
+    try { return await handleJobs(new Request(url, { method, headers: { authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }), env, url, null, {}); }
+    catch (error) { return { status: error.statusCode }; }
+  };
+  assert.equal(await cover(), '');
+  assert.equal((await pc('claim', 'POST', {}, 'wrong')).status, 401);
+  assert.equal((await pc(mediaId, 'PUT', { image: jpeg.toString('base64') })).status, 409, 'only a claimed cover is taken');
+  assert.equal((await worker('/api/worker/studio-covers/claim', {})).cover.id, mediaId);
+  assert.equal((await worker('/api/worker/studio-covers/claim', {})).cover, null, 'it is claimed once');
+  assert.equal(await (await pc(mediaId + '/video', 'GET')).text(), 'pretend video');
+  assert.equal((await pc(mediaId, 'PUT', { image: Buffer.alloc(200).toString('base64') })).status, 400);
+  assert.equal((await pc(mediaId, 'PUT', { image: jpeg.toString('base64') })).status, 200);
+  const url = await cover(), picture = await send(url, 'GET');
+  assert.deepEqual([picture.status, picture.headers.get('content-type'), picture.headers.get('cache-control')], [200, 'image/jpeg', 'private, max-age=86400']);
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), jpeg);
+  assert.equal((await send(url, 'GET', undefined, {}, { ...ADMIN, id: 'someone-else' })).status, 404);
+
+  await call(`/scripts/${id}/boards/stickman-story`, { board: BOARD }, 'PUT');
+  await call('/renders', { items: [{ scriptId: id, template: 'stickman-story', ratios: ['9:16'] }] });
+  const [film] = (await call('/films')).films;
+  assert.deepEqual([film.sourceCover, film.sourceLink, film.coverUrl], [url, 'https://www.tiktok.com/@x/video/1', '']);
+  // A cover that the PC never finished is offered again, three times in all.
+  await upload();
+  sqlite.prepare("UPDATE psychology_studio_covers SET state='claimed',tries=2,updated_at=1").run();
+  assert.equal((await worker('/api/worker/studio-covers/claim', {})).cover.id, mediaId);
+  sqlite.prepare('UPDATE psychology_studio_covers SET updated_at=1').run();
+  assert.equal((await worker('/api/worker/studio-covers/claim', {})).cover, null);
+});

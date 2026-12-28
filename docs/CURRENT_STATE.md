@@ -1,5 +1,6 @@
 # Current State
 
+- Library lists show covers that the main PC cuts, and load no videos. See docs/handoffs/2026-12-26-page-speed.md.
 - Studio orders support owner presets and duplicate warnings. Review completed films under 出片记录 before opening the studio publish links. See docs/handoffs/2026-12-26-studio-review.md.
 
 - Each template has up to three sets of characters in use. The owner switches, renames and recolours them with 管理角色 on the template card. See docs/handoffs/2026-12-26-studio-looks.md.
