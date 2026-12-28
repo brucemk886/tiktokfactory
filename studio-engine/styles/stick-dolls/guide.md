@@ -8,6 +8,8 @@ How this differs from other films:
 - **They have no legs, so the whole body plays**: it leans, hops, slides, tips over like a tumbler, is stretched, squashed, thrown, stacked, swallowed. They can fill up, turn grey, crack or wear stripes with `body`.
 - Props are flat bright shapes without outlines (`lit`), screens and boards are dark with a shining edge (`panel`). Few colours in a scene: the glow, the two people, one more.
 - **The captions stand on top, between y 200 and 540**, in large letters. Nothing important may be above y 560, and never draw words there yourself. In return the picture reaches down to y 1480.
+- **Every scene is a small event, also the last ones.** One does something to the other: gives, takes, squeezes, drops, carries, turns away. A doll that cheers in the middle with icons around it is a wasted scene; do it at most once in a film, for less than 1.5 seconds. Change the distance too: close-ups in which one head fills the picture, crowds, somebody high up or far below.
+- **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
 - Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.
 

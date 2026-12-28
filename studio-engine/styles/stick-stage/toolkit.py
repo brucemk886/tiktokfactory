@@ -163,9 +163,10 @@ def neon(cv, s, y, size, fill=RED, on=1):
     """A neon sign of one to three words. on: how bright it is, 0 to 1."""
     f = font(size, 'Black')
     x = W / 2 - f.measureText(s) / 2
-    for width, blur, a in ((22, 16, .8), (8, 3, 1)):
+    for width, blur, a in ((26, 18, .75), (12, 4, .9)):
         cv.drawString(s, x, y, f, paint(fill, a * on, width, blur))
-    cv.drawString(s, x, y, f, paint(fill, .55 * on)); cv.drawString(s, x, y, f, paint(mix(fill, '#FFFFFF', .75), .3 + .7 * on, 3))
+    # Solid letters: a thin outline alone cannot be read on a phone. Switched off, the tubes stay visible.
+    cv.drawString(s, x, y, f, paint(mix(fill, '#15121C', .6 * (1 - on)), 1, 7)); cv.drawString(s, x, y, f, paint(mix(mix(fill, '#15121C', .6), mix(fill, '#FFFFFF', .72), on)))
 
 
 def bubble(cv, s, x, y, size=60, scale=1, side=1):

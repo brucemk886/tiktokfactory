@@ -36,7 +36,7 @@ It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names
 
 ## Not done
 
-- The three stick figure styles have not been drawn by Antigravity or Codex yet. Their samples on the page were made by hand with the same figures.
+- Antigravity drew 15 seconds in `stick-stage` in one go. The second half was mostly one person posing in the spotlight, so the guides now ask for an event in every scene; no film has been drawn with them since. `stick-dolls` and `stick-wine` have not been judged yet. Their samples on the page were made by hand with the same figures.
 - One real hit through the whole factory. Films in batches only after that.
 - Remixes for the styles are built, but out of sight.
 

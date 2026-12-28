@@ -8,6 +8,8 @@ How this differs from other films:
 - **Think like a sign or an infographic that moves**: a ruler that somebody grows along, a scale that tips, a stair, a maze, a wall between two people, a phone as large as a door, one lit figure in a grey row. The size or the number says how much. Each only once in a film.
 - In a list, give every item its number with `number(cv, 'TYPE', 3)`, always in the same place.
 - **The captions are on a white strip on top, y 224 to 336.** Nothing else belongs above y 370; `number` stands under it on the left, x 110 to 330, y 400 to 570. In return the picture reaches down to y 1450.
+- **Every scene is a small event, also the last ones.** The scale tips and throws somebody off, the ruler breaks, the list falls on a head. A person who stands and points at a chart, or cheers with a ring of icons around, is a wasted scene; do it at most once in a film, for less than 1.5 seconds. Change the distance and the place of the light: not every cone in the middle.
+- **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
 - Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.
 
