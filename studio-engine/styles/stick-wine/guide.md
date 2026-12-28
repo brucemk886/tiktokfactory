@@ -8,6 +8,11 @@ How this differs from other films:
 - **Think like a sign or an infographic that moves**: a ruler that somebody grows along, a scale that tips, a stair, a maze, a wall between two people, a phone as large as a door, one lit figure in a grey row. The size or the number says how much. Each only once in a film.
 - In a list, give every item its number with `number(cv, 'TYPE', 3)`, always in the same place.
 - **The captions are on a white strip on top, y 224 to 336.** Nothing else belongs above y 370; `number` stands under it on the left, x 110 to 330, y 400 to 570. In return the picture reaches down to y 1450.
+- **Everything hits on the beat of the voice.** This is what makes a film feel right or wrong, and a program measures it in every scene:
+  - The big action of a scene lands exactly at the start of its strongest word: `moment = cue('word')`, then `k = hit(t, moment)` for the body, the prop, the camera. `hit` winds up, strikes at `moment` and rests. Never time a big action with a fixed number of seconds such as `t / 0.4`.
+  - A scene begins 0.08 seconds before its first word. In a scene of one word there is no time for a run-up: **the first frame already shows the end of the wind-up** (arms drawn back, in the air just above the plank, the bar at the chest), the impact comes with the word, and the rest of the scene is the reaction to it: a wobble, a hop, a changed face. An action that takes 0.4 seconds to arrive is over the word and feels late.
+  - The change of the pose and the face belongs to the same moment: `[(0, 'back back strain'), (moment - .05, 'press press joy')]`. Things that appear, flashes, bubbles and shakes start at `moment` as well, not later.
+  - In a longer scene give each strong word its own hit, on two or three words, not on every one, and keep nearly still between them. **One movement at a time**: if the people, the camera, the background and the props all move all the time, no hit can be felt.
 - **Every scene is a small event, also the last ones.** The scale tips and throws somebody off, the ruler breaks, the list falls on a head. A person who stands and points at a chart, or cheers with a ring of icons around, is a wasted scene; do it at most once in a film, for less than 1.5 seconds. Change the distance and the place of the light: not every cone in the middle.
 - **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
@@ -26,6 +31,7 @@ cue('word', nth=1)     seconds after the start of the scene at which this word i
 lerp(a, b, u)  lerp2((x, y), (x, y), u)  mix('#hex', '#hex', u)  ease(u)
 seg(t, a, b)           0 before a, eased to 1 at b          grow(t, start, duration)   the same without easing
 pop(t, start, d=.26)   0 -> a bit over 1 -> 1, as a scale   bump(t, start, d=.3)       0 -> 1 -> 0
+hit(t, moment, wind=.16)              for the big action: 0, a wind-up to -0.14, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
 hop(t, phase=0, height=26, speed=8)   an offset for y: bounces on the spot
 shake(t, start, d=.35, amount=16)     (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
 
@@ -75,8 +81,8 @@ For another video, the sentence "They see your smile, not the weight you carry."
 def scene_01(cv, t, d):
     smile, weight, carry = cue('smile'), cue('weight'), cue('carry')
     out = seg(t, cue('not'), weight + .1)
-    crush = seg(t, weight, weight + .25)
-    dx, dy = shake(t, weight + .12, .4, 18)
+    crush = hit(t, weight + .02)
+    dx, dy = shake(t, weight + .02, .4, 18)
     cloth(cv, None, floor=False)
     zoom = lerp(1.35, 1, out)
     with camera(cv, zoom, lerp(640, 540, out) + dx, lerp(985, 960, out) + dy):
@@ -101,7 +107,7 @@ def scene_01(cv, t, d):
                     for crack in ([(230, -890), (260, -800), (220, -740)], [(440, -760), (400, -700), (430, -630)], [(250, -390), (290, -460), (270, -510)]):
                         cv.drawPath(poly(crack, False), paint(WINE, 1, 12))
                     text(cv, '100', 315, -650, 104, WINE); text(cv, 'KG', 315, -560, 54, WINE)
-        j = man(cv, t, x, y, size, [(0, 'hips upL'), (smile, 'cheer cheer'), (cue('not'), 'hips upL'), (weight - .05, 'back back'), (carry + .1, 'low low')], -1, -bend, .24 * crush + .04 * bump(t, carry, .3), walk=9 if t < smile else 0, legs='wide' if crush > .5 else 'stand')
+        j = man(cv, t, x, y, size, [(0, 'hips upL'), (smile, 'cheer cheer'), (cue('not'), 'hips upL'), (weight - .05, 'back back'), (carry + .1, 'low low')], -1, -bend, .24 * max(0, crush) + .04 * bump(t, carry, .3), walk=9 if t < smile else 0, legs='wide' if crush > .5 else 'stand')
         u = pop(t, smile - .05, .2) * (1 - seg(t, cue('not') - .1, cue('not') + .1))
         if u > .05:                                                                   # the smile that they see, held up like a sign
             with at(cv, j['handL'][0] - 20, j['handL'][1] - 110, 5 * math.sin(t * 8), u):
@@ -110,7 +116,7 @@ def scene_01(cv, t, d):
                     cv.drawCircle(q * 36, -22, 13, paint(WINE))
                 cv.drawPath(smooth([(-52, 18), (0, 58), (52, 18)]), paint(WINE, 1, 15))
         for n in range(6):                                                            # stones break out of the floor
-            u = grow(t, weight + .15 + n * .03, .5)
+            u = grow(t, weight + .04 + n * .03, .5)
             if 0 < u < 1:
                 with at(cv, x + (n - 2.5) * 150 * u, FLOOR - 260 * u * (1 - u) * 2.4, 300 * u):
                     solid(cv, poly([(-24, 14), (0, -26), (26, 12)]))

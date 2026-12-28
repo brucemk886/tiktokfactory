@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import skia
 
 import common
-from common import H, W, at, bump, camera, clip, cue, ease, grow, lerp, mix, pop, seg  # noqa: F401
+from common import H, W, at, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
 from draw import color, paint
 from shapes import current, lerp2, letters, oval, poly, rrect, shake, smooth  # noqa: F401
 from stick import BODIES, FACES, ICONS, LOOSE, brain, cone, face, halo, heart, hop, joints, linear, pose, shapes_of, stance, star
@@ -169,6 +169,7 @@ def specimen(cv, kind, name):
 _SKIA = 'Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle'.split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 PEOPLE = True
+BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # The background is black in every scene; people, icons and letters shine on it.
-__all__ = ('W H FLOOR BLACK NIGHT WHITE YELLOW SKY MINT ROSE RED VIOLET ORANGE GREY lerp lerp2 mix seg pop bump grow ease shake hop cue at camera clip space beam rays lit panel cross icon halo cone linear doll '
+__all__ = ('W H FLOOR BLACK NIGHT WHITE YELLOW SKY MINT ROSE RED VIOLET ORANGE GREY lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip space beam rays lit panel cross icon halo cone linear doll '
            'brain heart star color paint poly smooth rrect oval text width').split()

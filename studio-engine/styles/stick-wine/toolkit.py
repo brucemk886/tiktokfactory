@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import skia
 
 import common
-from common import H, W, at, bump, camera, clip, cue, ease, grow, lerp, mix, pop, seg  # noqa: F401
+from common import H, W, at, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
 from draw import color, paint
 from shapes import current, lerp2, letters, oval, poly, rrect, shake, smooth  # noqa: F401
 from stick import BODIES, ICONS, LOOSE, brain, cone, halo, heart, hop, joints, linear, pose, shapes_of, stance, star
@@ -78,12 +78,13 @@ def _cloth():
     for _ in range(3200):
         x, y = r.uniform(-90, W + 120), r.uniform(0, H + 120)
         cv.drawLine(x, y, x + r.uniform(20, 90), y, paint(r.choice(['#FFFFFF', '#000000']), .035, 2))
-    return surface.makeImageSnapshot().makeShader(skia.TileMode.kClamp, skia.TileMode.kClamp, skia.SamplingOptions(), skia.Matrix.Translate(-60, -60))
+    # The finished paint is kept: setting a picture as shader copies it, which takes longer than drawing it.
+    return paint(WINE, 1, shader=surface.makeImageSnapshot().makeShader(skia.TileMode.kClamp, skia.TileMode.kClamp, skia.SamplingOptions(), skia.Matrix.Translate(-60, -60)))
 
 
 def cloth(cv, light=540, alpha=.42, width=330, floor=True):
     """The background. light: x of the cone of light from above, or None. width: half of its width at the floor. floor: the dashed line on which people stand."""
-    cv.drawPaint(paint(WINE, 1, shader=_cloth()))
+    cv.drawPaint(_cloth())
     if light is not None:
         cone(cv, light, 110, width, -30, FLOOR if floor else 2000, '#F3E6D8', alpha)
     if floor:
@@ -178,6 +179,7 @@ def specimen(cv, kind, name):
 _SKIA = 'Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle'.split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 PEOPLE = True
+BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # Every scene is wine red; people and lines shine on it.
-__all__ = ('W H FLOOR WINE DEEP WHITE DIM RED lerp lerp2 mix seg pop bump grow ease shake hop cue at camera clip cloth line solid number tick icon disc halo cone linear man woman '
+__all__ = ('W H FLOOR WINE DEEP WHITE DIM RED lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip cloth line solid number tick icon disc halo cone linear man woman '
            'brain heart star color paint poly smooth rrect oval text width').split()

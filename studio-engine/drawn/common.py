@@ -34,7 +34,7 @@ def bump(t, start, d=0.3):
     return math.sin(math.pi * grow(t, start, d))
 
 
-now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1)
+now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1, cued=set())
 
 
 def person(cv, x, y, r, height):
@@ -57,7 +57,20 @@ def cue(word, nth=1):
     hits = [w['start'] - now.start for w in now.words if plain(w['text']) == plain(word)]
     if len(hits) < nth:
         raise ValueError(f'cue({word!r}, {nth}): this scene only says: ' + ' '.join(w['text'] for w in now.words))
+    now.cued.add(now.start)
     return hits[nth - 1]
+
+
+def hit(t, moment, wind=.16):
+    """For the one big action of a scene: 0, a short wind-up to the other side, full force exactly at `moment`, a little too far, then 1 and rest."""
+    u = t - moment
+    if u < -wind:
+        return 0.0
+    if u < -.07:
+        return -.14 * ease((u + wind) / max(.01, wind - .07))
+    if u < 0:
+        return lerp(-.14, 1, (u + .07) / .07)
+    return 1 + .13 * math.exp(-9 * u) * math.sin(u * 22)
 
 
 # ------------------------------------------------------------ drawing
@@ -92,4 +105,4 @@ def clip(cv, path):
         cv.restore()
 
 
-__all__ = 'W H lerp mix seg pop bump grow ease cue at camera clip'.split()
+__all__ = 'W H lerp mix seg pop bump hit grow ease cue at camera clip'.split()

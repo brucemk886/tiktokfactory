@@ -251,6 +251,39 @@ LONGEST, STILL, SMALLEST, COVERED, ALIKE = 3.5, .6, 560, .3, .72  # seconds, sec
 STANDS, DIM, DARK, SAME = 45, 100, .2, 2  # pixels a head has to travel, brightness of a dark scene (0 to 255), share of the film that may be dark, scenes in a row with one main person
 
 
+LATE, RESTLESS = .24, 10  # seconds after its word, share of the picture in percent that changes from frame to frame
+
+
+def beats(film):
+    """Where the pictures miss the rhythm of the voice. For toolkits with BEAT."""
+    found = []
+    for s in film.scenes:
+        name, before, moves = f'scene_{s["n"]:02d}', None, []
+        times = np.arange(s['start'] + .01, s['end'] - .01, 1 / FPS)
+        common.now.cued.discard(s['start'])
+        for t in times:
+            surface = skia.Surface(108, 192)
+            cv = surface.getCanvas(); cv.clear(color('#000000')); cv.scale(.1, .1)
+            film.paint(cv, s, float(t) - s['start'])
+            picture = surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:148, :, :3].astype(np.int16)
+            moves.append(0 if before is None else float((np.abs(picture - before).max(2) > 24).mean() * 100))
+            before = picture
+        first = s['words'][0]['text'].strip(',.!?')
+        if s['start'] not in common.now.cued:
+            found.append(f'{name} never uses cue(), so nothing in it is timed to the voice. Take moment = cue({first!r}) or a stronger word and let the big action land exactly there, with hit(t, moment)')
+            continue
+        if len(moves) < 8:
+            continue
+        force = np.convolve(moves, (.5, .5), 'same')
+        at = float(times[int(force.argmax())])
+        word = next((w for w in reversed(s['words']) if w['start'] <= at + .1), s['words'][0])
+        if force.max() > 6 and at - word['start'] > max(LATE, .7 * (word['end'] - word['start'])):  # A long word may have its stress late.
+            found.append(f'{name}: the strongest movement comes at {at:.2f}s of the film, {at - word["start"]:.2f} seconds after "{word["text"]}" has begun. That feels off the beat. The impact has to be there at the start of the word, at {word["start"]:.2f}s: start the wind-up before it, or let the scene begin in the middle of the wind-up, and use the time after it for the reaction')
+        elif np.median(moves[1:]) > RESTLESS:
+            found.append(f'{name}: everything moves all the time, so no moment stands out. One movement hits on the word; before and after it the camera, the background and the other people are nearly still')
+    return found
+
+
 def plan_rules(film):
     """What is wrong with the way the narration is cut into scenes."""
     found = []
@@ -327,7 +360,7 @@ def rules(film):
         if same:
             found.append(f'{", ".join([first, *same])} show the same picture with other colours or symbols. Change the place, the composition and what the person does, so that no two of them look alike')
         left = [row for row in others if row[0] not in same]
-    return found
+    return found + (beats(film) if hasattr(K, 'BEAT') else [])
 
 
 def runs(flags, seconds):

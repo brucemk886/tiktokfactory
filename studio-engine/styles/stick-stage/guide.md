@@ -5,6 +5,11 @@ How this differs from other films:
 - **The picture is dark at its edges and bright in the middle.** This replaces the rule about bright backgrounds. Every scene has one large glow (`room`), mostly warm: orange, red, gold; blue or grey only where the text is cold or sad. Neighbouring scenes have glows of clearly different colours. Never plain black: something lit fills at least half of the picture.
 - **The people are white and always the same two**: he has round glasses and a swoosh of hair, she has a knot of hair with a red ribbon and a dress. So the rule about changing the main person means here: change who acts, the place and the light. Extra people are the same two again; `fill` makes somebody grey who is left out or a shadow.
 - **Every scene is a place on this stage**, made of two to four props: a night window, a curtain with a neon sign, a street in the rain, a hill under stars, a couch in front of a screen, a door, a scale. Not a person on an empty floor.
+- **Everything hits on the beat of the voice.** This is what makes a film feel right or wrong, and a program measures it in every scene:
+  - The big action of a scene lands exactly at the start of its strongest word: `moment = cue('word')`, then `k = hit(t, moment)` for the body, the prop, the camera. `hit` winds up, strikes at `moment` and rests. Never time a big action with a fixed number of seconds such as `t / 0.4`.
+  - A scene begins 0.08 seconds before its first word. In a scene of one word there is no time for a run-up: **the first frame already shows the end of the wind-up** (arms drawn back, in the air just above the plank, the bar at the chest), the impact comes with the word, and the rest of the scene is the reaction to it: a wobble, a hop, a changed face. An action that takes 0.4 seconds to arrive is over the word and feels late.
+  - The change of the pose and the face belongs to the same moment: `[(0, 'back back strain'), (moment - .05, 'press press joy')]`. Things that appear, flashes, bubbles and shakes start at `moment` as well, not later.
+  - In a longer scene give each strong word its own hit, on two or three words, not on every one, and keep nearly still between them. **One movement at a time**: if the people, the camera, the background and the props all move all the time, no hit can be felt.
 - **Every scene is a small event, also the last ones.** Somebody wants something, something happens to them, they end up somewhere else. A sum such as "all seven of these in one person" needs an event as well: she catches seven things that are thrown at her until she topples, he swallows them and swells, two people fight over the box. A person who poses in the spotlight with a ring, an arc or columns of icons around is a wasted scene; do it at most once in a film, for less than 1.5 seconds.
 - **In at least half of the scenes both people appear and one does something to the other**: pushes, pulls, robs, saves, laughs at, leaves.
 - **Do not build every scene in the same way.** `lamp` in the middle of the picture in at most a third of the scenes. Otherwise the light comes through a window, a door, from a fire, a screen, the moon, or `lamp` stands far to one side. Change the distance too: at least two close-ups in which a face fills the picture (size 1500 to 2200, feet far below the picture, without `mirror`), and one or two wide pictures with a hill, a street or a stair.
@@ -29,6 +34,7 @@ cue('word', nth=1)     seconds after the start of the scene at which this word i
 lerp(a, b, u)  lerp2((x, y), (x, y), u)  mix('#hex', '#hex', u)  ease(u)
 seg(t, a, b)           0 before a, eased to 1 at b          grow(t, start, duration)   the same without easing
 pop(t, start, d=.26)   0 -> a bit over 1 -> 1, as a scale   bump(t, start, d=.3)       0 -> 1 -> 0
+hit(t, moment, wind=.16)              for the big action: 0, a wind-up to -0.14, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
 hop(t, phase=0, height=26, speed=8)   an offset for y: bounces on the spot
 shake(t, start, d=.35, amount=16)     (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
 
@@ -80,7 +86,7 @@ For another video, the sentence "He says he is fine, then he disappears." The pi
 def scene_01(cv, t, d):
     fine, then, gone = cue('fine'), cue('then'), cue('disappears')
     cold = seg(t, gone, gone + .5)
-    fall = grow(t, gone, .45)
+    fall = grow(t, gone - .1, .34)
     dx, dy = shake(t, gone + .05, .35, 14)
     cv.translate(dx, dy)
     room(cv, mix('#B0562A', '#2C4486', cold), lerp(720, 330, cold), 760, .62, mix('#2A1712', '#121A30', cold))
@@ -90,7 +96,7 @@ def scene_01(cv, t, d):
     cv.drawCircle(830, 960, 15, paint(GOLD))
     floor(cv, mix('#33200F', '#141A2E', cold), mix('#C27A3E', '#4B5C9A', cold))
     lamp(cv, lerp(690, 330, cold), .5, 330, 0, mix('#FFD79A', '#A9C4FF', cold))
-    opens = pop(t, gone - .12, .2)
+    opens = pop(t, gone - .16, .16)
     if opens > .05:                                                                   # the hole in the floor
         cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint('#000000')); cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint(ORANGE, 1, 9))
         for q in (-1, 1):                                                             # its two flaps
