@@ -159,7 +159,9 @@ def caption(cv, words, t, end):
     size = min(62, 62 * 860 / width(s, 62))
     w = width(s, size) + 92
     with at(cv, W / 2, 280, 0, .9 + .1 * pop(t, row[0]['start'], .16)):
-        solid(cv, rrect(-w / 2, -56, w, 112, 56)); text(cv, s, 0, 0, size, WINE)
+        strip = rrect(-w / 2, -56, w, 112, 56)
+        cv.drawPath(strip, paint(WINE, 1, 36))  # Red around it, so that it stays a strip in front of a white head.
+        solid(cv, strip); text(cv, s, 0, 0, size, WINE)
 
 
 # ------------------------------------------------------------ poster
@@ -179,6 +181,7 @@ def specimen(cv, kind, name):
 _SKIA = 'Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle'.split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 PEOPLE = True
+WHITE_CAPTION = True  # play.py measures whether the captions can be read on what is behind them.
 BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # Every scene is wine red; people and lines shine on it.
 __all__ = ('W H FLOOR WINE DEEP WHITE DIM RED lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip cloth line solid number tick icon disc halo cone linear man woman '

@@ -160,7 +160,7 @@ class Film:
             a['end'] = b['start']
             if a['end'] - a['start'] < .5:
                 raise Refused(f'scene {a["n"]} is shorter than half a second')
-        self.space = None
+        self.space, self.bright = None, {}
 
     def paint(self, cv, s, t, shot=None):
         """Draws scene s as it looks t seconds after its start."""
@@ -187,6 +187,33 @@ class Film:
         finally:
             common.now.people = None
 
+    def behind(self, t, shade=True):
+        """How much of what lies behind the caption at second t is about as bright as white letters, 0 to 1."""
+        s = next(s for s in reversed(self.scenes) if s['start'] <= t + 1e-6)
+        surface = skia.Surface(common.W // 5, common.H // 5)
+        cv = surface.getCanvas()
+        cv.clear(color('#000000')); cv.scale(.2, .2)
+        look = lambda: surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].astype(np.int16)
+        self.paint(cv, s, t - s['start'])
+        if shade:
+            self.shade(cv, s)
+        before = look()
+        K.caption(cv, self.words, t, self.end)
+        rows, columns = np.nonzero(np.abs(look() - before).max(2) > 24)
+        if not len(rows):
+            return 0.0
+        area = before[max(0, rows.min() - 4):rows.max() + 5, max(0, columns.min() - 10):columns.max() + 11]  # With a margin of 20 and 50 pixels.
+        return float((area @ (.3, .59, .11) > BRIGHT).mean())
+
+    def shade(self, cv, s):
+        """Darkens the picture behind the captions in a scene that is bright there, for toolkits with `caption_shade`. The same during the whole scene."""
+        if not hasattr(K, 'caption_shade'):
+            return
+        if s['n'] not in self.bright:
+            self.bright[s['n']] = max(self.behind(float(t), False) for t in np.arange(s['start'] + .1, s['end'], .2)) > .04
+        if self.bright[s['n']]:
+            K.caption_shade(cv)
+
     def frame(self, t, captions=True):
         i = next(i for i in reversed(range(len(self.scenes))) if self.scenes[i]['start'] <= t + 1e-6)
         s, since = self.scenes[i], t - self.scenes[i]['start']
@@ -211,6 +238,7 @@ class Film:
             for other in self.scenes[1:]:
                 K.cut(cv, t - other['start'])
         if captions:
+            self.shade(cv, s)
             K.caption(cv, self.words, t, self.end)
         if hasattr(K, 'finish'):
             K.finish(cv)
@@ -252,6 +280,19 @@ STANDS, DIM, DARK, SAME = 45, 100, .2, 2  # pixels a head has to travel, brightn
 
 
 LATE, RESTLESS = .24, 10  # seconds after its word, share of the picture in percent that changes from frame to frame
+
+
+BRIGHT, HARD = 140, .15  # brightness (0 to 255) at which white letters get lost, share of the area behind the caption that may be so bright
+
+
+def legible(film):
+    """Where bright things lie behind the captions. For toolkits with white captions, WHITE_CAPTION."""
+    found = []  # Where `caption_shade` is only the last resort, the picture is judged without it.
+    for s in film.scenes:
+        times = np.arange(s['start'] + .1, s['end'] - .01, .1)
+        for a, b in runs([film.behind(float(t), hasattr(K, 'FADES')) > HARD for t in times], .15)[:1]:
+            found.append(f'scene_{s["n"]:02d}: something white or bright is behind the caption from {times[a]:.1f} to {times[b]:.1f}s of the film, so the words are hard to read. Keep the area of the captions dark: move or scale the person or prop so that it stays outside, or leave a dark place there')
+    return found
 
 
 def beats(film):
@@ -360,7 +401,7 @@ def rules(film):
         if same:
             found.append(f'{", ".join([first, *same])} show the same picture with other colours or symbols. Change the place, the composition and what the person does, so that no two of them look alike')
         left = [row for row in others if row[0] not in same]
-    return found + (beats(film) if hasattr(K, 'BEAT') else [])
+    return found + (legible(film) if hasattr(K, 'WHITE_CAPTION') else []) + (beats(film) if hasattr(K, 'BEAT') else [])
 
 
 def runs(flags, seconds):

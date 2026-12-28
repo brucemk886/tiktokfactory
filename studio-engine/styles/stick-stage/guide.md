@@ -16,7 +16,7 @@ How this differs from other films:
 - **A neon sign in two scenes at most**, and never with the word that the caption shows at that moment.
 - **The props carry the colour**: strong, flat, with the black outline of the people (`solid`). At most three colours besides white in a scene.
 - The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel. Fold or stretch the whole body, do not only move the arms.
-- The captions are white capital letters at y 1580, one word at a time. Keep y 1500 to 1660 free of props.
+- The captions are white capital letters at y 1580, one word at a time. Keep y 1500 to 1660 free of props, and of white in general: white letters on a white body cannot be read, and a program measures it. In a close-up the light ends above the captions: the factory lets the picture fade to black from y 1400 down, so the face, the hands and what they hold belong above that line.
 - **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
 - Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.

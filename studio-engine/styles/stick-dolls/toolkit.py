@@ -120,6 +120,11 @@ def icon(cv, name, x, y, r, angle=0, scale=1, fill=None, flat=False):
             cv.drawPath(p, paint(fill if name in LOOSE else '#10142C', 1, w))
 
 
+def caption_shade(cv):
+    """Darkness behind the captions. play.py draws it only in scenes with something bright there."""
+    cv.drawRect(skia.Rect.MakeWH(W, 620), paint('#000000', 1, shader=linear((0, 0), (0, 620), ['#050506'] * 5, [.94, .92, .9, .88, 0])))
+
+
 def caption(cv, words, t, end):
     """What is being said, in large lit letters on top. The spoken word is yellow, what comes next is faint. A line of one short word is larger."""
     t += .08  # A scene begins that much before its first word.
@@ -169,6 +174,7 @@ def specimen(cv, kind, name):
 _SKIA = 'Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle'.split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 PEOPLE = True
+WHITE_CAPTION = True  # play.py measures whether the captions can be read on what is behind them.
 BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # The background is black in every scene; people, icons and letters shine on it.
 __all__ = ('W H FLOOR BLACK NIGHT WHITE YELLOW SKY MINT ROSE RED VIOLET ORANGE GREY lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip space beam rays lit panel cross icon halo cone linear doll '

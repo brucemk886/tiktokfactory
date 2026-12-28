@@ -201,6 +201,11 @@ def icon(cv, name, x, y, r, angle=0, scale=1, fill=None):
             cv.drawPath(p, paint(fill if name in LOOSE else BLACK, 1, w))
 
 
+def caption_shade(cv):
+    """The light ends above the captions. play.py draws it only in scenes with something bright there, such as a close-up of a white person."""
+    cv.drawRect(skia.Rect.MakeLTRB(0, 1380, W, H), paint('#000000', 1, shader=linear((0, 1380), (0, 1380 + 4 * 120), ['#050506'] * 5, [0, .84, .92, .96, 1])))
+
+
 def caption(cv, words, t, end):
     """One white word at a time."""
     said = [w for w in words if w['start'] <= t + .08]
@@ -232,6 +237,8 @@ def specimen(cv, kind, name):
 _SKIA = 'Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle'.split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 PEOPLE = True
+WHITE_CAPTION = True  # play.py measures whether the captions can be read on what is behind them.
+FADES = True  # A close-up fades to black above the captions; that is part of the style.
 BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # The stage is dark in every scene; the light on it is what is bright.
 __all__ = ('W H FLOOR BLACK WHITE RED PINK ORANGE GOLD GREEN BLUE PURPLE WOOD STEEL lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip room floor mirror lamp window garland curtain stars rain neon bubble '

@@ -50,6 +50,7 @@ OTHERS = {  # the same for the other styles
     'stick-stage': {
         'a dark stage and its reflection': ('one two three four five six', ['one two three', 'four five six'], [STAGE.format(800), HILL], '', ''),
         'lands on the word': ('one two three', ['one two three'], [ON.format("cue('two')")], '', ''),
+        'a close-up that fades out under the caption': ('one two three', ['one two three'], [ON.format("cue('two')").replace('FLOOR, 800', '2000, 1700').replace('14 *', '3 *').replace('420 * k', '240 * k')], '', ''),
         'lands late': ('one two three', ['one two three'], [ON.format("cue('two') + .5")], '', 'after "two" has begun'),
         'timed without the voice': ('one two three', ['one two three'], [ON.format('.5')], '', 'never uses cue()'),
         'everything moves': ('one two three', ['one two three'], [ON.format("cue('two')") + "    [cv.drawRect(skia.Rect.MakeXYWH(120 * i + 900 * t % 120, 0, 60, 500), paint(GOLD)) for i in range(-1, 10)]\n"], '', 'no moment stands out'),
@@ -58,10 +59,12 @@ OTHERS = {  # the same for the other styles
     },
     'stick-dolls': {
         'a black background': ('one two three four five six', ['one two three', 'four five six'], [DOLL.format("'one'", '200 + 330 * t', 800), DOLL.format("'four'", '540', 750).replace('540', '400 + 300 * hit(t, cue(\'four\')) + 60 * math.sin(t * 3)').replace('panel(cv, 60, 620, 960, 300)', 'beam(cv, 540)')], '', ''),
+        'a white head behind the caption': ('one two three', ['one two three'], [DOLL.format("'two'", "540 + 90 * hit(t, cue('two')) + 40 * math.sin(t * 3)", 800).replace('FLOOR', '1000')], '', 'behind the caption'),
         'only a doll that waves': ('one two three four', ['one two three four'], [DOLL.format("'one'", '540', 800) + '    cv.drawCircle(150, 1200 + 90 * math.sin(t * 5), 90, paint(RED))\n'], '', 'stays on one spot'),
     },
     'stick-wine': {
         'everything is wine red': ('one two three four five six', ['one two three', 'four five six'], [SIGN.format(850), RULER], '', ''),
+        'a head behind the strip': ('one two three', ['one two three'], [SIGN.format(1000).replace('FLOOR', '1130')], '', 'behind the caption'),
         'small man': ('one two three', ['one two three'], [SIGN.format(420)], '', 'only 420'),
     },
 }
