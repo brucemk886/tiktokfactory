@@ -20,7 +20,7 @@ function setup(t, replies, results = {}) {
   const play = async (command, ...args) => {
     played.push(command);
     if (command === 'sheets') for (const n of [10, 2, 1]) fs.writeFileSync(path.join(dir, `${args[0]}-${n}.jpg`), '');
-    return results[command]?.shift() || { code: 0, text: command === 'flicker' ? '{"flicker":[]}' : '' };
+    return results[command]?.shift() || { code: 0, text: command === 'flicker' ? '{"flicker":[]}' : command === 'rules' ? '[]' : '' };
   };
   const ask = async ({ prompt, images, thread }) => { asked.push({ prompt, images, thread }); const text = replies.shift(); if (text instanceof Error) throw text; return { text, thread: 'one', who: 'codex' }; };
   return { dir, play, asked, played, replies, draw: () => drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask, play, beat: async () => {}, jobs: 2 }) };
@@ -138,6 +138,50 @@ test('an AI with a quota is looked at again while it can work', async () => {
   note = '额度不够';
   now = 99; assert.equal(await crew.check(), '');
   now = 100; assert.match(await crew.check(), /额度不够/);
+});
+
+test('what breaks a rule for pictures is repaired, at most twice', async (t) => {
+  const { dir, play, asked } = setup(t, [], { rules: [{ code: 0, text: '["scene_02: too small"]' }] });
+  // The program measures the same fault in every round.
+  const measured = async (command, ...args) => { const done = await play(command, ...args); if (command === 'sheets') fs.writeFileSync(path.join(dir, `${args[0]}-notes.json`), '["scene_02: too small"]'); return done; };
+  const ask = async ({ prompt, images }) => { asked.push({ prompt, images }); return { text: replies.shift(), thread: 'one', who: 'codex' }; };
+  const replies = [plan('a rubber boat drifts off', 'a snail on a clock'), SCENES, ...[1, 2, 3, 4, 5].map((n) => block(`PAD = ${n}`))], logs = [];
+  const film = await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask, play: measured, beat: async () => {}, jobs: 2, log: (line) => logs.push(line) });
+  assert.match(film.code, /PAD = 5/);
+  assert.match(asked[5].prompt, /must be repaired[\s\S]*scene_02: too small[\s\S]*Repair every line/);
+  assert.ok(!asked[5].prompt.includes('art director'));
+  assert.deepEqual(asked[6].images, ['rules2-1.jpg', 'rules2-2.jpg', 'rules2-10.jpg']);
+  assert.ok(logs.some((line) => /还有 1 处不合画面规则/.test(line)), 'what is left does not stop the film');
+});
+
+test('a review that an AI in a folder cannot finish is undone', async (t) => {
+  const { dir, play } = setup(t, [], { check: [{ code: 0 }, ...Array.from({ length: 5 }, () => ({ code: 1, text: 'NameError' }))] });
+  const { scenes } = JSON.parse(plan('a rubber boat drifts off', 'a snail on a clock').slice(8, -4));
+  let n = 0;
+  const ask = async () => ({ who: 'files', make: async ({ folder }) => {
+    n += 1;
+    const put = (name, text) => fs.writeFileSync(path.join(folder, name), text), broken = n > 1 && n < 7;
+    put('report.md', 'x'); put('plan.json', JSON.stringify({ scenes: broken ? [{ say: WORK.narration, visual: 'another picture of it' }] : scenes })); put('scenes.py', broken ? 'def scene_01(cv, t, d):\n    bad\n' : joined(pieces(SCENES).found));
+    return { thread: 'f' };
+  } });
+  const film = await drawFilm({ work: WORK, words: WORDS, end: 5.5, dir, guide: 'GUIDE', ask, play, beat: async () => {}, jobs: 2 });
+  assert.equal(n, 8, 'drawn once, five attempts at the first review, two more reviews');
+  assert.deepEqual([film.shots.length, film.who], [2, 'files']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8')).scenes.length, 2);
+});
+
+test('a lost connection is tried again in the same conversation', async () => {
+  const waited = [], threads = [];
+  const crew = (error, times) => createArtists({ ids: ['a'], log() {}, wait: async (s) => { waited.push(s); }, artists: { a: { name: 'A', check: async () => '', make: async ({ thread }) => { threads.push(thread); if (times-- > 0) throw error; return { thread: 'done' }; } } } });
+  const start = async (made) => { await made.check(); return (await made.ask({ prompt: 'x' })).make({ thread: '' }); };
+  assert.deepEqual(await start(crew(Object.assign(new Error('network connection lost'), { thread: 'begun' }), 2)), { thread: 'done' });
+  assert.deepEqual([waited, threads], [[20, 60], ['', 'begun', 'begun']]);
+  waited.length = 0;
+  assert.deepEqual(await start(crew(new Error('quota exceeded, service unavailable'), 9)), { out: 'paused' });
+  assert.deepEqual(await start(crew(Object.assign(new Error('read ../network'), { crossed: true }), 9)), { out: 'failed' });
+  assert.deepEqual(waited, []);
+  assert.deepEqual(await start(crew(new Error('ECONNRESET'), 9)), { out: 'paused' });
+  assert.deepEqual(waited, [20, 60, 180, 300]);
 });
 
 test('model and effort can be set per AI', async () => {

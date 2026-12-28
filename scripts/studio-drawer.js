@@ -10,8 +10,8 @@ import { LONGEST, visualProblem } from './studio-style.js';
 import { drawFrames, drawingJobs, duration, player, writeJob } from './studio-drawn-film.js';
 import { createArtists } from './studio-artists.js';
 
-/** Rounds of looking at frames, corrections of one reply, scenes per reply, attempts to remove flicker. */
-const REVIEWS = 3, FIXES = 4, BATCH = 4, FLICKER = 2;
+/** Rounds of looking at frames, corrections of one reply, scenes per reply, attempts to remove flicker, rounds of repairing what breaks the rules. */
+const REVIEWS = 3, FIXES = 4, BATCH = 6, FLICKER = 2, REPAIRS = 2;
 const POLL = 20 * 1000, BEAT = 60 * 1000, KEEP = 3 * 24 * 60 * 60 * 1000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sceneName = (n) => `scene_${String(n).padStart(2, '0')}`;
@@ -50,11 +50,11 @@ export function joined(parts) {
   return [...[...kept].filter((key) => isFunction(parts[key]) && !isScene(key)), ...constants, ...scenes].map((key) => parts[key].trimEnd()).join('\n\n\n') + '\n';
 }
 
-const PLAN = `Do not write code yet. Understand the whole text first: what is it about, what does it claim, where are the turns? Then cut it into scenes of about 1.5 to 5 seconds, one per sentence or half sentence. A list may stay one scene when the picture changes with every item. For each scene think of at least three very different pictures, throw away the obvious one, and keep the one that shows the meaning best and looks unlike all other scenes.
+const PLAN = `Do not write code yet. Understand the whole text first: what is it about, what does it claim, where are the turns? Then cut it into scenes of 1.5 to 3 seconds, never more than 3.5: a half sentence, cut where the thought turns. Every item of a list at the opening is a scene of its own, also when it is only half a second long. For each scene think of at least three very different pictures, throw away the obvious one, and keep the one that shows the meaning best and looks unlike all other scenes. Begin with the main subject, which is a person unless the guide of the style names another one: what does it do with the whole body, large in the middle of the picture, and where does the body start and end? The prop comes second. Then read the list of scenes once more from top to bottom: change the main person, where the style has several, and the colour of the background from one scene to the next, and keep nearly all of them bright and warm.
 
 Reply with one JSON object in a \`\`\`json block:
 
-{"scenes": [{"say": "the exact words of this scene", "rejected": ["idea", "idea"], "visual": "the idea of the picture in 4 to 12 plain English words", "picture": "the place, the main object, who is there, colours, how big, where", "action": "what happens on which word, from start to end", "why": "why a viewer gets the meaning without sound"}]}
+{"scenes": [{"say": "the exact words of this scene", "rejected": ["idea", "idea"], "visual": "the idea of the picture in 4 to 12 plain English words", "person": "who is the main subject, in which colour, how many pixels tall, and the one big action of the whole body", "picture": "the place, the colours of background and floor, the prop, how big, where", "action": "where the body is at the start, what happens on which word, where the body is at the end", "why": "why a viewer gets the meaning without sound"}]}
 
 All "say" together are the whole narration, word for word and in order.`;
 
@@ -77,7 +77,7 @@ export async function drawFilm({ work, words, end, dir, guide, ask, play, beat, 
   const turn = async (step, prompt, images = []) => {
     await beat(step);
     const started = Date.now(), reply = await ask({ prompt, images, who: state.who, thread: state.thread, story: step === '设计画面' ? '' : story(), skip: state.skip, folder: dir });
-    if (reply.make) throw Object.assign(new Error('files'), { ...reply, step: current, request: prompt });
+    if (reply.make) throw Object.assign(new Error('files'), { ...reply, step: current, request: prompt, images });
     Object.assign(state, { who: reply.who, thread: reply.thread });
     save();
     log(`《${work.title}》${step}：${Math.round((Date.now() - started) / 1000)} 秒`);
@@ -144,7 +144,7 @@ Use no tools and read no files: everything you need is in these messages, and yo
 
   /** Works with an artist who reads and writes files in a folder of its own, but runs nothing: the factory runs the program and
    * brings the errors and frames back. Returns when the film is drawn and reviewed, or when another artist has to go on. */
-  async function inFolder({ make, who, step, request }) {
+  async function inFolder({ make, who, step, request, images }) {
     const folder = file('task'), ours = new Set(['plan.json', 'scenes.py']);
     const put = (name, text) => { ours.add(name); fs.writeFileSync(path.join(folder, name), text); }, bring = (name) => { ours.add(name); fs.copyFileSync(file(name), path.join(folder, name)); };
     fs.rmSync(folder, { recursive: true, force: true }); fs.mkdirSync(folder);
@@ -153,7 +153,8 @@ Use no tools and read no files: everything you need is in these messages, and yo
     let { thread } = state.who === who ? state : { thread: '' };
     /** One task until its files pass. Returns false when this artist is out. */
     async function deliver(label, text) {
-      let problem = '';
+      const before = { shots: state.shots, plan: state.plan, parts: state.parts }, drawn = state.shots && state.shots.every((_, i) => state.parts[sceneName(i + 1)]);
+      let problem = '', handed = false;
       for (let fix = 0; fix <= FIXES; fix += 1) {
         put('TASK.md', `Read GUIDE.md first if you have not done so: it holds the style, the toolkit and the narration.${thread ? '' : ' poses.jpg shows the people and things of the style.'}
 
@@ -170,19 +171,27 @@ Write report.md last. Any attempt to write another file ends your work at once. 
         await beat(fix ? `${label}，修正第 ${fix} 次` : label);
         const reply = await make({ folder, thread, message: `Read ${path.join(folder, 'TASK.md')} and do what it says.` });
         if (reply.out === 'paused') return false; // It may go on with this film later.
-        if (reply.out) break;
+        if (reply.out) { handed = false; break; }
         thread = reply.thread || '';
         // An action without permission is skipped silently, so only the files show whether anything was done.
-        problem = fs.existsSync(path.join(folder, 'report.md')) ? await taken(folder) : 'Nothing was handed in: report.md is missing. Write the files.';
+        const answered = fs.existsSync(path.join(folder, 'report.md'));
+        handed ||= answered;
+        problem = answered ? await taken(folder) : 'Nothing was handed in: report.md is missing. Write the files.';
         if (!problem) { Object.assign(state, { who, thread }); save(); return true; }
         if (reply.denied?.length) problem = `Your last run ended early, because you tried something that is not allowed (${reply.denied.join(', ')}). Write only the three files named above, with exactly these paths.\n\n${problem}`;
         log(`《${work.title}》${label}，交回的画面要改：${problem.slice(0, 200)}`);
       }
+      if (drawn) { Object.assign(state, before); writeJob(dir, { words, end, shots: state.shots }); }
+      if (drawn && handed) { log(`《${work.title}》${label}没有改好，退回改之前的画面`); Object.assign(state, { who, thread }); save(); return true; }
       state.skip = [...state.skip, who];
       save();
       return false;
     }
-    if (isDone(`review${REVIEWS}`)) { if (await deliver('修正画面', request)) finish(step); return; }
+    if (isDone(`review${REVIEWS}`)) {
+      images.forEach(bring);
+      if (await deliver('修正画面', images.length ? `${request}\n\nThe pictures are in this folder: ${images.join(', ')}.` : request)) finish(step);
+      return;
+    }
     if (!state.shots || state.shots.some((_, i) => !state.parts[sceneName(i + 1)])) {
       if (!await deliver('画整条', `# Draw the whole film\n\n${state.shots ? 'plan.json holds the plan, keep it. scenes.py holds what is drawn so far, if it is there. Draw the scenes that are missing.' : `First the plan. ${PLAN}\n\nWrite this object to plan.json.`}
 
@@ -191,7 +200,7 @@ Then write scenes.py: \`def scene_01(cv, t, d):\` and so on, one function per sc
     }
     for (let round = 1; round <= REVIEWS; round += 1) {
       if (isDone(`review${round}`)) continue;
-      const { pictures: seen, text } = await look(round);
+      const { pictures: seen, text } = await look(`look${round}`, critic(round));
       seen.forEach(bring);
       if (!await deliver(`看抽帧修改，第 ${round}/${REVIEWS} 轮`, `# Look at the film and improve it\n\nOpen these pictures in this folder, in this order: ${seen.join(', ')}.\n\n${text} Write your lines to report.md.`)) return;
       finish(`review${round}`);
@@ -213,16 +222,17 @@ Then write scenes.py: \`def scene_01(cv, t, d):\` and so on, one function per sc
   }
 
   /** Frames of the film as it is, and what to do with them. */
-  async function look(round) {
+  async function look(name, task) {
     fs.writeFileSync(file('scenes.py'), joined(state.parts));
-    await must('sheets', `look${round}`);
-    const notes = read(`look${round}-notes.json`, []);
-    return { pictures: pictures(`look${round}`), text: `Here are frames of your film. The first picture shows the opening every quarter of a second. The others show six moments of every scene, with the number of the scene and the second in the film.${notes.length ? `\n\nMeasured:\n- ${notes.join('\n- ')}` : ''}
+    await must('sheets', name);
+    const notes = read(`${name}-notes.json`, []);
+    return { pictures: pictures(name), text: `Here are frames of your film. The first picture shows the opening every quarter of a second. The others show six moments of every scene, with the number of the scene and the second in the film.${notes.length ? `\n\nMeasured by the program. These break the rules and must be repaired, whatever you think of them:\n- ${notes.join('\n- ')}` : ''}
 
-Look at every scene like a strict art director who has never read the plan. For each scene, answer in one line: what do I see, would I understand the sentence without sound, and what is wrong? Look for: subject too small or the picture half empty; something covered, cut off or floating; hands that do not touch what they hold; crude objects; text that does not fit or covers something; scenes that look alike; scenes where nothing happens; an opening that is not immediately strong.
-
-Then improve ${round === 1 ? 'every scene that is not excellent' : 'the weakest scenes and all remaining faults'}. Keep the idea of each picture as planned.` };
+${task}` };
   }
+  const critic = (round) => `Look at every scene like a strict art director who has never read the plan. For each scene, answer in one line: what do I see, would I understand the sentence without sound, and what is wrong? Look for: a main subject that is not the largest thing in the picture; subject too small or the picture half empty; something covered, cut off or floating; hands that do not touch what they hold; crude objects; text that does not fit or covers something; scenes that look alike; a person who stands on one spot and only moves the arms or a prop; a dark or dull background without a reason in the story; the same main person, where the style has several, or the same colours in neighbouring scenes; scenes where nothing happens; an opening that is not immediately strong.
+
+Then improve ${round === 1 ? 'every scene that is not excellent. Keep the idea of a picture, but change its place, composition and action completely when it does not work' : 'the weakest scenes and all remaining faults'}. Leave good scenes as they are.`;
 
   async function steps() {
     if (!isDone('plan')) {
@@ -251,8 +261,21 @@ ${RICH} Reply with one \`\`\`python block that holds complete functions, no impo
     }
     for (let round = 1; round <= REVIEWS; round += 1) {
       if (isDone(`review${round}`)) continue;
-      const seen = await look(round);
+      const seen = await look(`look${round}`, critic(round));
       await code(`review${round}`, `看抽帧修改，第 ${round}/${REVIEWS} 轮`, `${seen.text} Write your lines first, then one \`\`\`python block with the complete new version of every function that changes.`, seen.pictures);
+    }
+    for (let round = 1; round <= REPAIRS && !isDone('rules'); round += 1) {
+      if (isDone(`rules${round}`)) continue;
+      const seen = await look(`rules${round}`, 'Repair every line that the program measured. Nothing else may get worse, and good scenes stay as they are.'), { length } = read(`rules${round}-notes.json`, []);
+      if (!length) break;
+      await code(`rules${round}`, `按画面规则返工，第 ${round}/${REPAIRS} 次，还有 ${length} 处`, `${seen.text} Reply with one \`\`\`python block with the complete new version of every function that changes.`, seen.pictures);
+    }
+    if (!isDone('rules')) {
+      // What is left after that is a matter of taste and does not stop the film. It is kept for whoever looks at it.
+      fs.writeFileSync(file('scenes.py'), joined(state.parts));
+      state.broken = JSON.parse(await must('rules'));
+      if (state.broken.length) log(`《${work.title}》还有 ${state.broken.length} 处不合画面规则：${state.broken.join('；')}`);
+      finish('rules');
     }
     for (let attempt = 1; !isDone('steady'); attempt += 1) {
       await beat('检查闪烁');

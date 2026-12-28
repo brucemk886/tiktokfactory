@@ -34,7 +34,18 @@ def bump(t, start, d=0.3):
     return math.sin(math.pi * grow(t, start, d))
 
 
-now = SimpleNamespace(words=[], start=0.0, end=0.0)
+now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1)
+
+
+def person(cv, x, y, r, height):
+    """Every toolkit calls this right after it has drawn a person, in the coordinates it has drawn in: the middle and the radius of the
+    face, and the height from the feet to the top of the head. play.py measures with it how large people are and whether faces stay free."""
+    if now.people is None or not hasattr(cv, '_total'):
+        return
+    m = cv._total()
+    size = math.hypot(m.getSkewX(), m.getScaleY()) * now.zoom
+    middle = m.mapXY(x, y)
+    now.people.append(SimpleNamespace(x=middle.x(), y=middle.y(), r=r * size / now.zoom, height=height * size, picture=cv._shot()))
 
 
 def plain(word):

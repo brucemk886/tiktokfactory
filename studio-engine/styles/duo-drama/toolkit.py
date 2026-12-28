@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import skia
 
+import common
 from common import H, W, at, bump, camera, clip, cue, ease, grow, lerp, mix, pop, seg
 from draw import color
 from shapes import current, lerp2, letters, oval, paint, poly, rrect, shake, smooth
@@ -224,6 +225,7 @@ class Max(Person):
         if plaster:
             cv.save(); cv.translate(-52, -868); cv.rotate(-24)
             cv.drawPath(rrect(-46, -17, 92, 34, 15), paint(CREAM)); cv.drawPath(rrect(-17, -17, 34, 34, 4), paint(PINK)); cv.restore()
+        common.person(cv, 0, -745, 105, 980)
         cv.restore(); cv.restore()
 
 
@@ -273,6 +275,7 @@ class Lulu(Person):
             mouth(cv, k, look[0] * 10, -424, .86, skin=LULU_SKIN)
         if hat:
             hat(cv, t)
+        common.person(cv, 0, -505, 115, 800)
         cv.restore(); cv.restore()
 
 
@@ -398,6 +401,7 @@ def specimen(cv, kind, name):
 # Only drawing: nothing here can read or write a file.
 _SKIA = ('Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle').split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
+PEOPLE = True  # Both report to common.person, so play.py can ask for one of them in nearly every scene.
 METHODS = ('place', 'arm', 'enter', 'local', 'at')
 __all__ = ('W H NAVY CREAM TOMATO MUSTARD TEAL PINK SKY lerp lerp2 mix seg pop bump grow ease shake cue at camera clip wall dots ground beam shaded burst bubble headline '
            'Max Lulu color paint poly smooth rrect oval text width').split()

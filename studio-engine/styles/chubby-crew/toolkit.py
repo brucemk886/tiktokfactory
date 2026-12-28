@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import skia
 
+import common
 import rig
 from body import _curve as curve
 from body import gummy, shade
@@ -176,6 +177,7 @@ class Guy:
         view, sx = View(W, H, 0, 0, ppm), sx * 1.16
         with at(cv, x, y, 0, sx, sy):
             gummy(cv, view, dict(self.a.look, color=fill) if fill else self.a.look, p, j, t)
+            common.person(cv, *view(j['head']), rig.HEAD_R * j['s'] * ppm, size * j['s'])
         return {n: (x + view(q)[0] * sx, y + view(q)[1] * sy) for n, q in j.items() if isinstance(q, tuple)}
 
 
@@ -365,6 +367,8 @@ def specimen(cv, kind, name):
 
 # Only drawing: nothing here can read or write a file.
 _SKIA = ('Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle').split()
+PEOPLE = True  # Guy reports to common.person, so play.py can ask for a person in nearly every scene.
+CAST = True  # Many characters: play.py asks for another main person after two scenes at most.
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
 __all__ = ('W H INK WHITE BLUE PINK YELLOW ORANGE PURPLE GREEN TEAL RED CREAM COLORS lerp mix seg pop bump grow ease cue at camera clip out box ball shape blob tube glow rays wash floor shadow label tag bubble '
            'confetti burst Guy icon color paint polyline curve rounded font text shade').split()

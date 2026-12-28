@@ -87,7 +87,7 @@ export async function work({ folder, message, thread, proxy, model = MODEL, prog
         take(rest);
         if (crossed) return reject(Object.assign(new Error(`碰了任务文件夹以外的东西，已停下：${crossed.slice(0, 200)}`), { crossed: true }));
         if (late) return reject(new Error('太久没有完成，已停下'));
-        if (code !== 0 || result.status !== 'SUCCESS') return reject(new Error((typeof result.error === 'object' ? JSON.stringify(result.error) : result.error) || notice.trim().slice(-600) || `没有结果，退出码 ${code}`));
+        if (code !== 0 || result.status !== 'SUCCESS') return reject(Object.assign(new Error((typeof result.error === 'object' ? JSON.stringify(result.error) : result.error) || notice.trim().slice(-600) || `没有结果，退出码 ${code}`), { thread: id }));
         return resolve({ thread: id, denied: (result.denied_actions || []).map((item) => String(item.action || 'an action')) });
       });
     });

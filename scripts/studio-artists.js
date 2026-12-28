@@ -9,6 +9,9 @@ import { WRITERS, pauseReason, subscriptionEnv } from './studio-writer.js';
 const GEMINI_OPEN = false; // Until its pictures have been approved.
 const TURN = 25 * 60 * 1000;
 export const PAUSE = { limit: 30 * 60 * 1000, login: 10 * 60 * 1000, network: 5 * 60 * 1000 };
+/** Seconds to wait when the network is gone, before the same step is asked for again in the same conversation. */
+const WAITS = [20, 60, 180, 300];
+const dropped = (error) => { const message = String(error.message || error), why = pauseReason(message); return !error.crossed && (why === 'network' || (!why && /network|socket|unavailable|\b50[234]\b/i.test(message))); };
 const PAUSED = { limit: '额度用完或太忙', login: '登录失效', network: '连不上它的服务器' };
 
 /** Each artist: `check` says why it cannot be used, or ''. Then one of two ways to work:
@@ -39,7 +42,7 @@ export const ARTISTS = {
   },
 };
 
-export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', options = {}, dir, log = console.log, clock = Date.now }) {
+export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, proxy = '', options = {}, dir, log = console.log, clock = Date.now, wait = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)) }) {
   const tools = ids.filter((id) => artists[id]).map((id) => ({ ...artists[id], id, note: '还没检查', until: 0 }));
   const notes = () => tools.map((tool) => `${tool.name}：${tool.note}`).join('；') || '没有可用的 AI';
 
@@ -52,6 +55,18 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
       tool.until = note ? until || clock() + PAUSE.login : clock() + (tool.every || 0);
     }
     return tools.some((tool) => !tool.note) ? '' : notes();
+  }
+
+  /** Works through a lost connection. `run` gets the conversation that the lost attempt had begun, if any. */
+  async function connected(tool, thread, run) {
+    for (let again = 0; ; again += 1) {
+      try { return await run(thread); } catch (error) {
+        if (again >= WAITS.length || !dropped(error)) throw error;
+        log(`${tool.name}断网，${WAITS[again]} 秒后重试：${String(error.message).slice(0, 120)}`);
+        thread = error.thread || thread;
+        await wait(WAITS[again]);
+      }
+    }
   }
 
   /** What went wrong pauses the artist, or is an error of this film alone. Returns that error, or null. */
@@ -71,10 +86,10 @@ export function createArtists({ ids = Object.keys(ARTISTS), artists = ARTISTS, p
     let last = skip.length ? Object.assign(new Error('能用的 AI 都没有画成这条'), { alone: true }) : null;
     for (const tool of mine) {
       if (tool.note) continue;
-      if (tool.make) return { who: tool.id, make: async (job) => { try { return await tool.make({ ...job, proxy, ...options[tool.id] }) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
+      if (tool.make) return { who: tool.id, make: async (job) => { try { return await connected(tool, job.thread, (thread) => tool.make({ ...job, thread, proxy, ...options[tool.id] })) || {}; } catch (error) { return { out: failed(tool, error) ? 'failed' : 'paused' }; } } };
       const known = tool.id === who && thread, first = known || !story;
       try {
-        const reply = await tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], known ? thread : '', { dir: folder, proxy, ...options[tool.id] });
+        const reply = await connected(tool, known ? thread : '', (id) => tool.ask(first ? prompt : `${story}\n\n${prompt}`, first ? images : [...new Set(['poses.jpg', ...images])], id, { dir: folder, proxy, ...options[tool.id] }));
         if (!String(reply.text || '').trim()) throw new Error('没有回答');
         return { text: reply.text, thread: reply.thread || '', who: tool.id };
       } catch (error) { last = failed(tool, error) || last; }

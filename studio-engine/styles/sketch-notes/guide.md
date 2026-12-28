@@ -4,6 +4,7 @@ One hand with a marker explains the text on a large sheet of dotted paper, like 
 
 How this differs from other films:
 
+- **The main subject is the drawing with the hand that makes it, not a person.** It takes the place of the person in the rules above: it fills the picture, and the one big action of a scene is what happens to the drawn thing. Figures are welcome where they carry the meaning, at least 400 pixels tall (s=1 or more) and with a free face, also free of the drawing hand. The paper is always the same, so neighbouring scenes differ in the drawn thing, the composition and the marker colours.
 - **Every scene is one diagram that explains the sentence**, not an illustration of a word: a cutaway, a curve, a map, a scale, a before and after, a machine with labels, a timeline that goes wrong, a body with arrows, a recipe, a floor plan. Somebody who sees the finished drawing without sound understands the claim.
 - **The drawing thinks along.** It appears in the order of the words: first the thing, then what happens to it, then the point, in red. Time every stroke with `cue('word')`. The last stroke of a scene, a red ring, a crossed-out word, an arrow, a filled area, makes the point.
 - **Drawn things may come alive** when they are finished: the curve collapses, the figure in the diagram falls off, a pointer turns. At least one such surprise in every scene. Use `under` and `over` for them.
@@ -56,7 +57,7 @@ paint(fill, alpha=1, stroke=0)                        for cv.drawPath, cv.drawLi
 
 ## An example of the expected quality
 
-For another video, the sentence "Your brain throws away what is finished, but it keeps every open question." The picture: a head with a waste chute. Ticked notes fall out of the back of the head, and the one with the question mark sits on a hook, circled in red.
+For another video, the sentence "It throws away what is finished, but keeps every question." The picture: a head with a waste chute. Ticked notes fall out of the back of the head, and the one with the question mark sits on a hook, circled in red.
 
 ```python
 def note(cv, x, y, s, angle, fill, mark):

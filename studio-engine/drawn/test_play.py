@@ -13,6 +13,9 @@ HERE = Path(__file__).resolve().parent
 STYLE = Path(sys.argv[sys.argv.index('--style') + 1]).resolve() if '--style' in sys.argv else HERE.parent / 'styles' / 'chubby-crew'
 ESCAPES = r'''cv.getSurface().makeImageSnapshot().save('{out}')
 cv.getSurface()
+cv._shot()
+cv._total()
+cv._total.__self__.getSurface()
 cv.makeSurface(1)
 cv.save('{out}')
 cv.save.__self__

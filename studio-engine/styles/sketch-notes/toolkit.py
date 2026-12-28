@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import skia
 
+import common
 from common import H, W, at, bump, camera, clip, cue, ease, grow, lerp, mix, pop, seg  # noqa: F401
 from draw import color
 from shapes import current, lerp2, letters, oval, paint, poly, rrect, smooth
@@ -287,6 +288,7 @@ def person(cv, x, y, s=1.0, fill=YELLOW, face='calm', arms=(-40, 40), look=0, le
             cv.drawPath(oval(look * 16, -284, 13, 17), paint(INK))
         else:
             cv.drawPath(smooth([(-22 + look * 16, -290 - 5 * smile), (look * 16, -290 + 9 * smile), (22 + look * 16, -290 - 5 * smile)]), paint(INK, 1, 8))
+        common.person(cv, 0, -322, 75, 400)
 
 
 def caption(cv, words, t, end):
@@ -340,6 +342,7 @@ def specimen(cv, kind, name):
 # Only drawing: nothing here can read or write a file.
 _SKIA = ('Path Rect RRect Paint GradientShader BlendMode PathOp Op ClipOp Matrix Point PathMeasure TileMode PathEffect DashPathEffect CornerPathEffect PathFillType PathDirection BlurStyle MaskFilter kNormal_BlurStyle').split()
 safe_skia = SimpleNamespace(**{n: getattr(skia, n) for n in _SKIA if hasattr(skia, n)})
+SMALLEST = 400  # The drawing is the main subject here, not a person, so there is no PEOPLE. Figures that appear must still be large.
 METHODS = ('line', 'fill', 'word', 'arrow')
 __all__ = ('W H INK RED PAPER SKIN YELLOW PINK BLUE GREEN ORANGE PURPLE MINT CORAL lerp lerp2 mix seg pop bump grow ease cue at camera clip '
            'Page profile heart person solid color paint poly smooth rrect oval text width').split()

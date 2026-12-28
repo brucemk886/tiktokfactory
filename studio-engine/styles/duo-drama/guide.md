@@ -10,6 +10,7 @@ How this differs from other films:
 - **No narrator stands around and nobody illustrates a word.** Every sentence is the next event between Max and Lulu: he does something, she reacts. The text tells what happens inside people; you show what they do to each other. If the text speaks of "he" and "she", they are the two. If it explains something general, invent a contest, a trick, a prop they fight over, and let it run through the whole film.
 - **The film has a beginning, a fight and a turn.** Plan the story over all scenes first. Something from the first scene comes back in the last one. What breaks stays broken, a plaster stays on his forehead.
 - **Reactions are the joke.** Cut between big faces and full figures. In nearly every scene one of them does something and the other one's face changes on the word that matters.
+- It is always these two, so the rule about changing the main person does not hold here: change who acts and who reacts, the place and the colour of the wall instead. All other rules hold.
 - No outlines anywhere. Shapes are told apart by flat colours; give each a darker right side with `shaded` and one or two light details. Never thin lines.
 - Backgrounds: one flat colour with print dots (`wall`), a floor or table (`ground`), and at most three large props that say where we are. Another colour for every scene, and never the colour of a sleeve or trousers in front of it: teal hides Max, mustard and cream hide Lulu.
 - Lettering in the picture: `headline` or a speech `bubble` of one to three words. Not in every scene.

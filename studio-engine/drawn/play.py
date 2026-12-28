@@ -5,7 +5,8 @@
     play.py frames <job> <part> <parts>  every <parts>-th frame as <job>/frames/00000.jpg
     play.py flicker <job>                measures the finished frames
     play.py poses  <job>                 poses.jpg: every pose, face and icon of the style
-    play.py plan   <job>                 checks that plan.json follows the narration
+    play.py plan   <job>                 checks that plan.json follows the narration and the rules for scenes
+    play.py rules  <job>                 a JSON list of everything in the drawn film that breaks a rule, empty when it is fine
 
 --style <folder> chooses the style: a folder with toolkit.py. Without it, styles/chubby-crew next to this folder is used.
 
@@ -72,11 +73,12 @@ class Refused(Exception):
 
 class Canvas:
     """The canvas that scenes and the toolkit draw on: the drawing methods of a skia canvas and nothing else."""
-    __slots__ = tuple(CANVAS)
+    __slots__ = (*CANVAS, '_total', '_shot')  # The last two are for common.person. Scenes cannot name them: they are not in ATTRIBUTES.
 
-    def __init__(self, cv):
+    def __init__(self, cv, shot=None):
         for name in CANVAS:
             setattr(self, name, getattr(cv, name))
+        self._total, self._shot = cv.getTotalMatrix, shot
 
 
 def inspect(source):
@@ -160,16 +162,30 @@ class Film:
                 raise Refused(f'scene {a["n"]} is shorter than half a second')
         self.space = None
 
-    def paint(self, cv, s, t):
+    def paint(self, cv, s, t, shot=None):
         """Draws scene s as it looks t seconds after its start."""
         draw = self.space.get(f'scene_{s["n"]:02d}')
         if not draw:
             return cv.drawColor(color('#FF00FF'))
         common.now.words, common.now.start, common.now.end = s['words'], s['start'], s['end']
         depth = cv.getSaveCount()
-        draw(Canvas(cv), max(0.0, t), s['end'] - s['start'])
+        draw(Canvas(cv, shot), max(0.0, t), s['end'] - s['start'])
         if cv.getSaveCount() != depth:
             raise Refused(f'scene_{s["n"]:02d}: every cv.save() needs its cv.restore()')
+
+    def small(self, t, scale=.25):
+        """The picture at second t in a small size, without captions or transitions, and the people in it."""
+        s = next(s for s in reversed(self.scenes) if s['start'] <= t + 1e-6)
+        surface = skia.Surface(round(common.W * scale), round(common.H * scale))
+        cv = surface.getCanvas()
+        cv.clear(color('#000000')); cv.scale(scale, scale)
+        look = lambda: surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].astype(np.int16)
+        common.now.people, common.now.zoom = [], 1 / scale
+        try:
+            self.paint(cv, s, t - s['start'], look)
+            return surface.makeImageSnapshot(), look(), common.now.people
+        finally:
+            common.now.people = None
 
     def frame(self, t, captions=True):
         i = next(i for i in reversed(range(len(self.scenes))) if self.scenes[i]['start'] <= t + 1e-6)
@@ -230,25 +246,137 @@ def check(film):
     return [p for p in problems if p]
 
 
+# ------------------------------------------------------------ the rules that a program can check
+LONGEST, STILL, SMALLEST, COVERED, ALIKE = 3.5, .6, 560, .3, .72  # seconds, seconds, pixels, share of the face, likeness of two pictures
+STANDS, DIM, DARK, SAME = 45, 100, .2, 2  # pixels a head has to travel, brightness of a dark scene (0 to 255), share of the film that may be dark, scenes in a row with one main person
+
+
+def plan_rules(film):
+    """What is wrong with the way the narration is cut into scenes."""
+    found = []
+    for s in film.scenes:
+        name, seconds, words = f'scene {s["n"]}', s['end'] - s['start'], [w['text'] for w in s['words']]
+        items = [part.split() for part in ' '.join(words).split(',') if part.strip()]
+        some = len(items) >= 3 and all(len(part) <= 3 for part in items)
+        if some and s['start'] < 3 and seconds / len(items) >= .5:
+            found.append(f'{name} is a list at the opening of the film. Make every item a scene of its own, each with another picture and another action')
+        elif seconds > LONGEST and len(words) > 3:
+            found.append(f'{name} lasts {seconds:.1f} seconds, the most is {LONGEST}. Cut it into two scenes with two different pictures')
+    return found
+
+
+def rules(film):
+    """What breaks a rule in the finished pictures, as sentences for the one who draws."""
+    found, alone, middles, smallest = [], [], [], getattr(K, 'SMALLEST', SMALLEST)  # A style may draw smaller people.
+    dark, casts = [], []
+    for s in film.scenes:
+        name, times = f'scene_{s["n"]:02d}', np.arange(s['start'] + .02, s['end'] - .01, .1)
+        moves, heights, hidden, before, shown, paths = [], [], [], None, [], {}
+        for t in times:
+            image, final, people = film.small(float(t))
+            now = pixels(image)[:148]
+            if before is not None:
+                moves.append(float((np.abs(now - before).max(2) > 24).mean() * 100))
+            before = now
+            shown.append(now)
+            people = [(i, p) for i, p in enumerate(people) if 0 < p.x < final.shape[1] and 0 < p.y < final.shape[0]]
+            tallest = max((p.height for _, p in people), default=0)
+            heights.append(tallest)
+            for i, p in people:
+                if p.height > .9 * tallest:
+                    paths.setdefault(i, []).append((p.x * common.W / final.shape[1], p.y * common.W / final.shape[1], p.height, *skin(p)))
+            people = [p for _, p in people]
+            first = [covered(p, final) for p in people if p.height > .9 * tallest]
+            hidden.append(max(first) if 0 < len(first) <= 4 else 0)  # In a crowd people may stand in front of each other.
+        quiet = runs([m < 1 for m in moves], STILL)
+        for a, b in quiet:
+            found.append(f'{name}: almost nothing moves from {times[a]:.1f} to {times[b]:.1f}s of the film. Let something happen there')
+        for a, b in runs([h > COVERED for h in hidden], .3):
+            found.append(f'{name}: a face is covered from {times[a]:.1f} to {times[b]:.1f}s of the film. Move the prop, hand, bubble or tag away from it')
+        height = float(np.median(heights)) if heights else 0
+        if height < 1:
+            alone.append(name)
+        elif height < smallest:
+            found.append(f'{name}: the largest person is only {height:.0f} pixels tall, at least {smallest} are needed' + (' and 750 to 1000 are better. Make the person the main subject, larger than the machine or object' if hasattr(K, 'PEOPLE') else '. Draw the figure larger'))
+        main = [np.array(path) for path in paths.values() if len(path) > len(times) / 2]
+        casts.append((name, [np.median(path[:, 3:], 0) for path in main]))
+        if hasattr(K, 'PEOPLE') and main and not quiet and len(times) >= 15 and max(np.ptp(path[:, :3], 0).max() for path in main) < STANDS:
+            found.append(f'{name}: the main person stays on one spot and only the arms, the face or the things around move. Give the whole body one big action that carries the story: run, jump, fall, climb, get thrown, pushed or squashed')
+        if np.median([shot.mean((0, 1)) @ (.3, .59, .11) for shot in shown]) < DIM:
+            dark.append((name, s['end'] - s['start']))
+        middles.append((name, [outline(shown[int(len(shown) * u)]) for u in (.35, .55, .8)]))
+    if hasattr(K, 'PEOPLE') and len(alone) > max(1, len(film.scenes) // 5):
+        found.append(f'No person can be seen most of the time in {", ".join(alone)}. A person must be the main subject of nearly every scene; at most {max(1, len(film.scenes) // 5)} may do without')
+    share, most = sum(seconds for _, seconds in dark) / film.end, getattr(K, 'DARK', DARK)
+    if share > most and len(dark) > 1:
+        found.append(f'{share:.0%} of the film is dark, at most {most:.0%} may be: {", ".join(name for name, _ in dark)}. Keep the darkness only where the story needs it as a contrast and give the other scenes bright, warm backgrounds and floors')
+    if hasattr(K, 'CAST'):  # The style has many characters, so the same one must not lead one scene after the other.
+        row, shared = [], []
+        for name, cast in [*casts, ('', [])]:
+            still = [one for one in shared if any(np.abs(one - two).max() < 40 for two in cast)]
+            if still:
+                row.append(name); shared = still
+                continue
+            if len(row) > SAME:
+                found.append(f'{", ".join(row)} have the same main person one after the other, at most {SAME} scenes in a row may. Let another character with another colour lead some of them, on a background of another colour')
+            row, shared = [name], cast
+    left = middles
+    while left:
+        (first, one), *others = left
+        same = [name for name, two in others if max(float((p * q).sum()) for p in one for q in two) > ALIKE]
+        if same:
+            found.append(f'{", ".join([first, *same])} show the same picture with other colours or symbols. Change the place, the composition and what the person does, so that no two of them look alike')
+        left = [row for row in others if row[0] not in same]
+    return found
+
+
+def runs(flags, seconds):
+    """First and last index of every stretch of True that lasts at least so long, at ten pictures a second."""
+    start, found = None, []
+    for i, flag in enumerate([*flags, False]):
+        if flag and start is None:
+            start = i
+        elif not flag and start is not None:
+            if i - start >= seconds * 10 - 1e-6:
+                found.append((start, min(i, len(flags) - 1)))
+            start = None
+    return found
+
+
+def skin(p):
+    """The colour of a person, taken from the face."""
+    y, x = np.ogrid[:p.picture.shape[0], :p.picture.shape[1]]
+    face = p.picture[(x - p.x) ** 2 + (y - p.y) ** 2 < (.8 * p.r) ** 2]
+    return np.median(face, 0) if len(face) else np.zeros(3)
+
+
+def covered(p, final):
+    """The share of a face that looks different in the finished picture from when the person was drawn."""
+    y, x = np.ogrid[:final.shape[0], :final.shape[1]]
+    face = (x - p.x) ** 2 + (y - p.y) ** 2 < (.8 * p.r) ** 2
+    return float((np.abs(final - p.picture).max(2)[face] > 45).mean()) if face.any() else 0
+
+
+def outline(picture):
+    """Where a picture has edges, whatever its colours."""
+    a = picture[13:141].mean(2).reshape(64, 2, 54, 2).mean((1, 3))
+    g = np.minimum(np.abs(np.diff(a, axis=1))[:-1] + np.abs(np.diff(a, axis=0))[:, :-1], 60)
+    g = (g[:-1, :-1] + g[1:, :-1] + g[:-1, 1:] + g[1:, 1:]) / 4
+    g = g - g.mean()
+    return g / max(np.linalg.norm(g), 1e-6)
+
+
 def sheets(film, job, name):
     notes, cells = [], []
     for s in film.scenes:
         frames, problem = run_scene(film, s)
         if problem:
             notes.append(problem); continue
-        cells += [(f'{s["n"]:02d}  {t:.1f}s', image) for t, image in frames]
-        # How much of the picture moves between two neighbouring moments, without captions.
-        moves = []
-        for u in (.15, .35, .55, .75, .9):
-            t = s['start'] + u * (s['end'] - s['start'])
-            a, b = (pixels(film.frame(q, False)) for q in (t, min(t + .1, s['end'] - .01)))
-            moves.append(float(np.abs(a - b).max(2).__gt__(24).mean() * 100))
-        if sum(moves) / len(moves) < 1.0:
-            notes.append(f'scene_{s["n"]:02d}: almost nothing moves ({sum(moves) / len(moves):.1f}% of the picture changes in a tenth of a second)')
+        cells += [(f'{s["n"]:02d}  {t:.1f}s', image) for t, image in (frames if s['end'] - s['start'] > 1 else frames[1::2])]
     first = [(f'{t:.1f}s', film.frame(t)) for t in [i * .25 for i in range(12)]]
     for index, group in enumerate([first] + [cells[i:i + 18] for i in range(0, len(cells), 18)], 1):
         grid(group, 6, job / f'{name}-{index}.jpg')
-    (job / f'{name}-notes.json').write_text(json.dumps(notes, ensure_ascii=False), 'utf-8')
+    (job / f'{name}-notes.json').write_text(json.dumps(notes or rules(film), ensure_ascii=False), 'utf-8')
 
 
 def grid(cells, columns, path, w=300, h=533, title=34):
@@ -300,6 +428,8 @@ def main():
     try:
         film = Film(job)
         if command == 'plan':
+            if plan_rules(film):
+                raise Refused('\n'.join(plan_rules(film)))
             return print('ok')
         film.source = (job / 'scenes.py').read_text('utf-8')
         for weight in ('Black', 'Bold'):
@@ -313,7 +443,9 @@ def main():
         problems = [f'{type(error).__name__}: {error}{where}']
     if problems:
         print('\n'.join(problems)); sys.exit(1)
-    if command == 'sheets':
+    if command == 'rules':
+        print(json.dumps([*plan_rules(film), *rules(film)], ensure_ascii=False))
+    elif command == 'sheets':
         sheets(film, job, sys.argv[3])
     elif command == 'frames':
         frames(film, job, int(sys.argv[3]), int(sys.argv[4]))

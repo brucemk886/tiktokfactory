@@ -64,7 +64,7 @@ j = g.draw(cv, t, x, y, size)          feet at (x, y); size = pixels from the fe
 
 ## An example of the expected quality
 
-For another video, the sentence "You open your phone for one minute, and suddenly the whole evening is gone." The picture: the phone is a hungry machine. It opens a mouth, sucks in the clock, the lamp and finally the person, while the day outside turns into night.
+For another video, the sentence "One minute, and suddenly the evening is gone." The picture: the phone is a hungry machine. It opens a mouth, sucks in the clock, the lamp and finally the person, while the day outside turns into night.
 
 ```python
 def scene_01(cv, t, d):
