@@ -145,7 +145,8 @@ Use no tools and read no files: everything you need is in these messages, and yo
   /** Works with an artist who reads and writes files in a folder of its own, but runs nothing: the factory runs the program and
    * brings the errors and frames back. Returns when the film is drawn and reviewed, or when another artist has to go on. */
   async function inFolder({ make, who, step, request }) {
-    const folder = file('task'), put = (name, text) => fs.writeFileSync(path.join(folder, name), text), bring = (name) => fs.copyFileSync(file(name), path.join(folder, name));
+    const folder = file('task'), ours = new Set(['plan.json', 'scenes.py']);
+    const put = (name, text) => { ours.add(name); fs.writeFileSync(path.join(folder, name), text); }, bring = (name) => { ours.add(name); fs.copyFileSync(file(name), path.join(folder, name)); };
     fs.rmSync(folder, { recursive: true, force: true }); fs.mkdirSync(folder);
     ['words.json', 'poses.jpg'].filter((name) => fs.existsSync(file(name))).forEach(bring);
     put('GUIDE.md', guideText);
@@ -161,7 +162,8 @@ ${text}
 Your answer is files in this folder, nothing else counts: plan.json, scenes.py with every scene complete, and report.md with what you did in a few lines. Write only these. You cannot run commands: the factory runs scenes.py and tells you about errors.${problem ? `\n\n# What has to be corrected now\n\n${problem}` : ''}\n`);
         if (state.shots) put('plan.json', JSON.stringify({ scenes: state.plan }));
         if (Object.keys(state.parts).length && !fix) put('scenes.py', joined(state.parts));
-        fs.rmSync(path.join(folder, 'report.md'), { force: true });
+        // The old report goes, and so does all else that it left: it must not leave settings for its next start (.agents and the like).
+        fs.readdirSync(folder).filter((name) => !ours.has(name)).forEach((name) => fs.rmSync(path.join(folder, name), { recursive: true, force: true }));
         await beat(fix ? `${label}，修正第 ${fix} 次` : label);
         const reply = await make({ folder, thread, message: 'Read TASK.md in your workspace folder and do what it says.' });
         if (reply.out === 'paused') return false; // It may go on with this film later.

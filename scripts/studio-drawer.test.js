@@ -140,6 +140,8 @@ test('an AI that works on files gets errors and frames in its folder, and the ne
     if (crash) throw new Error('crashed');
     const put = (name, text) => fs.writeFileSync(path.join(folder, name), text), n = tasks.push(fs.readFileSync(path.join(folder, 'TASK.md'), 'utf8'));
     threads.push(thread);
+    assert.deepEqual(fs.readdirSync(folder).filter((name) => /^\.agents|report/.test(name)), []);
+    fs.mkdirSync(path.join(folder, '.agents')); put('.agents/settings.json', '{}');
     if (n === 1) return { thread: 'f' }; // An action that was not allowed: nothing is written.
     put('report.md', 'done'); put('plan.json', JSON.stringify({ scenes }));
     if (n > 2) put('scenes.py', code);
