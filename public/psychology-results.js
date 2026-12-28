@@ -3,7 +3,7 @@
   const $ = (q, el = document) => el.querySelector(q);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const query = new URLSearchParams(location.search), list = $('#lbList'), tools = $('#lbTools'), status = $('#lbStatus');
-  const TABS = { template: '模板', openingKind: '开头类型', opening: '具体开头', look: '角色', combo: '模板 + 开头' };
+  const TABS = { template: '画风', openingKind: '开头类型', opening: '具体开头', look: '角色', combo: '画风 + 开头' };
   const PERIODS = { 7: '近 7 天', 30: '近 30 天', 90: '近 90 天', all: '全部时间' };
   const ADVICE = { grow: '加量', keep: '继续发', stop: '停掉', more: '样本不足' };
   let tab = TABS[query.get('by')] ? query.get('by') : 'template', days = PERIODS[query.get('days')] ? query.get('days') : '90', data;
@@ -15,7 +15,7 @@
 
   const row = (r, i) => `<tr><td class="lb-num">${r.score === null ? '—' : i + 1}</td><td class="rs-name">${esc(r.name)}${r.best ? `<small>最好的一条 ${number(r.best.views)} 播放 ${link(r.best.url, '看视频')}</small>` : ''}</td>
     <td class="lb-num">${r.published}</td><td class="lb-num">${r.comparable}</td><td class="lb-num">${number(r.medianViews)}</td><td class="lb-num">${percent(r.retention3)}</td><td class="lb-num">${percent(r.completion)}</td><td class="lb-num">${percent(r.shareRate, 1)}</td>
-    <td class="lb-num">${r.score ?? '—'}</td><td><span class="rs-advice" data-advice="${r.advice}">${ADVICE[r.advice]}</span>${tab === 'template' ? r.advice === 'stop' ? ' <a href="/psychology-studio-templates">管理模板</a>' : ` <a href="/psychology-studio-scripts?template=${encodeURIComponent(r.id)}&amp;film=none">选文案出片</a>` : ''}</td></tr>`;
+    <td class="lb-num">${r.score ?? '—'}</td><td><span class="rs-advice" data-advice="${r.advice}">${ADVICE[r.advice]}</span>${tab === 'template' ? r.advice === 'stop' ? ' <a href="/psychology-studio-templates">管理画风</a>' : ` <a href="/psychology-studio-scripts?template=${encodeURIComponent(r.id)}&amp;film=none">选爆款视频出片</a>` : ''}</td></tr>`;
 
   const stage = (f) => (f.state === 'failed' ? '发布失败' : f.state !== 'published' ? '等待发布' : !f.synced ? '等数据' : f.comparable ? '已计入' : '未满 48 小时');
   const film = (f) => `<tr><td class="rs-name">${esc(f.title)}<small>${esc(f.templateName)}${f.lookName ? ` · ${esc(f.lookName)}` : ''} · ${f.audio === 'original' ? '原音频' : 'AI 配音'}${f.remix ? ' · 二创' : ''} ${link(f.url, '看视频')}</small></td>
@@ -27,7 +27,7 @@
     list.innerHTML = `<dl class="rs-counts">${[['已出片', counts.made], ['已发布到 TikTok', counts.published], ['已有数据', counts.synced], [`满 ${rules.matureHours} 小时，计入排名`, counts.comparable]].map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join('')}</dl>
       ${rows.length ? table([['名次', 1], [TABS[tab]], ['已发', 1], ['计入', 1], ['播放中位数', 1], ['3 秒留存', 1], ['完播率', 1], ['分享率', 1], ['综合分', 1], ['建议']], rows.map(row))
         + `<p class="rs-help">综合分 0 到 100，50 是平均水平。播放占四成，3 秒留存、完播率、分享率各占两成，和这段时间发的其他片子比。每组满 ${rules.minFilms} 条才给建议。“—”表示 TikTok 还没有返回这项数据。</p>`
-        : '<p class="wf-empty">还没有发布过模板成片。在“视频文案”出片后点“去发布”，发布后数据会自动出现在这里。</p>'}
+        : '<p class="wf-empty">当前时间范围内没有发布记录。从“爆款视频”出片并通过工厂发布到 TikTok 后，就能在这里查看效果。</p>'}
       ${films.length ? `<h2>每条视频</h2>${table([['视频'], ['账号'], ['发布时间'], ['播放', 1], ['3 秒留存', 1], ['完播率', 1], ['分享', 1], ['状态']], films.map(film))}` : ''}`;
   }
 
