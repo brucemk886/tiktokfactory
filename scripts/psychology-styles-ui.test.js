@@ -61,11 +61,14 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await open('/psychology-studio-templates', '彩色胖小人');
   await says('#lbList', '图解手绘');
   assert.equal(await page.$('[data-hide],[data-roles]'), null, 'the old templates are out of sight');
-  await page.waitForFunction(() => { const all = [...document.querySelectorAll('.lb-sample video')]; return all.length === 3 && all.every((v) => !v.paused && v.muted && v.currentTime > 0); });
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll('.lb-sample video')]; return all.length === 6 && all.every((v) => !v.paused && v.muted && v.currentTime > 0); });
+  assert.deepEqual(await page.$$eval('.lb-samples > *', (all) => all.map((el) => el.dataset.channel || el.textContent)), ['chubby-crew', 'duo-drama', 'sketch-notes', '火柴人3 款', 'stick-stage', 'stick-dolls', 'stick-wine']);
   await page.click('[data-channel=duo-drama] [data-play]');
   await page.waitForFunction(() => { const v = document.querySelector('.lb-player video'); return v && !v.muted && v.currentTime > 0; });
   await shot('示例播放');
   await page.click('.lb-player [data-close]');
+  await page.$eval('[data-channel=stick-wine]', (el) => el.scrollIntoView({ block: 'end' }));
+  await shot('火柴人');
   await page.click('[data-channel=chubby-crew] summary');
   await shot('视频画风_展开');
   await page.click('[data-channel=chubby-crew] [data-channel-edit]');
@@ -81,7 +84,8 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await shot('爆款视频');
   await page.click(`[data-id="${ids[0]}"] [data-do=styles]`);
   await says('dialog [data-sum]', '将出 1 条视频');
-  assert.deepEqual(await page.$$eval('dialog [name=style]', (boxes) => boxes.map((box) => box.checked)), [true, false, false]);
+  assert.deepEqual(await page.$$eval('dialog [name=style]', (boxes) => boxes.map((box) => box.checked)), [true, false, false, false], 'only the styles that are open can be ordered');
+  await says('dialog .lb-styles-pick', '火柴人');
   const shared = () => page.$eval('dialog [data-shared]', (el) => (el.hidden ? '' : el.textContent));
   assert.equal(await shared(), '');
   await page.click('dialog [data-style=duo-drama] [name=style]');

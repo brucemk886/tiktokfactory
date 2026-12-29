@@ -83,7 +83,7 @@ test('one text becomes one film per style, each with its own words, voice and pi
   const { job } = await worker('claim', { workerId: 'pc', psychologyStudioRender: true, studioEngine: true });
   assert.deepEqual([job.payload.spec.script.template, job.payload.spec.script.code], [CHUBBY, CODE]);
   const { channels } = await call('/channels?scripts=' + id);
-  assert.deepEqual(channels.map((c) => c.made), [[id], [id], []]);
+  assert.deepEqual(channels.map((c) => c.made), STUDIO_STYLES.map((_, i) => (i < 2 ? [id] : [])));
   assert.deepEqual([channels[0].used[0].visuals, channels[0].used[0].opening], [pictures, 'Closeness scares some people more than losing you.']);
 });
 
@@ -113,7 +113,7 @@ test('films speak with the original sound, and the owner decides about long reco
   const record = (script, pace) => sqlite.prepare("UPDATE psychology_studio_scripts SET media_id='m1',audio_mode='original',words_json=? WHERE id=?").run(JSON.stringify(words.map((word, i) => ({ ...word, start: i * pace, end: i * pace + 0.5 }))), script);
   record(id, 1);
   assert.deepEqual(await order([CHUBBY]), { status: 201, ok: true, versions: 0, originals: 1, long: 0, skipped: 0 });
-  assert.deepEqual((await call('/channels?scripts=' + id)).channels.map((c) => c.heard), [[id], [], []]);
+  assert.deepEqual((await call('/channels?scripts=' + id)).channels.map((c) => c.heard), STUDIO_STYLES.map((_, i) => (i ? [] : [id])));
   assert.equal((await order([DUO, SKETCH])).originals, 2, 'several accounts may use it');
   assert.equal((await order([DUO])).skipped, 1);
   const work = await take();
@@ -138,7 +138,7 @@ test('films speak with the original sound, and the owner decides about long reco
   // A full order: twenty texts in every style.
   const many = [];
   for (let i = 0; i < 20; i += 1) { many.push((await call('/scripts', { title: 'T' + i, narration: SOURCE })).id); record(many[i], 1); }
-  assert.equal((await call('/channels/order', { scriptIds: many, picks: STUDIO_STYLES.map(({ id: style }) => ({ style })) })).originals, 60);
+  assert.equal((await call('/channels/order', { scriptIds: many, picks: STUDIO_STYLES.map(({ id: style }) => ({ style })) })).originals, 20 * STUDIO_STYLES.length);
 });
 
 test('a film never lasts longer than two minutes', async (t) => {
@@ -212,5 +212,6 @@ test('settings, unfinished styles, restarts and retries', async (t) => {
 
 test('every style has a sample that is published with the site', () => {
   const files = execFileSync('git', ['ls-files', 'public/studio-styles'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8' }).split('\n');
+  assert.equal(new Set(STUDIO_STYLES.map((style) => style.voice)).size, STUDIO_STYLES.length, 'every style has a voice of its own');
   for (const { id } of STUDIO_STYLES) for (const type of ['mp4', 'webp']) assert.ok(files.includes(`public/studio-styles/${id}.${type}`), `${id}.${type} is not in Git`);
 });

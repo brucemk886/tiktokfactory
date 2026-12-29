@@ -83,7 +83,7 @@ async function list(db, owner, params) {
     drawerStatus(db),
   ]);
   return json({ drawer, longest: LONGEST, channels: STUDIO_STYLES.map((style) => ({
-    id: style.id, name: style.name, form: style.form, fit: style.fit, description: style.description, ratios: style.ratios, ready: usable(style), ...settings(style),
+    id: style.id, name: style.name, family: style.family || '', form: style.form, fit: style.fit, description: style.description, ratios: style.ratios, ready: usable(style), ...settings(style),
     films: counts.results.find((row) => row.style === style.id)?.n || 0,
     made: made.results.filter((row) => row.template === style.id).map((row) => row.source),
     heard: heard.results.filter((row) => row.template === style.id).map((row) => row.source),

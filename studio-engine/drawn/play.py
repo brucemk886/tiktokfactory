@@ -19,6 +19,7 @@ keep `Canvas` and `ATTRIBUTES` lists of what is allowed, never lists of what is 
 import ast
 import json
 import math
+import re
 import random
 import sys
 import traceback
@@ -160,7 +161,7 @@ class Film:
             a['end'] = b['start']
             if a['end'] - a['start'] < .5:
                 raise Refused(f'scene {a["n"]} is shorter than half a second')
-        self.space = None
+        self.space, self.bright = None, {}
 
     def paint(self, cv, s, t, shot=None):
         """Draws scene s as it looks t seconds after its start."""
@@ -187,6 +188,33 @@ class Film:
         finally:
             common.now.people = None
 
+    def behind(self, t, shade=True):
+        """How much of what lies behind the caption at second t is about as bright as white letters, 0 to 1."""
+        s = next(s for s in reversed(self.scenes) if s['start'] <= t + 1e-6)
+        surface = skia.Surface(common.W // 5, common.H // 5)
+        cv = surface.getCanvas()
+        cv.clear(color('#000000')); cv.scale(.2, .2)
+        look = lambda: surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].astype(np.int16)
+        self.paint(cv, s, t - s['start'])
+        if shade:
+            self.shade(cv, s)
+        before = look()
+        K.caption(cv, self.words, t, self.end)
+        rows, columns = np.nonzero(np.abs(look() - before).max(2) > 24)
+        if not len(rows):
+            return 0.0
+        area = before[max(0, rows.min() - 4):rows.max() + 5, max(0, columns.min() - 10):columns.max() + 11]  # With a margin of 20 and 50 pixels.
+        return float((area @ (.3, .59, .11) > BRIGHT).mean())
+
+    def shade(self, cv, s):
+        """Darkens the picture behind the captions in a scene that is bright there, for toolkits with `caption_shade`. The same during the whole scene."""
+        if not hasattr(K, 'caption_shade'):
+            return
+        if s['n'] not in self.bright:
+            self.bright[s['n']] = max(self.behind(float(t), False) for t in np.arange(s['start'] + .1, s['end'], .2)) > .04
+        if self.bright[s['n']]:
+            K.caption_shade(cv)
+
     def frame(self, t, captions=True):
         i = next(i for i in reversed(range(len(self.scenes))) if self.scenes[i]['start'] <= t + 1e-6)
         s, since = self.scenes[i], t - self.scenes[i]['start']
@@ -211,6 +239,7 @@ class Film:
             for other in self.scenes[1:]:
                 K.cut(cv, t - other['start'])
         if captions:
+            self.shade(cv, s)
             K.caption(cv, self.words, t, self.end)
         if hasattr(K, 'finish'):
             K.finish(cv)
@@ -251,6 +280,68 @@ LONGEST, STILL, SMALLEST, COVERED, ALIKE = 3.5, .6, 560, .3, .72  # seconds, sec
 STANDS, DIM, DARK, SAME = 45, 100, .2, 2  # pixels a head has to travel, brightness of a dark scene (0 to 255), share of the film that may be dark, scenes in a row with one main person
 
 
+EARLY, LATE, TWICE, MUCH, RESTLESS = .17, .14, 19, 9, 8  # seconds before and after a moment that count as on the beat; percent of the picture that changes from frame to frame: right after a cut, on average, usually
+DEAD, HOLD, STEP, WAIT = .6, .6, 2.5, 1.1  # percent of the picture: less is frozen, more is a step of the action; seconds without either while somebody speaks
+ROOTED, SHAKES = 4, 1  # one scene in so many may have a main person who stays in place, scenes in which the camera may shake
+
+
+BRIGHT, HARD = 140, .15  # brightness (0 to 255) at which white letters get lost, share of the area behind the caption that may be so bright
+
+
+def legible(film):
+    """Where bright things lie behind the captions. For toolkits with white captions, WHITE_CAPTION."""
+    found = []  # Where `caption_shade` is only the last resort, the picture is judged without it.
+    for s in film.scenes:
+        times = np.arange(s['start'] + .1, s['end'] - .01, .1)
+        for a, b in runs([film.behind(float(t), hasattr(K, 'FADES')) > HARD for t in times], .15)[:1]:
+            found.append(f'scene_{s["n"]:02d}: something white or bright is behind the caption from {times[a]:.1f} to {times[b]:.1f}s of the film, so the words are hard to read. Keep the area of the captions dark: move or scale the person or prop so that it stays outside, or leave a dark place there')
+    return found
+
+
+def beats(film):
+    """Where the pictures miss the rhythm of the voice. For toolkits with BEAT."""
+    found = []
+    for s in film.scenes:
+        name, before, moves, soft = f'scene_{s["n"]:02d}', None, [], []
+        times = np.arange(s['start'] + .01, s['end'] - .01, 1 / FPS)
+        common.now.cued.pop(s['start'], None)
+        for t in times:
+            surface = skia.Surface(216, 384)
+            cv = surface.getCanvas(); cv.clear(color('#000000')); cv.scale(.2, .2)
+            film.paint(cv, s, float(t) - s['start'])
+            large = surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:296, :, :3].astype(np.int16)
+            now = large[::2, ::2], large.reshape(74, 4, 54, 4, 3).mean((1, 3))  # The mean of 20 pixels does not see edges that tremble.
+            for row, k, least in ((moves, 0, 24), (soft, 1, 20)):
+                row.append(0 if before is None else float((np.abs(now[k] - before[k]).max(2) > least).mean() * 100))
+            before = now
+        first, moments = s['words'][0]['text'].strip(',.!?'), common.now.cued.get(s['start'])
+        if not moments:
+            found.append(f'{name} never uses beat() or cue(), so nothing in it is timed to the voice. Take moment = beat({first!r}) or a stronger word and let the one big action land exactly there, with hit(t, moment)')
+            continue
+        if len(moves) < 8:
+            continue
+        force = np.convolve(moves, (.5, .5), 'same')
+        at = float(times[int(force.argmax())]) - s['start']
+        if np.mean(moves[1:4]) > max(TWICE, 1.3 * np.mean(moves[1:])):
+            found.append(f'{name}: the picture jumps a second time right after the cut, because poses, faces and places already change in its first tenth of a second. The cut is a beat of its own. Hold the first pose, let the action be seen, and let it land later, at moment = beat({first!r}) or on a later word, with hit(t, moment); the pose changes at moment - .1')
+        elif np.mean(moves[1:]) > MUCH or np.median(moves[1:]) > RESTLESS:
+            found.append(f'{name}: too much moves. Keep the one action that carries the sentence. The camera, the background, the other person and all other props stand still, without shaking, rays, sparks or rings')
+        elif force.max() > max(6, 2.5 * np.median(force)) and not any(-EARLY < at - moment < LATE for moment in moments):
+            found.append(f'{name}: the strongest movement comes {at:.2f}s after the start of the scene, but the moments taken from the voice are {", ".join(f"{m:.2f}" for m in sorted(moments))}. Let it land exactly at one of them, with hit(t, moment) and without adding seconds')
+        for limit, most, what in ((DEAD, HOLD, 'is frozen'), (STEP, WAIT, 'only waits')):
+            gap = [(times[a], times[b]) for a, b in runs([move < limit for move in soft[1:]], most * FPS / 10)]
+            gap = [(a, b, ' '.join(w['text'] for w in s['words'] if w['end'] > a and w['start'] < b)) for a, b in gap]
+            gap = [row for row in gap if min(row[1], s['words'][-1]['end']) - row[0] > most]  # Rest after the last word is right.
+            if gap:
+                a, b, words = gap[0]
+                found.append(f'{name}: the picture {what} from {a:.1f} to {b:.1f}s of the film, while the voice says "{words}". Let the one action begin earlier and go on in steps on the strong words, each with hit(t, beat(word)): one more piece, a step closer, a bend deeper. No second mover and no trembling')
+                break
+    shaking = [name for name in re.split(r'^def ', film.source, flags=re.M) if name.startswith('scene_') and re.search(r'\bshake\(', name)]
+    if len(shaking) > SHAKES:
+        found.append(f'{", ".join(row[:8] for row in shaking)}: the camera shakes. It may do so in one scene of the film at most')
+    return found
+
+
 def plan_rules(film):
     """What is wrong with the way the narration is cut into scenes."""
     found = []
@@ -267,7 +358,7 @@ def plan_rules(film):
 
 def rules(film):
     """What breaks a rule in the finished pictures, as sentences for the one who draws."""
-    found, alone, middles, smallest = [], [], [], getattr(K, 'SMALLEST', SMALLEST)  # A style may draw smaller people.
+    found, rooted, alone, middles, smallest = [], [], [], [], getattr(K, 'SMALLEST', SMALLEST)  # A style may draw smaller people.
     dark, casts = [], []
     for s in film.scenes:
         name, times = f'scene_{s["n"]:02d}', np.arange(s['start'] + .02, s['end'] - .01, .1)
@@ -288,7 +379,7 @@ def rules(film):
             people = [p for _, p in people]
             first = [covered(p, final) for p in people if p.height > .9 * tallest]
             hidden.append(max(first) if 0 < len(first) <= 4 else 0)  # In a crowd people may stand in front of each other.
-        quiet = runs([m < 1 for m in moves], STILL)
+        quiet = runs([m < 1 for m in moves], STILL + .3 * hasattr(K, 'BEAT'))
         for a, b in quiet:
             found.append(f'{name}: almost nothing moves from {times[a]:.1f} to {times[b]:.1f}s of the film. Let something happen there')
         for a, b in runs([h > COVERED for h in hidden], .3):
@@ -301,10 +392,13 @@ def rules(film):
         main = [np.array(path) for path in paths.values() if len(path) > len(times) / 2]
         casts.append((name, [np.median(path[:, 3:], 0) for path in main]))
         if hasattr(K, 'PEOPLE') and main and not quiet and len(times) >= 15 and max(np.ptp(path[:, :3], 0).max() for path in main) < STANDS:
+            rooted.append(name)
             found.append(f'{name}: the main person stays on one spot and only the arms, the face or the things around move. Give the whole body one big action that carries the story: run, jump, fall, climb, get thrown, pushed or squashed')
         if np.median([shot.mean((0, 1)) @ (.3, .59, .11) for shot in shown]) < DIM:
             dark.append((name, s['end'] - s['start']))
         middles.append((name, [outline(shown[int(len(shown) * u)]) for u in (.35, .55, .8)]))
+    if hasattr(K, 'BEAT') and len(rooted) <= len(film.scenes) // ROOTED:  # There the one action of a scene may be that of a prop.
+        found = [row for row in found if 'stays on one spot' not in row]
     if hasattr(K, 'PEOPLE') and len(alone) > max(1, len(film.scenes) // 5):
         found.append(f'No person can be seen most of the time in {", ".join(alone)}. A person must be the main subject of nearly every scene; at most {max(1, len(film.scenes) // 5)} may do without')
     share, most = sum(seconds for _, seconds in dark) / film.end, getattr(K, 'DARK', DARK)
@@ -327,7 +421,7 @@ def rules(film):
         if same:
             found.append(f'{", ".join([first, *same])} show the same picture with other colours or symbols. Change the place, the composition and what the person does, so that no two of them look alike')
         left = [row for row in others if row[0] not in same]
-    return found
+    return found + (legible(film) if hasattr(K, 'WHITE_CAPTION') else []) + (beats(film) if hasattr(K, 'BEAT') else [])
 
 
 def runs(flags, seconds):

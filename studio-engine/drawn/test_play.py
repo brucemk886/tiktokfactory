@@ -76,6 +76,16 @@ j = Guy(RED, [(0, 'stand smile')], bow=True).draw(cv, t, 540, 1400, 900, lean=5)
 l = Lulu().place(700, 1700, 1); l.draw(cv, t, 'joy', hat=lambda cv, t: cv.drawCircle(0, -760, 40, paint(RED if False else TOMATO)), mouth_kind='none', cheeks=.5)
 wall(cv, SKY, '#FFFFFF', .4); ground(cv, 1400, TEAL); beam(cv, 500, 50, 300); shaded(cv, rrect(5, 5, 90, 90, 9), PINK); headline(cv, 'HI', 200, 90, t, -1); bubble(cv, 'HI', 500, 500, 90, (400, 900))
 text(cv, 'HI', 5, 5, 40, NAVY, 'Bangers'); width('HI', 40); burst(cv, 500, 500, 90, CREAM); cv.translate(*shake(t, 0)); cv.drawPath(smooth([(0, 0), (5, 9), (50, 3)], True), paint(NAVY, .5, 9, cap=False))''',
+    'stick-stage': '''cv.translate(9 * hit(t, cue('one')), 0); hit(t, .5, wind=.3); hit(t, beat('one'))
+room(cv, RED, 300, 700, .4); floor(cv); mirror(cv, lambda: boy(cv, t, 300, FLOOR, 800, [(0, 'hips upR smug'), (.3, 'toL pushR cry')], yaw=.5, lean=9, squash=.1, walk=12)); lamp(cv, 300, .5, 200, 40, GOLD)
+j = girl(cv, t, 700, FLOOR, 800, [(0, 'cheer cheer joy')], legs='jump', fill=GREEN); solid(cv, oval(*j['handR'], 30, 30), RED); icon(cv, 'scales', *j['head'], 90, 10, .5, BLUE); bubble(cv, 'Hi', 500, 400, 60, 1, -1)
+window(cv, 90, 300, 300, 400); garland(cv, t); curtain(cv); stars(cv); rain(cv, t); neon(cv, 'LOVE', 400, 120, PINK, .5); cv.drawPath(brain()[0], paint(PINK)); cv.drawPath(star(90), paint(GOLD, 1, 0, 9)); cone(cv, 5, 9, 90, 0, 900, WHITE, .4)''',
+    'stick-dolls': '''cv.translate(9 * hit(t, cue('one')), 0); hit(t, .5, wind=.3); hit(t, beat('one'))
+space(cv, RED, .4, 800); beam(cv, 300); j = doll(cv, t, 540, FLOOR + hop(t), 800, SKY, [(0, 'hips upR angry')], yaw=-1, top='cap', body=lambda cv: cv.drawCircle(0, -200, 60, paint(RED))); lit(cv, heart(*j['handR'], 60), RED, .9, 12)
+panel(cv, 100, 600, 800, 500); rays(cv, 540, 900, 200, 300, [RED, MINT], t); cross(cv, 540, 900, 200, .7); icon(cv, 'mountain', 300, 700, 90, fill=WHITE, flat=True); text(cv, '100', 540, 700, 200, YELLOW, glow=16); width('HI', 90)''',
+    'stick-wine': '''cv.translate(9 * hit(t, cue('one')), 0); hit(t, .5, wind=.3); hit(t, beat('one'))
+cloth(cv, 300, .4, 200); j = man(cv, t, 300, FLOOR, 800, [(0, 'hips upR')], yaw=-1, lean=5, legs='jump'); woman(cv, t, 800, FLOOR, 800, [(0, 'down down'), (.4, 'cheer toL')], walk=12, fill=DIM); disc(cv, 'heart', *j['handR'], 90, .9)
+cloth(cv, None, floor=False); line(cv, star(300), 9); solid(cv, rrect(5, 5, 90, 90, 9)); number(cv, 'TYPE', 3); tick(cv, 500, 700, 72, .5); disc(cv, 'eye', 700, 700, 90, on=False); icon(cv, 'scales', 500, 500, 90, line=True); text(cv, 'NO', 540, 900, 90, WINE)''',
     'sketch-notes': '''p = Page(); p.line(profile(500, 700), -.5, .4); p.fill(heart(500, 700, 90), .1, .3, PINK); p.word('HI', 500, 300, 90, .2, .2, RED, rot=3); p.arrow((5, 5), (300, 300), .3, .1); p.draw(cv, t, lambda cv: person(cv, 300, 900, face='sad'), lambda cv: solid(cv, oval(5, 5, 90, 90)))
 p = Page(); p.draw(cv, t)
 p = Page(); p.line(skia.Path(), 0, 0); p.fill(skia.Path(), 0, 0, RED); p.draw(cv, t)''',
