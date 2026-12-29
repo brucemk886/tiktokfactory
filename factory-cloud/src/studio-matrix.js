@@ -33,7 +33,7 @@ async function stylesOf(db, owner) {
   const closed = new Set(off.map((row) => row.template)), open = new Set(opened.map((row) => row.template));
   const drawn = STUDIO_STYLES.map((style) => ({
     id: style.id, name: style.name, kind: 'drawn', fit: style.fit, built: usable(style), open: usable(style) && !closed.has(style.id), fields: castFields(style.id),
-    casts: [{ id: '', name: '原有角色', theme: '', used: true, own: false, look: cleanLook(style.id, {}) },
+    casts: [{ id: '', name: '原有角色', theme: '', used: true, own: false, look: Object.fromEntries(castFields(style.id).map((field) => [field.key, field.default])) },
       ...casts.filter((row) => row.style === style.id).map((row) => ({ id: row.id, name: row.name, theme: row.theme, used: Boolean(row.used), own: true, look: JSON.parse(row.look_json), preview: row.preview, previewState: row.preview_state, previewNote: row.preview_note }))],
   }));
   const fixed = STUDIO_TEMPLATES.filter((template) => usable(template) && template.ratios.includes('9:16')).map((template) => ({
@@ -44,6 +44,9 @@ async function stylesOf(db, owner) {
 }
 
 const castOf = (styles, account) => styles.find((style) => style.id === account.style)?.casts.find((cast) => cast.id === account.cast_id);
+
+/** Checks what the owner set. The reason of a refusal is shown as it is. */
+function lookFrom(style, look) { try { return cleanLook(style, look); } catch (error) { return check(false, error.message); } }
 
 /** Why an account cannot get films now, or ''. */
 function unfit(styles, account) {
@@ -65,7 +68,7 @@ async function saveCast(db, owner, id, body) {
     const names = (await rows(q(db, 'SELECT name FROM studio_accounts WHERE owner_id=? AND cast_id=? AND deleted_at=0', owner, id))).map((row) => row.name);
     check(!names.length, `${names.join('、')} 正在用这组角色，请先给它换一组`, 409);
   }
-  const look = JSON.stringify(cleanLook(style, body.look ?? JSON.parse(old?.look_json || '{}'))), redraw = !old || look !== old.look_json || body.again === true;
+  const look = JSON.stringify(lookFrom(style, body.look ?? JSON.parse(old?.look_json || '{}'))), redraw = !old || look !== old.look_json || body.again === true;
   if (!old) {
     const fresh = newId('ca');
     await q(db, 'INSERT INTO studio_casts(id,owner_id,style,name,theme,look_json,used,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', fresh, owner, style, name, theme, look, used ? 1 : 0, stamp, stamp).run();
@@ -195,9 +198,8 @@ async function plan(db, owner, from) {
   const own = (await rows(q(db, `${PLAN} AND p.day>=? AND p.day<? ORDER BY p.day,p.slot`, owner, from, until))).filter((row) => accounts.has(row.account_id));
   const uses = own.length ? await usesOf(db, owner, [...new Set(own.map((row) => row.script_id))]) : [];
   return own.map((row) => {
-    const { state, note } = stateOf(row), open = ['planned', 'failed'].includes(state);
-    return { id: row.id, account: row.account_id, day: row.day, slot: row.slot, scriptId: row.script_id, title: row.title, seconds: row.spoken || 0, cover: coverUrl(row.media_id, row.cover), style: row.style, state, note, film: row.film_id || '',
-      ...(open ? judge({ script: row.script_id, spoken: row.spoken, account: accounts.get(row.account_id), day: row.day, uses, except: row.id }) : {}) };
+    const { state, note } = stateOf(row), { stop = '', note: warn = '' } = ['planned', 'failed'].includes(state) ? judge({ script: row.script_id, spoken: row.spoken, account: accounts.get(row.account_id), day: row.day, uses, except: row.id }) : {};
+    return { id: row.id, account: row.account_id, day: row.day, slot: row.slot, scriptId: row.script_id, title: row.title, seconds: row.spoken || 0, cover: coverUrl(row.media_id, row.cover), style: row.style, state, note, stop, warn };
   });
 }
 

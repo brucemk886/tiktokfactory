@@ -78,6 +78,19 @@ test('the drawer hands in films, waits for an AI and stops when a film is cancel
   assert.match(last()[1].error, /不能运行/);
 });
 
+test('previews of characters are drawn without an AI, and a bad one is reported', async () => {
+  const sent = [], preview = { id: 'cast-1', revision: 2, style: 'stick-stage', cast: { id: 'cast-1', name: 'A', look: {} } };
+  const post = async (address, body) => { sent.push([address.split('/').pop(), body]); return address.endsWith('claim') ? { work: null, preview } : { ok: true }; };
+  let picture = async () => 'data:image/webp;base64,AA==';
+  const drawer = createStudioDrawer({ post, draw: () => assert.fail('nothing is drawn'), check: async () => '额度用完', picture: (...args) => picture(...args), log() {} });
+  await drawer.step();
+  assert.deepEqual([sent[0][1].previews, sent[0][1].ready], [true, false]);
+  assert.deepEqual(sent.at(-1), ['preview', { id: 'cast-1', revision: 2, image: 'data:image/webp;base64,AA==' }]);
+  picture = async () => { throw new Error('缺文件'); };
+  await drawer.step();
+  assert.deepEqual(sent.at(-1), ['preview', { id: 'cast-1', revision: 2, error: '缺文件' }]);
+});
+
 test('scenes see no keys, and similar ideas are recognised', () => {
   assert.deepEqual(Object.keys(plainEnv({ PATH: '/bin', WORKER_TOKEN: 'x', OPENAI_API_KEY: 'y' })).sort(), ['OPENBLAS_NUM_THREADS', 'PATH', 'PYTHONDONTWRITEBYTECODE', 'PYTHONUTF8']);
   assert.ok(sameIdea('A giant hammer crushes the man', 'the man is crushed... a giant hammer crushes a man'));

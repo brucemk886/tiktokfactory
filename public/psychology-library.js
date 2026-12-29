@@ -689,7 +689,7 @@
       const box = $('.lb-takers', dlg);
       try {
         const { accounts } = await api(`/matrix/takers?script=${s.id}&day=${$('[name=day]', dlg).value}`);
-        box.innerHTML = accounts.map((a) => `<label class="wf-check"><input type="checkbox" name="taker" value="${esc(a.id)}" ${a.stop ? 'disabled' : ''}><span><b>${esc(a.name)}</b> ${esc(labelOf(a.style) || '')}${a.theme ? ' · ' + esc(a.theme) : ''}<small class="${a.stop || a.note ? 'lb-why' : ''}">${a.stop ? '不能选：' + esc(a.stop) : esc(a.note || `这天已排 ${a.used} 条`)}</small></span></label>`).join('') || '<p>还没有账号，先到“账号矩阵”里添加。</p>';
+        box.innerHTML = accounts.map((a) => `<label class="wf-check"><input type="checkbox" name="taker" value="${esc(a.id)}" ${a.stop ? 'disabled' : ''}><span><b>${esc(a.name)}</b> ${esc(String(labelOf(a.style) || '').replace(/^\d+ · /, ''))}${a.theme ? ' · ' + esc(a.theme) : ''}<small class="${a.stop || a.note ? 'lb-why' : ''}">${a.stop ? '不能选：' + esc(a.stop) : esc(a.note || `这天已排 ${a.used} 条`)}</small></span></label>`).join('') || '<p>还没有账号，先到“账号矩阵”里添加。</p>';
       } catch (error) { box.textContent = error.message; }
     };
     $('[name=day]', dlg).onchange = fill;

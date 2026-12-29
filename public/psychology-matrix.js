@@ -174,12 +174,12 @@
 
   /** One control per field that the style says can be set, see studio-engine/styles/<style>/cast.json. */
   function control(f, value) {
-    const name = `name="${esc(f.key)}"`, now = value ?? f.default;
+    const name = `name="${esc(f.key)}"`, now = value ?? f.default, hint = f.hint ? `<small>${esc(f.hint)}</small>` : '';
     if (f.type === 'select') return `<label>${esc(f.name)}<select ${name}>${options(f.options, now)}</select></label>`;
-    if (f.type === 'color') return `<label>${esc(f.name)}<input type="color" ${name} value="${esc(now)}"></label>`;
-    if (f.type === 'colors') return `<label class="is-wide">${esc(f.name)}<span class="mx-colors">${now.map((c) => `<input type="color" ${name} value="${esc(c)}">`).join('')}</span></label>`;
+    if (f.type === 'color') return `<label>${esc(f.name)}<input type="color" ${name} value="${esc(now)}">${hint}</label>`;
+    if (f.type === 'colors') return `<label class="is-wide">${esc(f.name)}<span class="mx-colors" data-min="${f.min}" data-max="${f.max}">${now.map((c) => `<input type="color" ${name} value="${esc(c)}">`).join('')}<button type="button" data-less aria-label="少一个颜色">－</button><button type="button" data-more aria-label="多一个颜色">＋</button></span></label>`;
     if (f.type === 'switch') return `<label class="wf-check"><input type="checkbox" ${name} ${now ? 'checked' : ''}>${esc(f.name)}</label>`;
-    return `<label class="is-wide">${esc(f.name)}<textarea ${name} rows="2" maxlength="${f.max || 200}">${esc(now)}</textarea></label>`;
+    return `<label class="is-wide">${esc(f.name)}<textarea ${name} rows="2" maxlength="${f.max || 200}">${esc(now)}</textarea>${hint}</label>`;
   }
   const valueOf = (f, dlg) => { const els = all(`.mx-fields [name="${f.key}"]`, dlg); return f.type === 'switch' ? els[0].checked : f.type === 'colors' ? els.map((el) => el.value.toUpperCase()) : f.type === 'color' ? els[0].value.toUpperCase() : els[0].value; };
 
@@ -191,6 +191,11 @@
       ${c ? `<div><button type="button" data-used>${c.used ? '停用这组角色' : '重新启用'}</button></div>` : ''}</div></div>`, '保存', async (d) => {
       await api('/matrix/casts' + (c ? '/' + c.id : ''), { style: s.id, name: $('[data-name]', d).value, theme: $('[data-theme]', d).value, look: Object.fromEntries(s.fields.map((f) => [f.key, valueOf(f, d)])) });
       return '角色组已保存，账号里马上能选。';
+    });
+    dlg.addEventListener('click', (e) => {
+      const box = e.target.closest('.mx-colors'), colors = box && all('input', box);
+      if (e.target.closest('[data-more]')) { e.preventDefault(); if (colors.length < Number(box.dataset.max)) colors.at(-1).after(colors.at(-1).cloneNode()); }
+      if (e.target.closest('[data-less]')) { e.preventDefault(); if (colors.length > Number(box.dataset.min)) colors.at(-1).remove(); }
     });
     if (c) $('[data-used]', dlg).onclick = () => dlg.run(async () => { await api('/matrix/casts/' + c.id, { used: !c.used }); return c.used ? '已停用，账号不能再选它。' : '已启用。'; });
   }
@@ -224,7 +229,6 @@
     clearTimeout(timer);
     try {
       data = await api(`/matrix?from=${dayOf(0)}`);
-      data.plan.forEach((p) => { p.warn = p.state === 'planned' ? p.note : ''; });
       draw();
     } catch (error) { say(error.message, true); }
     timer = setTimeout(() => ($('dialog[open]') ? (timer = setTimeout(load, 20000)) : load()), 20000);

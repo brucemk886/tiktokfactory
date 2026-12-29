@@ -307,8 +307,9 @@ ${RICH} Reply with one \`\`\`python block that holds complete functions, no impo
 }
 
 /** `post(path, body)` talks to the cloud and throws errors with a statusCode. `draw(work, beat)` returns
- * { board, writer }; its errors have `later` when no AI can work now. `check` says why nothing can be drawn, or ''. */
-export function createStudioDrawer({ post, draw, check, log = console.log }) {
+ * { board, writer }; its errors have `later` when no AI can work now. `check` says why nothing can be drawn, or ''.
+ * `picture(preview)` returns a data URL that shows a set of characters; it needs no AI. */
+export function createStudioDrawer({ post, draw, check, picture = null, log = console.log }) {
   let fresh = true;
   const call = (action, body) => post(`/api/worker/studio-drawer/${action}`, body);
 
@@ -326,8 +327,15 @@ export function createStudioDrawer({ post, draw, check, log = console.log }) {
   /** One round. Returns whether there was work. */
   async function step() {
     const note = await check().catch((error) => error.message);
-    const { work } = await call('claim', { fresh, ready: !note, note });
+    const { work, preview } = await call('claim', { fresh, ready: !note, note, ...(picture ? { previews: true } : {}) });
     fresh = false;
+    if (preview) {
+      const { id, revision } = preview;
+      let done;
+      try { done = { image: await picture(preview) }; } catch (error) { log(`角色“${preview.cast.name}”的预览没有画成：${error.message}`); done = { error: String(error.message).slice(0, 200) }; }
+      await call('preview', { id, revision, ...done });
+      return true;
+    }
     if (!work) return false;
     let message = '准备', lost = false;
     const report = async () => { const { ok } = await call('beat', { id: work.id, message }).catch((error) => { if (error.statusCode === 401) throw error; return { ok: true }; }); lost = !ok; };
@@ -371,7 +379,17 @@ export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ff
     return { board, writer: crew.name(who) };
   };
   const check = async () => (fs.existsSync(path.join(engine, 'drawn', 'play.py')) ? crew.check() : '画图程序还没装好');
-  const drawer = createStudioDrawer({ post, draw, check });
+  const picture = async ({ id, style, cast }) => {
+    const dir = path.join(folder, `preview-${id}`);
+    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
+    try {
+      writeCast(dir, style, cast);
+      const run = await player({ python: config.studioPython, root, style, dir })('preview');
+      if (run.code !== 0) throw new Error(run.text || '画图程序没有说明原因');
+      return `data:image/webp;base64,${fs.readFileSync(path.join(dir, 'preview.webp')).toString('base64')}`;
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  const drawer = createStudioDrawer({ post, draw, check, picture });
   while (true) {
     let busy = false;
     try { clean(folder); busy = await drawer.step(); } catch (error) { console.error('现画画面：', error.message || error); }
