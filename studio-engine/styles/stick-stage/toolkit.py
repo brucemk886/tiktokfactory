@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import skia
 
 import common
-from common import H, W, at, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
+from common import H, W, at, beat, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
 from draw import color, font, paint, text
 from shapes import current, lerp2, oval, poly, rrect, shake, smooth  # noqa: F401
 from stick import BODIES, FACES, ICONS, LOOSE, brain, cone, face, halo, heart, hop, joints, linear, pose, shapes_of, stance, star
@@ -241,5 +241,5 @@ WHITE_CAPTION = True  # play.py measures whether the captions can be read on wha
 FADES = True  # A close-up fades to black above the captions; that is part of the style.
 BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # The stage is dark in every scene; the light on it is what is bright.
-__all__ = ('W H FLOOR BLACK WHITE RED PINK ORANGE GOLD GREEN BLUE PURPLE WOOD STEEL lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip room floor mirror lamp window garland curtain stars rain neon bubble '
+__all__ = ('W H FLOOR BLACK WHITE RED PINK ORANGE GOLD GREEN BLUE PURPLE WOOD STEEL lerp lerp2 mix seg pop bump hit grow ease shake hop cue beat at camera clip room floor mirror lamp window garland curtain stars rain neon bubble '
            'solid icon halo cone linear boy girl brain heart star color paint poly smooth rrect oval font text').split()

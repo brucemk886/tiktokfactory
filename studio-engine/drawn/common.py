@@ -34,7 +34,7 @@ def bump(t, start, d=0.3):
     return math.sin(math.pi * grow(t, start, d))
 
 
-now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1, cued=set())
+now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1, cued={})
 
 
 def person(cv, x, y, r, height):
@@ -57,19 +57,36 @@ def cue(word, nth=1):
     hits = [w['start'] - now.start for w in now.words if plain(w['text']) == plain(word)]
     if len(hits) < nth:
         raise ValueError(f'cue({word!r}, {nth}): this scene only says: ' + ' '.join(w['text'] for w in now.words))
-    now.cued.add(now.start)
+    now.cued.setdefault(now.start, set()).add(hits[nth - 1])
     return hits[nth - 1]
 
 
-def hit(t, moment, wind=.16):
-    """For the one big action of a scene: 0, a short wind-up to the other side, full force exactly at `moment`, a little too far, then 1 and rest."""
-    u = t - moment
+SETTLE = .28  # A cut is a beat of its own. What lands sooner after it looks like a second cut.
+
+
+def beat(word, nth=1):
+    """Seconds after the start of this scene at which the big action of `word` lands: at its start; for letters that are spoken one
+    by one, such as TV, at the last letter; and never so soon after the cut that nobody can follow it."""
+    start = cue(word, nth)
+    w = [w for w in now.words if plain(w['text']) == plain(word)][nth - 1]
+    letters = ''.join(c for c in w['text'] if c.isalnum())
+    if 2 <= len(letters) <= 4 and letters.isalpha() and letters.isupper():
+        start += (w['end'] - w['start']) * (.7 if len(letters) == 2 else 1 - 1 / len(letters))
+    moment = max(start, min(SETTLE, (now.end - now.start) * .6))
+    now.cued[now.start].add(moment)
+    return moment
+
+
+def hit(t, moment, wind=.3):
+    """For the one big action of a scene: 0, a wind-up to the other side, then a strike that can be followed with the eye and lands
+    at full force exactly at `moment`, a little too far, then 1 and rest. It begins `wind` seconds before, at least .2."""
+    u, wind = t - moment, max(.2, wind)
     if u < -wind:
         return 0.0
-    if u < -.07:
-        return -.14 * ease((u + wind) / max(.01, wind - .07))
+    if u < -.14:
+        return -.14 * ease((u + wind) / (wind - .14))
     if u < 0:
-        return lerp(-.14, 1, (u + .07) / .07)
+        return lerp(-.14, 1, (1 + u / .14) ** 1.6)
     return 1 + .13 * math.exp(-9 * u) * math.sin(u * 22)
 
 
@@ -105,4 +122,4 @@ def clip(cv, path):
         cv.restore()
 
 
-__all__ = 'W H lerp mix seg pop bump hit grow ease cue at camera clip'.split()
+__all__ = 'W H lerp mix seg pop bump hit grow ease cue beat at camera clip'.split()

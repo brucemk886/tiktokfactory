@@ -5,21 +5,25 @@ How this differs from other films:
 - **The picture is dark at its edges and bright in the middle.** This replaces the rule about bright backgrounds. Every scene has one large glow (`room`), mostly warm: orange, red, gold; blue or grey only where the text is cold or sad. Neighbouring scenes have glows of clearly different colours. Never plain black: something lit fills at least half of the picture.
 - **The people are white and always the same two**: he has round glasses and a swoosh of hair, she has a knot of hair with a red ribbon and a dress. So the rule about changing the main person means here: change who acts, the place and the light. Extra people are the same two again; `fill` makes somebody grey who is left out or a shadow.
 - **Every scene is a place on this stage**, made of two to four props: a night window, a curtain with a neon sign, a street in the rain, a hill under stars, a couch in front of a screen, a door, a scale. Not a person on an empty floor.
-- **Everything hits on the beat of the voice.** This is what makes a film feel right or wrong, and a program measures it in every scene:
-  - The big action of a scene lands exactly at the start of its strongest word: `moment = cue('word')`, then `k = hit(t, moment)` for the body, the prop, the camera. `hit` winds up, strikes at `moment` and rests. Never time a big action with a fixed number of seconds such as `t / 0.4`.
-  - A scene begins 0.08 seconds before its first word. In a scene of one word there is no time for a run-up: **the first frame already shows the end of the wind-up** (arms drawn back, in the air just above the plank, the bar at the chest), the impact comes with the word, and the rest of the scene is the reaction to it: a wobble, a hop, a changed face. An action that takes 0.4 seconds to arrive is over the word and feels late.
-  - The change of the pose and the face belongs to the same moment: `[(0, 'back back strain'), (moment - .05, 'press press joy')]`. Things that appear, flashes, bubbles and shakes start at `moment` as well, not later.
-  - In a longer scene give each strong word its own hit, on two or three words, not on every one, and keep nearly still between them. **One movement at a time**: if the people, the camera, the background and the props all move all the time, no hit can be felt.
-- **Every scene is a small event, also the last ones.** Somebody wants something, something happens to them, they end up somewhere else. A sum such as "all seven of these in one person" needs an event as well: she catches seven things that are thrown at her until she topples, he swallows them and swells, two people fight over the box. A person who poses in the spotlight with a ring, an arc or columns of icons around is a wasted scene; do it at most once in a film, for less than 1.5 seconds.
+- **One action per scene.** This is what makes a film feel calm, clear and on the beat, and it replaces the rules above that something large moves in every half second and something new happens every second:
+  - Decide on the one movement that carries the sentence, of one person or of one prop. Everything else stands still: the camera, the background, the light, the other props. A second person watches and changes the face once, or both do the same action together.
+  - No decoration that moves: no `shake` (in one scene of the film at most), no camera push during an action, no flashes, rings, sparks, confetti, rain, turning wheels, no bounce of things that have arrived, no background that changes its colour. If you ask yourself whether something should move as well, it should not.
+  - Things that come one after the other, such as items of a list, come one at a time; the next one starts when the last one has landed.
+  - After the action comes rest: the last pose is held, with a little sway at most. In up to a quarter of the scenes the main person may stay in place while a prop acts.
+- **The action lands on the voice**, and a program measures it in every scene:
+  - `moment = beat('word')` for the strongest word, then `k = hit(t, moment)` for the body or the prop: a wind-up, a strike of 0.14 seconds that the eye can follow, full force exactly at `moment`, rest. Never add seconds to it, never time an action with a number such as `t / 0.4`.
+  - **The cut is a beat of its own.** A scene begins with the word, so the first picture shows the starting pose, complete and clear, and holds it for a moment. If the pose or the face changes at once, it looks like two cuts. The action follows and lands later; `beat` sees to that. In a scene of one short word there is the cut, then the action, then the result.
+  - The pose and the face change once, with the action: `[(0, 'back back strain'), (moment - .1, 'press press joy')]`. What appears because of the action, such as a bubble, starts at `moment`.
+  - A scene longer than 2 seconds may have a second action on a second strong word, when the first one is at rest.
+- **Every scene is a small event, also the last ones.** Somebody wants something, something happens to them, they end up somewhere else. A sum such as "all seven of these in one person" needs an event as well: somebody carries them, loses them, swallows them, breaks under them. A person who poses in the spotlight with a ring, an arc or columns of icons around is a wasted scene; do it at most once in a film, for less than 1.5 seconds.
 - **In at least half of the scenes both people appear and one does something to the other**: pushes, pulls, robs, saves, laughs at, leaves.
 - **Do not build every scene in the same way.** `lamp` in the middle of the picture in at most a third of the scenes. Otherwise the light comes through a window, a door, from a fire, a screen, the moon, or `lamp` stands far to one side. Change the distance too: at least two close-ups in which a face fills the picture (size 1500 to 2200, feet far below the picture, without `mirror`), and one or two wide pictures with a hill, a street or a stair.
 - **A neon sign in two scenes at most**, and never with the word that the caption shows at that moment.
 - **The props carry the colour**: strong, flat, with the black outline of the people (`solid`). At most three colours besides white in a scene.
-- The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel. Fold or stretch the whole body, do not only move the arms.
+- The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel: one of these in a scene, with the whole body, and then the pose is held.
 - The captions are white capital letters at y 1580, one word at a time. Keep y 1500 to 1660 free of props, and of white in general: white letters on a white body cannot be read, and a program measures it. In a close-up the light ends above the captions: the factory lets the picture fade to black from y 1400 down, so the face, the hands and what they hold belong above that line.
 - **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
-- Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.
 
 # The toolkit
 
@@ -34,9 +38,10 @@ cue('word', nth=1)     seconds after the start of the scene at which this word i
 lerp(a, b, u)  lerp2((x, y), (x, y), u)  mix('#hex', '#hex', u)  ease(u)
 seg(t, a, b)           0 before a, eased to 1 at b          grow(t, start, duration)   the same without easing
 pop(t, start, d=.26)   0 -> a bit over 1 -> 1, as a scale   bump(t, start, d=.3)       0 -> 1 -> 0
-hit(t, moment, wind=.16)              for the big action: 0, a wind-up to -0.14, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
+beat('word', nth=1)    seconds after the start of the scene at which the big action of this word lands; use it for actions and `cue` for things that only appear
+hit(t, moment, wind=.3)               for the one big action: 0, a wind-up to -0.14, a strike, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
 hop(t, phase=0, height=26, speed=8)   an offset for y: bounces on the spot
-shake(t, start, d=.35, amount=16)     (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
+shake(t, start, d=.35, amount=16)     once in a film at most: (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
 
 with at(cv, x, y, angle, sx, sy):          draw around a new origin, rotated and scaled
 with camera(cv, zoom, x, y, angle):        zoom and pan: looks at the point (x, y)
@@ -80,22 +85,19 @@ keys: [(0, 'hips upR smug'), (cue('falls') - .1, 'cheer cheer shock')]      (x, 
 
 ## An example of the expected quality
 
-For another video, the sentence "He says he is fine, then he disappears." The picture: He stands in the light and waves everything away; then the floor opens under him and she is alone in a room that turns cold.
+For another video, the sentence "He says he is fine, then he disappears." The picture: He stands in the light and waves everything away; then the floor opens under him and she is alone. Only he moves; at the end his glasses come down.
 
 ```python
 def scene_01(cv, t, d):
-    fine, then, gone = cue('fine'), cue('then'), cue('disappears')
-    cold = seg(t, gone, gone + .5)
+    fine, then, gone = cue('fine'), cue('then'), beat('disappears')
     fall = grow(t, gone - .1, .34)
-    dx, dy = shake(t, gone + .05, .35, 14)
-    cv.translate(dx, dy)
-    room(cv, mix('#B0562A', '#2C4486', cold), lerp(720, 330, cold), 760, .62, mix('#2A1712', '#121A30', cold))
+    room(cv, '#B0562A', 720, 760, .62, '#2A1712')
     window(cv, 90, 300, 300, 400)
     solid(cv, rrect(800, 560, 230, FLOOR - 560, 10), '#7A4326')                       # the door that he does not use
     solid(cv, rrect(836, 610, 158, 270, 8), '#5E3119', 8); solid(cv, rrect(836, 930, 158, 320, 8), '#5E3119', 8)
     cv.drawCircle(830, 960, 15, paint(GOLD))
-    floor(cv, mix('#33200F', '#141A2E', cold), mix('#C27A3E', '#4B5C9A', cold))
-    lamp(cv, lerp(690, 330, cold), .5, 330, 0, mix('#FFD79A', '#A9C4FF', cold))
+    floor(cv, '#33200F', '#C27A3E')
+    lamp(cv, 690, .5, 330, 0, '#FFD79A')
     opens = pop(t, gone - .16, .16)
     if opens > .05:                                                                   # the hole in the floor
         cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint('#000000')); cv.drawPath(oval(690, FLOOR + 30, 215 * opens, 50 * opens), paint(ORANGE, 1, 9))
@@ -104,19 +106,15 @@ def scene_01(cv, t, d):
                 solid(cv, rrect(min(0, q * 150), -12, 150, 24, 5), WOOD)
 
     def people():
-        lean = 5 * math.sin(t * 5) if t < then else -6 * seg(t, then, gone)
-        girl(cv, t, lerp(210, 300, seg(t, gone + .15, gone + .45)), FLOOR, 760, [(0, 'shrug hold sad'), (fine, 'hips toR calm'), (gone, 'cheer cheer shock'), (gone + .5, 'head head cry')], yaw=.8, lean=lerp(3, 13, seg(t, gone + .1, gone + .4)), squash=.06 * bump(t, gone + .05, .3))
+        lean = -6 * seg(t, then, gone)
+        girl(cv, t, 230, FLOOR, 760, [(0, 'hips toR calm'), (gone + .1, 'head head shock')], yaw=.8, lean=3)      # she only watches
         if not fall:
-            boy(cv, t, 690, FLOOR - 40 * bump(t, fine, .3), 830, [(0, 'hips upL joy'), (fine, 'shrug shrug smug'), (then, 'down upR smug')], yaw=-.5, lean=lean)
+            boy(cv, t, 690, FLOOR, 830, [(0, 'hips upL joy'), (fine, 'shrug shrug smug'), (then, 'down upR smug')], yaw=-.5, lean=lean)
     mirror(cv, people)
     if fall and fall < 1:
         hole = skia.Path(); hole.addRect(skia.Rect.MakeLTRB(350, -200, 1030, FLOOR + 34)); hole.addOval(skia.Rect.MakeLTRB(475, FLOOR - 20, 905, FLOOR + 80))
         with clip(cv, hole):                                                          # he falls through it
             boy(cv, t, 690, FLOOR + 1150 * fall * fall, 830 * (1 + .08 * fall), [(0, 'press press shock')], legs='jump', lean=8 * fall, squash=-.1 * fall)
-    for n in range(7):                                                                # dust from the hole
-        u = grow(t, gone + .28, .6)
-        if 0 < u < 1:
-            cv.drawCircle(690 + (n - 3) * (60 + 60 * u), FLOOR - (60 + 50 * (n % 3)) * u, 34 + 44 * u, paint('#C9A98A', .6 * (1 - u)))
     if fall > .4:                                                                     # his glasses come down last, beside the hole
         u = grow(t, gone + .3, .4)
         with at(cv, lerp(720, 975, u), lerp(480, FLOOR + 34, u * u) - 50 * bump(t, gone + .7, .25), 360 * grow(t, gone + .3, .4)):

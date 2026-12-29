@@ -8,15 +8,19 @@ How this differs from other films:
 - **They have no legs, so the whole body plays**: it leans, hops, slides, tips over like a tumbler, is stretched, squashed, thrown, stacked, swallowed. They can fill up, turn grey, crack or wear stripes with `body`.
 - Props are flat bright shapes without outlines (`lit`), screens and boards are dark with a shining edge (`panel`). Few colours in a scene: the glow, the two people, one more.
 - **The captions stand on top, between y 200 and 540**, in large letters. Nothing important and nothing bright may be above y 560, also not in a close-up or when somebody jumps, because light letters on a white doll cannot be read (a program measures it), and never draw words there yourself. In return the picture reaches down to y 1480.
-- **Everything hits on the beat of the voice.** This is what makes a film feel right or wrong, and a program measures it in every scene:
-  - The big action of a scene lands exactly at the start of its strongest word: `moment = cue('word')`, then `k = hit(t, moment)` for the body, the prop, the camera. `hit` winds up, strikes at `moment` and rests. Never time a big action with a fixed number of seconds such as `t / 0.4`.
-  - A scene begins 0.08 seconds before its first word. In a scene of one word there is no time for a run-up: **the first frame already shows the end of the wind-up** (arms drawn back, in the air just above the plank, the bar at the chest), the impact comes with the word, and the rest of the scene is the reaction to it: a wobble, a hop, a changed face. An action that takes 0.4 seconds to arrive is over the word and feels late.
-  - The change of the pose and the face belongs to the same moment: `[(0, 'back back strain'), (moment - .05, 'press press joy')]`. Things that appear, flashes, bubbles and shakes start at `moment` as well, not later.
-  - In a longer scene give each strong word its own hit, on two or three words, not on every one, and keep nearly still between them. **One movement at a time**: if the people, the camera, the background and the props all move all the time, no hit can be felt.
+- **One action per scene.** This is what makes a film feel calm, clear and on the beat, and it replaces the rules above that something large moves in every half second and something new happens every second:
+  - Decide on the one movement that carries the sentence, of one person or of one prop. Everything else stands still: the camera, the background, the light, the other props. A second person watches and changes the face once, or both do the same action together.
+  - No decoration that moves: no `shake` (in one scene of the film at most), no camera push during an action, no flashes, rings, sparks, confetti, rain, turning wheels, no bounce of things that have arrived, no background that changes its colour. If you ask yourself whether something should move as well, it should not.
+  - Things that come one after the other, such as items of a list, come one at a time; the next one starts when the last one has landed.
+  - After the action comes rest: the last pose is held, with a little sway at most. In up to a quarter of the scenes the main person may stay in place while a prop acts.
+- **The action lands on the voice**, and a program measures it in every scene:
+  - `moment = beat('word')` for the strongest word, then `k = hit(t, moment)` for the body or the prop: a wind-up, a strike of 0.14 seconds that the eye can follow, full force exactly at `moment`, rest. Never add seconds to it, never time an action with a number such as `t / 0.4`.
+  - **The cut is a beat of its own.** A scene begins with the word, so the first picture shows the starting pose, complete and clear, and holds it for a moment. If the pose or the face changes at once, it looks like two cuts. The action follows and lands later; `beat` sees to that. In a scene of one short word there is the cut, then the action, then the result.
+  - The pose and the face change once, with the action: `[(0, 'back back strain'), (moment - .1, 'press press joy')]`. What appears because of the action, such as a bubble, starts at `moment`.
+  - A scene longer than 2 seconds may have a second action on a second strong word, when the first one is at rest.
 - **Every scene is a small event, also the last ones.** One does something to the other: gives, takes, squeezes, drops, carries, turns away. A doll that cheers in the middle with icons around it is a wasted scene; do it at most once in a film, for less than 1.5 seconds. Change the distance too: close-ups in which one head fills the picture, crowds, somebody high up or far below.
 - **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
-- Give long scenes a slow push: everything inside `with camera(cv, 1 + .05 * t / d):`.
 
 # The toolkit
 
@@ -31,9 +35,10 @@ cue('word', nth=1)     seconds after the start of the scene at which this word i
 lerp(a, b, u)  lerp2((x, y), (x, y), u)  mix('#hex', '#hex', u)  ease(u)
 seg(t, a, b)           0 before a, eased to 1 at b          grow(t, start, duration)   the same without easing
 pop(t, start, d=.26)   0 -> a bit over 1 -> 1, as a scale   bump(t, start, d=.3)       0 -> 1 -> 0
-hit(t, moment, wind=.16)              for the big action: 0, a wind-up to -0.14, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
+beat('word', nth=1)    seconds after the start of the scene at which the big action of this word lands; use it for actions and `cue` for things that only appear
+hit(t, moment, wind=.3)               for the one big action: 0, a wind-up to -0.14, a strike, 1 exactly at `moment`, a little too far, then rest at 1. For example x = lerp(300, 620, hit(t, moment))
 hop(t, phase=0, height=26, speed=8)   an offset for y: bounces on the spot
-shake(t, start, d=.35, amount=16)     (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
+shake(t, start, d=.35, amount=16)     once in a film at most: (x, y) of a hit that fades: dx, dy = shake(…); cv.translate(dx, dy)
 
 with at(cv, x, y, angle, sx, sy):          draw around a new origin, rotated and scaled
 with camera(cv, zoom, x, y, angle):        zoom and pan: looks at the point (x, y)
@@ -80,36 +85,29 @@ For another video, the sentence "You give and give, until nothing is left." The 
 ```python
 def scene_01(cv, t, d):
     throws = [cue('give'), cue('and'), cue('give', 2), cue('until'), cue('nothing') - .1]
-    left = cue('left')
+    left = beat('left')
     level = 1 - sum(seg(t, a, a + .3) for a in throws) / len(throws)
     space(cv, mix('#3A3F70', '#C2367A', level), .6)
     halo(cv, 800, 1000, 620, SKY, .25 + .35 * (1 - level))
     size = lerp(520, 800, level)
-    tip = 82 * hit(t, left + .04) - 7 * bump(t, left - .2, .2)            # the empty one slips and falls over
+    tip = 82 * hit(t, left)             # the empty one slips and falls over
     throw = sum(bump(t, a, .3) for a in throws)
 
     def light(cv):                                                                    # what is still inside
         cv.drawRect(skia.Rect.MakeLTRB(-170, -390, 170, 10), paint('#3A4060'))
-        wave = [(x, -390 * level + 10 * math.sin(t * 7 + x * .03)) for x in range(-170, 171, 34)]
+        wave = [(x, -390 * level) for x in range(-170, 171, 34)]
         cv.drawPath(poly([(-170, 20), *wave, (170, 20)]), paint(ROSE))
         cv.drawPath(smooth(wave), paint('#FFD3DE', 1, 12))
     keys = [(0, 'carry carry joy')]
     for a in throws:
         keys += [(a - .02, 'upR upR joy' if level > .5 else 'toR toR strain'), (a + .2, 'carry carry calm' if level > .5 else 'low low sad')]
-    with at(cv, lerp(280 - 30 * throw, 610, hit(t, left + .04)), FLOOR, -tip):
+    with at(cv, lerp(280 - 30 * throw, 610, hit(t, left)), FLOOR, -tip):
         doll(cv, t, 0, 0, size, mix(GREY, WHITE, level), keys + [(left - .12, 'press press shock')], .8 if t < left else 0, 10 * throw, .05 * throw, 'tuft', light)
     full = 1 - level
-    other = doll(cv, t, 800, FLOOR + hop(t, 0, 24 * (1 - tip / 90)), lerp(620, 860, full), SKY, [(0, 'cheer cheer joy'), (cue('until'), 'hips hips smug'), (left + .15, 'chest down shock')], -.8, -4 * throw, -.04 * throw, 'cap')
+    other = doll(cv, t, 800, FLOOR, lerp(620, 860, full), SKY, [(0, 'cheer cheer joy'), (cue('until'), 'hips hips smug'), (left + .15, 'chest down shock')], -.8, 0, 0, 'cap')
     for n, a in enumerate(throws):                                                    # the hearts fly over
         u = grow(t, a + .05, .34)
         if 0 < u < 1:
             x, y = lerp(500, 670, u), lerp(1010, 1180, u) - 250 * math.sin(math.pi * u)
-            icon(cv, 'heart', x, y, 84 * (.8 + .4 * math.sin(math.pi * u)), 30 * math.sin(6 * u + n), fill=ROSE)
-        spark = grow(t, a + .38, .25)
-        if 0 < spark < 1:
-            rays(cv, 790, 1230, 110 + 90 * spark, 160 + 100 * spark, ROSE, n, 10)
-    if t > left + .18:                                                                # the thud, then the last drop
-        u = grow(t, left + .18, .4)
-        for q in (-1, 1):
-            lit(cv, oval(200 + q * 230 * u, FLOOR - 20 - 50 * u, 40 * (1 - u) + 1, 26 * (1 - u) + 1), GREY, 1 - u)
+            icon(cv, 'heart', x, y, 84 * (.8 + .4 * math.sin(math.pi * u)), 0, fill=ROSE)
 ```

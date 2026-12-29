@@ -46,7 +46,7 @@ def face(cv, name, x, y, t, ink, cheeks=False):
     """Eyes, brows and mouth around (x, y), for a head with a radius of about 110."""
     if name not in FACES:
         raise ValueError(f'face {name!r} does not exist. Use one of {FACES}')
-    pen, blink = lambda w: paint(ink, 1, w), (t * .37) % 1 < .035
+    pen, blink = lambda w: paint(ink, 1, w), (t * .37 + .5) % 1 < .035  # Never in the first second after a cut, where it looks like a flicker.
     for q in (-1, 1):
         ex = x + q * 42
         if name in ('joy', 'sleep'):

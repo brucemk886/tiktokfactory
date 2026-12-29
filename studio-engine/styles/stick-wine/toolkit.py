@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import skia
 
 import common
-from common import H, W, at, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
+from common import H, W, at, beat, bump, camera, clip, cue, ease, grow, hit, lerp, mix, pop, seg  # noqa: F401
 from draw import color, paint
 from shapes import current, lerp2, letters, oval, poly, rrect, shake, smooth  # noqa: F401
 from stick import BODIES, ICONS, LOOSE, brain, cone, halo, heart, hop, joints, linear, pose, shapes_of, stance, star
@@ -184,5 +184,5 @@ PEOPLE = True
 WHITE_CAPTION = True  # play.py measures whether the captions can be read on what is behind them.
 BEAT = True  # play.py measures whether the big action of every scene lands on its word.
 DARK = 1  # Every scene is wine red; people and lines shine on it.
-__all__ = ('W H FLOOR WINE DEEP WHITE DIM RED lerp lerp2 mix seg pop bump hit grow ease shake hop cue at camera clip cloth line solid number tick icon disc halo cone linear man woman '
+__all__ = ('W H FLOOR WINE DEEP WHITE DIM RED lerp lerp2 mix seg pop bump hit grow ease shake hop cue beat at camera clip cloth line solid number tick icon disc halo cone linear man woman '
            'brain heart star color paint poly smooth rrect oval text width').split()
