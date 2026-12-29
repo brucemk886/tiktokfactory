@@ -6,8 +6,10 @@
     play.py flicker <job>                measures the finished frames
     play.py poses  <job>                 poses.jpg: every pose, face and icon of the style
     play.py plan   <job>                 checks that plan.json follows the narration and the rules for scenes
+    play.py preview <job>                preview.webp: the people, colours and captions of cast.json, for styles with `portrait`
     play.py rules  <job>                 a JSON list of everything in the drawn film that breaks a rule, empty when it is fine
 
+cast.json in the job folder, {"look": {…}}, chooses other people, colours and captions than the usual ones of the style, see styles/cast.js.
 --style <folder> chooses the style: a folder with toolkit.py. Without it, styles/chubby-crew next to this folder is used.
 
 What a scene can do is limited four times: only an allowed subset of Python and only listed attribute names are accepted
@@ -40,6 +42,8 @@ if (HERE.parent / 'core' / 'fast_skia.py').is_file():  # Many times faster on Wi
 import skia  # noqa: E402
 
 import common  # noqa: E402
+if len(sys.argv) > 2 and (Path(sys.argv[2]) / 'cast.json').is_file():  # Another cast than the usual one, see styles/cast.js.
+    common.look.update(json.loads((Path(sys.argv[2]) / 'cast.json').read_text('utf-8'))['look'])
 import toolkit as K  # noqa: E402
 from draw import color, font, text  # noqa: E402
 
@@ -513,10 +517,27 @@ def poses(job):
     grid(cells, 14, job / 'poses.jpg', 150, 266, 26)
 
 
+def preview(job):
+    surface = skia.Surface(common.W, common.H)
+    cv = surface.getCanvas()
+    words = [dict(text=word, start=i * .4, end=i * .4 + .38) for i, word in enumerate('THIS IS YOUR CAST'.split())]
+    K.portrait(cv)
+    K.caption(cv, words, .95, 1.6)
+    small = surface.makeImageSnapshot().resize(540, 960, skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear))
+    for quality in range(86, 20, -8):
+        data = bytes(small.encodeToData(skia.kWEBP, quality))
+        if len(data) < 60_000:
+            break
+    (job / 'preview.webp').write_bytes(data)
+    print('ok')
+
+
 def main():
     command, job = sys.argv[1], Path(sys.argv[2]).resolve()
     if command == 'poses':
         return poses(job)
+    if command == 'preview':
+        return preview(job)
     if command == 'flicker':
         return flicker(job)
     try:

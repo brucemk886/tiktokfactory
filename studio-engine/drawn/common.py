@@ -34,6 +34,7 @@ def bump(t, start, d=0.3):
     return math.sin(math.pi * grow(t, start, d))
 
 
+look = {}  # {field of the style's cast.json: value}, what the owner has chosen for this account. play.py fills it before the toolkit is loaded.
 now = SimpleNamespace(words=[], start=0.0, end=0.0, people=None, zoom=1, cued={})
 
 

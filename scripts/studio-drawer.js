@@ -7,7 +7,8 @@ import path from 'node:path';
 import { speech } from './psychology-film-render.js';
 import { boardProblem } from './studio-script.js';
 import { LONGEST, visualProblem } from './studio-style.js';
-import { drawFrames, drawingJobs, duration, player, writeJob, spokenUntil } from './studio-drawn-film.js';
+import { drawFrames, drawingJobs, duration, player, writeCast, writeJob, spokenUntil } from './studio-drawn-film.js';
+import { castGuide } from '../studio-engine/styles/cast.js';
 import { createArtists } from './studio-artists.js';
 
 /** Rounds of looking at frames, corrections of one reply, scenes per reply, attempts to remove flicker, rounds of repairing what breaks the rules. */
@@ -361,9 +362,11 @@ export async function runStudioDrawer({ post, root, workDir, config, ffprobe, ff
     const words = sound?.words || work.words, end = sound ? duration(ffprobe, sound.audio) : spokenUntil(words);
     // Known before anything is drawn. The cloud has the text written again. How long an original may last is the owner's decision.
     if (spoken && end > LONGEST) throw Object.assign(new Error(`配音 ${end.toFixed(1)} 秒，要压缩文案`), { seconds: end });
-    const dir = path.join(folder, `${work.id}-${crypto.createHash('sha256').update(JSON.stringify([work.style, words])).digest('hex').slice(0, 8)}`);
+    const dir = path.join(folder, `${work.id}-${crypto.createHash('sha256').update(JSON.stringify([work.style, words, ...(work.cast ? [work.cast.look] : [])])).digest('hex').slice(0, 8)}`);
     fs.mkdirSync(dir, { recursive: true });
-    const guide = [path.join(engine, 'drawn', 'guide.md'), path.join(engine, 'styles', work.style, 'guide.md')].map((name) => fs.readFileSync(name, 'utf8').replace(/\r/g, '')).join('\n\n');
+    const [shared, own] = [path.join(engine, 'drawn', 'guide.md'), path.join(engine, 'styles', work.style, 'guide.md')].map((name) => fs.readFileSync(name, 'utf8').replace(/\r/g, ''));
+    const guide = `${shared}\n\n${castGuide(work.style, own, work.cast?.look)}`;
+    writeCast(dir, work.style, work.cast);
     const { who, ...board } = await drawFilm({ work, words, end, dir, guide, ask: crew.ask, play: player({ python: config.studioPython, root, style: work.style, dir }), beat, jobs: drawingJobs(config), log: console.log });
     return { board, writer: crew.name(who) };
   };

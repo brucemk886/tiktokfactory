@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { cleanLook } from '../studio-engine/styles/cast.js';
 
 /** An original recording is used until shortly after its last word. The pictures are designed for this length too. */
 const TAIL = 0.8, FADE = 0.4;
@@ -35,6 +36,12 @@ export function writeJob(dir, { shots, code, words, end }) {
   if (code) put('scenes.py', code);
 }
 
+/** Other people, colours and captions than the usual ones of the style. Without a cast the file must be gone: play.py goes by it. */
+export function writeCast(dir, style, cast) {
+  const file = path.join(dir, 'cast.json');
+  if (cast?.look) fs.writeFileSync(file, JSON.stringify({ look: cleanLook(style, cast.look) })); else fs.rmSync(file, { force: true });
+}
+
 export function duration(ffprobe, file) {
   const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8', windowsHide: true }), value = Number(run.stdout);
   if (run.status !== 0 || !(value > 0)) throw new Error('读不到声音的长度');
@@ -55,6 +62,7 @@ export async function renderDrawn({ script, words, audio, root, jobDir, outputPa
   const full = duration(ffprobe, audio), end = script.audio?.mode === 'original' ? Math.min(full, spokenUntil(words)) : full, cut = end < full, total = Math.round(end * FPS), dir = path.join(jobDir, 'drawing');
   fs.mkdirSync(dir, { recursive: true });
   writeJob(dir, { shots: script.shots, code: script.code, words, end });
+  writeCast(dir, script.template, script.cast);
   const play = player({ python: config.studioPython, root, style: script.template, dir }), checked = await play('check');
   if (checked.code !== 0) throw new Error(checked.text);
   try {
