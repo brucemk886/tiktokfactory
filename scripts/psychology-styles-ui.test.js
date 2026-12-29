@@ -84,7 +84,7 @@ test('films are ordered with the original sound in a chosen style', { skip: !chr
   await shot('爆款视频');
   await page.click(`[data-id="${ids[0]}"] [data-do=styles]`);
   await says('dialog [data-sum]', '将出 1 条视频');
-  assert.deepEqual(await page.$$eval('dialog [name=style]', (boxes) => boxes.map((box) => box.checked)), [true, false, false, false, false, false]);
+  assert.deepEqual(await page.$$eval('dialog [name=style]', (boxes) => boxes.map((box) => box.checked)), [true, false, false, false], 'only the styles that are open can be ordered');
   await says('dialog .lb-styles-pick', '火柴人');
   const shared = () => page.$eval('dialog [data-shared]', (el) => (el.hidden ? '' : el.textContent));
   assert.equal(await shared(), '');

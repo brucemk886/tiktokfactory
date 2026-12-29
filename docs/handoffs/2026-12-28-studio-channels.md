@@ -12,7 +12,7 @@ First stage: the owner ticks hits and a style, and gets films with the original 
 - The old templates, remixes, AI voices and saved plans are hidden in `public/psychology-library.js` (`OLD`). A browser that opens `/psychology-studio-scripts?old=1` gets them back, `?old=0` hides them. Old films and their records are shown as before, and the server still takes old orders.
 - A style is listed in `studio-engine/styles/registry.js` and goes through the pipeline as if it were a template id: remix, storyboard, film, film record.
 - The page shows every style with a sample of about ten seconds, `public/studio-styles/<id>.mp4` and `.webp` (first frame). A new style needs both. The account is only a note of the owner; it changes nothing.
-- `ready: false` hides a style from orders. The owner opened all three on 2026-12-28.
+- `ready: false` hides a style from orders. The owner opened the first three on 2026-12-28 and `stick-stage` on 2026-12-29. `stick-dolls` and `stick-wine` stay closed until the owner has seen a film that the drawing AI made in each.
 - Account name and voice per style are in `psychology_studio_channels` (migration `0122`). Two styles cannot share a voice.
 - A remix order writes a version for its style. A repeated opening, or more than 20% repeated pictures compared with the account's last 20 films and the other versions of the text, is sent back. The rules are in `scripts/studio-style.js`.
 - A film with an AI voice follows the length of its text, but lasts two minutes at most (`LONGEST` in `scripts/studio-style.js`). A longer source is condensed. The PC measures the recording before it draws; when it is too long, the same request writes the text again with the measured speed, up to three times.
@@ -36,7 +36,7 @@ It runs in `studio-engine/drawn/play.py`, which allows only listed syntax, names
 
 ## Not done
 
-- Antigravity drew 15 seconds in `stick-stage` in one go. The second half was mostly one person posing in the spotlight, so the guides now ask for an event in every scene; no film has been drawn with them since. `stick-dolls` and `stick-wine` have not been judged yet. Their samples on the page were made by hand with the same figures.
+- Antigravity (high) drew 15 seconds in `stick-stage` six times while the rules were worked out. The sixth film passed all rules without a repair in 9.4 minutes, and the owner approved it. What was still weak: a close-up with hands and an object crossed over the chest, small people in the last scene, small things in a list scene. `stick-dolls` and `stick-wine` are being tried with the same rules; their samples on the page were made by hand with the same figures.
 - One real hit through the whole factory. Films in batches only after that.
 - Remixes for the styles are built, but out of sight.
 
