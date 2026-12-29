@@ -26,6 +26,7 @@ jobs:
       - name: Scenes that an AI wrote cannot leave their sandbox, and the rules for pictures are measured
         run: |
           python studio-engine/drawn/test_rules.py
+          python studio-engine/drawn/test_cast.py
           for style in studio-engine/styles/*/; do python studio-engine/drawn/test_play.py --style "$style"; done
       - name: The fast skia is used
         working-directory: studio-engine
