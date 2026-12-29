@@ -9,20 +9,23 @@ How this differs from other films:
   - Decide on the one movement that carries the sentence, of one person or of one prop. Everything else stands still: the camera, the background, the light, the other props. A second person watches and changes the face once, or both do the same action together.
   - No decoration that moves: no `shake` (in one scene of the film at most), no camera push during an action, no flashes, rings, sparks, confetti, rain, turning wheels, no bounce of things that have arrived, no background that changes its colour. If you ask yourself whether something should move as well, it should not.
   - Things that come one after the other, such as items of a list, come one at a time; the next one starts when the last one has landed.
-  - After the action comes rest: the last pose is held, with a little sway at most. In up to a quarter of the scenes the main person may stay in place while a prop acts.
+  - **In a scene longer than a second the one action goes on in steps, and every step lands on a strong word.** He pours, pours more, and the glass runs over; she pulls, pulls harder, and it gives way. Between the steps only the one who acts goes on living, slowly and softly: `lean=3 * math.sin(t * 2.5)`. Nothing is frozen for longer than half a second and no step is further than a second from the next: a picture that waits for the last word is dead, and a program measures it. The first step comes within the first half second, the last one is the largest and carries the point of the sentence.
+  - Then comes rest. In up to a quarter of the scenes the main person may stay in place while a prop acts.
 - **The action lands on the voice**, and a program measures it in every scene:
   - `moment = beat('word')` for the strongest word, then `k = hit(t, moment)` for the body or the prop: a wind-up, a strike of 0.14 seconds that the eye can follow, full force exactly at `moment`, rest. Never add seconds to it, never time an action with a number such as `t / 0.4`.
   - **The cut is a beat of its own.** A scene begins with the word, so the first picture shows the starting pose, complete and clear, and holds it for a moment. If the pose or the face changes at once, it looks like two cuts. The action follows and lands later; `beat` sees to that. In a scene of one short word there is the cut, then the action, then the result.
-  - The pose and the face change once, with the action: `[(0, 'back back strain'), (moment - .1, 'press press joy')]`. What appears because of the action, such as a bubble, starts at `moment`.
-  - A scene longer than 2 seconds may have a second action on a second strong word, when the first one is at rest.
+  - The pose and the face change with a step of the action, never in between: `[(0, 'back back strain'), (moment - .1, 'press press joy')]`. What appears because of the action, such as a bubble, starts at `moment`.
+  - For the steps: `a, b, c = beat('pours'), beat('more'), beat('over')`, then add them up: `level = .3 * hit(t, a) + .3 * hit(t, b) + .4 * hit(t, c)`.
 - **Every scene is a small event, also the last ones.** Somebody wants something, something happens to them, they end up somewhere else. A sum such as "all seven of these in one person" needs an event as well: somebody carries them, loses them, swallows them, breaks under them. A person who poses in the spotlight with a ring, an arc or columns of icons around is a wasted scene; do it at most once in a film, for less than 1.5 seconds.
 - **In at least half of the scenes both people appear and one does something to the other**: pushes, pulls, robs, saves, laughs at, leaves.
 - **Do not build every scene in the same way.** `lamp` in the middle of the picture in at most a third of the scenes. Otherwise the light comes through a window, a door, from a fire, a screen, the moon, or `lamp` stands far to one side. Change the distance too: at least two close-ups in which a face fills the picture (size 1500 to 2200, feet far below the picture, without `mirror`), and one or two wide pictures with a hill, a street or a stair.
 - **A neon sign in two scenes at most**, and never with the word that the caption shows at that moment.
 - **The props carry the colour**: strong, flat, with the black outline of the people (`solid`). At most three colours besides white in a scene.
-- The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel: one of these in a scene, with the whole body, and then the pose is held.
+- The people act like in a silent film: large, clear, a little too much. They run, fall, push, get pushed, jump, kneel: one of these in a scene, with the whole body.
 - The captions are white capital letters at y 1580, one word at a time. Keep y 1500 to 1660 free of props, and of white in general: white letters on a white body cannot be read, and a program measures it. In a close-up the light ends above the captions: the factory lets the picture fade to black from y 1400 down, so the face, the hands and what they hold belong above that line.
 - **Draw light and everything half transparent before the people**: lamps, beams, empty frames, shadows. Drawn later they make white legs and faces grey. Only solid props that somebody holds come after the people.
+- **What stands behind a frame, a window or a counter ends there**: draw the person inside `with clip(cv, path):`, so that no arm and no body looks out below it.
+- **The prop has to say the word by itself.** Cover the caption: would a stranger still name it? A list of qualities needs for each one the most typical thing that people know, not a scene that could mean anything.
 - Cuts are hard. Short scenes at the opening are right, and the first frame of each is already complete.
 
 # The toolkit
@@ -106,7 +109,7 @@ def scene_01(cv, t, d):
                 solid(cv, rrect(min(0, q * 150), -12, 150, 24, 5), WOOD)
 
     def people():
-        lean = -6 * seg(t, then, gone)
+        lean = 4 * math.sin(t * 3) - 6 * seg(t, then, gone)                              # he alone goes on living
         girl(cv, t, 230, FLOOR, 760, [(0, 'hips toR calm'), (gone + .1, 'head head shock')], yaw=.8, lean=3)      # she only watches
         if not fall:
             boy(cv, t, 690, FLOOR, 830, [(0, 'hips upL joy'), (fine, 'shrug shrug smug'), (then, 'down upR smug')], yaw=-.5, lean=lean)
