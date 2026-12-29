@@ -224,3 +224,7 @@ html body.library-page dialog .lb-parts input[type=color]{width:46px;height:32px
 .library-page .lb-film.is-selected{border-color:var(--lf-accent);background:#f7faff}
 .library-page #filmSelection{position:sticky;top:8px;z-index:3}
 .library-page .lb-delete-list{max-height:32vh;overflow:auto;overflow-wrap:anywhere}
+
+.library-page .lb-takers{display:grid;gap:8px;max-height:46vh;overflow:auto}
+.library-page .lb-takers small{display:block;font-weight:400}
+.library-page .lb-takers .lb-why{color:#ae4916}

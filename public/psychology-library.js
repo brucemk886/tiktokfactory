@@ -435,7 +435,7 @@
   }
 
   function mainAction(s) {
-    if (!OLD && s.status !== 'draft') return `<button type="button" class="primary-action" data-do="styles" ${s.narration || s.mediaId ? '' : 'disabled'}>出片</button>`;
+    if (!OLD && s.status !== 'draft') return `${s.status === 'ready' && s.audio?.mode === 'original' ? '<button type="button" data-do="plan">给账号</button>' : ''}<button type="button" class="primary-action" data-do="styles" ${s.narration || s.mediaId ? '' : 'disabled'}>出片</button>`;
     return s.status === 'draft' ? '<button type="button" class="primary-action" data-do="approve">转为可用</button>' : `<button type="button" class="primary-action" data-do="film" ${s.narration || s.mediaId ? '' : 'disabled'} title="${esc(s.problem)}">出片</button>`;
   }
 
@@ -674,6 +674,28 @@
   }
   const drawerNote = (d) => `现画画面的程序：${!d.online ? '电脑没有在线，可以先提交，启动后自动开始。' : d.ready ? '可用。' : `${d.note || '暂时不可用'}。可以先提交，恢复后自动开始。`}`;
 
+  /** Gives a recording to accounts of the matrix. The owner chooses them; the page says which cannot take it. */
+  async function planDialog(s) {
+    const today = new Date(), days = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return [d.toLocaleDateString('sv'), `${['今天', '明天', '后天'][i] || '周' + '日一二三四五六'[d.getDay()]}（${d.getMonth() + 1}月${d.getDate()}日）`]; });
+    const dlg = dialog(`给账号 · ${s.title}`, `<label>哪天发<select name="day">${options(days, days[0][0])}</select></label><div class="lb-takers"><small>正在读取…</small></div><small>放进“账号矩阵”的排内容里，画风和角色按账号来。放好后到那里开始出片。</small>`, '放进去', async (d) => {
+      const day = $('[name=day]', d).value, ids = all('[name=taker]:checked', d).map((el) => el.value), notes = [];
+      if (!ids.length) throw new Error('请至少选一个账号');
+      let done = 0;
+      for (const id of ids) { try { await api('/matrix/plan', { account: id, day, scriptId: s.id }); done += 1; } catch (error) { notes.push(error.message); } }
+      if (!done) throw new Error(notes.join('；'));
+      return `已给 ${done} 个账号排上。${notes.join('；')}`;
+    });
+    const fill = async () => {
+      const box = $('.lb-takers', dlg);
+      try {
+        const { accounts } = await api(`/matrix/takers?script=${s.id}&day=${$('[name=day]', dlg).value}`);
+        box.innerHTML = accounts.map((a) => `<label class="wf-check"><input type="checkbox" name="taker" value="${esc(a.id)}" ${a.stop ? 'disabled' : ''}><span><b>${esc(a.name)}</b> ${esc(labelOf(a.style) || '')}${a.theme ? ' · ' + esc(a.theme) : ''}<small class="${a.stop || a.note ? 'lb-why' : ''}">${a.stop ? '不能选：' + esc(a.stop) : esc(a.note || `这天已排 ${a.used} 条`)}</small></span></label>`).join('') || '<p>还没有账号，先到“账号矩阵”里添加。</p>';
+      } catch (error) { box.textContent = error.message; }
+    };
+    $('[name=day]', dlg).onchange = fill;
+    await fill();
+  }
+
   function removeTexts(chosen) {
     confirmRemoval(chosen.length > 1 ? `删除 ${chosen.length} 条文案` : '删除文案', `<p>${chosen.length > 1 ? `删除选中的 ${chosen.length} 条文案？` : `删除《${esc(chosen[0].title)}》？`}</p>
       <small>还在排队的出片会取消。已经出好的视频、发布记录和数据都保留。从爆款抓来的文案，以后不会再自动写回来。</small>`, async () => {
@@ -689,6 +711,7 @@
     if (name === 'remix') return remixDialog([s]);
     if (name === 'film') return filmDialog([s]);
     if (name === 'styles') return styleDialog([s]);
+    if (name === 'plan') return planDialog(s);
     if (name === 'remove') return removeTexts([s]);
     if (name === 'approve') { await approve(s); say('已转为可用。'); }
     if (name === 'listen') { await api(`/scripts/${s.id}/listen`, {}); say('已排队识别。'); }
@@ -849,7 +872,7 @@
   }
 
   // ---- Characters of a template ----
-  let rolesOf = OLD && query.get('roles') || '';
+  let rolesOf = query.get('roles') || '';
   const TILE = [180, 270], ACROSS = 20, MOST = 3, sheets = {}, pictures = {};
   const PALETTE = { skin: ['#FFE4D2', '#F6C9A0', '#E0A77C', '#C98E66', '#A9704A', '#8D5A3C', '#5E3B28'], hair: ['#2A2230', '#4A2F2A', '#8A4B32', '#C8613A', '#E3B25A', '#F2E2B8', '#C9CDD6', '#E0709A', '#5B6BB5'],
     other: ['#E5484D', '#F28C38', '#F2C14E', '#58B77A', '#2FA39A', '#4FA3E8', '#2F62B5', '#8E6FD8', '#F27DA0', '#8A5A3C', '#2B2F45', '#FFFFFF'] };
@@ -1308,7 +1331,7 @@
     tools.addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) showFilms({ state: tab.dataset.tab }); });
   }
   if (view === 'templates') {
-    addEventListener('popstate', () => { rolesOf = OLD && new URLSearchParams(location.search).get('roles') || ''; $('dialog[open]')?.close(); say(''); loadTemplates(); });
+    addEventListener('popstate', () => { rolesOf = new URLSearchParams(location.search).get('roles') || ''; $('dialog[open]')?.close(); say(''); loadTemplates(); });
     tools.innerHTML = !OLD ? '' : tabs('模板类型', [['styles', '账号画风（新）'], ['9:16', '竖版模板'], ['16:9', '横版模板']], ratio);
     tools.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-tab]');

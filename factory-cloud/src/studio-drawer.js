@@ -7,6 +7,7 @@ import { finishBoard, takeBoard } from './studio-boards.js';
 import { LONGEST } from '../../scripts/studio-style.js';
 import { reviewPictures, shownBefore, writeAgain } from './studio-channels.js';
 import { check, line, q, scriptRow } from './studio-library.js';
+import { claimPreview, finishPreview } from './studio-matrix.js';
 
 const ROUTE = '/api/worker/studio-drawer/', STATUS = 'studio-drawer', DRAWER = '本机 AI';
 const ONLINE = 3 * 60 * 1000, REFRESH = 60 * 1000;
@@ -28,15 +29,18 @@ const putBack = (db, note, id = '') => q(db, "UPDATE psychology_studio_board_tas
 async function claim(db, body) {
   if (body.fresh === true) await putBack(db, '');
   await report(db, body.ready, body.note);
+  const preview = body.previews === true ? await claimPreview(db) : null; // Takes seconds and no AI, so it goes first.
+  if (preview) return json({ work: null, preview });
   const task = body.ready === true ? await takeBoard(db, '', DRAWER, true) : null;
   if (!task) return json({ work: null });
   const script = await scriptRow(db, task.script_id, task.owner_id), sound = JSON.parse(task.sound_json);
+  const cast = task.cast_json ? JSON.parse(task.cast_json) : null;
   const original = script.audio_mode === 'original' && sound.audio !== 'tts';
   return json({ work: {
     id: task.id, style: task.template, title: script.title, language: script.language, narration: script.narration,
     audio: original ? { mode: 'original' } : { mode: 'tts', voice: sound.voice || script.voice, speed: script.speed },
     ...(original ? { words: JSON.parse(script.words_json) } : {}),
-    before: await shownBefore(db, task.owner_id, task.template, script),
+    cast, before: await shownBefore(db, task.owner_id, task.template, script, cast?.id),
   } });
 }
 
@@ -59,7 +63,7 @@ async function finish(env, body) {
     if (await writeAgain(db, task, await scriptRow(db, task.script_id, task.owner_id), seconds)) return json({ ok: true, rewrite: true });
     body = { error: `配音 ${Math.round(seconds)} 秒，超过 ${LONGEST / 60} 分钟，自动压缩没有解决。请重新点“多画风出片”，勾选“已经出过的也再出一版”` };
   }
-  return finishBoard(env, user, id, { ...body, writer: line(body.writer, 40) || DRAWER }, (script, board) => reviewPictures(db, task.owner_id, task.template, script, board));
+  return finishBoard(env, user, id, { ...body, writer: line(body.writer, 40) || DRAWER }, (script, board) => reviewPictures(db, task.owner_id, task.template, script, board, task.cast_json ? JSON.parse(task.cast_json).id : ''));
 }
 
 /** The caller has checked the worker's token. Returns null for other paths. */
@@ -68,6 +72,7 @@ export async function handleDrawer(request, env, url) {
   const body = await readJson(request), action = url.pathname.slice(ROUTE.length);
   check(body && typeof body === 'object', '请提交 JSON 对象');
   if (action === 'claim') return claim(env.DB, body);
+  if (action === 'preview') return finishPreview(env.DB, body);
   if (action === 'beat') return beat(env.DB, body);
   return action === 'finish' ? finish(env, body) : null;
 }

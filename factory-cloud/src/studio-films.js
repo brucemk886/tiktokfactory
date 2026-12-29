@@ -119,8 +119,8 @@ export async function retryFilm(env, user, id) {
   if (row.kind === 'remix') return orderRemix(db, user.id, await q(db, 'SELECT * FROM psychology_studio_remixes WHERE id=?', id).first());
   const script = await q(db, 'SELECT audio_mode FROM psychology_studio_scripts WHERE id=?', row.script_id).first(), { mode, voice } = film.audio;
   check(mode !== 'original' || script.audio_mode === 'original', '这条文案已改成 AI 配音，不能再用原音频重试，请在“视频文案”里重新出片', 409);
-  const task = row.task && await q(db, 'SELECT look FROM psychology_studio_board_tasks WHERE id=?', row.task).first(), look = JSON.parse(row.spec_json).look || task?.look || '';
-  return startRenders(env, user, { boards: 'wait', items: [{ scriptId: row.script_id, template: row.template, ratios: film.ratios, ...(look ? { look } : {}), ...(mode === 'tts' ? { audio: 'tts', ...(voice ? { voice } : {}) } : {}) }] });
+  const task = row.task && await q(db, 'SELECT look,account_id,cast_json FROM psychology_studio_board_tasks WHERE id=?', row.task).first(), look = JSON.parse(row.spec_json).look || task?.look || '';
+  return startRenders(env, user, { boards: 'wait', items: [{ scriptId: row.script_id, template: row.template, ratios: film.ratios, ...(look ? { look } : {}), ...(task?.account_id ? { account: task.account_id, cast: task.cast_json ? JSON.parse(task.cast_json) : null } : {}), ...(mode === 'tts' ? { audio: 'tts', ...(voice ? { voice } : {}) } : {}) }] });
 }
 
 // Reserve the video before deleting storage. An interrupted deletion can be retried.

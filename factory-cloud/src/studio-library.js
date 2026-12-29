@@ -12,6 +12,7 @@ import { openingOf, studioResults } from './studio-results.js';
 import { studioRemixes } from './studio-remix.js';
 import { pcWriters } from './studio-pc-writer.js';
 import { studioFilms } from './studio-films.js';
+import { studioMatrix } from './studio-matrix.js';
 import { coverUrl, hasCover, readCover } from './studio-covers.js';
 import { changeLook, lookSheets, looksOf } from './studio-looks.js';
 import { studioChannels } from './studio-channels.js';
@@ -176,7 +177,7 @@ export function readBoard(template, input) {
   check(input && typeof input === 'object' && Array.isArray(input.shots), '分镜应包含 shots');
   check(input.shots.length >= 1 && input.shots.length <= 120, '分镜应为 1–120 个镜头');
   // The engine script is assembled at render time; only what belongs to the template is stored.
-  const { schema, template: _, title, language, audio, look, dress, ...board } = input;
+  const { schema, template: _, title, language, audio, look, dress, cast, ...board } = input;
   check(JSON.stringify(board).length <= 200000, '分镜内容过大');
   return board;
 }
@@ -378,7 +379,7 @@ export async function filmOrder(db, owner, item, hidden, disabled) {
 const spokenAs = (row, { audio, voice }) => ({ ...row, ...(audio ? { audio_mode: audio } : {}), ...(voice ? { voice } : {}) });
 
 /** With `boards: 'wait'` a film without a storyboard waits until an AI has written one; otherwise it is refused. An item with
- * `redraw` gets a new storyboard in any case. */
+ * `redraw` gets a new storyboard in any case. `account` and `cast` say whom a film is for and with which characters. */
 export async function startRenders(env, user, body) {
   const db = env.DB, items = Array.isArray(body.items) ? body.items : [];
   check(items.length >= 1 && items.length <= (body.most || 20), '每次选择 1–20 条文案');
@@ -394,14 +395,14 @@ export async function startRenders(env, user, body) {
     check(!problem, `《${row.title}》${problem}`, 409);
     const board = await q(db, 'SELECT * FROM psychology_studio_boards WHERE script_id=? AND template=?', row.id, template.id).first();
     const data = board && JSON.parse(board.board_json), flaw = boardProblem(data, row.narration, template);
-    if ((flaw || item.redraw) && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked, sound }); continue; }
+    if ((flaw || item.redraw) && body.boards === 'wait') { waits.push({ scriptId: row.id, template: template.id, ratios, look: asked, sound, account: item.account, cast: item.cast }); continue; }
     check(!flaw, `《${row.title}》${flaw}`, 409);
-    for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, version: `${row.revision}.${board.revision}${sound.audio ? `.${row.voice}` : ''}` });
+    for (const ratio of ratios) plans.push({ row, template, ratio, asked, words, data, account: item.account || '', version: `${row.revision}.${board.revision}${sound.audio ? `.${row.voice}` : ''}` });
   }
   const { results: active } = await q(db, "SELECT script_id,template_id,ratio FROM psychology_studio_renders WHERE owner_id=? AND removed_at=0 AND script_id<>'' AND status IN ('queued','running')", user.id).all();
   const busy = new Set(active.map((row) => `${row.script_id} ${row.template_id} ${row.ratio}`));
   const stamp = Date.now(), statements = [], created = [], skipped = [], looks = new Map();
-  for (const { row, template, ratio, asked, words, data, version } of plans) {
+  for (const { row, template, ratio, asked, words, data, account, version } of plans) {
     const slot = `${row.id} ${template.id} ${ratio}`;
     if (busy.has(slot)) { skipped.push({ scriptId: row.id, template: template.id, ratio }); continue; }
     busy.add(slot);
@@ -416,9 +417,9 @@ export async function startRenders(env, user, body) {
       ...(original ? { mediaId: row.media_id, words } : {}),
     };
     const job = prepareQueuedJob(db, { type: 'psychology-studio-render', title: `${template.name} · ${row.title.slice(0, 40)} (${ratio})`, payload: { renderId: id, importSource: source, spec }, createdBy: user.username });
-    statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,task_id,percent,message,import_source,created_at,updated_at)
-      VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
-      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, opening: openingOf(row.narration), audio: spec.script.audio, ...(look ? { look } : {}) }), body.taskId || '', source, stamp, stamp));
+    statements.push(job.statement, q(db, `INSERT INTO psychology_studio_renders(id,owner_id,topic_id,template_id,script_id,job_id,platform,ratio,width,height,duration_sec,title,caption,spec_json,task_id,account_id,percent,message,import_source,created_at,updated_at)
+      VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,?,2,'已排队，等待电脑出片',?,?,?)`,
+      id, user.id, template.id, row.id, job.id, platform, ratio, width, height, seconds(row, words), row.title, publishCaption(row), JSON.stringify({ version, opening: openingOf(row.narration), audio: spec.script.audio, ...(look ? { look } : {}) }), body.taskId || '', account, source, stamp, stamp));
     created.push(id);
   }
   if (statements.length) await db.batch(statements);
@@ -611,6 +612,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
 
   if (get && sub === '/channels') return studioChannels(env, user, 'GET', sub, url.searchParams);
 
+  if (get && (sub === '/matrix' || sub.startsWith('/matrix/'))) return await studioMatrix(env, user, 'GET', sub, url.searchParams) || check(false, '接口不存在', 404);
+
   if (get && sub === '/remixes') return studioRemixes(env, user, 'GET', sub, url.searchParams);
 
   if (get && sub === '/board-tasks') return studioBoardTasks(env, user, 'GET', sub, url.searchParams);
@@ -664,6 +667,8 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
   }
   const channels = await studioChannels(env, user, method, sub, url.searchParams, body);
   if (channels) return channels;
+  const matrix = await studioMatrix(env, user, method, sub, url.searchParams, body);
+  if (matrix) return matrix;
   const remixed = await studioRemixes(env, user, method, sub, url.searchParams, body);
   if (remixed) return remixed;
   const boarded = await studioBoardTasks(env, user, method, sub, url.searchParams, body);
@@ -676,7 +681,7 @@ export async function studioLibrary(request, env, url, user, sub, formatRender, 
     if (saved.audio_mode === 'original' && saved.media_id && saved.words_json === '[]') await startListening(env, user, saved);
     return json({ id }, 201);
   }
-  if (method === 'POST' && sub === '/renders') return startRenders(env, user, { items: body.items, boards: body.boards });
+  if (method === 'POST' && sub === '/renders') return startRenders(env, user, { boards: body.boards, items: Array.isArray(body.items) ? body.items.map((item) => ({ ...item, account: undefined, cast: undefined })) : [] }); // Those two belong to the account matrix.
   const again = await studioFilms(env, user, method, sub, url.searchParams);
   if (again) return again;
   if (method === 'POST' && sub === '/finds/remove') return removeFinds(db, user.id, body);

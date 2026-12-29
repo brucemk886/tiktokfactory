@@ -61,16 +61,16 @@ export async function reviewVersion(db, task, source, item) {
   return openingProblem(openingOf(item.narration), { recent, siblings: siblings.map(openingOf) });
 }
 
-/** The pictures that a new film must not repeat: the latest of its account, and those of the same text on other accounts. */
-export async function shownBefore(db, owner, style, script) {
+/** The pictures that a new film must not repeat: the latest with the same characters, and those of the same text on other accounts. */
+export async function shownBefore(db, owner, style, script, cast = '') {
   const films = async (where, ...args) => (await q(db, `SELECT s.title,${VISUALS} visuals FROM psychology_studio_boards b JOIN psychology_studio_scripts s ON s.id=b.script_id
     WHERE s.owner_id=? AND s.id<>? AND ${where} ORDER BY b.updated_at DESC LIMIT ${RECENT}`, owner, script.id, ...args).all()).results
     .map((row) => ({ title: row.title, visuals: JSON.parse(row.visuals).filter(Boolean) }));
   const root = script.remix_of || script.id;
-  const [recent, siblings] = await Promise.all([films('b.template=?', style), films(`b.template IN (${IDS}) AND b.template<>? AND (s.id=? OR s.remix_of=?)`, style, root, root)]);
+  const [recent, siblings] = await Promise.all([films("b.template=? AND coalesce(json_extract(b.board_json,'$.cast.id'),'')=?", style, cast), films(`b.template IN (${IDS}) AND b.template<>? AND (s.id=? OR s.remix_of=?)`, style, root, root)]);
   return { recent, siblings };
 }
-export const reviewPictures = async (db, owner, style, script, board) => visualProblem(board, await shownBefore(db, owner, style, script));
+export const reviewPictures = async (db, owner, style, script, board, cast) => visualProblem(board, await shownBefore(db, owner, style, script, cast));
 
 async function list(db, owner, params) {
   const scripts = String(params.get('scripts') || '').split(',').filter(Boolean).slice(0, 20), settings = await settingsOf(db, owner);
