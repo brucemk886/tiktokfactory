@@ -27,12 +27,12 @@ export const STUDIO_STYLES = Object.freeze([
     telling: 'Tell it in short scenes from real life that two people could act out on a stage without words: what somebody does, how the other one reacts, how it turns. Prefer visible actions over explanations.',
   },
   {
-    id: 'stick-dolls', code: 'F05', family: '火柴人', name: '黑底小人偶', form: '发光的彩色小人偶和大字', fit: '适合观点、对比类', ratios: ['9:16'], voice: 'bf_emma', ready: false,
+    id: 'stick-dolls', code: 'F05', family: '火柴人', name: '黑底小人偶', form: '发光的彩色小人偶和大字', fit: '适合观点、对比类', ratios: ['9:16'], voice: 'bf_emma', ready: true,
     description: '黑底上发光的彩色小人偶和图标，上方是大字。一句话一个画面，一眼看懂。适合观点和对比类文案。',
     telling: 'Short, strong statements. Each sentence makes one point that fits a single simple image: more against less, one against many, full against empty. Contrast before and after, them and you.',
   },
   {
-    id: 'stick-wine', code: 'F06', family: '火柴人', name: '酒红小人', form: '酒红底白色图标小人', fit: '适合清单、类型、数据类', ratios: ['9:16'], voice: 'bm_lewis', ready: false,
+    id: 'stick-wine', code: 'F06', family: '火柴人', name: '酒红小人', form: '酒红底白色图标小人', fit: '适合清单、类型、数据类', ratios: ['9:16'], voice: 'bm_lewis', ready: true,
     description: '酒红底色上的白色图标小人，像会动的说明图：编号、刻度、天平和清单。适合类型、清单和数据类文案。',
     telling: 'Structured like a chart that comes to life: numbered types, levels, comparisons and quantities. Name the item first, then say in one sentence what it looks like in a person.',
   },
