@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readConfig } from './video-core.js';
-import { resolveStorageDirs } from './storage-paths.js';
+import { renderTempDir, resolveStorageDirs } from './storage-paths.js';
 import { findBinary } from './find-binary.js';
 import { generateStudioSoundtrackWav } from './psychology-studio-audio.js';
 import { renderEpisode } from './psychology-episode-render.js';
@@ -25,7 +25,7 @@ const { outputDir, workDir } = resolveStorageDirs(root, config);
 const studioOutDir = path.join(outputDir, 'psychology-studio');
 const cardCacheDir = path.join(workDir, 'psychology-studio', 'card-cache');
 const safeId = String(payload.renderId || payload.spec?.renderId || `psr-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '');
-const jobDir = path.join(workDir, 'psychology-studio', safeId);
+const jobDir = path.join(renderTempDir(root, config, workDir), 'psychology-studio', safeId);
 
 fs.mkdirSync(studioOutDir, { recursive: true });
 fs.mkdirSync(cardCacheDir, { recursive: true });

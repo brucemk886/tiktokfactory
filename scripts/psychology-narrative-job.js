@@ -25,7 +25,7 @@ import {
   scoreNarrativePlan,
 } from "./psychology-narrative.js";
 import { readConfig } from "./video-core.js";
-import { resolveStorageDirs } from "./storage-paths.js";
+import { renderTempDir, resolveStorageDirs } from "./storage-paths.js";
 import { DEFAULT_KOKORO_VOICE, KOKORO_VOICES, generateKokoroSpeech, isKokoroVoiceId } from "./kokoro-tts.js";
 
 const root = process.cwd();
@@ -37,7 +37,7 @@ const payload = psychologyImagePayload("psychology-target-2", JSON.parse(fs.read
 const config = readConfig(root);
 const { outputDir, workDir } = resolveStorageDirs(root, config);
 const settings = readOptionalJson(path.join(workDir, "psychology-video-settings.json"));
-const jobDir = path.join(workDir, "psychology-narrative", safeName(payload.jobId || `psychology-${Date.now()}`));
+const jobDir = path.join(renderTempDir(root, config, workDir), "psychology-narrative", safeName(payload.jobId || `psychology-${Date.now()}`));
 const audioCacheDir = path.join(workDir, "psychology", "audio-cache");
 const manifestPath = path.join(jobDir, "manifest.json");
 const commands = [];

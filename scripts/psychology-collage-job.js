@@ -15,7 +15,7 @@ import {
   scoreCollagePlan,
 } from "./psychology-collage-core.js";
 import { readConfig } from "./video-core.js";
-import { resolveStorageDirs } from "./storage-paths.js";
+import { renderTempDir, resolveStorageDirs } from "./storage-paths.js";
 
 const root = process.cwd();
 const payloadPath = process.argv[2];
@@ -25,7 +25,7 @@ const payload = psychologyImagePayload("psychology-collage", JSON.parse(fs.readF
 const config = readConfig(root);
 const { outputDir, workDir } = resolveStorageDirs(root, config);
 const settings = readJson(path.join(workDir, "psychology-video-settings.json"));
-const jobDir = path.join(workDir, "psychology-collage", safeName(payload.jobId || `psychology-${Date.now()}`));
+const jobDir = path.join(renderTempDir(root, config, workDir), "psychology-collage", safeName(payload.jobId || `psychology-${Date.now()}`));
 const audioCacheDir = path.join(workDir, "psychology", "audio-cache");
 const manifestPath = path.join(jobDir, "manifest.json");
 const results = [];

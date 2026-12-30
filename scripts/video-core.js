@@ -1,7 +1,7 @@
 ﻿import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { resolveStorageDirs } from "./storage-paths.js";
+import { renderTempDir, resolveStorageDirs } from "./storage-paths.js";
 
 export function ensureProject(root, config = readConfig(root)) {
   const { outputDir, workDir } = resolveStorageDirs(root, config);
@@ -36,7 +36,7 @@ export function renderPodcastVideo({
   const outputPath = path.join(outputDir, `${id}.mp4`);
   const shouldBurnCaptions = hasCaptionCues(captions) && supportsCaptionTemplate(template);
   const renderOutputPath = shouldBurnCaptions
-    ? path.join(workDir, `${id}.no-captions.mp4`)
+    ? path.join(renderTempDir(root, config, workDir), `${id}.no-captions.mp4`)
     : outputPath;
   const resolvedDuration = audioPath ? probeDuration(audioPath, config.defaultDuration) : duration;
   const safeDuration = Number.isFinite(resolvedDuration) && resolvedDuration > 0
@@ -158,7 +158,7 @@ function renderVideo({ config, title, audioPath, backgroundPath, backgroundColor
 }
 
 function renderRemotionVideo({ root, config, title, scriptText, captions, audioPath, backgroundPath, backgroundColor, template, outputPath, duration, id }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const propsPath = path.join(workDir, `${id}.remotion-props.json`);
   const tempVideoPath = path.join(workDir, `${id}.remotion-video.mp4`);
   const assetDir = path.join(root, "public", "remotion-assets");
@@ -239,7 +239,7 @@ function hasCaptionCues(captions) {
 }
 
 function burnCaptions({ root, id, inputPath, outputPath, captions, config, template, captionPositions }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const assPath = path.join(workDir, `${id}.captions.ass`);
   const width = numberOr(config.width, 1080);
   const height = numberOr(config.height, 1920);
@@ -349,7 +349,7 @@ function escapeAssText(value) {
 }
 
 function renderHyperframesVideo({ root, config, title, audioPath, backgroundPath, backgroundColor, outputPath, duration, id }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const width = numberOr(config.width, 1080);
   const height = numberOr(config.height, 1920);
   const fps = numberOr(config.fps, 30);
@@ -403,7 +403,7 @@ function renderHyperframesVideo({ root, config, title, audioPath, backgroundPath
 }
 
 function renderHyperframesChatVideo({ root, config, title, scriptText, audioPath, backgroundPath, backgroundColor, outputPath, duration, id }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const width = numberOr(config.width, 1080);
   const height = numberOr(config.height, 1920);
   const fps = numberOr(config.fps, 30);
@@ -491,7 +491,7 @@ function renderHyperframesChatDanmuVideo({ root, config, title, scriptText, audi
 }
 
 function renderHyperframesHtmlVideo({ root, config, title, scriptText, audioPath, backgroundPath, backgroundColor, outputPath, duration, id, projectPrefix, htmlFactory }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const width = numberOr(config.width, 1080);
   const height = numberOr(config.height, 1920);
   const fps = numberOr(config.fps, 30);
@@ -997,7 +997,7 @@ function percentile(sorted, ratio) {
 }
 
 function renderFastJournalVideo({ root, config, title, audioPath, backgroundPath, backgroundColor, outputPath, duration, id }) {
-  const { workDir } = resolveStorageDirs(root, config);
+  const workDir = renderTempDir(root, config, resolveStorageDirs(root, config).workDir);
   const width = numberOr(config.width, 1080);
   const height = numberOr(config.height, 1920);
   const fps = numberOr(config.fps, 30);

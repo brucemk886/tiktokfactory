@@ -1,3 +1,4 @@
+import {renderTempDir} from './storage-paths.js';
 import {removePublishedVideo} from './psychology-video-cleanup.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +50,7 @@ export async function synthesizeRemix({snapshot,root,config,workDir,file,fetchIm
 }
 export async function renderVideoRemix({snapshot,jobId,root,config={},workDir,outputDir,settings,workerId,audioPath,fetchImpl=fetch,validateAddress=publicImageAddress,onProgress=()=>{},width=1080,height=1920}){
  if(!/^[a-zA-Z0-9_-]+$/.test(jobId)||!Array.isArray(snapshot.frames)||!snapshot.frames.length||snapshot.frames.length>300)throw new Error('视频分镜任务无效。');
- const base=path.resolve(workDir,'psychology-video-hits');fs.mkdirSync(base,{recursive:true});
+ const base=path.resolve(renderTempDir(root,config,workDir),'psychology-video-hits');fs.mkdirSync(base,{recursive:true});
  const dir=path.join(fs.realpathSync(base),jobId);fs.mkdirSync(dir,{recursive:true});
  if(fs.lstatSync(dir).isSymbolicLink()||fs.realpathSync(dir)!==dir)throw Error('分镜临时目录无效。');
  try{fs.mkdirSync(outputDir,{recursive:true});

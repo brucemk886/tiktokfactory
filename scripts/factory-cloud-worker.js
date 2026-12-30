@@ -24,7 +24,7 @@ import { syncOfficialPublishRecordsIfEnabled } from "./publish-record-sync.js";
 import { isOfficialPublishAbort } from "./official-publish-abort.js";
 import { normalizePublishProvider, PUBLISH_PROVIDER_OFFICIAL } from "./publish-provider.js";
 import { readConfig } from "./video-core.js";
-import { resolveStorageDirs } from "./storage-paths.js";
+import { renderTempDir, resolveStorageDirs } from "./storage-paths.js";
 import { runStudioWriter } from "./studio-writer.js";
 import { runStudioDrawer } from "./studio-drawer.js";
 import { findBinary } from "./find-binary.js";
@@ -79,9 +79,9 @@ export function startFactoryCloudWorker({ root = process.cwd(), workDir, mirrorT
   if (!settings.assignedOnly && !settings.renderJobTypes.length) {
     runStudioWriter({ workDir: resolvedWorkDir, order: Array.isArray(config.studioWriters) ? config.studioWriters : undefined, proxy: String(config.studioWriterProxy || ""), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("本机 AI 写作退出：", error));
-    runStudioDrawer({ root, workDir: resolvedWorkDir, config, ffmpeg: findBinary("ffmpeg", root), ffprobe: findBinary("ffprobe", root), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
+    runStudioDrawer({ root, workDir: renderTempDir(root, config, resolvedWorkDir), config, ffmpeg: findBinary("ffmpeg", root), ffprobe: findBinary("ffprobe", root), post: (pathname, body) => request(context, pathname, { method: "POST", body, timeoutMs: 60_000 }) })
       .catch((error) => console.error("现画画面退出：", error));
-    import('./studio-comparisons.js').then(m => m.runComparisons({ settings, ffmpeg: findBinary("ffmpeg", root) }))
+    import('./studio-comparisons.js').then(m => m.runComparisons({ settings, root, config, ffmpeg: findBinary("ffmpeg", root) }))
       .catch(error => console.error("对比视频退出：", error.message));
     runStudioCovers({ dir: path.join(resolvedWorkDir, "studio-covers"), ffmpeg: findBinary("ffmpeg", root), request: (pathname, options) => request(context, pathname, { ...options, timeoutMs: 60_000 }), download: (pathname, limit) => download(context, pathname, limit) })
       .catch((error) => console.error("视频封面退出：", error));
@@ -239,8 +239,10 @@ async function runJob(context, job) {
     return;
   }
 
+  const scratch = renderTempDir(context.root, context.config);
   const child = spawn(process.execPath, [path.join(context.root, "scripts", scriptName), payloadPath, jobPath], {
     cwd: context.root,
+    env: scratch ? { ...process.env, TEMP: scratch, TMP: scratch, TMPDIR: scratch } : process.env,
     stdio: "ignore",
     windowsHide: true
   });

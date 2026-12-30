@@ -1,6 +1,7 @@
 import {spawn,spawnSync} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {renderTempDir} from './storage-paths.js';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -20,12 +21,12 @@ export function joinVideos(ffmpeg, left, right, output, compact=false) {
     child.on('close',code=>code===0?resolve():reject(Error('FFmpeg 拼接失败 '+code)));
   });
 }
-export async function makeComparison({settings,ffmpeg}) {
-  const root=settings.url+'/api/worker/', auth={Authorization:'Bearer '+settings.token};
+export async function makeComparison({settings,ffmpeg,root=process.cwd(),config={}}) {
+  const endpoint=settings.url+'/api/worker/', auth={Authorization:'Bearer '+settings.token};
   async function call(route,method='GET',body) {
     for(let n=0;n<3;n++){
       try{
-        const r=await fetch(root+route,{method,headers:{...auth,...(body?{'Content-Type':'video/mp4'}:{})},body,redirect:'error',signal:AbortSignal.timeout(300000)});
+        const r=await fetch(endpoint+route,{method,headers:{...auth,...(body?{'Content-Type':'video/mp4'}:{})},body,redirect:'error',signal:AbortSignal.timeout(300000)});
         if(!r.ok)throw Error('对比视频接口 HTTP '+r.status);
         return r;
       }catch(e){if(n===2||method==='POST')throw e;await sleep(3000);}
@@ -33,7 +34,7 @@ export async function makeComparison({settings,ffmpeg}) {
   }
   const {job}=await (await call('studio-comparisons/claim','POST')).json();
   if(!job)return false;
-  const dir=await mkdtemp(path.join(tmpdir(),'studio-pair-'));
+  const dir=await mkdtemp(path.join(renderTempDir(root,config,tmpdir()),'studio-pair-'));
   try{
     const [left,right,out]=['left','right','pair'].map(n=>path.join(dir,n+'.mp4'));
     const {pipeline}=await import('node:stream/promises');
@@ -67,7 +68,7 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   const {loadSettings}=await import('./factory-cloud-worker.js');
   const {readConfig}=await import('./video-core.js');
   const {resolveStorageDirs}=await import('./storage-paths.js');
-  const root=process.cwd(), settings=loadSettings(resolveStorageDirs(root,readConfig(root)).workDir);
+  const root=process.cwd(), config=readConfig(root), settings=loadSettings(resolveStorageDirs(root,config).workDir);
   if(!settings.token||settings.url!=='https://factory.tiktokaitool.com')throw Error('请检查工厂工人配置');
-  await runComparisons({settings,ffmpeg:'ffmpeg'},!process.argv.includes('--watch'));
+  await runComparisons({settings,root,config,ffmpeg:'ffmpeg'},!process.argv.includes('--watch'));
 }

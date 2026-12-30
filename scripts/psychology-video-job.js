@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { readConfig } from "./video-core.js";
-import { resolveStorageDirs } from "./storage-paths.js";
+import { renderTempDir, resolveStorageDirs } from "./storage-paths.js";
 import { buildKieImageTaskInput, kieImageModelLabel, normalizeKieImageModel } from "./kie-image-models.js";
 import { selectedModelsUseZImage, zImageWriterInstructions } from "./z-image-style.js";
 
@@ -23,7 +23,7 @@ const creativeVariant = Math.max(1, Number(payload.creativeVariant) || 1);
 const config = readConfig(root);
 const { outputDir, workDir } = resolveStorageDirs(root, config);
 const savedSettings = readOptionalJson(path.join(workDir, "psychology-video-settings.json"));
-const jobDir = path.join(workDir, "psychology", safeName(payload.jobId || `psychology-${Date.now()}`));
+const jobDir = path.join(renderTempDir(root, config, workDir), "psychology", safeName(payload.jobId || `psychology-${Date.now()}`));
 const cacheDir = path.join(workDir, "psychology", "audio-cache");
 fs.mkdirSync(jobDir, { recursive: true });
 fs.mkdirSync(cacheDir, { recursive: true });
