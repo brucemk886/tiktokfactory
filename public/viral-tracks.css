@@ -1,0 +1,32 @@
+#research {display:block; min-width:0; padding:24px; color:#192e44}
+#research .vt-tools {display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+#research a {color:#1361ab; font-weight:600; text-decoration:none}
+#research a:hover {text-decoration:underline}
+#cards {display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:22px 0; max-height:350px; overflow:auto}
+#cards button,.vt-panel,#importer {background:white; border:1px solid #dbe3ef; border-radius:14px; padding:18px; text-align:left; color:#173149}
+#cards button {display:grid; gap:6px; height:auto; white-space:normal; cursor:pointer; align-content:space-between}
+#cards strong {font-size:14px; overflow-wrap:anywhere}
+#cards b {font-size:26px; font-variant-numeric:tabular-nums}
+#cards button:hover {border-color:#4380cc}
+#cards button[aria-pressed=true] {background:#163953; color:white}
+#cards button[aria-pressed=true] small {color:#c3dce9}
+#cards progress {accent-color:#0aab94; width:100%; height:8px; margin-top:4px}
+#research h2 {font-size:17px; margin:0 auto 0 0}
+#research input,#research select {border:1px solid #d6dfea; border-radius:8px; padding:8px; width:auto; background:white; color:#173149}
+#research small,#summary {display:block; font-size:12px; line-height:1.65; color:#60748b; font-weight:400}
+.vt-scroll {overflow:auto; max-height:65vh}
+#research table {width:100%; border-collapse:collapse; font-size:13px; line-height:1.6}
+#research th {position:sticky; top:0; background:#f2f6fa; text-align:left}
+#research td,#research th {padding:14px 10px; border-bottom:1px solid #edf1f5; white-space:normal; max-width:260px; overflow-wrap:anywhere}
+#research td:last-child {white-space:nowrap}
+#research tr:hover {background:#f8fbff}
+#research td span {display:inline-block; padding:2px 7px; border-radius:6px; font-size:12px; background:#edf1f7; color:#516982}
+#research .recent {background:#dcf7ed; color:#086954}
+#research .boundary {background:#fff1cc; color:#945c0b}
+#importer {width:660px; max-height:85vh; line-height:1.7}
+#importer::backdrop {background:#13233966}
+#importer textarea {width:100%; height:180px; margin-top:12px}
+#importer form {float:right}
+#importer pre {max-height:220px; overflow:auto}
+#importer details {margin-top:10px; cursor:pointer}
+#feedback {overflow-wrap:anywhere}

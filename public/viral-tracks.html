@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>爆款赛道 · 内容工厂</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/module-pages.css">
+  <link rel="stylesheet" href="/psychology-pages.css">
+  <link rel="stylesheet" href="/theme-ops.css" data-lf-theme="light">
+  <link rel="stylesheet" href="/admin-ui.css" data-lf-console="true">
+  <link rel="stylesheet" href="/psychology-workspace.css">
+  <link rel="stylesheet" href="/viral-tracks.css">
+  <script src="/admin-ui.js" defer></script>
+</head>
+<body class="work-page module-page psychology-module lf-console psychology-workspace-page">
+<nav class="side-tabs" aria-label="主导航"></nav>
+<main class="module-main" id="research">
+  <header class="page-head">
+    <div><h1>爆款赛道</h1><p class="page-lead" id="scope">TikTok 账号调研 · 正在加载…</p></div>
+    <div class="vt-tools"><a href="/psychology-benchmarks">赛道与对标</a>
+      <button id="reload">刷新</button><button id="upload" class="primary-action" hidden>导入调研</button></div>
+  </header>
+  <section id="cards" aria-label="赛道概览"></section>
+  <section class="vt-panel">
+    <div class="vt-tools">
+      <h2 id="heading">全部账号</h2>
+      <input id="search" placeholder="搜索账号、画风或赛道" aria-label="搜索账号、画风或赛道">
+      <select id="filter" aria-label="爆款时间"><option value="">全部分类</option><option value="recent">近 7 天百万</option><option value="boundary">时间边界</option><option value="history">历史百万</option><option value="extra">表外备选</option><option value="unknown">待核实</option></select>
+      <select id="sort" aria-label="排序"><option value="status">近期达标优先</option><option value="views">代表作播放从高到低</option><option value="followers">粉丝从高到低</option><option value="small">粉丝从低到高</option></select>
+    </div>
+    <p id="summary" role="status"></p>
+    <div class="vt-scroll"><table><thead><tr><th>账号 / 赛道</th><th>粉丝</th><th>视觉风格</th><th>代表作播放 ↗</th><th>更新频率</th><th>调研日期</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<dialog id="importer">
+  <form method="dialog"><button>关闭</button></form><h2>导入爆款赛道</h2>
+  <p>复制提示词给 Gemini，再把返回的 JSON 粘贴到下方。相同赛道和账号按调研日期更新整条记录，旧数据自动跳过。不会触发抓取、复刻或发布。</p>
+  <button id="copy">复制 Gemini 提示词</button>
+  <details><summary>AI 接口与数据格式</summary>
+    <p>POST /api/v1/factory · Authorization: Bearer 项目密钥 · Content-Type: application/json。每次新写入用新 UUID，重试沿用原值。请在可信服务端保管密钥。</p>
+    <pre id="example"></pre>
+  </details>
+  <textarea id="payload" aria-label="调研 JSON" placeholder='{"asOf":"YYYY-MM-DD","tracks":[…]}'></textarea>
+  <p id="feedback" role="alert"></p>
+  <button class="primary-action" id="save">确认导入</button>
+</dialog>
+<script src="/access.js"></script>
+<script type="module" src="/viral-tracks.js"></script>
+</body></html>

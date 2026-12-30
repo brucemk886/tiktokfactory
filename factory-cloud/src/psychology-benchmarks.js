@@ -1,3 +1,4 @@
+import { viralTracks } from './viral-tracks.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
 import { json, readJson } from './http.js';
@@ -341,6 +342,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   }
   const db = env.DB;
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
+  if (path === '/viral') return viralTracks(request, db, user);
   const adminFlag = Number(isAdmin(user));
 
   // GET /api/psychology-benchmarks — overview of accounts, facets, summary & remake queue

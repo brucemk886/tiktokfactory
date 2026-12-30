@@ -122,6 +122,16 @@ test('benchmark accounts CRUD, deduplicated enqueue, atomic claim/complete, and 
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM psychology_remake_tasks').get().n, 2);
 });
 
+test('viral research requires module access and reserves writes for admins', async (t) => {
+  const f = await setup(t);
+  const member = {id:'member'};
+  f.sqlite.prepare("INSERT INTO factory_users(id,username,role,password_hash,password_salt,sidebar_modules_json,created_at,updated_at) VALUES('member','member','operator','','','[]',0,0)").run();
+  await assert.rejects(f.call('/viral','GET',undefined,member),/没有对标/);
+  f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='member'").run(JSON.stringify(['psychology-benchmarks']));
+  assert.equal((await (await f.call('/viral','GET',undefined,member)).json()).canImport,false);
+  await assert.rejects(f.call('/viral','POST',{},member),/仅管理员/);
+});
+
 test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmarks.claim, benchmarks.complete', async (t) => {
   const f = await setup(t);
   const key = 'fac_api_benchmark_test_key_000001';
@@ -143,6 +153,19 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   for (const name of ['benchmarks.list', 'benchmarks.enqueue', 'benchmarks.claim', 'benchmarks.complete']) {
     assert.ok(psyActions.includes(name), `missing unified API action ${name}`);
   }
+
+  const body = {asOf:'2026-12-29', tracks:[{name:'Sports',accounts:[{handle:'@Example',status:'recent',views:2000000}]}]};
+  const input = {module:'psychology',action:'benchmarks.viral.import', requestId:crypto.randomUUID(),params:{body}};
+  const write = await apiCall('POST',input);
+  assert.equal((await write.json()).saved, 1);
+  assert.equal((await apiCall('POST',input)).status, 200);
+  const read = await apiCall('POST',{module:'psychology',action:'benchmarks.viral.list'});
+  assert.equal((await read.json()).accounts[0].handle,'example');
+  const old = await f.call('/viral','POST',{...body,asOf:'2026-12-28'});
+  assert.equal((await old.json()).skippedOlder,1);
+  await assert.rejects(f.call('/viral','POST',{...body, tracks:[...body.tracks,...body.tracks]}),/重复账号/);
+  await assert.rejects(f.call('/viral','POST',{...body, tracks:[{name:'Other',accounts:[{handle:'evil/abc'}]}]}),/用户名/);
+  assert.equal((await (await f.call('/viral')).json()).accounts.length,1);
 
   const enqRes = await apiCall('POST', {
     module: 'psychology',

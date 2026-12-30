@@ -117,6 +117,9 @@ function renderCanonicalSidebars(user, sidebarModules) {
           { ...item, group, id: "youtube-records", href: "/youtube-records", label: "发布记录" },
         ];
       }
+      if (item.id === "psychology-benchmarks") {
+        return [item, { ...item, id: "viral-tracks", href: "/psychology-benchmarks/viral", label: "爆款赛道" }];
+      }
       if (item.id === "psychology-studio") {
         const group = { id: "psychology-center", label: "心理学中心" };
         return [

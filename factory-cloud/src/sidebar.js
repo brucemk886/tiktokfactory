@@ -115,6 +115,8 @@ export function moduleIdForPath(pathname) {
     "/psychology-studio-templates.html": "psychology-studio",
     "/psychology-website": "psychology-website",
     "/psychology-website.html": "psychology-website",
+    "/psychology-benchmarks/viral": "psychology-benchmarks",
+    "/viral-tracks.html": "psychology-benchmarks",
     "/psychology-benchmarks": "psychology-benchmarks",
     "/psychology-benchmarks.html": "psychology-benchmarks",
     "/psychology-publish-designs": "psychology-publish-designs",
