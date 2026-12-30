@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { fixture } from './psychology-cloud-test-fixture.js';
 import { toPublicUser } from './auth.js';
@@ -133,6 +134,34 @@ test('viral research requires module access and reserves writes for admins', asy
   await assert.rejects(f.call('/viral/videos','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/daily/tasks.claim','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
+});
+
+test('history rename preserves observations, separates science and accepts legacy imports',async t=>{
+  const f=await setup(t);
+  const old='深度科普 / 历史 / 故事纪实', name='历史与故事纪实';
+  const insert=f.sqlite.prepare('INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,1)');
+  const a={track:old,handle:'example',asOf:'2026-12-29',history:[{asOf:'2026-12-28',followers:11}]};
+  const v={track:old,handle:'example',videoId:'12345678',samples:{'2026-12-29':{views:30}}};
+  insert.run('benchmark-viral:'+old+':example',JSON.stringify(a));
+  insert.run('benchmark-video:12345678',JSON.stringify(v));
+  const migration=readFileSync(new URL('../migrations/0128_viral_history_science.sql',import.meta.url),'utf8');
+  f.sqlite.exec(migration);
+  f.sqlite.exec(migration);
+  const read=async(path='/viral')=>(await f.call(path)).json();
+  const first=await read();
+  assert.deepEqual(first.trackNames,[name,'科普']);
+  assert.equal(first.accounts[0].history[0].followers,11);
+  assert.equal((await read('/viral/videos')).videos[0].track,name);
+  await f.call('/viral','POST',{asOf:'2026-12-30',tracks:[{name:old,accounts:[{handle:'example'}]},{name:'深度科普',accounts:[{handle:'other'}]}]});
+  const next=await read();
+  assert.equal(next.accounts.length,2);
+  assert.equal(next.accounts.find(r=>r.track===name).history.length,2);
+  assert.equal(next.accounts.find(r=>r.track==='科普').handle,'other');
+  await f.call('/viral/videos','POST',{asOf:'2026-12-30',videos:[{...v,views:42}]});
+  const result=(await read('/viral/videos')).videos[0];
+  assert.equal(result.growth,12);
+  assert.equal(result.track,name);
+  assert.ok((await read('/viral/daily/tasks.list')).trackNames.includes('科普'));
 });
 
 test('daily monitor accepts one Beijing claim, verifies coverage, scores and reports failures', async t=>{

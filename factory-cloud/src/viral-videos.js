@@ -1,3 +1,4 @@
+import { category, trackNames } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -17,7 +18,7 @@ function normalize(body) {
   if (!Array.isArray(body.videos) || !body.videos.length || body.videos.length > 200) fail('每批须包含 1–200 条视频');
   const seen = new Set();
   return body.videos.map(v => {
-    const track = text(v?.track,80,'赛道');
+    const track = category(text(v?.track,80,'赛道'));
     const handle = text(v.handle,50,'账号').replace(/^@/,'').toLowerCase();
     const videoId = text(v.videoId,24,'视频 ID');
     if (!/^[a-z0-9_.]{1,48}$/.test(handle) || !/^\d{6,24}$/.test(videoId)) fail('请检查账号和视频 ID');
@@ -81,7 +82,7 @@ export async function viralVideos(request, db, user, url) {
     const {results} = await db.prepare("SELECT key,value_json FROM factory_kv WHERE key GLOB 'benchmark-video:*' AND key>? ORDER BY key LIMIT 201")
       .bind(prefix+cursor).all();
     const videos = results.slice(0,200).map(r=>present(r,false));
-    return json({videos,nextCursor:results.length>200 ? videos.at(-1).videoId : null});
+    return json({videos,trackNames:trackNames(videos),nextCursor:results.length>200 ? videos.at(-1).videoId : null});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入视频监控数据',403);

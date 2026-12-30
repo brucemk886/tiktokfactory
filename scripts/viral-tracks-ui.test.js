@@ -38,7 +38,13 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   await page.goto('http://127.0.0.1:'+server.address().port+'/psychology-benchmarks/viral');
   await page.waitForSelector('#upload:not([hidden])',{timeout:5000});
   await page.waitForSelector('#dailyStats button',{timeout:5000});
+  await page.select('#dailyTrack','科普');
+  assert.match(await page.$eval('#heat',el=>el.innerText),/科普/);
+  await page.select('#dailyTrack','');
   await page.click('#accountTab');
+  await page.click('#cards button:last-child');
+  assert.match(await page.$eval('#trend',el=>el.innerText),/科普/);
+  await page.click('#cards button:first-child');
   await page.click('#upload');
   const sample = {asOf:'2026-12-29',tracks:['Learning','Sports'].map(name=>({name,accounts:[
     {handle:name,followers:name==='Learning'?50000:50001,style:'<img src=x>',videoId:'1234567891234567890',views:1200000,status:'recent'}]}))};
@@ -104,6 +110,8 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   assert.match(await page.$eval('#taskView',el=>el.innerText),/09:00/);
   await page.click('#opportunityTab');
   await page.waitForSelector('#poolRows td',{timeout:5000});
+  await page.select('#poolTrack','科普');
+  assert.match(await page.$eval('#poolRows',el=>el.innerText),/暂无匹配/);
   await page.click('#todayTab');
   assert.equal(await page.$eval('#opsView',el=>el.hidden),true);
   assert.deepEqual(errors,[]);

@@ -1,3 +1,4 @@
+import { category, trackNames } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -7,7 +8,8 @@ export const WATCH = 'viral-watch';
 export async function watchViral(request, db, user) {
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可加入监控',403);
-  const {track,handle} = (await readJson(request)) || {};
+  const {track:rawTrack,handle} = (await readJson(request)) || {};
+  const track=category(String(rawTrack));
   const a = await kvGet(db,prefix + String(track).toLowerCase() + ':' + handle,null);
   if (!a || a.handle !== handle || a.track !== track) fail('调研账号不存在',404);
   const now = Date.now();
@@ -46,7 +48,7 @@ export function normalizeResearch(body) {
     return s.trim();
   }
   for (const track of tracks) {
-    const name = field(track?.name, 80, '赛道名', true);
+    const name = category(field(track?.name, 80, '赛道名', true));
     if (!Array.isArray(track.accounts) || !track.accounts.length) fail(name + ' 缺少账号');
     for (const a of track.accounts) {
       const handle = field(a?.handle, 50, '账号', true).replace(/^@/, '').toLowerCase();
@@ -86,7 +88,7 @@ export async function viralTracks(request, db, user, scanEnabled) {
       const a = JSON.parse(r.value_json);
       return {...a, monitor:byHandle.get('@'+a.handle) || null};
     });
-    return json({accounts,scanEnabled,canImport:user.role==='admin'});
+    return json({accounts,trackNames:trackNames(accounts),scanEnabled,canImport:user.role==='admin'});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入调研数据',403);

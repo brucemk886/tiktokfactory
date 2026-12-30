@@ -1,3 +1,4 @@
+import { trackNames } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -58,8 +59,9 @@ export async function dailyMonitor(request,db,user,action) {
   if (request.method!=='GET' && !admin) fail('仅管理员可以更新采集任务',403);
   const {task,accounts,videos,runs,current,full}=await inspect(db,now);
   const {day}=task;
+  const names=trackNames([...accounts,...videos]);
   if (request.method==='GET') {
-    if (action==='tasks.list') return json({task,history:runs.map(({day,state,updated,note,covered,sampled})=>({day,state,updated,note,covered,sampled}))});
+    if (action==='tasks.list') return json({task,trackNames:names,history:runs.map(({day,state,updated,note,covered,sampled})=>({day,state,updated,note,covered,sampled}))});
     if (action==='opportunities.list') {
       const byAccount=new Map(accounts.map(a=>[a.track.toLowerCase()+'/'+a.handle,a]));
       const asOf=videos.flatMap(v=>Object.keys(v.samples||{})).filter(d=>d<=day).sort().at(-1) || day;
@@ -69,7 +71,7 @@ export async function dailyMonitor(request,db,user,action) {
         .sort((a,b)=>Number(a.grade==='待核实')-Number(b.grade==='待核实')||b.score-a.score||(b.views||0)-(a.views||0));
       const top=new URL(request.url).searchParams.get('top');
       if (top && !/^(?:[1-9]|[1-9][0-9]|100)$/.test(top)) fail('top 须为 1–100');
-      return json({asOf,total:items.length,items:top?items.slice(0,Number(top)):items});
+      return json({asOf,trackNames:names,total:items.length,items:top?items.slice(0,Number(top)):items});
     }
   }
   if (request.method!=='POST') fail('未知任务操作',404);
@@ -82,7 +84,7 @@ export async function dailyMonitor(request,db,user,action) {
     const result=await db.prepare('INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING')
       .bind(key,JSON.stringify(run),now).run();
     if (!result.meta.changes) fail('已被领取',409);
-    return json({day,token:run.token,accounts:accounts.filter(a=>a.asOf!==day).map(a=>({handle:a.handle,track:a.track})),
+    return json({day,trackNames:names,token:run.token,accounts:accounts.filter(a=>a.asOf!==day).map(a=>({handle:a.handle,track:a.track})),
       videos:videos.filter(v=>!v.samples?.[day]).map(v=>({videoId:v.videoId,track:v.track,handle:v.handle}))});
   }
   if (!['tasks.complete','tasks.fail','heartbeat'].includes(action)) fail('未知任务操作',404);
