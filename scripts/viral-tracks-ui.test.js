@@ -37,6 +37,8 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/psychology-benchmarks/viral');
   await page.waitForSelector('#upload:not([hidden])',{timeout:5000});
+  await page.waitForSelector('#dailyStats button',{timeout:5000});
+  await page.click('#accountTab');
   await page.click('#upload');
   const sample = {asOf:'2026-12-29',tracks:['Learning','Sports'].map(name=>({name,accounts:[
     {handle:name,followers:name==='Learning'?50000:50001,style:'<img src=x>',videoId:'1234567891234567890',views:1200000,status:'recent'}]}))};
@@ -77,7 +79,25 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   await page.waitForSelector('#historyRows td',{timeout:5000});
   assert.match(await page.$eval('#historyRows',el=>el.innerText),/1,200,000/);
   await page.click('#videoHistory button');
+  input.asOf='2026-12-30';
+  input.videos[0].views+=12345;
+  await page.click('#upload');
+  await page.$eval('#payload',(el,data)=>{el.value=JSON.stringify(data);},input);
+  await page.click('#save');
+  await page.waitForFunction(()=>document.querySelector('#videoRows').innerText.includes('+12,345'),{timeout:5000});
+  await page.click('#importer form button');
+  await page.click('#videoRows button');
+  await page.waitForSelector('#historyRows svg',{timeout:5000});
+  await page.click('#videoHistory button');
   await page.click('#accountTab');
   assert.equal(await page.$eval('#videoView',el=>el.hidden),true);
+  await page.click('#todayTab');
+  await page.waitForFunction(()=>document.querySelector('#rising').innerText.includes('+100'),{timeout:5000});
+  assert.equal((await page.$$('#heat svg')).length,2);
+  await page.select('#burstSort','day');
+  assert.match(await page.$eval('#bursts',el=>el.innerText),/12,345/);
+  await page.select('#dailyTrack','sports');
+  assert.equal((await page.$$('#heat .heat-line')).length,1);
+  await page.select('#burstSort','near');
   assert.deepEqual(errors,[]);
 });

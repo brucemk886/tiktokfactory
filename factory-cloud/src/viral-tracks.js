@@ -53,7 +53,7 @@ export function normalizeResearch(body) {
       if (!/^[a-z0-9_.]{1,48}$/.test(handle)) fail('请填写 TikTok 用户名');
       const key = prefix + name.toLowerCase() + ':' + handle;
       if (rows.has(key)) fail(name + ' 重复账号 @' + handle);
-      for (const k of ['followers','views']) {
+      for (const k of ['followers','views','likes']) {
         if (a[k] != null && (!Number.isSafeInteger(a[k]) || a[k] < 0)) fail(handle + ' 的 ' + k + ' 须为非负整数');
       }
       const status = a.status ?? 'unknown';
@@ -61,7 +61,7 @@ export function normalizeResearch(body) {
       if (status === 'recent' && !(a.views >= 1000000)) fail(handle + ' 缺少近七天百万播放证据');
       const videoId = field(a.videoId, 24, '视频 ID');
       if (videoId && !/^\d{6,24}$/.test(videoId)) fail('视频 ID 须为数字字符串');
-      rows.set(key, {asOf, track:name, handle, status, followers:a.followers ?? null, views:a.views ?? null,
+      rows.set(key, {asOf, track:name, handle, status, followers:a.followers ?? null, views:a.views ?? null, likes:a.likes ?? null,
         videoId, display:field(a.display,100,'昵称'), style:field(a.style,180,'画风'),
         frequency:field(a.frequency,120,'更新频率'), evidence:field(a.evidence,500,'播放说明')});
       if (rows.size > 200) fail('每次最多导入 200 个账号');
@@ -99,7 +99,7 @@ export async function viralTracks(request, db, user, scanEnabled) {
          THEN coalesce(json_extract(value_json,'$.history'),'[]')
          ELSE json_insert(coalesce(json_extract(value_json,'$.history'),'[]'),'$[#]',
            json_object('asOf',json_extract(value_json,'$.asOf'),'status',json_extract(value_json,'$.status'),
-             'followers',json_extract(value_json,'$.followers'),'views',json_extract(value_json,'$.views'))) END)),
+             'likes',json_extract(value_json,'$.likes'),'followers',json_extract(value_json,'$.followers'),'views',json_extract(value_json,'$.views'))) END)),
        updated_at=excluded.updated_at
      WHERE json_extract(value_json,'$.asOf') <= json_extract(excluded.value_json,'$.asOf') RETURNING key`
   ).bind(key,JSON.stringify(row),now)));

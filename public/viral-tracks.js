@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const endpoint = '/api/psychology-benchmarks/viral';
-const labels = {recent:'近 7 天百万', boundary:'时间边界', history:'历史百万', extra:'表外备选', unknown:'待核实'};
+const labels = {recent:'近 7 天百万', boundary:'时间边界', history:'历史百万', extra:'备选账号', unknown:'待核实'};
 const fmt = new Intl.NumberFormat('en-US', {notation:'compact',maximumFractionDigits:1});
 const number = n => n == null ? '—' : fmt.format(n);
 const el = (tag, text, cls) => {
@@ -25,7 +25,7 @@ function trend(rows) {
   const series = rows.map(a => new Map([...(a.history || []),a].map(r=>[r.asOf,r])));
   const dates = [...new Set(series.flatMap(s=>[...s.keys()]))].sort().slice(-8);
   panel.replaceChildren(el('h2','赛道增长趋势 · '+(active ? rows[0].track : '全部赛道')),
-    el('small','相邻调研日只比较两次都在主表的账号。低粉高播为粉丝 ≤ 5 万、代表作播放 ≥ 100 万。'));
+    el('small','相邻调研日只比较两次都有记录的账号。低粉高播为粉丝 ≤ 5 万、代表作播放 ≥ 100 万。'));
   const watched = new Map(rows.filter(a=>a.monitor?.samples.length).map(a=>[a.handle,a.monitor.samples]));
   const days = [...new Set([...watched.values()].flatMap(samples=>samples.map(s=>s.day)))].sort();
   if (days.length >= 2) {
@@ -44,7 +44,7 @@ function trend(rows) {
   const strip = el('div',null,'deltas');
   for (let i=dates.length-1;i>0;i--) {
     const pairs = series.map(s=>[s.get(dates[i-1]),s.get(dates[i])])
-      .filter(pair=>pair.every(a=>a && a.status!=='extra'));
+      .filter(pair=>pair.every(Boolean));
     const fans = pairs.filter(pair=>pair.every(a=>a.followers!=null));
     const hits = pairs.filter(pair=>pair.every(a=>['recent','history'].includes(a.status)));
     const diff = (list,fn) => signed(list.reduce((n,[a,b])=>n+fn(b)-fn(a),0));
@@ -104,12 +104,12 @@ function render() {
     const btn = el('button');
     btn.setAttribute('aria-pressed', String(key === active));
     const recent = rows.filter(a => a.status === 'recent').length;
-    const total = rows.filter(a => a.status !== 'extra').length;
+    const total = rows.length;
     const bar = el('progress');
     bar.max = total || 1;
     bar.value = recent;
     btn.append(el('strong',key ? rows[0].track : '全部赛道 · ' + groups.size),
-      el('b', recent + ' / ' + total), el('small','近 7 天百万 / 主表账号'), bar,
+      el('b', recent + ' / ' + total), el('small','近 7 天百万 / 全部账号'), bar,
       el('small','低粉高播 '+rows.filter(low).length+' · 已启用对标 '+rows.filter(a=>a.monitor?.enabled).length));
     btn.onclick = () => { active = key; render(); };
     cards.append(btn);
@@ -137,7 +137,8 @@ function render() {
     cell(link('@'+a.handle,a.handle),el('small',[a.display,a.track].filter(Boolean).join(' · ')));
     cell(number(a.followers),el('small',a.followers && a.views ? ratio(a).toFixed(1)+'× 播粉比' : ''),
       low(a) ? el('span','低粉高播','recent') : '');
-    cell(a.style || '—');
+    const likes=representativeLikes(a);
+    cell(a.style || '—',el('small',likes==null?'':'代表作 '+countText(likes)+' 赞'));
     cell(el('span',labels[a.status],a.status), ' ', a.videoId ? link(number(a.views)+' ↗',a.handle+'/video/'+a.videoId) : number(a.views), el('small',a.evidence));
     cell(a.frequency || '—');
     cell(a.asOf);
@@ -156,18 +157,18 @@ async function load() {
     const data = await api();
     accounts = data.accounts;
     $('#upload').hidden = !data.canImport;
-    accountScope = 'TikTok 调研快照 · 共 ' + accounts.length + ' 条记录 · 近 7 天以各行调研日为准，边界及表外备选不计达标 · 新增监控只扫描，不复刻 · 定时扫描'+(data.scanEnabled?'已开启':'已关闭');
-    if (!videoMode) $('#scope').textContent=accountScope;
+    accountScope = 'TikTok 调研快照 · 共 ' + accounts.length + ' 条记录 · 近 7 天以各行调研日为准，边界及备选计入总数，未计达标 · 新增监控只扫描，不复刻 · 定时扫描'+(data.scanEnabled?'已开启':'已关闭');
+    if (!videoMode && !todayMode) $('#scope').textContent=accountScope;
     render();
   } catch (err) { $('#scope').textContent = '读取失败 · ' + err.message; }
 }
 for (const selector of ['#search','#filter','#sort','#low']) $(selector).oninput = render;
 let accountScope = '';
 const sample = {asOf:'2026-12-29',tracks:[{name:'Learning',accounts:[{handle:'example',display:'Example',followers:18600,style:'2D 动画',views:1100000,videoId:'1234567890123456789',frequency:'日更',status:'recent',evidence:'2 天前 1.1M'}]}]};
-const prompt = '将我的 TikTok 调研整理成纯 JSON，每批最多 50 个赛道、200 条账号。按赛道和账号去重。asOf 用实际调研日期，followers 和代表作 views 用整数，videoId 为原链接中的数字字符串。缺失字段省略，不猜测。status 用 recent（明确近7天百万）、boundary（1周前等边界）、history（历史百万）、extra（表外备选）、unknown（待核实）。保留原始播放和时间说明。示例结构：'+JSON.stringify(sample);
+const prompt = '将我的 TikTok 调研整理成纯 JSON，每批最多 50 个赛道、200 条账号。按赛道和账号去重。asOf 用实际调研日期，followers、代表作 views 和 likes 用整数，videoId 为原链接中的数字字符串。缺失字段省略，不猜测。status 用 recent（明确近7天百万）、boundary（1周前等边界）、history（历史百万）、extra（表外备选）、unknown（待核实）。保留原始播放和时间说明。示例结构：'+JSON.stringify(sample);
 const videoSample = {asOf:'2026-12-29',videos:[{track:'Learning',handle:'example',videoId:'1234567890123456789',title:'示例标题',publishedOn:'2026-12-25',views:1500000,likes:53200,comments:910,shares:2000,saves:700}]};
 const videoAction = 'benchmarks.viral.videos.import';
-const videoPrompt = '每日用已配置的工厂密钥 POST https://factory.tiktokaitool.com/api/v1/factory。先发 {"module":"psychology","action":"benchmarks.viral.videos.list","params":{}}，nextCursor 非空时按 params.query.cursor 继续翻页。逐条访问 videos 的 url，核实最新累计数据，可添加新发现的爆款。不要使用 TikHub。每批最多 200 条，用新 UUID 作为 requestId，重试保持请求不变。asOf 用采集日，保留原赛道名、账号与字符串视频 ID，views 必填整数，无法核实播放量就跳过，可选指标缺失时省略。回传结构如下，替换示例数据。若不能执行 HTTP，仅输出 params.body 的 JSON。';
+const videoPrompt = '每日用已配置的工厂密钥 POST https://factory.tiktokaitool.com/api/v1/factory。先发 {"module":"psychology","action":"benchmarks.viral.videos.list","params":{}}，nextCursor 非空时按 params.query.cursor 继续翻页。逐条访问 videos 的 url，核实最新累计数据，可添加新发现的爆款。不要使用 TikHub。每批最多 200 条，用新 UUID 作为 requestId，重试保持请求不变。asOf 用采集日，保留原赛道名、账号与字符串视频 ID，views、likes、comments、shares、saves 至少一项整数，未知请省略，切勿填零。尽量提供带时区的准确发布时间 publishedAt 和 TikTok CDN 封面 coverUrl。回传结构如下，替换示例数据。若不能执行 HTTP，仅输出 params.body 的 JSON。';
 let videos = [], selectedTrack = '', videoMode = false, sequence = 0;
 const countText = n => n == null ? '—' : n.toLocaleString('en-US');
 async function showHistory(v) {
@@ -180,13 +181,18 @@ async function showHistory(v) {
     box.replaceChildren(el('p','@'+v.handle+' · '+(v.title || v.videoId)));
     if (video.sourceNote) box.append(el('p','原账号调研说明（不计入增量） · '+video.sourceNote));
     if (!video.history.length) return box.append(el('p','等待首次采集'));
+    const points=video.history.filter(s=>s.views!=null).reverse();
+    if (points.length>1) {
+      box.append(el('p','播放趋势 · '+points[0].asOf+' 至 '+points.at(-1).asOf),spark(points.map(s=>s.views),'播放趋势'));
+    }
     const table = el('table');
     const head = el('tr');
     for (const name of ['采集日','播放','增量','点赞','评论','分享','收藏']) head.append(el('th',name));
     table.append(head);
-    video.history.forEach((s,i,list)=>{
+    const deltas=new Map(points.slice(1).map((s,i)=>[s.asOf,s.views-points[i].views]));
+    video.history.forEach(s=>{
       const tr = el('tr');
-      tr.append(el('td',s.asOf),el('td',countText(s.views)),el('td',list[i+1] ? signed(s.views-list[i+1].views) : '—'));
+      tr.append(el('td',s.asOf),el('td',countText(s.views)),el('td',deltas.has(s.asOf) ? signed(deltas.get(s.asOf)) : '—'));
       for (const k of ['likes','comments','shares','saves']) tr.append(el('td',countText(s[k])));
       table.append(tr);
     });
@@ -208,7 +214,7 @@ function renderVideos() {
     const btn = el('button');
     btn.setAttribute('aria-pressed',String(key===selectedTrack));
     btn.append(el('strong',key ? items[0].track : '全部赛道'),el('b',items.length+' 条'),
-      el('small','百万播放 '+items.filter(v=>v.latest?.views>=1000000).length+' · 待采集 '+items.filter(v=>!v.latest).length));
+      el('small','百万播放 '+items.filter(v=>v.latest?.views>=1000000).length+' · 待补播放 '+items.filter(v=>v.latest?.views==null).length));
     btn.onclick = () => { selectedTrack=key; renderVideos(); };
     cards.append(btn);
   }
@@ -217,21 +223,21 @@ function renderVideos() {
   const mode = $('#videoSort').value;
   const views = v => v.latest?.views ?? -1;
   items.sort((a,b)=>{
-    if (mode==='pending') return Number(Boolean(a.latest))-Number(Boolean(b.latest));
+    if (mode==='pending') return Number(a.latest?.views!=null)-Number(b.latest?.views!=null);
     if (mode==='date') return (b.latest?.asOf || '').localeCompare(a.latest?.asOf || '');
     if (mode==='growth') return ((b.growth ?? -Infinity)-(a.growth ?? -Infinity)) || views(b)-views(a);
     return views(b)-views(a);
   });
   $('#videoCount').textContent='视频监控 · '+items.length;
-  $('#videoSummary').textContent=items.length ? '增量按相邻两次采集计算，点击日期查看历史。未核实的指标显示为 —。' : '暂无匹配视频，可导入 Gemini 采集结果。';
+  $('#videoSummary').textContent=items.length ? '增量按最近两次有播放量的采集计算，点击日期查看历史。未核实的指标显示为 —。' : '暂无匹配视频，可导入 Gemini 采集结果。';
   const body = $('#videoRows');
   body.replaceChildren();
   for (const v of items) {
     const tr = el('tr'), s = v.latest;
     const cell = (...nodes) => { const td=el('td'); td.append(...nodes); tr.append(td); };
-    cell(link((v.title || v.videoId)+' ↗',v.handle+'/video/'+v.videoId),el('small','@'+v.handle));
+    cell(cover(v),link((v.title || v.videoId)+' ↗',v.handle+'/video/'+v.videoId),el('small','@'+v.handle));
     cell(v.track,el('small',v.publishedOn || '发布日期未知'));
-    cell(countText(s?.views));
+    cell(s && s.views==null?'待补播放':countText(s?.views));
     cell(el('b',v.growth==null?'—':signed(v.growth),v.growth>0?'gain':''),el('small',v.previousDate || ''));
     cell(countText(s?.likes)+' / '+countText(s?.comments));
     cell(countText(s?.shares)+' / '+countText(s?.saves));
@@ -243,7 +249,9 @@ function renderVideos() {
 }
 async function refresh() {
   const seq=++sequence;
-  if (!videoMode) return load();
+  if (!videoMode && !todayMode) return load();
+  if (todayMode) await load();
+  if (seq!==sequence) return;
   $('#videoSummary').textContent='正在读取视频…';
   try {
     const all=[];
@@ -255,22 +263,26 @@ async function refresh() {
       cursor=res.nextCursor;
     } while(cursor);
     videos=all;
-    renderVideos();
-  } catch (e) { $('#videoSummary').textContent='读取失败 · '+e.message; }
+    if (todayMode) dashboard(); else renderVideos();
+  } catch (e) { $(todayMode?'#dailyDate':'#videoSummary').textContent='读取失败 · '+e.message; }
 }
-function switchView(isVideo) {
+function switchView(isVideo, daily=false) {
+  todayMode=daily;
+  $('#todayView').hidden=!daily;
+  $('#todayTab').setAttribute('aria-pressed',String(daily));
   videoMode=isVideo;
   $('#videoView').hidden=!isVideo;
-  $('#accountView').hidden=isVideo;
+  $('#accountView').hidden=isVideo || daily;
   $('#videoTab').setAttribute('aria-pressed',String(isVideo));
-  $('#accountTab').setAttribute('aria-pressed',String(!isVideo));
+  $('#accountTab').setAttribute('aria-pressed',String(!isVideo && !daily));
   $('#upload').textContent=isVideo?'导入视频数据':'导入调研';
-  $('#scope').textContent=isVideo?'TikTok 视频监控 · 由 Gemini 或手动写入数据，不触发 TikHub、复刻或发布。':accountScope;
-  history.replaceState(null,'',location.pathname+(isVideo?'?view=videos':''));
-  if (isVideo) refresh();
+  $('#scope').textContent=daily?'TikTok · 按北京时间展示最新调研，未核实的数据不计入排名。':isVideo?'TikTok 视频监控 · 由 Gemini 或手动写入数据，不触发 TikHub、复刻或发布。':accountScope;
+  history.replaceState(null,'',location.pathname+(daily?'':isVideo?'?view=videos':'?view=accounts'));
+  if (isVideo || daily) refresh();
   else sequence++;
 }
 $('#videoSort').oninput=$('#videoSearch').oninput=renderVideos;
+$('#todayTab').onclick=()=>switchView(false,true);
 $('#accountTab').onclick=()=>switchView(false);
 $('#videoTab').onclick=()=>switchView(true);
 $('#reload').onclick=refresh;
@@ -278,7 +290,7 @@ const originalIntro=$('#importer p').textContent;
 $('#upload').onclick=()=>{
   $('#feedback').textContent='';
   $('#importer h2').textContent=videoMode?'导入爆款视频':'导入爆款赛道';
-  $('#importer p').textContent=videoMode?'同一视频每天保留一条记录。同日重传合并数据，遗漏指标请省略。需提供赛道、账号、视频 ID 和播放量。':originalIntro;
+  $('#importer p').textContent=videoMode?'同一视频每天保留一条记录。同日重传合并数据，遗漏指标请省略。需提供赛道、账号、视频 ID 和至少一项播放或互动数据。':originalIntro;
   $('#payload').placeholder=videoMode?'{"asOf":"YYYY-MM-DD","videos":[…]}':'{"asOf":"YYYY-MM-DD","tracks":[…]}';
   $('#example').textContent=JSON.stringify({module:'psychology',action:videoMode?videoAction:'benchmarks.viral.import',requestId:crypto.randomUUID(),params:{body:videoMode?videoSample:sample}},null,2);
   $('#importer').showModal();
@@ -301,5 +313,154 @@ $('#save').onclick = async () => {
   } catch (err) { $('#feedback').textContent = err.message; }
   finally { $('#save').disabled = false; }
 };
-load();
-if (new URLSearchParams(location.search).get('view')==='videos') switchView(true);
+let todayMode=false, firstDashboard=true;
+function representativeLikes(a) {
+  if (a.likes!=null) return a.likes;
+  const match=a.evidence?.match(/(?:^|·)\s*(\d+(?:\.\d+)?)\s*([KM]?)\s*赞(?:\s|$)/i);
+  return match ? Math.round(Number(match[1])*({K:1000,M:1000000}[match[2].toUpperCase()] || 1)) : null;
+}
+function spark(values,label) {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'), line=document.createElementNS(ns,'polyline');
+  const min=Math.min(...values), span=Math.max(...values)-min || 1;
+  svg.setAttribute('viewBox','0 0 180 48');
+  svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-label',label);
+  svg.setAttribute('role','img');
+  line.setAttribute('points',values.map((v,i)=>(3+174*i/(values.length-1))+','+(43-38*(v-min)/span)).join(' '));
+  line.setAttribute('vector-effect','non-scaling-stroke');
+  svg.append(line);
+  return svg;
+}
+function cover(v) {
+  if (!v.coverUrl) return '';
+  const image=el('img',null,'vt-cover');
+  image.loading='lazy';
+  image.referrerPolicy='no-referrer';
+  image.alt='';
+  image.onerror=()=>image.remove();
+  image.src=v.coverUrl;
+  return image;
+}
+const dateBefore=(day,n)=>new Date(Date.parse(day)-n*86400000).toISOString().slice(0,10);
+function dashboard() {
+  const latest=dates=>dates.filter(Boolean).sort().at(-1);
+  const day=latest([...accounts.map(a=>a.asOf),...videos.map(v=>v.latest?.asOf)]) ||
+    new Date(Date.now()+28800000).toISOString().slice(0,10);
+  const yesterday=dateBefore(day,1);
+  const tracks=new Map([...accounts,...videos].map(x=>[x.track.toLowerCase(),x.track]));
+  const dropdown=$('#dailyTrack'), old=dropdown.value;
+  dropdown.replaceChildren(new Option('全部赛道',''));
+  for (const [key,name] of tracks) dropdown.add(new Option(name,key));
+  dropdown.value=tracks.has(old)?old:'';
+  const selected=x=>!dropdown.value || x.track.toLowerCase()===dropdown.value;
+  const rows=accounts.filter(selected), films=videos.filter(selected);
+  const current=rows.filter(a=>a.asOf===day);
+  const collected=films.filter(v=>v.latest?.asOf===day);
+  const recent=items=>items.filter(a=>a.status==='recent').length;
+  $('#dailyDate').textContent='最新采集日 · '+day;
+  const stats=$('#dailyStats');
+  stats.replaceChildren();
+  for (const [label,val,hint,isVideo] of [
+    ['收录账号',rows.length,'当日更新 '+current.length+' 个',false],
+    ['近 7 天百万账号',recent(rows),'含备选共 '+rows.length+' 个样本',false],
+    ['监控视频',films.length,'采集日更新 '+collected.length+' 条',true],
+    ['已核实播放',collected.filter(v=>v.latest.views!=null).length,'当日仅互动 '+collected.filter(v=>v.latest.views==null).length+' 条',true]
+  ]) {
+    const btn=el('button');
+    btn.append(el('span',label+' ↗'),el('b',val),el('small',hint));
+    btn.onclick=()=>{
+      if (isVideo) selectedTrack=dropdown.value;
+      else {active=rows.length?dropdown.value:'';render();}
+      switchView(isVideo);
+    };
+    stats.append(btn);
+  }
+  const heat=$('#heat');
+  heat.replaceChildren();
+  const groups=[...tracks.keys()].map(key=>rows.filter(a=>a.track.toLowerCase()===key)).filter(group=>group.length);
+  const rate=g=>recent(g)/g.length;
+  for (const group of groups.sort((a,b)=>rate(b)-rate(a))) {
+    const line=el('div',null,'heat-line');
+    const history=new Map();
+    for (const a of group) for (const s of [...(a.history||[]),a]) {
+      if (!history.has(s.asOf)) history.set(s.asOf,[]);
+      history.get(s.asOf).push(s);
+    }
+    const dates=[...history.keys()].sort().slice(-14);
+    const bar=el('progress');
+    bar.max=1; bar.value=rate(group);
+    const label=el('div');
+    label.append(el('strong',group[0].track),el('small',recent(group)+' / '+group.length+' 个账号'),bar);
+    line.append(label);
+    if (dates.length>1) {
+      const tip=dates.map(d=>d+' · '+(rate(history.get(d))*100).toFixed(1)+'%').join('\n');
+      line.title=tip;
+      line.append(spark(dates.map(d=>rate(history.get(d))),tip));
+    } else line.append(el('small','首期'));
+    line.append(el('b',Number((rate(group)*100).toFixed(1))+'%'));
+    heat.append(line);
+  }
+  if (!groups.length) heat.append(el('p','等待账号调研'));
+  function ranking(id,items,describe,empty) {
+    const box=$(id);
+    box.replaceChildren();
+    items.slice(0,10).forEach((item,i)=>{
+      const line=el('div',null,'rank-line');
+      line.append(el('b',i+1),...describe(item));
+      box.append(line);
+    });
+    if (!items.length) box.append(el('p',empty,'vt-empty'));
+  }
+  const byRate=$('#riseSort').value==='rate';
+  const changes=current.map(a=>{
+    const prior=a.history?.find(s=>s.asOf===yesterday)?.followers;
+    if (prior==null || a.followers==null || a.followers<=prior || (byRate && !prior)) return null;
+    const delta=a.followers-prior;
+    return {a,delta,prior,pct:prior?delta*100/prior:null};
+  }).filter(Boolean).sort((a,b)=>byRate?b.pct-a.pct:b.delta-a.delta);
+  function nameCell(a,extra,path=a.handle) {
+    const box=el('div');
+    box.append(link('@'+a.handle,path),el('small',extra));
+    return box;
+  }
+  ranking('#rising',changes,({a,prior,pct,delta})=>[
+    nameCell(a,a.track+' · '+countText(prior)+' → '+countText(a.followers)),
+    el('strong',byRate?'+'+pct.toFixed(1)+'%':signed(delta))
+  ],'暂无连续两天的涨粉记录');
+  const filmLikes=new Map(films.filter(v=>v.latest?.likes!=null).map(v=>[v.videoId,v]));
+  const dark=rows.filter(a=>a.followers>0 && a.followers<=50000).map(a=>{
+    const v=filmLikes.get(a.videoId);
+    const likes=v && v.handle===a.handle && v.latest.asOf===a.asOf ? v.latest.likes : representativeLikes(a);
+    return {a,likes,multiple:likes/a.followers};
+  }).filter(x=>x.multiple>=1).sort((a,b)=>b.multiple-a.multiple);
+  ranking('#dark',dark,({a,likes,multiple})=>[
+    nameCell(a,countText(a.followers)+' 粉 · '+countText(likes)+' 赞',a.videoId?a.handle+'/video/'+a.videoId:a.handle),
+    el('strong',multiple.toFixed(1)+'×')
+  ],'暂无点赞超过粉丝数的代表作');
+  if (firstDashboard && !collected.some(v=>v.previousDate===yesterday && v.growth!=null)) $('#burstSort').value='three';
+  firstDashboard=false;
+  const mode=$('#burstSort').value;
+  const now=Date.now();
+  const rules={
+    day:['仅比较连续两日均有播放数据的视频',v=>v.previousDate===yesterday && v.growth>0],
+    hour:['滚动 24 小时 · 百万播放 · 仅含精确发布时间',v=>v.latest.views>=1e6 && Date.parse(v.publishedAt)<=now && Date.parse(v.publishedAt)>now-86400000],
+    three:['采集日及前两天发布 · 播放 ≥ 100 万',v=>v.latest.views>=1e6 && v.publishedOn>=dateBefore(day,2) && v.publishedOn<=day],
+    near:['最新采集日播放 80 万至不足 100 万',v=>v.latest.views>=800000 && v.latest.views<1e6]
+  };
+  $('#burstNote').textContent=rules[mode][0];
+  const score=v=>mode==='day'?v.growth:v.latest.views;
+  const hot=collected.filter(rules[mode][1]).sort((a,b)=>score(b)-score(a));
+  ranking('#bursts',hot,v=>{
+    const info=nameCell(v,v.title || v.track,v.handle+'/video/'+v.videoId);
+    info.prepend(cover(v));
+    const btn=el('button',mode==='day'?signed(v.growth):number(score(v)));
+    btn.title='查看播放趋势';
+    btn.onclick=()=>{ $('#historyRows').dataset.id=v.videoId; showHistory(v); };
+    return [info,btn];
+  },mode==='day'?'暂无可比的正增长记录，可切换到「近 3 天百万」查看近期作品。':'当前没有符合条件的视频');
+}
+for (const id of ['#dailyTrack','#riseSort','#burstSort']) $(id).onchange=dashboard;
+const initial=new URLSearchParams(location.search).get('view');
+if (initial==='videos' || initial==='accounts') load();
+switchView(initial==='videos',initial!=='videos' && initial!=='accounts');

@@ -20,8 +20,18 @@
     <div class="vt-tools"><a href="/psychology-benchmarks">赛道与对标</a>
       <button id="reload">刷新</button><button id="upload" class="primary-action" hidden>导入调研</button></div>
   </header>
-  <nav class="vt-tabs" aria-label="监控对象"><button id="accountTab" aria-pressed="true">赛道账号</button><button id="videoTab" aria-pressed="false">爆款视频</button></nav>
-  <div id="accountView">
+  <nav class="vt-tabs" aria-label="监控对象"><button id="todayTab" aria-pressed="true">今日看板</button><button id="accountTab" aria-pressed="false">赛道账号</button><button id="videoTab" aria-pressed="false">爆款视频</button></nav>
+  <section id="todayView">
+    <div class="vt-tools daily-head"><h2 id="dailyDate">正在加载调研数据…</h2><select id="dailyTrack" aria-label="看板赛道"><option value="">全部赛道</option></select></div>
+    <div id="dailyStats"></div>
+    <div class="daily-grid">
+      <article class="vt-panel"><h2>赛道热度</h2><small>近 7 天百万账号占收录账号的比例 · 折线为各期样本占比</small><div id="heat"></div></article>
+      <article class="vt-panel"><div class="vt-tools"><h2>涨粉榜</h2><select id="riseSort" aria-label="涨粉排序"><option value="delta">涨粉数</option><option value="rate">涨粉率</option></select></div><small>与前一日比较 · 仅统计两天都有粉丝数的账号</small><div id="rising"></div></article>
+      <article class="vt-panel"><h2>低粉高赞黑马</h2><small>粉丝 ≤ 5 万 · 按代表作点赞与粉丝之比排序</small><div id="dark"></div></article>
+      <article class="vt-panel"><div class="vt-tools"><h2>视频飙升榜</h2><select id="burstSort" aria-label="视频飙升榜类型"><option value="day">今日播放增量</option><option value="hour">近 24 小时新爆款</option><option value="three">近 3 天百万</option><option value="near">冲刺百万</option></select></div><small id="burstNote"></small><div id="bursts"></div></article>
+    </div>
+  </section>
+  <div id="accountView" hidden>
   <section id="cards" aria-label="赛道概览"></section>
   <section id="trend" class="vt-panel" aria-label="赛道增长趋势"></section>
   <section class="vt-panel">
@@ -29,7 +39,7 @@
       <h2 id="heading">全部账号</h2>
       <label class="opportunity"><input id="low" type="checkbox"> 低粉高播</label>
       <input id="search" placeholder="搜索账号、画风或赛道" aria-label="搜索账号、画风或赛道">
-      <select id="filter" aria-label="爆款时间"><option value="">全部分类</option><option value="recent">近 7 天百万</option><option value="boundary">时间边界</option><option value="history">历史百万</option><option value="extra">表外备选</option><option value="unknown">待核实</option></select>
+      <select id="filter" aria-label="爆款时间"><option value="">全部分类</option><option value="recent">近 7 天百万</option><option value="boundary">时间边界</option><option value="history">历史百万</option><option value="extra">备选账号</option><option value="unknown">待核实</option></select>
       <select id="sort" aria-label="排序"><option value="status">近期达标优先</option><option value="views">代表作播放从高到低</option><option value="followers">粉丝从高到低</option><option value="ratio">播放 / 粉丝倍数优先</option><option value="small">粉丝从低到高</option></select>
     </div>
     <p id="summary" role="status"></p>
@@ -42,7 +52,7 @@
       <div class="vt-tools">
         <h2 id="videoCount">视频监控</h2>
         <input id="videoSearch" aria-label="搜索视频" placeholder="标题、账号或视频 ID">
-        <select id="videoSort" aria-label="视频排序"><option value="growth">播放增量优先</option><option value="views">总播放优先</option><option value="date">最近采集优先</option><option value="pending">待采集优先</option></select>
+        <select id="videoSort" aria-label="视频排序"><option value="growth">播放增量优先</option><option value="views">总播放优先</option><option value="date">最近采集优先</option><option value="pending">待补播放优先</option></select>
       </div>
       <p id="videoSummary" role="status"></p>
       <div class="vt-scroll"><table><thead><tr><th>视频 / 账号</th><th>赛道 / 发布日</th><th>播放量</th><th>较上次</th><th>点赞 / 评论</th><th>分享 / 收藏</th><th>采集日期</th></tr></thead><tbody id="videoRows"></tbody></table></div>

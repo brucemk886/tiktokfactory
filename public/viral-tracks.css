@@ -52,3 +52,28 @@
 #videoHistory::backdrop {background:#13233966}
 #videoHistory table {width:100%; font-size:14px; text-align:right}
 #videoHistory td,#videoHistory th {padding:10px; border-bottom:1px solid #edf1f5}
+
+.daily-head {margin:18px 0 12px}
+#dailyStats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+#dailyStats button {display:grid;gap:4px;text-align:left;background:#fff;color:#203a50;border:1px solid #dbe3ef;border-radius:14px;padding:16px 20px;height:auto;cursor:pointer}
+#dailyStats button:first-child {background:#163953;color:white}
+#dailyStats button:first-child small {color:#bde1ed}
+#dailyStats button:hover {border-color:#0c98a6}
+#dailyStats b {font-size:30px;font-variant-numeric:tabular-nums}
+.daily-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.daily-grid .vt-panel {min-width:0}
+.daily-grid article>small {margin:6px 0 10px}
+#rising,#dark,#bursts,#heat {max-height:282px;overflow:auto;padding-right:5px}
+.rank-line,.heat-line {display:grid;align-items:center;gap:12px;border-top:1px solid #edf2f6;padding:10px 2px;font-size:14px}
+.rank-line {grid-template-columns:24px minmax(0,1fr) auto}
+.rank-line>b {color:#8293a6;font-size:13px;text-align:center}
+.rank-line:nth-child(-n+3)>b {color:#09605b;background:#e0f7f2;border-radius:7px;line-height:24px}
+.rank-line strong {color:#087a65;font-variant-numeric:tabular-nums}
+.rank-line small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heat-line {grid-template-columns:minmax(0,1fr) 22% 62px}
+.heat-line progress {display:block;width:100%;height:8px;accent-color:#0d988d}
+.heat-line b {font-size:17px;text-align:right}
+.heat-line svg,#videoHistory svg {display:block;fill:none;stroke:#079687;stroke-width:2.4;width:100%;height:34px}
+#videoHistory svg {height:105px;background:#effaf8;border-radius:10px;margin-bottom:12px}
+.vt-empty {font-size:14px;background:#f4f8fa;color:#536b82;padding:26px 14px;text-align:center;border-radius:10px}
+.vt-cover {float:left;width:38px;height:50px;object-fit:cover;border-radius:6px;margin-right:10px}

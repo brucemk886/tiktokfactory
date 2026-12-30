@@ -25,11 +25,27 @@ function normalize(body) {
     seen.add(videoId);
     const sample = {};
     for (const k of ['views','likes','comments','shares','saves']) {
-      if (k !== 'views' && v[k] == null) continue;
+      if (v[k] == null) continue;
       if (!Number.isSafeInteger(v[k]) || v[k]<0) fail(k+' 必须为非负整数');
       sample[k] = v[k];
     }
+    if (!Object.keys(sample).length) fail('至少填写一项播放或互动指标');
     const meta = {videoId,track,handle,asOf};
+    if (v.publishedAt != null) {
+      const stamp = text(v.publishedAt,40,'发布时间');
+      if (!/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/.test(stamp) || !Number.isFinite(Date.parse(stamp))) fail('发布时间须包含时区');
+      date(stamp.slice(0,10));
+      meta.publishedAt = new Date(stamp).toISOString();
+      meta.publishedOn = new Date(Date.parse(stamp)+28800000).toISOString().slice(0,10);
+      if (meta.publishedOn > asOf || (v.publishedOn && v.publishedOn!==meta.publishedOn)) fail('请核对北京时间发布日期');
+    }
+    if (v.coverUrl != null) {
+      const cover = text(v.coverUrl,2048,'封面链接');
+      let u;
+      try { u = new URL(cover); } catch { fail('封面链接无效'); }
+      if (u.protocol!=='https:' || u.username || u.password || !/(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tiktok\.com|tiktokv\.com|tiktokaitool\.com)$/.test(u.hostname)) fail('请提供 TikTok 或工厂 HTTPS 封面');
+      meta.coverUrl = u.href;
+    }
     if (v.title != null) meta.title = text(v.title,500,'标题');
     if (v.publishedOn != null) {
       meta.publishedOn = date(v.publishedOn);
@@ -42,10 +58,12 @@ function normalize(body) {
 function present(row, detail) {
   const {samples={},...v} = JSON.parse(row.value_json);
   const days = Object.keys(samples).sort().reverse();
-  const current = samples[days[0]], prior = samples[days[1]];
+  const current = samples[days[0]];
+  const previousDate = days.slice(1).find(day=>samples[day].views!=null);
+  const prior = samples[previousDate];
   return {...v,url:'https://www.tiktok.com/@'+v.handle+'/video/'+v.videoId,
     latest:current ? {asOf:days[0],...current} : null,
-    previousDate:days[1] || null, growth:prior ? current.views-prior.views : null,
+    previousDate:previousDate || null, growth:prior && current.views!=null ? current.views-prior.views : null,
     ...(detail ? {history:days.map(asOf=>({asOf,...samples[asOf]}))} : {})};
 }
 

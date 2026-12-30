@@ -198,6 +198,17 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   assert.equal((await writeVideos('2026-12-30',[{...first,videoId:123456789}])).status,400);
   assert.equal((await (await videos('list',{})).json()).videos[0].latest.asOf,'2026-12-29');
   assert.equal(f.sqlite.prepare('SELECT count(*) n FROM psychology_remake_tasks').get().n,0);
+  assert.equal((await writeVideos('2026-12-30',[{...first,views:undefined,likes:50}])).status,200);
+  const partial = (await (await videos('list',{})).json()).videos[0];
+  assert.equal(partial.latest.likes,50);
+  assert.equal(partial.growth,null);
+  assert.equal((await writeVideos('2026-12-30',[{...first,views:undefined,likes:null}])).status,400);
+  assert.equal((await writeVideos('2026-12-30',[{...first,coverUrl:'https://example.org/unsafe'}])).status,400);
+  await writeVideos('2026-12-30',[{...first,views:1700,likes:undefined,publishedAt:'2026-12-28T23:00:00Z',coverUrl:'https://a.tiktokcdn.com/test.jpg'}]);
+  const full = (await (await videos('list',{})).json()).videos[0];
+  assert.equal(full.latest.likes,50);
+  assert.equal(full.growth,500);
+  assert.equal(full.publishedOn,'2026-12-29');
   const enqRes = await apiCall('POST', {
     module: 'psychology',
     action: 'benchmarks.enqueue',
