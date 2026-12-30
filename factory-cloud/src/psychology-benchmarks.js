@@ -1,4 +1,4 @@
-import { viralTracks } from './viral-tracks.js';
+import { viralTracks, WATCH, recordWatch, watchViral } from './viral-tracks.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
 import { json, readJson } from './http.js';
@@ -342,7 +342,8 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   }
   const db = env.DB;
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
-  if (path === '/viral') return viralTracks(request, db, user);
+  if (path === '/viral/watch') return watchViral(request, db, user);
+  if (path === '/viral') return viralTracks(request, db, user, (await loadAutomation(db)).autoScanEnabled);
   const adminFlag = Number(isAdmin(user));
 
   // GET /api/psychology-benchmarks — overview of accounts, facets, summary & remake queue
@@ -1013,6 +1014,14 @@ export async function syncAllBenchmarkAccounts(env, { ownerId = '', admin = true
         secCacheDirty = true;
       }
       const posts = await fetchTikHubUserPosts(env, secUid, { count: 35, maxPages: pagesToFetch, username: cleanHandle });
+      if (acc.import_source === WATCH && acc.style_preset === WATCH) {
+        const now = Date.now();
+        await recordWatch(db,acc.id,posts,now);
+        await db.prepare('UPDATE psychology_benchmark_accounts SET last_synced_at=?, updated_at=? WHERE id=?')
+          .bind(now,now,acc.id).run();
+        scannedAccounts++;
+        continue;
+      }
       const minViews = Number(acc.min_views || 0);
       const minDur = Number(acc.min_duration_sec || 0);
       const maxTake = Math.max(1, Number(acc.max_daily_items || 5));

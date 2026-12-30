@@ -197,14 +197,14 @@ function renderAccounts() {
         <small><a href="${esc(a.profileUrl)}" target="_blank" rel="noopener noreferrer">打开主页 ↗</a> · 上次同步：${esc(stamp(a.lastSyncedAt))}</small>
         ${a.notes ? `<small>${esc(a.notes)}</small>` : ''}
       </td>
-      <td>${targetBadge}</td>
+      <td>${a.importSource==='viral-watch' && a.stylePreset==='viral-watch' ? '仅监控' : targetBadge}</td>
       <td>
         <span class="bm-badge is-source">${esc(trackLabel(a.importSource))}</span>
-        <small>🎭 ${esc(stylePresetLabel(a.stylePreset))} · ${a.audioMode === 'elevenlabs_en' ? '🎙️ EL重配' : '🔊 复用原音'}</small>
+        <small>${a.importSource==='viral-watch' && a.stylePreset==='viral-watch' ? '只记录近 7 天播放' : `🎭 ${esc(stylePresetLabel(a.stylePreset))} · ${a.audioMode === 'elevenlabs_en' ? '🎙️ EL重配' : '🔊 复用原音'}`}</small>
       </td>
       <td>
         <strong>${a.fetchMode === 'once' ? `一次性 · ${a.maxPages || 5}页（最多${(a.maxPages || 5) * 35}条）` : '每日抓取（最新35条）'}</strong>
-        <small>播放 ≥ ${fmt(a.minViews)}${a.minDurationSec ? ` · ≥${a.minDurationSec}秒` : ''} · 最多入队 ${a.maxDailyItems} 条</small>
+        <small>${a.importSource==='viral-watch' && a.stylePreset==='viral-watch' ? '不自动加入复刻队列' : `播放 ≥ ${fmt(a.minViews)}${a.minDurationSec ? ` · ≥${a.minDurationSec}秒` : ''} · 最多入队 ${a.maxDailyItems} 条`}</small>
       </td>
       <td>
         待复刻 ${a.pendingCount} · 生产中 ${a.claimedCount}
@@ -214,8 +214,8 @@ function renderAccounts() {
       <td>
         <div class="bm-row-actions">
           ${a.platform === 'tiktok' ? `<button type="button" data-sync-account="${esc(a.id)}">⚡ ${a.fetchMode === 'once' ? `抓取 ${a.maxPages || 5} 页` : '抓新爆款'}</button>` : ''}
-          <button type="button" data-edit-account="${esc(a.id)}">🔄 换绑/编辑</button>
-          <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>
+          ${a.importSource==='viral-watch' && a.stylePreset==='viral-watch' ? '<a href="/psychology-benchmarks/viral">监控数据</a>' : `<button type="button" data-edit-account="${esc(a.id)}">🔄 换绑/编辑</button>
+          <button type="button" data-enqueue-account="${esc(a.id)}">录入视频</button>`}
           <button type="button" data-toggle-account="${esc(a.id)}">${a.enabled ? '暂停' : '启用'}</button>
           <button type="button" class="bm-danger" data-delete-account="${esc(a.id)}">删除</button>
         </div>

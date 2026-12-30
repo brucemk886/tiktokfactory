@@ -39,10 +39,22 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   await page.waitForSelector('#upload:not([hidden])',{timeout:5000});
   await page.click('#upload');
   const sample = {asOf:'2026-12-29',tracks:['Learning','Sports'].map(name=>({name,accounts:[
-    {handle:name,style:'<img src=x>',videoId:'1234567891234567890',views:1200000,status:'recent'}]}))};
+    {handle:name,followers:name==='Learning'?50000:50001,style:'<img src=x>',videoId:'1234567891234567890',views:1200000,status:'recent'}]}))};
   await page.$eval('#payload',(el,data)=>{el.value=JSON.stringify(data);},sample);
   await page.click('#save');
   await page.waitForSelector('tbody tr:nth-child(2)',{timeout:5000});
+  await page.click('#importer form button');
+  await page.click('#low');
+  assert.equal((await page.$$('tbody tr')).length,1);
+  await page.click('#low');
+  await page.click('tbody button');
+  await page.waitForFunction(()=>document.querySelector('tbody').innerText.includes('已加入监控'),{timeout:5000});
+  await page.click('#upload');
+  sample.asOf = '2026-12-30';
+  sample.tracks[0].accounts[0].followers += 100;
+  await page.$eval('#payload',(el,data)=>{el.value=JSON.stringify(data);},sample);
+  await page.click('#save');
+  await page.waitForFunction(()=>document.querySelector('#trend').innerText.includes('+100'),{timeout:5000});
   await page.click('#importer form button');
   await page.click('#cards button:nth-child(2)');
   assert.equal((await page.$$('tbody tr')).length,1);

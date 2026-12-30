@@ -130,6 +130,7 @@ test('viral research requires module access and reserves writes for admins', asy
   f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='member'").run(JSON.stringify(['psychology-benchmarks']));
   assert.equal((await (await f.call('/viral','GET',undefined,member)).json()).canImport,false);
   await assert.rejects(f.call('/viral','POST',{},member),/仅管理员/);
+  await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
 });
 
 test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmarks.claim, benchmarks.complete', async (t) => {
@@ -167,6 +168,13 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   await assert.rejects(f.call('/viral','POST',{...body, tracks:[{name:'Other',accounts:[{handle:'evil/abc'}]}]}),/用户名/);
   assert.equal((await (await f.call('/viral')).json()).accounts.length,1);
 
+  const next = {asOf:'2026-12-30',tracks:[{name:'Sports',accounts:[{handle:'example',followers:3000}]}]};
+  await f.call('/viral','POST',next);
+  await f.call('/viral','POST',next);
+  const updated = (await (await f.call('/viral')).json()).accounts[0];
+  assert.equal(updated.history.length,1);
+  assert.equal(updated.history[0].views,2000000);
+  assert.equal(updated.history[0].asOf,body.asOf);
   const enqRes = await apiCall('POST', {
     module: 'psychology',
     action: 'benchmarks.enqueue',
@@ -211,7 +219,7 @@ test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps dail
             { aweme_id: '7001', desc: 'Viral Mystery 1', statistics: { play_count: 500000 }, video: { duration: 95000 }, author: { unique_id: 'mysteryhub' } },
             { aweme_id: '7002', desc: 'Too Short', statistics: { play_count: 800000 }, video: { duration: 25000 }, author: { unique_id: 'mysteryhub' } },
             { aweme_id: '7003', desc: 'Low Views', statistics: { play_count: 12000 }, video: { duration: 120000 }, author: { unique_id: 'mysteryhub' } },
-            { aweme_id: '7004', desc: 'Viral Mystery 2', statistics: { play_count: 220000 }, video: { duration: 130000 }, author: { unique_id: 'mysteryhub' } },
+            { aweme_id: '7004', create_time: Math.floor(Date.now()/1000)-3600, desc: 'Viral Mystery 2', statistics: { play_count: 220000 }, video: { duration: 130000 }, author: { unique_id: 'mysteryhub' } },
             { aweme_id: '7005', desc: 'Viral Mystery 3 (over cap)', statistics: { play_count: 150000 }, video: { duration: 110000 }, author: { unique_id: 'mysteryhub' } },
           ]
         }
@@ -267,6 +275,14 @@ test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps dail
   assert.equal(syncPaused.scannedAccounts, 0);
   const claimPaused = await (await req('/tasks/claim', 'POST', { workerId: 'local' })).json();
   assert.equal(claimPaused.task, null);
+  await req('/viral','POST',{asOf:'2026-12-29',tracks:[{name:'Learning',accounts:[{handle:'learnabc'}]}]});
+  for (let i=0;i<2;i++) await req('/viral/watch','POST',{handle:'learnabc',track:'Learning'});
+  const check = await (await req('/sync','POST',{importSource:'viral-watch'})).json();
+  assert.equal(check.scannedAccounts,1);
+  assert.equal(check.createdCount,0);
+  const watched = (await (await req('/viral')).json()).accounts[0].monitor;
+  assert.equal(watched.watchOnly,true);
+  assert.equal(watched.samples[0].views,220000);
 });
 
 test('1-to-1 target account binding, quick rebind with retire, fixed stylePreset catalog, and live sourceRouting', async (t) => {

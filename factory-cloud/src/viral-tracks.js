@@ -1,6 +1,37 @@
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
+import { kvGet, kvSet } from './kv.js';
+
+export const WATCH = 'viral-watch';
+export async function watchViral(request, db, user) {
+  if (request.method !== 'POST') fail('不支持此方法',405);
+  if (user.role !== 'admin') fail('仅管理员可加入监控',403);
+  const {track,handle} = (await readJson(request)) || {};
+  const a = await kvGet(db,prefix + String(track).toLowerCase() + ':' + handle,null);
+  if (!a || a.handle !== handle || a.track !== track) fail('调研账号不存在',404);
+  const now = Date.now();
+  await db.prepare(`INSERT INTO psychology_benchmark_accounts
+    (id,owner_id,platform,handle,display_name,profile_url,import_source,style_preset,notes,created_at,updated_at)
+    SELECT ?,?,'tiktok',?,?,?,?,?,?,?,?
+    WHERE NOT EXISTS (SELECT 1 FROM psychology_benchmark_accounts WHERE platform='tiktok' AND handle=? COLLATE NOCASE)`)
+    .bind('bm-'+crypto.randomUUID().replaceAll('-','').slice(0,24), user.id, '@'+handle, a.display,
+      'https://www.tiktok.com/@'+handle, WATCH, WATCH, a.track+' · 仅监控，不自动复刻', now, now,'@'+handle).run();
+  return json({ok:true});
+}
+
+export async function recordWatch(db, id, posts, now) {
+  const day = new Date(now+8*3600000).toISOString().slice(0,10);
+  const key = 'viral-monitor:'+id;
+  const prior = await kvGet(db,key,[]);
+  const valid = posts.filter(p => {
+    const at = p.createTime < 1e12 ? p.createTime*1000 : p.createTime;
+    return at <= now && at >= now-7*86400000;
+  }).sort((a,b)=>b.playCount-a.playCount);
+  const sample = {day, count:valid.length, views:valid[0]?.playCount ?? null, videoId:valid[0]?.videoId || ''};
+  await kvSet(db,key,[...prior.filter(r=>r.day!==day),sample].slice(-30));
+}
+
 const prefix = 'benchmark-viral:';
 export function normalizeResearch(body) {
   const { asOf, tracks } = body || {};
@@ -40,17 +71,37 @@ export function normalizeResearch(body) {
 }
 
 // One shared research directory, entirely separate from the automation and posting tables.
-export async function viralTracks(request, db, user) {
+export async function viralTracks(request, db, user, scanEnabled) {
   if (request.method === 'GET') {
     const {results} = await db.prepare("SELECT value_json FROM factory_kv WHERE key GLOB 'benchmark-viral:*' ORDER BY updated_at DESC,key").all();
-    return json({accounts:results.map(r => JSON.parse(r.value_json)), canImport:user.role === 'admin'});
+    const monitors = await db.prepare(`SELECT a.handle,a.enabled,a.import_source,a.style_preset,a.last_synced_at,k.value_json
+      FROM psychology_benchmark_accounts a LEFT JOIN factory_kv k ON k.key='viral-monitor:'||a.id
+      WHERE a.platform='tiktok' AND (a.owner_id=? OR ?=1) ORDER BY a.enabled,a.last_synced_at`)
+      .bind(user.id, Number(user.role==='admin')).all();
+    const byHandle = new Map(monitors.results.map(m=>[m.handle.toLowerCase(),{
+      enabled:Boolean(m.enabled), watchOnly:m.import_source===WATCH && m.style_preset===WATCH, synced:m.last_synced_at,
+      samples:JSON.parse(m.value_json || '[]')
+    }]));
+    const accounts = results.map(r=>{
+      const a = JSON.parse(r.value_json);
+      return {...a, monitor:byHandle.get('@'+a.handle) || null};
+    });
+    return json({accounts,scanEnabled,canImport:user.role==='admin'});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入调研数据',403);
   const rows = normalizeResearch(await readJson(request));
   const now = Date.now();
   const results = await db.batch([...rows].map(([key,row]) => db.prepare(
-    "INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at WHERE json_extract(factory_kv.value_json,'$.asOf') <= json_extract(excluded.value_json,'$.asOf') RETURNING key"
+    `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
+     ON CONFLICT(key) DO UPDATE SET value_json=json_set(excluded.value_json,'$.history',
+       json(CASE WHEN json_extract(value_json,'$.asOf')=json_extract(excluded.value_json,'$.asOf')
+         THEN coalesce(json_extract(value_json,'$.history'),'[]')
+         ELSE json_insert(coalesce(json_extract(value_json,'$.history'),'[]'),'$[#]',
+           json_object('asOf',json_extract(value_json,'$.asOf'),'status',json_extract(value_json,'$.status'),
+             'followers',json_extract(value_json,'$.followers'),'views',json_extract(value_json,'$.views'))) END)),
+       updated_at=excluded.updated_at
+     WHERE json_extract(value_json,'$.asOf') <= json_extract(excluded.value_json,'$.asOf') RETURNING key`
   ).bind(key,JSON.stringify(row),now)));
   const saved = results.filter(r => r.results.length).length;
   return json({saved, skippedOlder:rows.size-saved});
