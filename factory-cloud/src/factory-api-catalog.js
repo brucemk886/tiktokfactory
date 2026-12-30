@@ -7,8 +7,17 @@ const op=(method,target,handler,grants,description,query=[],example={},notes='')
 const manage=(resource,method,suffix,description,example={},query=[])=>op(method,'/api/integrations/psychology/manage/'+resource+suffix,'manage',[{effects:'psychology-effects',operations:'psychology-ops-report',styles:'psychology-publish-designs',autopilot:'psychology-autopilot'}[resource]],description,query,example);
 const studio=(method,path,description,query=[],example={},notes='')=>op(method,'/api/psychology-studio/library/'+path,'studio',['psychology-studio'],description,query,example,notes);
 const photo=(method,path,description,query=[],example={})=>op(method,'/api/photo-factory/'+path,'photo',['photo-factory'],description,path==='directions'?query:['directionId',...query],example);
+const monitor=(method,action,label,body,notes='')=>op(method,'/api/psychology-benchmarks/viral/daily/'+action,'benchmarks',
+  ['psychology-benchmarks','psychology-video-hits'],label,action==='opportunities.list'?['top']:[],body?{body}:{},notes);
+const runExample={day:'2026-12-30',token:'领取时返回的 token'};
 export const CATALOG={
  psychology:{
+  'monitor.tasks.list':monitor('GET','tasks.list','读取北京时间 09:00 的每日采集任务及近 7 次回报',null,'仅在 task.state=pending 时领取，imported 表示当日已全量入库'),
+  'monitor.tasks.claim':monitor('POST','tasks.claim','每天仅领取一次，返回当日待采集账号和视频',{day:'2026-12-30'}),
+  'monitor.heartbeat':monitor('POST','heartbeat','回报采集进度',{...runExample,note:'已完成账号查询'}),
+  'monitor.tasks.fail':monitor('POST','tasks.fail','回报采集失败',{...runExample,note:'浏览器登录失效'}),
+  'monitor.tasks.complete':monitor('POST','tasks.complete','结束采集并写入 Gemini 适配评分',{...runExample,reviews:[{videoId:'1234567890123456789',fit:12,reason:'可用原创示意动画解释'}]},'最多 10 条，fit 为 0–15 整数，reason 最多 120 字。先导入当日账号与视频。'),
+  'opportunities.list':monitor('GET','opportunities.list','按得分读取最新采集日爆款机会，可传 params.query.top 限量'),
   "benchmarks.viral.videos.list":op("GET","/api/psychology-benchmarks/viral/videos","benchmarks",['psychology-benchmarks','psychology-video-hits'],"读取爆款视频监控列表，传 videoId 查询单条完整历史",["cursor","videoId"],{},"每页 200 条。nextCursor 非空时填入 params.query.cursor 继续读取。"),
   "benchmarks.viral.videos.import":op("POST","/api/psychology-benchmarks/viral/videos","benchmarks",['psychology-benchmarks','psychology-video-hits'],"批量写入每日爆款视频数据，不触发抓取或发布",[],{body:{asOf:"2026-12-29",videos:[{track:"Learning",handle:"example",videoId:"1234567890123456789",views:1200000,likes:31000,comments:1200,shares:900,saves:300,title:"示例",publishedOn:"2026-12-25"}]}},"管理员。每次最多 200 条，必填 track、handle、字符串 videoId。views、likes、comments、shares、saves 至少一项非负整数。可选 publishedAt 带时区、coverUrl 为 TikTok CDN HTTPS 图片。按视频 ID 和采集日期合并，历史补录不覆盖新日期。"),
   "benchmarks.viral.list":op("GET","/api/psychology-benchmarks/viral","benchmarks",['psychology-benchmarks','psychology-video-hits'],"读取爆款赛道与热门账号调研快照"),

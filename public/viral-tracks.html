@@ -20,7 +20,23 @@
     <div class="vt-tools"><a href="/psychology-benchmarks">赛道与对标</a>
       <button id="reload">刷新</button><button id="upload" class="primary-action" hidden>导入调研</button></div>
   </header>
-  <nav class="vt-tabs" aria-label="监控对象"><button id="todayTab" aria-pressed="true">今日看板</button><button id="accountTab" aria-pressed="false">赛道账号</button><button id="videoTab" aria-pressed="false">爆款视频</button></nav>
+  <nav class="vt-tabs" aria-label="监控对象"><button id="todayTab" aria-pressed="true">今日看板</button><button id="opportunityTab" aria-pressed="false">爆款机会池</button><button id="taskTab" aria-pressed="false">采集任务</button><button id="accountTab" aria-pressed="false">赛道账号</button><button id="videoTab" aria-pressed="false">爆款视频</button></nav>
+  <button id="taskAlert" hidden></button>
+  <section id="opsView" class="vt-panel" hidden>
+    <div id="opportunityView">
+      <div class="vt-tools"><h2 id="poolTitle">爆款机会池</h2>
+        <select id="poolTrack" aria-label="机会赛道"></select>
+        <select id="poolGrade" aria-label="机会等级"><option value="">全部等级</option><option>S</option><option>A</option><option>B</option><option>C</option><option>待核实</option></select>
+      </div>
+      <p>播放日增 30 分 · 播粉比 20 分 · 时效 20 分 · 点赞率 15 分 · Gemini 生产适配 15 分。S ≥ 85，A ≥ 65，B ≥ 45，其余 C。缺项不加分，缺发布日期或播放量列为待核实。</p>
+      <div class="vt-scroll"><table><thead><tr><th>等级 / 分数</th><th>视频选题 / 赛道</th><th>播放 / 日增</th><th>播粉比</th><th>评分明细</th><th>Gemini 评语</th></tr></thead><tbody id="poolRows"></tbody></table></div>
+    </div>
+    <div id="taskView" hidden>
+      <div class="vt-tools"><h2>Gemini 每日采集</h2><button id="copyDaily">复制每日任务说明</button></div>
+      <p>北京时间 09:00 · 每天一轮 · 由 Gemini 定时启动，工厂核对入库结果。任务领取后不会重复分发。</p>
+      <div id="taskStatus"></div><div id="taskLog"></div><textarea hidden readonly id="dailyText"></textarea>
+    </div>
+  </section>
   <section id="todayView">
     <div class="vt-tools daily-head"><h2 id="dailyDate">正在加载调研数据…</h2><select id="dailyTrack" aria-label="看板赛道"><option value="">全部赛道</option></select></div>
     <div id="dailyStats"></div>

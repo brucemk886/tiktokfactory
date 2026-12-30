@@ -131,7 +131,49 @@ test('viral research requires module access and reserves writes for admins', asy
   assert.equal((await (await f.call('/viral','GET',undefined,member)).json()).canImport,false);
   await assert.rejects(f.call('/viral','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/videos','POST',{},member),/仅管理员/);
+  await assert.rejects(f.call('/viral/daily/tasks.claim','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
+});
+
+test('daily monitor accepts one Beijing claim, verifies coverage, scores and reports failures', async t=>{
+  const f=await setup(t);
+  let now=Date.parse('2026-12-31T00:59:00Z');
+  t.mock.method(Date,'now',()=>now);
+  const day='2026-12-31';
+  const status=async()=> (await (await f.call('/viral/daily/tasks.list')).json()).task;
+  const post=async(action,data={})=>(await f.call('/viral/daily/'+action,'POST',{day,...data})).json();
+  assert.equal((await status()).state,'scheduled');
+  await assert.rejects(post('tasks.claim'),/尚未到期/);
+  now+=60000;
+  const {token}=await post('tasks.claim');
+  assert.ok(token);
+  await assert.rejects(post('tasks.claim'),/已领取/);
+  await assert.rejects(post('tasks.complete',{token:'wrong'}),/未领取/);
+  await assert.rejects(post('tasks.complete',{token}),/未发现/);
+  now+=7300000;
+  assert.ok((await status()).warnings.length);
+  await post('heartbeat',{token,note:'working'});
+  assert.equal((await status()).warnings.length,0);
+  const a={handle:'learn',followers:10000};
+  await f.call('/viral','POST',{asOf:day,tracks:[{name:'Test',accounts:[a]}]});
+  const v={track:'Test',handle:'learn',videoId:'1234567890123456789',publishedOn:'2026-12-30'};
+  await f.call('/viral/videos','POST',{asOf:'2026-12-30',videos:[{...v,views:10000}]});
+  await f.call('/viral/videos','POST',{asOf:day,videos:[{...v,views:1000000,likes:150000},{...v,videoId:'123456789',likes:200}]});
+  const reviews=[{videoId:v.videoId,fit:15,reason:'Original animation'}];
+  assert.equal((await post('tasks.complete',{token,reviews})).state,'done');
+  const pool=await (await f.call('/viral/daily/opportunities.list')).json();
+  assert.equal(pool.items[0].score,100);
+  assert.equal(pool.items[0].delta,990000);
+  assert.equal(pool.items[1].grade,'待核实');
+  assert.ok((await status()).warnings.length);
+  await assert.rejects(post('tasks.claim'),/已领取/);
+  now+=86400000;
+  const next={day:'2027-01-01'};
+  assert.ok((await status()).warnings.length);
+  const run=await post('tasks.claim',next);
+  assert.equal(run.videos.length,2);
+  await post('tasks.fail',{...next,token:run.token,note:'no login'});
+  assert.equal((await status()).state,'failed');
 });
 
 test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmarks.claim, benchmarks.complete', async (t) => {
@@ -209,6 +251,10 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   assert.equal(full.latest.likes,50);
   assert.equal(full.growth,500);
   assert.equal(full.publishedOn,'2026-12-29');
+  const daily = await apiCall('POST',{module:'psychology',action:'monitor.tasks.list'});
+  assert.ok((await daily.json()).task.day);
+  const ideas = await apiCall('POST',{module:'psychology',action:'opportunities.list',params:{query:{top:1}}});
+  assert.equal(ideas.status,200);
   const enqRes = await apiCall('POST', {
     module: 'psychology',
     action: 'benchmarks.enqueue',
