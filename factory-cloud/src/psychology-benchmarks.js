@@ -1,3 +1,4 @@
+import { viralVideos } from './viral-videos.js';
 import { viralTracks, WATCH, recordWatch, watchViral } from './viral-tracks.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
@@ -342,6 +343,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   }
   const db = env.DB;
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
+  if (path === '/viral/videos') return viralVideos(request, env.DB, user, url);
   if (path === '/viral/watch') return watchViral(request, db, user);
   if (path === '/viral') return viralTracks(request, db, user, (await loadAutomation(db)).autoScanEnabled);
   const adminFlag = Number(isAdmin(user));

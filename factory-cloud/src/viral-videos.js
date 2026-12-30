@@ -1,0 +1,81 @@
+import { fail } from '../../scripts/psychology-video-hit-contract.js';
+import { json, readJson } from './http.js';
+
+const prefix = 'benchmark-video:';
+function date(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value) ||
+      !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value)
+    fail('日期请使用 YYYY-MM-DD');
+  return value;
+}
+function text(value, limit, label) {
+  if (typeof value !== 'string' || value.length > limit || !value.trim()) fail(label+' 无效，最多 '+limit+' 字');
+  return value.trim();
+}
+function normalize(body) {
+  const asOf = date(body?.asOf);
+  if (!Array.isArray(body.videos) || !body.videos.length || body.videos.length > 200) fail('每批须包含 1–200 条视频');
+  const seen = new Set();
+  return body.videos.map(v => {
+    const track = text(v?.track,80,'赛道');
+    const handle = text(v.handle,50,'账号').replace(/^@/,'').toLowerCase();
+    const videoId = text(v.videoId,24,'视频 ID');
+    if (!/^[a-z0-9_.]{1,48}$/.test(handle) || !/^\d{6,24}$/.test(videoId)) fail('请检查账号和视频 ID');
+    if (seen.has(videoId)) fail('本批重复视频 '+videoId);
+    seen.add(videoId);
+    const sample = {};
+    for (const k of ['views','likes','comments','shares','saves']) {
+      if (k !== 'views' && v[k] == null) continue;
+      if (!Number.isSafeInteger(v[k]) || v[k]<0) fail(k+' 必须为非负整数');
+      sample[k] = v[k];
+    }
+    const meta = {videoId,track,handle,asOf};
+    if (v.title != null) meta.title = text(v.title,500,'标题');
+    if (v.publishedOn != null) {
+      meta.publishedOn = date(v.publishedOn);
+      if (meta.publishedOn > asOf) fail('发布日期不能晚于采集日期');
+    }
+    return {meta,sample};
+  });
+}
+
+function present(row, detail) {
+  const {samples={},...v} = JSON.parse(row.value_json);
+  const days = Object.keys(samples).sort().reverse();
+  const current = samples[days[0]], prior = samples[days[1]];
+  return {...v,url:'https://www.tiktok.com/@'+v.handle+'/video/'+v.videoId,
+    latest:current ? {asOf:days[0],...current} : null,
+    previousDate:days[1] || null, growth:prior ? current.views-prior.views : null,
+    ...(detail ? {history:days.map(asOf=>({asOf,...samples[asOf]}))} : {})};
+}
+
+export async function viralVideos(request, db, user, url) {
+  if (request.method === 'GET') {
+    const id = url.searchParams.get('videoId');
+    if (id !== null) {
+      if (!/^\d{6,24}$/.test(id)) fail('视频 ID 无效');
+      const row = await db.prepare('SELECT value_json FROM factory_kv WHERE key=?').bind(prefix+id).first();
+      if (!row) fail('视频不存在',404);
+      return json({video:present(row,true)});
+    }
+    const cursor = url.searchParams.get('cursor') || '';
+    if (cursor && !/^\d{6,24}$/.test(cursor)) fail('cursor 无效');
+    const {results} = await db.prepare("SELECT key,value_json FROM factory_kv WHERE key GLOB 'benchmark-video:*' AND key>? ORDER BY key LIMIT 201")
+      .bind(prefix+cursor).all();
+    const videos = results.slice(0,200).map(r=>present(r,false));
+    return json({videos,nextCursor:results.length>200 ? videos.at(-1).videoId : null});
+  }
+  if (request.method !== 'POST') fail('不支持此方法',405);
+  if (user.role !== 'admin') fail('仅管理员可导入视频监控数据',403);
+  const rows = normalize(await readJson(request));
+  const now = Date.now();
+  // Keep one sample per calendar day. Backfills cannot replace newer metadata.
+  const sql = `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value_json=json_patch(factory_kv.value_json,
+      CASE WHEN json_extract(factory_kv.value_json,'$.asOf') > json_extract(excluded.value_json,'$.asOf')
+        THEN json_object('samples',json_extract(excluded.value_json,'$.samples'))
+        ELSE excluded.value_json END), updated_at=excluded.updated_at`;
+  await db.batch(rows.map(({meta,sample})=>db.prepare(sql).bind(prefix+meta.videoId,
+    JSON.stringify({...meta,samples:{[meta.asOf]:sample}}),now)));
+  return json({saved:rows.length});
+}

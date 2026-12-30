@@ -130,6 +130,7 @@ test('viral research requires module access and reserves writes for admins', asy
   f.sqlite.prepare("UPDATE factory_users SET sidebar_modules_json=? WHERE id='member'").run(JSON.stringify(['psychology-benchmarks']));
   assert.equal((await (await f.call('/viral','GET',undefined,member)).json()).canImport,false);
   await assert.rejects(f.call('/viral','POST',{},member),/仅管理员/);
+  await assert.rejects(f.call('/viral/videos','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
 });
 
@@ -175,6 +176,28 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   assert.equal(updated.history.length,1);
   assert.equal(updated.history[0].views,2000000);
   assert.equal(updated.history[0].asOf,body.asOf);
+  const videos = (action,params) => apiCall('POST',{module:'psychology',action:'benchmarks.viral.videos.'+action,
+    ...(action==='import'?{requestId:crypto.randomUUID()}:{}),params});
+  const first = {track:'Sports',handle:'@example',videoId:'7723586853928045837',views:1000,likes:10};
+  const second = {...first,videoId:'7723586853928045838'};
+  const writeVideos = (asOf,items) => videos('import',{body:{asOf,videos:items}});
+  assert.equal((await (await writeVideos('2026-12-29',[first,second])).json()).saved,2);
+  await writeVideos('2026-12-29',[{...first,views:1200,title:'new',likes:undefined}]);
+  await writeVideos('2026-12-28',[{...first,views:400,title:'old'}]);
+  const list = await (await videos('list',{})).json();
+  assert.equal(list.videos.length,2);
+  assert.equal(list.videos[0].growth,800);
+  assert.equal(list.videos[0].title,'new');
+  assert.equal(list.videos[0].latest.likes,10);
+  assert.equal(list.videos[1].growth,null);
+  const detail = await (await videos('list',{query:{videoId:first.videoId}})).json();
+  assert.deepEqual(detail.video.history.map(s=>s.views),[1200,400]);
+  assert.equal(detail.video.url,'https://www.tiktok.com/@example/video/'+first.videoId);
+  assert.equal((await writeVideos('2026-12-30',[first,first])).status,400);
+  assert.equal((await writeVideos('2026-12-30',[first,{...second,views:-1}])).status,400);
+  assert.equal((await writeVideos('2026-12-30',[{...first,videoId:123456789}])).status,400);
+  assert.equal((await (await videos('list',{})).json()).videos[0].latest.asOf,'2026-12-29');
+  assert.equal(f.sqlite.prepare('SELECT count(*) n FROM psychology_remake_tasks').get().n,0);
   const enqRes = await apiCall('POST', {
     module: 'psychology',
     action: 'benchmarks.enqueue',

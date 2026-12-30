@@ -2,15 +2,15 @@
 #research .vt-tools {display:flex; align-items:center; gap:12px; flex-wrap:wrap}
 #research a {color:#1361ab; font-weight:600; text-decoration:none}
 #research a:hover {text-decoration:underline}
-#cards {display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:22px 0; max-height:350px; overflow:auto}
-#cards button,.vt-panel,#importer {background:white; border:1px solid #dbe3ef; border-radius:14px; padding:18px; text-align:left; color:#173149}
-#cards button {display:grid; gap:6px; height:auto; white-space:normal; cursor:pointer; align-content:space-between}
-#cards strong {font-size:14px; overflow-wrap:anywhere}
-#cards b {font-size:26px; font-variant-numeric:tabular-nums}
-#cards button:hover {border-color:#4380cc}
-#cards button[aria-pressed=true] {background:#163953; color:white}
-#cards button[aria-pressed=true] small {color:#c3dce9}
-#cards progress {accent-color:#0aab94; width:100%; height:8px; margin-top:4px}
+:is(#cards,#videoCards) {display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:22px 0; max-height:350px; overflow:auto}
+:is(#cards,#videoCards) button,.vt-panel,#importer {background:white; border:1px solid #dbe3ef; border-radius:14px; padding:18px; text-align:left; color:#173149}
+:is(#cards,#videoCards) button {display:grid; gap:6px; height:auto; white-space:normal; cursor:pointer; align-content:space-between}
+:is(#cards,#videoCards) strong {font-size:14px; overflow-wrap:anywhere}
+:is(#cards,#videoCards) b {font-size:26px; font-variant-numeric:tabular-nums}
+:is(#cards,#videoCards) button:hover {border-color:#4380cc}
+:is(#cards,#videoCards) button[aria-pressed=true] {background:#163953; color:white}
+:is(#cards,#videoCards) button[aria-pressed=true] small {color:#c3dce9}
+:is(#cards,#videoCards) progress {accent-color:#0aab94; width:100%; height:8px; margin-top:4px}
 #research h2 {font-size:17px; margin:0 auto 0 0}
 #research input,#research select {border:1px solid #d6dfea; border-radius:8px; padding:8px; width:auto; background:white; color:#173149}
 #research small,#summary {display:block; font-size:12px; line-height:1.65; color:#60748b; font-weight:400}
@@ -40,3 +40,15 @@
 #research td:nth-last-child(2) {white-space:nowrap}
 #research td details {cursor:pointer; font-size:12px}
 #feedback {overflow-wrap:anywhere}
+
+#research [hidden] {display:none!important}
+.vt-tabs {display:flex; gap:6px; border-bottom:1px solid #dde5ee}
+#research .vt-tabs button {background:transparent; border:none; border-radius:0; box-shadow:none; color:#667b90; padding:10px 18px}
+#research .vt-tabs button[aria-pressed=true] {color:#1161a7; font-weight:bold; border-bottom:3px solid #1161a7}
+#videoSummary {color:#60748b; font-size:13px}
+#videoRows .gain {color:#047653; font-weight:600}
+#videoHistory {border:0; border-radius:16px; width:720px; max-height:78vh; color:#192e44; padding:24px}
+#videoHistory form {float:right}
+#videoHistory::backdrop {background:#13233966}
+#videoHistory table {width:100%; font-size:14px; text-align:right}
+#videoHistory td,#videoHistory th {padding:10px; border-bottom:1px solid #edf1f5}
