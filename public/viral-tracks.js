@@ -98,19 +98,21 @@ function monitor(a) {
   } else if (m.enabled) box.append(el('small',m.synced ? '上次扫描 '+new Date(m.synced).toLocaleDateString() : '等待首次扫描'));
   return box;
 }
+let focusMode = false;
 function render() {
+  const visible = focusMode ? accounts.filter(a=>a.monitor?.watchOnly && a.monitor.enabled) : accounts;
   const cards = $('#cards');
   cards.replaceChildren();
   const groups = new Map();
-  for (const a of accounts) {
+  for (const a of visible) {
     const key = a.track.toLowerCase();
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(a);
   }
-  includeEmptyCategories(groups);
+  if (!focusMode) includeEmptyCategories(groups);
   if (!groups.has(active)) active='';
-  $('#deleteTrack').hidden=!canImport || !active;
-  for (const [key, rows] of [['', accounts], ...groups]) {
+  $('#deleteTrack').hidden=focusMode || !canImport || !active;
+  for (const [key, rows] of [['', visible], ...groups]) {
     const btn = el('button');
     btn.setAttribute('aria-pressed', String(key === active));
     const recent = rows.filter(a => a.status === 'recent').length;
@@ -124,10 +126,10 @@ function render() {
     btn.onclick = () => { active = key; render(); };
     cards.append(btn);
   }
-  trend(groups.get(active) || accounts);
+  trend(groups.get(active) || visible);
   const query = $('#search').value.trim().toLowerCase().replace(/^@/,'');
   const status = $('#filter').value;
-  const rows = accounts.filter(a => (!active || a.track.toLowerCase() === active)
+  const rows = visible.filter(a => (!active || a.track.toLowerCase() === active)
     && (!$('#low').checked || low(a))
     && (!status || a.status === status)
     && [a.handle,a.style,a.track,a.display].some(s => s.toLowerCase().includes(query)));
@@ -136,9 +138,9 @@ function render() {
   rows.sort(({views:desc, ratio:(a,b)=>ratio(b)-ratio(a), followers:(a,b)=>(b.followers ?? -1)-(a.followers ?? -1),
     small:(a,b)=>(a.followers ?? Infinity)-(b.followers ?? Infinity),
     status:(a,b)=>rank(a)-rank(b)||desc(a,b)})[$('#sort').value]);
-  $('#heading').textContent = '账号明细 · ' + rows.length;
+  $('#heading').textContent = (focusMode ? '重点关注 · ' : '账号明细 · ') + rows.length;
   $('#summary').textContent = rows.length ? Object.entries(labels).map(([key,label]) =>
-    label + ' ' + rows.filter(a=>a.status===key).length).join('　·　') : '暂无匹配账号';
+    label + ' ' + rows.filter(a=>a.status===key).length).join('　·　') : focusMode && !visible.length ? '还没有重点关注的账号。去「赛道账号」点击「重点关注」即可添加。' : '暂无匹配账号';
   const body = $('#accountView tbody');
   body.replaceChildren();
   for (const a of rows) {
@@ -154,7 +156,7 @@ function render() {
     cell(a.asOf);
     const actions=el('div');
     actions.append(monitor(a));
-    if (canImport) {
+    if (canImport && !focusMode) {
       const remove=el('button','删除账号','remove-item');
       remove.onclick=()=>manage('delete',{type:'account',track:a.track,handle:a.handle});
       actions.append(remove);
@@ -293,7 +295,14 @@ async function refresh() {
     if (todayMode) dashboard(); else renderVideos();
   } catch (e) { $(todayMode?'#dailyDate':'#videoSummary').textContent='读取失败 · '+e.message; }
 }
-function switchView(isVideo, daily=false) {
+function switchView(isVideo, daily=false, focus=false) {
+  if (focusMode !== focus) {
+    focusMode = focus;
+    active = $('#search').value = $('#filter').value = '';
+    $('#low').checked = false;
+    render();
+  }
+  $('#focusTab').setAttribute('aria-pressed',String(focus));
   opsMode='';
   $('#opsView').hidden=true;
   $('#upload').hidden=!canImport;
@@ -306,15 +315,16 @@ function switchView(isVideo, daily=false) {
   $('#videoView').hidden=!isVideo;
   $('#accountView').hidden=isVideo || daily;
   $('#videoTab').setAttribute('aria-pressed',String(isVideo));
-  $('#accountTab').setAttribute('aria-pressed',String(!isVideo && !daily));
+  $('#accountTab').setAttribute('aria-pressed',String(!isVideo && !daily && !focus));
   $('#upload').textContent=isVideo?'导入视频数据':'导入调研';
   $('#scope').textContent=daily?'TikTok · 按北京时间展示最新调研，未核实的数据不计入排名。':isVideo?'TikTok 视频监控 · 由 Gemini 或手动写入数据，不触发 TikHub、复刻或发布。':accountScope;
-  history.replaceState(null,'',location.pathname+(daily?'':isVideo?'?view=videos':'?view=accounts'));
+  history.replaceState(null,'',location.pathname+(daily?'':isVideo?'?view=videos':focus?'?view=focus':'?view=accounts'));
   if (isVideo || daily) refresh();
   else sequence++;
 }
 $('#videoSort').oninput=$('#videoSearch').oninput=renderVideos;
 $('#todayTab').onclick=()=>switchView(false,true);
+$('#focusTab').onclick=()=>switchView(false,false,true);
 $('#accountTab').onclick=()=>switchView(false);
 $('#videoTab').onclick=()=>switchView(true);
 $('#reload').onclick=()=>opsMode ? openOps(opsMode) : (readTask(),refresh());
@@ -548,6 +558,7 @@ function drawPool() {
 async function openOps(mode) {
   opsMode=mode;
   sequence++;
+  $('#focusTab').setAttribute('aria-pressed','false');
   for (const key of ['today','account','video']) {
     $('#'+key+'View').hidden=true;
     $('#'+key+'Tab').setAttribute('aria-pressed','false');
@@ -652,6 +663,6 @@ let canImport=false;
 const initial=new URLSearchParams(location.search).get('view');
 if (['opportunity','task'].includes(initial)) { openOps(initial); load(); }
 else {
-  if (initial==='videos' || initial==='accounts') { load(); readTask(); }
-  switchView(initial==='videos',initial!=='videos' && initial!=='accounts');
+  if (['videos','accounts','focus'].includes(initial)) { load(); readTask(); }
+  switchView(initial==='videos',!['videos','accounts','focus'].includes(initial),initial==='focus');
 }

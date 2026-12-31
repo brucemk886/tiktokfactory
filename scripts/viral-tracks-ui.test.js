@@ -70,6 +70,14 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   assert.equal(await page.$eval('#accountView tbody button', b=>b.textContent),'重点关注');
   await page.click('#accountView tbody button');
   await page.waitForFunction(()=>document.querySelector('#accountView tbody').innerText.includes('已重点关注'),{timeout:5000});
+  await page.click('#focusTab');
+  assert.equal(await page.$$eval('#accountView tbody tr', rows=>rows.length),1);
+  assert.ok(page.url().endsWith('?view=focus'));
+  await page.reload();
+  await page.waitForSelector('#accountView tbody tr');
+  assert.equal(await page.$eval('#focusTab',b=>b.getAttribute('aria-pressed')),'true');
+  assert.match(await page.$eval('#accountView tbody',b=>b.innerText),/已重点关注/);
+  await page.click('#accountTab');
   await page.click('#upload');
   sample.asOf = '2026-12-30';
   sample.tracks[0].accounts[0].followers += 100;
