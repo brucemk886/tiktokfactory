@@ -1,3 +1,4 @@
+import { manageResearch } from './viral-categories.js';
 import { dailyMonitor } from './viral-daily.js';
 import { viralVideos } from './viral-videos.js';
 import { viralTracks, WATCH, recordWatch, watchViral } from './viral-tracks.js';
@@ -344,6 +345,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   }
   const db = env.DB;
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
+  if (path.startsWith('/viral/manage/')) return manageResearch(request,db,user,path.slice('/viral/manage/'.length));
   if (path.startsWith('/viral/daily/')) return dailyMonitor(request,db,user,path.slice('/viral/daily/'.length));
   if (path === '/viral/videos') return viralVideos(request, env.DB, user, url);
   if (path === '/viral/watch') return watchViral(request, db, user);

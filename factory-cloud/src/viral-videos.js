@@ -1,4 +1,4 @@
-import { category, trackNames } from './viral-categories.js';
+import { category, trackNames, directory } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -70,23 +70,40 @@ function present(row, detail) {
 
 export async function viralVideos(request, db, user, url) {
   if (request.method === 'GET') {
+    const dir=await directory(db);
     const id = url.searchParams.get('videoId');
     if (id !== null) {
       if (!/^\d{6,24}$/.test(id)) fail('视频 ID 无效');
       const row = await db.prepare('SELECT value_json FROM factory_kv WHERE key=?').bind(prefix+id).first();
-      if (!row) fail('视频不存在',404);
+      if (!row || !dir.visible(JSON.parse(row.value_json))) fail('视频不存在',404);
       return json({video:present(row,true)});
     }
     const cursor = url.searchParams.get('cursor') || '';
     if (cursor && !/^\d{6,24}$/.test(cursor)) fail('cursor 无效');
-    const {results} = await db.prepare("SELECT key,value_json FROM factory_kv WHERE key GLOB 'benchmark-video:*' AND key>? ORDER BY key LIMIT 201")
-      .bind(prefix+cursor).all();
-    const videos = results.slice(0,200).map(r=>present(r,false));
-    return json({videos,trackNames:trackNames(videos),nextCursor:results.length>200 ? videos.at(-1).videoId : null});
+    const videos=[];
+    let after=prefix+cursor;
+    while (videos.length<201) {
+      const {results}=await db.prepare("SELECT key,value_json FROM factory_kv WHERE key GLOB 'benchmark-video:*' AND key>? ORDER BY key LIMIT 201").bind(after).all();
+      videos.push(...results.map(r=>present(r,false)).filter(dir.visible));
+      if (results.length<201) break;
+      after=results.at(-1).key;
+    }
+    return json({videos:videos.slice(0,200),trackNames:trackNames(videos,dir),nextCursor:videos.length>200 ? videos[199].videoId : null});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入视频监控数据',403);
-  const rows = normalize(await readJson(request));
+  const input=normalize(await readJson(request));
+  const dir=await directory(db);
+  const blocked=new Set();
+  if (dir.removed.length) {
+    const {results}=await db.prepare("SELECT value_json FROM factory_kv WHERE key IN (SELECT 'benchmark-video:'||value FROM json_each(?))").bind(JSON.stringify(input.map(r=>r.meta.videoId))).all();
+    for (const row of results) {
+      const v=JSON.parse(row.value_json);
+      if (!dir.visible(v)) blocked.add(v.videoId);
+    }
+  }
+  const rows=input.filter(({meta})=>dir.visible(meta) && !blocked.has(meta.videoId));
+  if (!rows.length) return json({saved:0,skippedDeleted:input.length});
   const now = Date.now();
   // Keep one sample per calendar day. Backfills cannot replace newer metadata.
   const sql = `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
@@ -96,5 +113,5 @@ export async function viralVideos(request, db, user, url) {
         ELSE excluded.value_json END), updated_at=excluded.updated_at`;
   await db.batch(rows.map(({meta,sample})=>db.prepare(sql).bind(prefix+meta.videoId,
     JSON.stringify({...meta,samples:{[meta.asOf]:sample}}),now)));
-  return json({saved:rows.length});
+  return json({saved:rows.length,skippedDeleted:input.length-rows.length});
 }

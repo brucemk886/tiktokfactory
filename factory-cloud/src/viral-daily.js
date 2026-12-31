@@ -1,4 +1,4 @@
-import { trackNames } from './viral-categories.js';
+import { directory, trackNames } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -33,9 +33,11 @@ export function evaluateVideo(v, a, day, review) {
 async function inspect(db, now) {
   const local = now+8*3600000, day=date(local);
   const due = Date.parse(day)+3600000;
-  const [accounts,videos,runs] = await Promise.all(['benchmark-viral:*','benchmark-video:*','viral-daily:*'].map(pattern=>
+  const dir=await directory(db);
+  const [rawAccounts,rawVideos,runs] = await Promise.all(['benchmark-viral:*','benchmark-video:*','viral-daily:*'].map(pattern=>
     db.prepare("SELECT value_json FROM factory_kv WHERE key GLOB ? ORDER BY key DESC"+(pattern==='viral-daily:*'?' LIMIT 7':'')).bind(pattern).all()
       .then(r=>r.results.map(x=>JSON.parse(x.value_json)))));
+  const accounts=rawAccounts.filter(dir.visible),videos=rawVideos.filter(dir.visible);
   const current=runs.find(r=>r.day===day);
   const covered=accounts.filter(a=>a.asOf===day).length;
   const sampled=videos.filter(v=>v.samples?.[day]).length;
@@ -50,16 +52,16 @@ async function inspect(db, now) {
   if (state==='partial') warnings.push('部分数据未更新，请查看任务说明');
   if (missing) warnings.push(missing+' 条仅有互动数据，播放量待补');
   const task={day,due,state,warnings,updated:current?.updated,accountCount:accounts.length,videoCount:videos.length,covered,sampled,missing};
-  return {task,accounts,videos,runs,current,full};
+  return {task,accounts,videos,runs,current,full,dir};
 }
 
 export async function dailyMonitor(request,db,user,action) {
   const now=Date.now();
   const admin=user.role==='admin';
   if (request.method!=='GET' && !admin) fail('仅管理员可以更新采集任务',403);
-  const {task,accounts,videos,runs,current,full}=await inspect(db,now);
+  const {task,accounts,videos,runs,current,full,dir}=await inspect(db,now);
   const {day}=task;
-  const names=trackNames([...accounts,...videos]);
+  const names=trackNames([...accounts,...videos],dir);
   if (request.method==='GET') {
     if (action==='tasks.list') return json({task,trackNames:names,history:runs.map(({day,state,updated,note,covered,sampled})=>({day,state,updated,note,covered,sampled}))});
     if (action==='opportunities.list') {

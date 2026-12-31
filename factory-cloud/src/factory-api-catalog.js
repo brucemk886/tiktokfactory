@@ -10,8 +10,15 @@ const photo=(method,path,description,query=[],example={})=>op(method,'/api/photo
 const monitor=(method,action,label,body,notes='')=>op(method,'/api/psychology-benchmarks/viral/daily/'+action,'benchmarks',
   ['psychology-benchmarks','psychology-video-hits'],label,action==='opportunities.list'?['top']:[],body?{body}:{},notes);
 const runExample={day:'2026-12-30',token:'领取时返回的 token'};
+const researchManage=(method,action,label,body)=>op(method,'/api/psychology-benchmarks/viral/manage/'+action,'benchmarks',
+  ['psychology-benchmarks','psychology-video-hits'],label,[],body?{body}:{},
+  '仅管理员。新增仅支持赛道。删除与恢复赛道传 type=track、track，账号传 type=account、track、handle。账号所属赛道被删除时需先恢复赛道。');
 export const CATALOG={
  psychology:{
+  'benchmarks.viral.create':researchManage('POST','create','新增空赛道',{type:'track',track:'运动科学'}),
+  'benchmarks.viral.delete':researchManage('POST','delete','将赛道或账号移入回收站，暂停关联数据导入',{type:'account',track:'运动科学',handle:'example'}),
+  'benchmarks.viral.trash':researchManage('GET','trash','查看爆款赛道和账号回收站'),
+  'benchmarks.viral.restore':researchManage('POST','restore','恢复赛道或账号及关联视频',{type:'track',track:'运动科学'}),
   'monitor.tasks.list':monitor('GET','tasks.list','读取北京时间 09:00 的每日采集任务及近 7 次回报',null,'仅在 task.state=pending 时领取，imported 表示当日已全量入库'),
   'monitor.tasks.claim':monitor('POST','tasks.claim','每天仅领取一次，返回当日待采集账号和视频',{day:'2026-12-30'}),
   'monitor.heartbeat':monitor('POST','heartbeat','回报采集进度',{...runExample,note:'已完成账号查询'}),

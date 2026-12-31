@@ -133,6 +133,8 @@ test('viral research requires module access and reserves writes for admins', asy
   await assert.rejects(f.call('/viral','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/videos','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/daily/tasks.claim','POST',{},member),/仅管理员/);
+  await assert.rejects(f.call('/viral/manage/trash','GET',undefined,member),/仅管理员/);
+  await assert.rejects(f.call('/viral/manage/delete','POST',{},member),/仅管理员/);
   await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
 });
 
@@ -284,6 +286,35 @@ test('Unified Factory API exposes benchmarks.list, benchmarks.enqueue, benchmark
   assert.ok((await daily.json()).task.day);
   const ideas = await apiCall('POST',{module:'psychology',action:'opportunities.list',params:{query:{top:1}}});
   assert.equal(ideas.status,200);
+  const manage=(action,body)=>apiCall('POST',{module:'psychology',action:'benchmarks.viral.'+action,
+    ...(body?{requestId:crypto.randomUUID(),params:{body}}:{})});
+  const track={type:'track',track:'Sports'}, account={...track,type:'account',handle:'@Example'};
+  const empty={type:'track',track:'Fitness'};
+  assert.equal((await manage('create',empty)).status,200);
+  assert.equal((await manage('create',empty)).status,409);
+  assert.ok((await (await f.call('/viral')).json()).trackNames.includes('Fitness'));
+  assert.equal((await manage('delete',account)).status,200);
+  assert.equal((await (await f.call('/viral','POST',next)).json()).skippedDeleted,1);
+  assert.equal((await (await writeVideos('2026-12-30',[first])).json()).skippedDeleted,1);
+  assert.equal((await (await videos('list',{})).json()).videos.length,0);
+  assert.equal((await manage('delete',track)).status,200);
+  assert.equal((await manage('restore',account)).status,409);
+  const trash=await (await manage('trash')).json();
+  assert.ok(trash.items.find(r=>r.type==='account').blocked);
+  assert.ok(!(await (await f.call('/viral/daily/tasks.list')).json()).trackNames.includes('Sports'));
+  assert.equal((await manage('restore',track)).status,200);
+  assert.equal((await (await f.call('/viral')).json()).accounts.length,0);
+  assert.equal((await manage('restore',account)).status,200);
+  assert.equal((await (await f.call('/viral')).json()).accounts[0].history.length,1);
+  assert.equal((await (await videos('list',{})).json()).videos.length,2);
+  const onlyVideos={type:'track',track:'Film'};
+  await writeVideos('2026-12-30',[{...first,track:'Film',videoId:'123456789012'}]);
+  assert.ok((await (await f.call('/viral')).json()).trackNames.includes('Film'));
+  assert.equal((await (await manage('delete',onlyVideos)).json()).videos,1);
+  assert.equal((await (await videos('list',{})).json()).videos.length,2);
+  assert.equal((await (await writeVideos('2026-12-30',[{...first,videoId:'123456789012'}])).json()).skippedDeleted,1);
+  assert.equal((await manage('restore',onlyVideos)).status,200);
+  assert.equal((await (await videos('list',{})).json()).videos.length,3);
   const enqRes = await apiCall('POST', {
     module: 'psychology',
     action: 'benchmarks.enqueue',

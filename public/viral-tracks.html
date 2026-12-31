@@ -18,7 +18,7 @@
   <header class="page-head">
     <div><h1>爆款赛道</h1><p class="page-lead" id="scope">TikTok 账号调研 · 正在加载…</p></div>
     <div class="vt-tools"><a href="/psychology-benchmarks">赛道与对标</a>
-      <button id="reload">刷新</button><button id="upload" class="primary-action" hidden>导入调研</button></div>
+      <button id="addTrack" hidden>＋ 新增赛道</button><button id="trashBtn" hidden>回收站</button><button id="reload">刷新</button><button id="upload" class="primary-action" hidden>导入调研</button></div>
   </header>
   <nav class="vt-tabs" aria-label="监控对象"><button id="todayTab" aria-pressed="true">今日看板</button><button id="opportunityTab" aria-pressed="false">爆款机会池</button><button id="taskTab" aria-pressed="false">采集任务</button><button id="accountTab" aria-pressed="false">赛道账号</button><button id="videoTab" aria-pressed="false">爆款视频</button></nav>
   <button id="taskAlert" hidden></button>
@@ -52,7 +52,7 @@
   <section id="trend" class="vt-panel" aria-label="赛道增长趋势"></section>
   <section class="vt-panel">
     <div class="vt-tools">
-      <h2 id="heading">全部账号</h2>
+      <h2 id="heading">全部账号</h2><button class="remove-item" id="deleteTrack" hidden>删除当前赛道</button>
       <label class="opportunity"><input id="low" type="checkbox"> 低粉高播</label>
       <input id="search" placeholder="搜索账号、画风或赛道" aria-label="搜索账号、画风或赛道">
       <select id="filter" aria-label="爆款时间"><option value="">全部分类</option><option value="recent">近 7 天百万</option><option value="boundary">时间边界</option><option value="history">历史百万</option><option value="extra">备选账号</option><option value="unknown">待核实</option></select>
@@ -75,6 +75,17 @@
     </section>
   </div>
 </main>
+<dialog id="manageDialog" aria-labelledby="manageTitle">
+  <form method="dialog"><button>关闭</button></form>
+  <h2 id="manageTitle"></h2>
+  <form id="manageForm">
+    <input id="trackName" aria-label="赛道名称" placeholder="输入赛道名称" maxlength="80">
+    <p id="manageHint"></p>
+    <div id="trashRows"></div>
+    <p id="manageError" role="alert"></p>
+    <button id="manageSubmit"></button>
+  </form>
+</dialog>
 <dialog id="videoHistory"><form method="dialog"><button>关闭</button></form><h2>视频监控历史</h2><div id="historyRows"></div></dialog>
 <dialog id="importer">
   <form method="dialog"><button>关闭</button></form><h2>导入爆款赛道</h2>
