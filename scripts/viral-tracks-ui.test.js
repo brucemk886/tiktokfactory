@@ -67,8 +67,9 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   await page.click('#low');
   assert.equal((await page.$$('#accountView tbody tr')).length,1);
   await page.click('#low');
+  assert.equal(await page.$eval('#accountView tbody button', b=>b.textContent),'重点关注');
   await page.click('#accountView tbody button');
-  await page.waitForFunction(()=>document.querySelector('#accountView tbody').innerText.includes('已加入监控'),{timeout:5000});
+  await page.waitForFunction(()=>document.querySelector('#accountView tbody').innerText.includes('已重点关注'),{timeout:5000});
   await page.click('#upload');
   sample.asOf = '2026-12-30';
   sample.tracks[0].accounts[0].followers += 100;

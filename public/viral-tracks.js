@@ -68,7 +68,7 @@ function monitor(a) {
   const m = a.monitor;
   if (!m) {
     if (!canImport) return '未监控';
-    const btn = el('button','加入监控');
+    const btn = el('button','重点关注');
     btn.title = '加入对标定时扫描，仅监控，不自动复刻';
     btn.onclick = async () => {
       btn.disabled = true;
@@ -82,7 +82,7 @@ function monitor(a) {
     return btn;
   }
   const box = el('div');
-  const manage = el('a',m.enabled ? (m.watchOnly ? '已加入监控' : '已有对标') : '对标已暂停');
+  const manage = el('a',m.enabled ? (m.watchOnly ? '已重点关注' : '已有对标') : '对标已暂停');
   manage.href = '/psychology-benchmarks';
   box.append(manage);
   if (m.samples.length) {
