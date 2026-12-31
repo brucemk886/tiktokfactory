@@ -1,4 +1,5 @@
 import { category, trackNames } from './viral-categories.js';
+import { loadCuration } from './viral-curation.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -81,12 +82,17 @@ export async function viralVideos(request, db, user, url) {
     if (cursor && !/^\d{6,24}$/.test(cursor)) fail('cursor 无效');
     const {results} = await db.prepare("SELECT key,value_json FROM factory_kv WHERE key GLOB 'benchmark-video:*' AND key>? ORDER BY key LIMIT 201")
       .bind(prefix+cursor).all();
-    const videos = results.slice(0,200).map(r=>present(r,false));
-    return json({videos,trackNames:trackNames(videos),nextCursor:results.length>200 ? videos.at(-1).videoId : null});
+    const page = results.slice(0,200);
+    const videos = page.map(r=>present(r,false)).filter((await loadCuration(db)).video);
+    return json({videos,trackNames:trackNames(videos),nextCursor:results.length>200 ? page.at(-1).key.slice(prefix.length) : null});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入视频监控数据',403);
-  const rows = normalize(await readJson(request));
+  const input = normalize(await readJson(request));
+  const curation = await loadCuration(db);
+  const rows = input.filter(({meta})=>curation.video(meta)).map(({meta,sample})=>({meta:{...meta,track:curation.track(meta)},sample}));
+  const skippedRemoved = input.length-rows.length;
+  if (!rows.length) return json({saved:0,skippedRemoved});
   const now = Date.now();
   // Keep one sample per calendar day. Backfills cannot replace newer metadata.
   const sql = `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
@@ -96,5 +102,5 @@ export async function viralVideos(request, db, user, url) {
         ELSE excluded.value_json END), updated_at=excluded.updated_at`;
   await db.batch(rows.map(({meta,sample})=>db.prepare(sql).bind(prefix+meta.videoId,
     JSON.stringify({...meta,samples:{[meta.asOf]:sample}}),now)));
-  return json({saved:rows.length});
+  return json({saved:rows.length,skippedRemoved});
 }

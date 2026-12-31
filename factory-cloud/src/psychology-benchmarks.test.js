@@ -164,6 +164,38 @@ test('history rename preserves observations, separates science and accepts legac
   assert.ok((await read('/viral/daily/tasks.list')).trackNames.includes('科普'));
 });
 
+test('viral removal and track moves are reversible and survive later imports',async t=>{
+  const f=await setup(t);
+  const get=async path=>(await f.call('/viral'+path)).json();
+  const post=async(path,body)=>(await f.call('/viral'+path,'POST',body)).json();
+  const load=asOf=>post('',{asOf,tracks:[{name:'Learning',accounts:[{handle:'keep',followers:10},{handle:'drop',followers:20}]}]});
+  const film=(asOf,views)=>post('/videos',{asOf,videos:[{track:'Learning',handle:'keep',videoId:'1234567',views},{track:'Learning',handle:'drop',videoId:'7654321',views}]});
+  await load('2026-12-29'); await film('2026-12-29',100);
+  await assert.rejects(f.call('/viral/curate/remove','POST',{handles:['keep']},{id:'member'}));
+  await assert.rejects(post('/curate/remove',{handles:['nobody']}),/不存在/);
+  await post('/curate/remove',{handles:['@Drop'],reason:'off topic'});
+  assert.equal((await load('2026-12-30')).skippedRemoved,1);
+  assert.equal((await film('2026-12-30',150)).skippedRemoved,1);
+  assert.deepEqual((await get('')).accounts.map(a=>a.handle),['keep']);
+  assert.deepEqual((await get('/videos')).videos.map(v=>v.handle),['keep']);
+  assert.equal((await get('/daily/tasks.list')).task.accountCount,1);
+  assert.equal((await get('/daily/opportunities.list')).total,1);
+  assert.equal((await get('/curate/removed')).accounts[0].reason,'off topic');
+  await post('/curate/move',{handles:['keep'],track:'科普'});
+  await load('2026-12-31'); await film('2026-12-31',200);
+  const [a,...rest]=(await get('')).accounts;
+  assert.equal(rest.length,0);
+  assert.equal(a.track,'科普');
+  assert.equal(a.history.length,2);
+  assert.equal((await get('/videos')).videos[0].track,'科普');
+  await post('/curate/restore',{handles:['drop']});
+  const back=(await get('')).accounts.find(x=>x.handle==='drop');
+  assert.equal(back.followers,20);
+  assert.equal(back.track,'Learning');
+  await post('/curate/remove',{videoIds:['1234567']});
+  assert.deepEqual((await get('/videos')).videos.map(v=>v.videoId),['7654321']);
+});
+
 test('daily monitor accepts one Beijing claim, verifies coverage, scores and reports failures', async t=>{
   const f=await setup(t);
   let now=Date.parse('2026-12-31T00:59:00Z');

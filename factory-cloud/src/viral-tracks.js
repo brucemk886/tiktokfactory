@@ -1,4 +1,5 @@
 import { category, trackNames } from './viral-categories.js';
+import { loadCuration } from './viral-curation.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -12,6 +13,7 @@ export async function watchViral(request, db, user) {
   const track=category(String(rawTrack));
   const a = await kvGet(db,prefix + String(track).toLowerCase() + ':' + handle,null);
   if (!a || a.handle !== handle || a.track !== track) fail('调研账号不存在',404);
+  if (!(await loadCuration(db)).account(a)) fail('账号已从爆款赛道移除，请先恢复',409);
   const now = Date.now();
   await db.prepare(`INSERT INTO psychology_benchmark_accounts
     (id,owner_id,platform,handle,display_name,profile_url,import_source,style_preset,notes,created_at,updated_at)
@@ -84,15 +86,23 @@ export async function viralTracks(request, db, user, scanEnabled) {
       enabled:Boolean(m.enabled), watchOnly:m.import_source===WATCH && m.style_preset===WATCH, synced:m.last_synced_at,
       samples:JSON.parse(m.value_json || '[]')
     }]));
-    const accounts = results.map(r=>{
-      const a = JSON.parse(r.value_json);
-      return {...a, monitor:byHandle.get('@'+a.handle) || null};
-    });
+    const curation = await loadCuration(db);
+    const accounts = results.map(r=>JSON.parse(r.value_json)).filter(curation.account)
+      .map(a=>({...a, monitor:byHandle.get('@'+a.handle) || null}));
     return json({accounts,trackNames:trackNames(accounts),scanEnabled,canImport:user.role==='admin'});
   }
   if (request.method !== 'POST') fail('不支持此方法',405);
   if (user.role !== 'admin') fail('仅管理员可导入调研数据',403);
-  const rows = normalizeResearch(await readJson(request));
+  const input = normalizeResearch(await readJson(request));
+  const curation = await loadCuration(db);
+  const rows = new Map();
+  for (const row of input.values()) {
+    if (!curation.account(row)) continue;
+    const track = curation.track(row);
+    rows.set(prefix+track.toLowerCase()+':'+row.handle,{...row,track});
+  }
+  const skippedRemoved = [...input.values()].filter(row=>!curation.account(row)).length;
+  if (!rows.size) return json({saved:0,skippedOlder:0,skippedRemoved});
   const now = Date.now();
   const results = await db.batch([...rows].map(([key,row]) => db.prepare(
     `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
@@ -106,5 +116,5 @@ export async function viralTracks(request, db, user, scanEnabled) {
      WHERE json_extract(value_json,'$.asOf') <= json_extract(excluded.value_json,'$.asOf') RETURNING key`
   ).bind(key,JSON.stringify(row),now)));
   const saved = results.filter(r => r.results.length).length;
-  return json({saved, skippedOlder:rows.size-saved});
+  return json({saved, skippedOlder:rows.size-saved, skippedRemoved});
 }

@@ -1,5 +1,6 @@
 import { dailyMonitor } from './viral-daily.js';
 import { viralVideos } from './viral-videos.js';
+import { curateViral } from './viral-curation.js';
 import { viralTracks, WATCH, recordWatch, watchViral } from './viral-tracks.js';
 import { hasPsychologyModule } from './psychology-permissions.js';
 import { toPublicUser } from './auth.js';
@@ -346,6 +347,7 @@ export async function handlePsychologyBenchmarks(request, env, url, session) {
   const path = url.pathname.slice(BENCHMARKS_BASE.length);
   if (path.startsWith('/viral/daily/')) return dailyMonitor(request,db,user,path.slice('/viral/daily/'.length));
   if (path === '/viral/videos') return viralVideos(request, env.DB, user, url);
+  if (path.startsWith('/viral/curate/')) return curateViral(request, db, user, path.slice('/viral/curate/'.length));
   if (path === '/viral/watch') return watchViral(request, db, user);
   if (path === '/viral') return viralTracks(request, db, user, (await loadAutomation(db)).autoScanEnabled);
   const adminFlag = Number(isAdmin(user));

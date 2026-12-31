@@ -1,4 +1,5 @@
 import { trackNames } from './viral-categories.js';
+import { loadCuration } from './viral-curation.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -33,9 +34,11 @@ export function evaluateVideo(v, a, day, review) {
 async function inspect(db, now) {
   const local = now+8*3600000, day=date(local);
   const due = Date.parse(day)+3600000;
-  const [accounts,videos,runs] = await Promise.all(['benchmark-viral:*','benchmark-video:*','viral-daily:*'].map(pattern=>
+  const [allAccounts,allVideos,runs] = await Promise.all(['benchmark-viral:*','benchmark-video:*','viral-daily:*'].map(pattern=>
     db.prepare("SELECT value_json FROM factory_kv WHERE key GLOB ? ORDER BY key DESC"+(pattern==='viral-daily:*'?' LIMIT 7':'')).bind(pattern).all()
       .then(r=>r.results.map(x=>JSON.parse(x.value_json)))));
+  const curation=await loadCuration(db);
+  const accounts=allAccounts.filter(curation.account), videos=allVideos.filter(curation.video);
   const current=runs.find(r=>r.day===day);
   const covered=accounts.filter(a=>a.asOf===day).length;
   const sampled=videos.filter(v=>v.samples?.[day]).length;
