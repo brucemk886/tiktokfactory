@@ -1,4 +1,4 @@
-import { directory, trackNames } from './viral-categories.js';
+import { directory, trackNames, learningRule } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -63,7 +63,7 @@ export async function dailyMonitor(request,db,user,action) {
   const {day}=task;
   const names=trackNames([...accounts,...videos],dir);
   if (request.method==='GET') {
-    if (action==='tasks.list') return json({task,trackNames:names,history:runs.map(({day,state,updated,note,covered,sampled})=>({day,state,updated,note,covered,sampled}))});
+    if (action==='tasks.list') return json({task,learningRule,trackNames:names,history:runs.map(({day,state,updated,note,covered,sampled})=>({day,state,updated,note,covered,sampled}))});
     if (action==='opportunities.list') {
       const byAccount=new Map(accounts.map(a=>[a.track.toLowerCase()+'/'+a.handle,a]));
       const asOf=videos.flatMap(v=>Object.keys(v.samples||{})).filter(d=>d<=day).sort().at(-1) || day;
@@ -86,7 +86,7 @@ export async function dailyMonitor(request,db,user,action) {
     const result=await db.prepare('INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING')
       .bind(key,JSON.stringify(run),now).run();
     if (!result.meta.changes) fail('已被领取',409);
-    return json({day,trackNames:names,token:run.token,accounts:accounts.filter(a=>a.asOf!==day).map(a=>({handle:a.handle,track:a.track})),
+    return json({day,learningRule,trackNames:names,token:run.token,accounts:accounts.filter(a=>a.asOf!==day).map(a=>({handle:a.handle,track:a.track})),
       videos:videos.filter(v=>!v.samples?.[day]).map(v=>({videoId:v.videoId,track:v.track,handle:v.handle}))});
   }
   if (!['tasks.complete','tasks.fail','heartbeat'].includes(action)) fail('未知任务操作',404);

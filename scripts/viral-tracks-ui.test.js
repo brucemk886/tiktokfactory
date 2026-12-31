@@ -86,7 +86,7 @@ test('desktop viral track imports, filtering and safe links', { skip: !chrome },
   await page.click('#videoTab');
   await page.waitForSelector('#videoCards button');
   await page.click('#upload');
-  const input = {asOf:'2026-12-29',videos:[{track:'Learning',handle:'learn',title:'<img src=x>',videoId:'7123456789012345678',views:1200000}]};
+  const input = {asOf:'2026-12-29',videos:[{track:'Learning',handle:'learn',style:'2D',title:'<img src=x>',videoId:'7123456789012345678',views:1200000}]};
   await page.$eval('#payload',(el,data)=>{el.value=JSON.stringify(data);},input);
   await page.click('#save');
   await page.waitForSelector('#videoRows button',{timeout:5000});

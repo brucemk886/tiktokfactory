@@ -1,4 +1,4 @@
-import { category, trackNames, directory } from './viral-categories.js';
+import { category, trackNames, directory, filterLearning } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -47,6 +47,7 @@ function normalize(body) {
       if (u.protocol!=='https:' || u.username || u.password || !/(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tiktok\.com|tiktokv\.com|tiktokaitool\.com)$/.test(u.hostname)) fail('请提供 TikTok 或工厂 HTTPS 封面');
       meta.coverUrl = u.href;
     }
+    if (track.toLowerCase()==='learning' && v.style) meta.style=text(v.style,180,'画风');
     if (v.title != null) meta.title = text(v.title,500,'标题');
     if (v.publishedOn != null) {
       meta.publishedOn = date(v.publishedOn);
@@ -95,15 +96,21 @@ export async function viralVideos(request, db, user, url) {
   const input=normalize(await readJson(request));
   const dir=await directory(db);
   const blocked=new Set();
-  if (dir.removed.length) {
+  const learning=new Map(input.map(r=>r.meta).filter(v=>v.track.toLowerCase()==='learning').map(v=>[v.videoId,v]));
+  if (dir.removed.length || learning.size) {
     const {results}=await db.prepare("SELECT value_json FROM factory_kv WHERE key IN (SELECT 'benchmark-video:'||value FROM json_each(?))").bind(JSON.stringify(input.map(r=>r.meta.videoId))).all();
     for (const row of results) {
       const v=JSON.parse(row.value_json);
       if (!dir.visible(v)) blocked.add(v.videoId);
+      const incoming=learning.get(v.videoId);
+      if (incoming && !incoming.style && v.handle===incoming.handle && v.track.toLowerCase()==='learning') incoming.style=v.style;
     }
   }
-  const rows=input.filter(({meta})=>dir.visible(meta) && !blocked.has(meta.videoId));
-  if (!rows.length) return json({saved:0,skippedDeleted:input.length});
+  const visible=input.filter(({meta})=>dir.visible(meta) && !blocked.has(meta.videoId));
+  const {rejected,...counts}=await filterLearning(db,visible.map(v=>v.meta));
+  const rows=visible.filter(v=>!rejected.has(v.meta));
+  const skippedDeleted=input.length-visible.length;
+  if (!rows.length) return json({saved:0,skippedDeleted,...counts});
   const now = Date.now();
   // Keep one sample per calendar day. Backfills cannot replace newer metadata.
   const sql = `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
@@ -113,5 +120,5 @@ export async function viralVideos(request, db, user, url) {
         ELSE excluded.value_json END), updated_at=excluded.updated_at`;
   await db.batch(rows.map(({meta,sample})=>db.prepare(sql).bind(prefix+meta.videoId,
     JSON.stringify({...meta,samples:{[meta.asOf]:sample}}),now)));
-  return json({saved:rows.length,skippedDeleted:input.length-rows.length});
+  return json({saved:rows.length,skippedDeleted,...counts});
 }

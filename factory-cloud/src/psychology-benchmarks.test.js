@@ -138,6 +138,28 @@ test('viral research requires module access and reserves writes for admins', asy
   await assert.rejects(f.call('/viral/watch','POST',{},member),/仅管理员/);
 });
 
+test('Learning excludes mixed and 3D entries while retaining classified metric updates and other tracks',async t=>{
+  const f=await setup(t);
+  const asOf='2026-12-29';
+  const post=async (path,body)=>(await f.call('/viral'+path,'POST',{asOf,...body})).json();
+  const result=await post('',{tracks:[
+    {name:'Learning',accounts:[{handle:'mixed',style:'2D/３Ｄ'},{handle:'model',style:'三维动画'},{handle:'ok',style:'2D'},{handle:'unknown'}]},
+    {name:'Sports',accounts:[{handle:'other',style:'3D'}]}
+  ]});
+  assert.equal(result.saved,2);
+  assert.equal(result.skipped3D,2);
+  assert.equal(result.skippedUnclassified,1);
+  const video={track:'learning',handle:'ok',views:123,videoId:'112233'};
+  const standalone={...video,handle:'solo',videoId:'112237'};
+  const batch=await post('/videos',{videos:[video,{...video,videoId:'112234',title:'#3Danimation'},
+    {...video,handle:'mixed',videoId:'112235'},{...video,videoId:'112236',style:'2D + 3d'}, {...standalone,style:'2D'}]});
+  assert.equal(batch.saved,2);
+  assert.equal(batch.skipped3D,2);
+  assert.equal(batch.skippedUnclassified,1);
+  assert.equal((await post('/videos',{videos:[standalone]})).saved,1);
+  assert.match((await (await f.call('/viral/daily/tasks.list')).json()).learningRule,/混合/);
+});
+
 test('history rename preserves observations, separates science and accepts legacy imports',async t=>{
   const f=await setup(t);
   const old='深度科普 / 历史 / 故事纪实', name='历史与故事纪实';
@@ -415,7 +437,7 @@ test('TikHub benchmark sync caches sec_uid, filters by views/duration, caps dail
   assert.equal(syncPaused.scannedAccounts, 0);
   const claimPaused = await (await req('/tasks/claim', 'POST', { workerId: 'local' })).json();
   assert.equal(claimPaused.task, null);
-  await req('/viral','POST',{asOf:'2026-12-29',tracks:[{name:'Learning',accounts:[{handle:'learnabc'}]}]});
+  await req('/viral','POST',{asOf:'2026-12-29',tracks:[{name:'Learning',accounts:[{handle:'learnabc',style:'2D'}]}]});
   for (let i=0;i<2;i++) await req('/viral/watch','POST',{handle:'learnabc',track:'Learning'});
   const check = await (await req('/sync','POST',{importSource:'viral-watch'})).json();
   assert.equal(check.scannedAccounts,1);

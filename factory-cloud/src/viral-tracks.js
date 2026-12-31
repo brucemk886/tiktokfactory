@@ -1,4 +1,4 @@
-import { category, trackNames, directory } from './viral-categories.js';
+import { category, trackNames, directory, filterLearning } from './viral-categories.js';
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
@@ -97,9 +97,11 @@ export async function viralTracks(request, db, user, scanEnabled) {
   const rows = normalizeResearch(await readJson(request));
   const now = Date.now();
   const dir=await directory(db);
-  const active=[...rows].filter(([,r])=>dir.visible(r));
-  const skippedDeleted=rows.size-active.length;
-  if (!active.length) return json({saved:0,skippedOlder:0,skippedDeleted});
+  const visible=[...rows].filter(([,r])=>dir.visible(r));
+  const {rejected,...counts}=await filterLearning(db,visible.map(([,r])=>r));
+  const active=visible.filter(([,r])=>!rejected.has(r));
+  const skippedDeleted=rows.size-visible.length;
+  if (!active.length) return json({saved:0,skippedOlder:0,skippedDeleted,...counts});
   const results = await db.batch(active.map(([key,row]) => db.prepare(
     `INSERT INTO factory_kv(key,value_json,updated_at) VALUES(?,?,?)
      ON CONFLICT(key) DO UPDATE SET value_json=json_set(excluded.value_json,'$.history',
@@ -112,5 +114,5 @@ export async function viralTracks(request, db, user, scanEnabled) {
      WHERE json_extract(value_json,'$.asOf') <= json_extract(excluded.value_json,'$.asOf') RETURNING key`
   ).bind(key,JSON.stringify(row),now)));
   const saved = results.filter(r => r.results.length).length;
-  return json({saved, skippedOlder:active.length-saved,skippedDeleted});
+  return json({saved, skippedOlder:active.length-saved,skippedDeleted,...counts});
 }

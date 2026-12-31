@@ -1,6 +1,33 @@
 import { fail } from '../../scripts/psychology-video-hit-contract.js';
 import { json, readJson } from './http.js';
 
+export const learningRule='Learning 跳过所有 3D 和 2D/3D 混合账号与视频。采集前先看画风，无法确认时跳过。新账号和独立视频填写 style，指标更新可沿用已知账号画风。';
+
+// Existing daily metrics may omit the style. New Learning entries need a classification.
+export async function filterLearning(db,rows) {
+  const learning=rows.filter(r=>r.track.toLowerCase()==='learning');
+  const rejected=new Set();
+  let skipped3D=0, skippedUnclassified=0;
+  if (learning.length) {
+    const {results}=await db.prepare("SELECT value_json->>'handle' handle,value_json->>'style' style FROM factory_kv WHERE key GLOB 'benchmark-viral:learning:*'").all();
+    const known=new Map(results.map(r=>[r.handle,r.style]));
+    for (const row of learning) {
+      const style=row.style?.trim() || known.get(row.handle);
+      const description=[style,row.title,row.display].join(' ').normalize('NFKC');
+      if (/(?:^|[^0-9])3[\s-]*d(?!ays?\b)|三维|立体动画|three[- ]dimensional|\bCGI\b|\bBlender\b/i.test(description)) {
+        skipped3D++;
+      } else if (!style || /^(未知|待核实|不详|unknown|n\/a)$/i.test(style)) {
+        skippedUnclassified++;
+      } else {
+        row.style=style;
+        continue;
+      }
+      rejected.add(row);
+    }
+  }
+  return {rejected,skipped3D,skippedUnclassified};
+}
+
 const trackPrefix='viral-category:';
 const hiddenPrefix='viral-hidden:';
 const identity=(track,handle='')=>JSON.stringify([track.toLowerCase(),handle]);

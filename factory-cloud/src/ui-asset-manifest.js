@@ -189,7 +189,7 @@ export const UI_ASSETS = {
   "/vendor/bootstrap-icons/shield-check.svg": "42ff8c3f4a4df2a6593c",
   "/vendor/bootstrap-icons/x-lg.svg": "5ac6965c9989afaad195",
   "/viral-tracks.css": "7ca867d0eb7052d99045",
-  "/viral-tracks.js": "c068bf1b49dd6502efdc",
+  "/viral-tracks.js": "9dcef09f5ced942ac8be",
   "/voice-studio.js": "22a628975db1c9dff45b",
   "/work-journal-mindmap.css": "aa9ccf2a5be1a0976c1c",
   "/work-journal-mindmap.js": "0f30c1073c49bad53d10",
